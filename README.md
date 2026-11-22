@@ -19,6 +19,10 @@ Proyek mata kuliah DEPD, Universitas Ciputra, oleh Team OHEB.
 - Supabase (database, autentikasi, storage)
 - Google sign-in
 
+## Status dan cara melanjutkan
+
+- Status, keputusan produk, dan langkah berikutnya: [docs/PROGRESS.md](docs/PROGRESS.md)
+
 ## Menjalankan project
 
 ```bash
