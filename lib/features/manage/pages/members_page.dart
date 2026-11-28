@@ -6,10 +6,12 @@ import 'package:go_router/go_router.dart';
 import '../../../app/theme.dart';
 import '../../../app/tours.dart';
 import '../../../core/widgets/photo.dart';
+import '../../../core/widgets/yb_brand.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../../pb/data/pb_models.dart';
 import '../data/manage_models.dart';
 import '../state/manage_providers.dart';
+import 'join_requests_section.dart';
 import 'manage_widgets.dart';
 
 YbTag memberTag(Member m) => YbTag(
@@ -49,113 +51,112 @@ class _MembersPageState extends ConsumerState<MembersPage> {
           );
     int count(MemberType t) => all.where((m) => m.type == t).length;
 
-    return SafeArea(
-      bottom: false,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-        children: [
-          YbPageTitle(
-            'Member',
-            subtitle: all.isEmpty ? null : '${all.length} member tercatat',
-            trailing: FilledButton.icon(
-              key: TourKeys.membersAdd,
-              style: FilledButton.styleFrom(
-                minimumSize: const Size(0, 44),
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-              ),
-              onPressed: () => context.push('/member/baru'),
-              icon: const Icon(Icons.add_rounded, size: 20),
-              label: const Text('Tambah'),
-            ),
-          ),
-          const SizedBox(height: 16),
-          if (all.isEmpty)
-            YbEmptyState(
-              icon: Icons.people_outline,
-              title: 'Belum ada member',
-              message: 'Tambah satu per satu, atau tempel daftar lama dari chat supaya langsung terisi.',
-              actionLabel: 'Impor dari catatan',
-              onAction: () => context.push('/impor'),
-            )
-          else ...[
-            TextField(
-              controller: _search,
-              onChanged: (_) => setState(() {}),
-              style: YbText.body(size: 15),
-              decoration: InputDecoration(
-                hintText: 'Cari nama member',
-                prefixIcon: Icon(Icons.search_rounded, color: YbColors.muted),
-                filled: true,
-                fillColor: YbColors.surface,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(YbRadius.pill),
-                  borderSide: BorderSide.none,
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(YbRadius.pill),
-                  borderSide: BorderSide.none,
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                YbChoiceChip(
-                  label: 'Semua ${all.length}',
-                  selected: _type == null,
-                  onTap: () => setState(() => _type = null),
-                ),
-                YbChoiceChip(
-                  label: 'Tetap ${count(MemberType.tetap)}',
-                  selected: _type == MemberType.tetap,
-                  onTap: () => setState(() => _type = MemberType.tetap),
-                ),
-                YbChoiceChip(
-                  label: 'Insidental ${count(MemberType.insidental)}',
-                  selected: _type == MemberType.insidental,
-                  onTap: () => setState(() => _type = MemberType.insidental),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            if (shown.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 24),
-                child: Text(
-                  'Tidak ada member yang cocok dengan pencarian ini.',
-                  textAlign: TextAlign.center,
-                  style: YbText.body(color: YbColors.muted),
+    return YbNightLayout(
+      header: YbNightHeader(
+        title: 'Member',
+        back: false,
+        trailing: YbNightPill(
+          key: TourKeys.membersAdd,
+          icon: Icons.add_rounded,
+          label: 'Tambah',
+          onPressed: () => context.push('/member/baru'),
+        ),
+        bottom: all.isEmpty ? null : Text('${all.length} member tercatat'),
+      ),
+      body: SafeArea(
+        bottom: false,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+          children: [
+            const JoinRequestsSection(),
+            if (all.isEmpty)
+              YbEmptyState(
+                icon: Icons.people_outline,
+                title: 'Belum ada member',
+                message: 'Tambah satu per satu, atau tempel daftar lama dari chat supaya langsung terisi.',
+                actionLabel: 'Impor dari catatan',
+                onAction: () => context.push('/impor'),
+              )
+            else ...[
+              TextField(
+                controller: _search,
+                onChanged: (_) => setState(() {}),
+                style: YbText.body(size: 15),
+                decoration: InputDecoration(
+                  hintText: 'Cari nama member',
+                  prefixIcon: Icon(Icons.search_rounded, color: YbColors.muted),
+                  filled: true,
+                  fillColor: YbColors.surface,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(YbRadius.pill),
+                    borderSide: BorderSide.none,
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(YbRadius.pill),
+                    borderSide: BorderSide.none,
+                  ),
                 ),
               ),
-            if (shown.isNotEmpty)
-              YbGroup(
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
                 children: [
-                  for (final m in shown)
-                    YbListRow(
-                      leading: YbAvatar(
-                        m.initials,
-                        photoPath: m.photoPath,
-                        size: 40,
-                      ),
-                      title: m.name,
-                      subtitle: m.level == null
-                          ? 'Level belum diisi'
-                          : 'Level ${m.level!.label}',
-                      trailing: memberTag(m),
-                      onTap: () => context.push('/member/${m.id}'),
-                    ),
+                  YbChoiceChip(
+                    label: 'Semua ${all.length}',
+                    selected: _type == null,
+                    onTap: () => setState(() => _type = null),
+                  ),
+                  YbChoiceChip(
+                    label: 'Tetap ${count(MemberType.tetap)}',
+                    selected: _type == MemberType.tetap,
+                    onTap: () => setState(() => _type = MemberType.tetap),
+                  ),
+                  YbChoiceChip(
+                    label: 'Insidental ${count(MemberType.insidental)}',
+                    selected: _type == MemberType.insidental,
+                    onTap: () => setState(() => _type = MemberType.insidental),
+                  ),
                 ],
               ),
-            const SizedBox(height: 16),
-            OutlinedButton.icon(
-              onPressed: () => context.push('/impor'),
-              icon: const Icon(Icons.upload_outlined, size: 20),
-              label: const Text('Impor dari catatan'),
-            ),
+              const SizedBox(height: 12),
+              if (shown.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 24),
+                  child: Text(
+                    'Tidak ada member yang cocok dengan pencarian ini.',
+                    textAlign: TextAlign.center,
+                    style: YbText.body(color: YbColors.muted),
+                  ),
+                ),
+              if (shown.isNotEmpty)
+                YbGroup(
+                  children: [
+                    for (final m in shown)
+                      YbListRow(
+                        leading: YbAvatar(
+                          m.initials,
+                          photoPath: m.photoPath,
+                          size: 40,
+                        ),
+                        title: m.name,
+                        subtitle: m.level == null
+                            ? 'Level belum diisi'
+                            : 'Level ${m.level!.label}',
+                        trailing: memberTag(m),
+                        onTap: () => context.push('/member/${m.id}'),
+                      ),
+                  ],
+                ),
+              const SizedBox(height: 16),
+              OutlinedButton.icon(
+                onPressed: () => context.push('/impor'),
+                icon: const Icon(Icons.upload_outlined, size: 20),
+                label: const Text('Impor dari catatan'),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -216,6 +217,8 @@ class _MemberFormPageState extends ConsumerState<MemberFormPage> {
           level: _level,
           whatsapp: number,
           photoPath: _photoPath,
+          // Tautan ke akun pemain tidak boleh hilang saat data diubah.
+          account: _original.account,
         ),
       );
     }
@@ -239,184 +242,189 @@ class _MemberFormPageState extends ConsumerState<MemberFormPage> {
     final editing = _original != null;
     if (widget.memberId != null && !editing) {
       return Scaffold(
-        body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              children: [
-                const PageHeader(title: 'Detail member'),
-                const SizedBox(height: 20),
-                YbEmptyState(
-                  icon: Icons.person_off_outlined,
-                  title: 'Member ini sudah tidak ada',
-                  message: 'Mungkin sudah dihapus. Kembali ke daftar member.',
-                  actionLabel: 'Kembali',
-                  onAction: () => context.pop(),
-                ),
-              ],
+        body: YbNightLayout(
+          header: const YbNightHeader(title: 'Detail member'),
+          body: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                children: [
+                  YbEmptyState(
+                    icon: Icons.person_off_outlined,
+                    title: 'Member ini sudah tidak ada',
+                    message: 'Mungkin sudah dihapus. Kembali ke daftar member.',
+                    actionLabel: 'Kembali',
+                    onAction: () => context.pop(),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
       );
     }
 
-    return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          children: [
-            Expanded(
-              child: Form(
-                key: _form,
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      PageHeader(
-                        title: editing ? 'Detail member' : 'Tambah member',
-                        trailing: editing
-                            ? IconButton(
-                                tooltip: 'Hapus member',
-                                onPressed: _delete,
-                                icon: Icon(
-                                  Icons.delete_outline,
-                                  color: YbColors.primary,
-                                ),
-                              )
+    final form = SafeArea(
+      bottom: false,
+      child: Column(
+        children: [
+          Expanded(
+            child: Form(
+              key: _form,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Detail member memakai kepala biru malam; form tambah
+                    // tetap terang.
+                    if (!editing) ...[
+                      const PageHeader(title: 'Tambah member'),
+                      const SizedBox(height: 20),
+                    ],
+                    Center(
+                      child: Column(
+                        children: [
+                          PhotoCircle(
+                            path: _photoPath,
+                            tooltip: 'Ubah foto member',
+                            fallback: ValueListenableBuilder(
+                              valueListenable: _name,
+                              builder: (_, value, _) =>
+                                  YbAvatar(initialsOf(value.text), size: 76),
+                            ),
+                            onTap: () async {
+                              final change = await changePhoto(
+                                context,
+                                ref,
+                                title: 'Foto member',
+                                hasPhoto: _photoPath != null,
+                              );
+                              if (change != null) {
+                                setState(() => _photoPath = change.path);
+                              }
+                            },
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            _photoPath == null ? 'Tambah foto' : 'Ubah foto',
+                            style: YbText.label(),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    LabeledField(
+                      label: 'Nama lengkap',
+                      child: TextFormField(
+                        controller: _name,
+                        autofocus: !editing,
+                        textCapitalization: TextCapitalization.words,
+                        textInputAction: TextInputAction.next,
+                        validator: (v) {
+                          final name = (v ?? '').trim();
+                          if (name.length < 2) return 'Isi nama member.';
+                          final taken = ref
+                              .read(manageProvider)
+                              .members
+                              .any(
+                                (m) =>
+                                    m.id != _original?.id &&
+                                    m.name.toLowerCase() == name.toLowerCase(),
+                              );
+                          return taken
+                              ? 'Sudah ada member dengan nama ini. Tambahkan pembeda, misalnya nama belakang.'
+                              : null;
+                        },
+                      ),
+                    ),
+                    LabeledField(
+                      label: 'Nomor WhatsApp (opsional)',
+                      helper: 'Dipakai untuk mengirim pengingat iuran.',
+                      child: TextFormField(
+                        controller: _whatsapp,
+                        keyboardType: TextInputType.phone,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.allow(
+                            RegExp(r'[0-9+ -]'),
+                          ),
+                        ],
+                        decoration: const InputDecoration(
+                          hintText: '0813 1111 2222',
+                        ),
+                        validator: (v) =>
+                            (v ?? '').trim().isNotEmpty &&
+                                normalizeWhatsapp(v!) == null
+                            ? 'Nomor belum benar, misalnya 0813 1111 2222.'
                             : null,
                       ),
-                      const SizedBox(height: 20),
-                      Center(
-                        child: Column(
-                          children: [
-                            PhotoCircle(
-                              path: _photoPath,
-                              tooltip: 'Ubah foto member',
-                              fallback: ValueListenableBuilder(
-                                valueListenable: _name,
-                                builder: (_, value, _) =>
-                                    YbAvatar(initialsOf(value.text), size: 76),
-                              ),
-                              onTap: () async {
-                                final change = await changePhoto(
-                                  context,
-                                  ref,
-                                  title: 'Foto member',
-                                  hasPhoto: _photoPath != null,
-                                );
-                                if (change != null) {
-                                  setState(() => _photoPath = change.path);
-                                }
-                              },
+                    ),
+                    Text('Level', style: YbText.label()),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final level in Level.values)
+                          YbChoiceChip(
+                            round: true,
+                            label: level.label,
+                            selected: _level == level,
+                            onTap: () => setState(
+                              () => _level = _level == level ? null : level,
                             ),
-                            const SizedBox(height: 6),
-                            Text(
-                              _photoPath == null ? 'Tambah foto' : 'Ubah foto',
-                              style: YbText.label(),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      LabeledField(
-                        label: 'Nama lengkap',
-                        child: TextFormField(
-                          controller: _name,
-                          autofocus: !editing,
-                          textCapitalization: TextCapitalization.words,
-                          textInputAction: TextInputAction.next,
-                          validator: (v) {
-                            final name = (v ?? '').trim();
-                            if (name.length < 2) return 'Isi nama member.';
-                            final taken = ref
-                                .read(manageProvider)
-                                .members
-                                .any(
-                                  (m) =>
-                                      m.id != _original?.id &&
-                                      m.name.toLowerCase() ==
-                                          name.toLowerCase(),
-                                );
-                            return taken
-                                ? 'Sudah ada member dengan nama ini. Tambahkan pembeda, misalnya nama belakang.'
-                                : null;
-                          },
-                        ),
-                      ),
-                      LabeledField(
-                        label: 'Nomor WhatsApp (opsional)',
-                        helper: 'Dipakai untuk mengirim pengingat iuran.',
-                        child: TextFormField(
-                          controller: _whatsapp,
-                          keyboardType: TextInputType.phone,
-                          inputFormatters: [
-                            FilteringTextInputFormatter.allow(
-                              RegExp(r'[0-9+ -]'),
-                            ),
-                          ],
-                          decoration: const InputDecoration(
-                            hintText: '0813 1111 2222',
                           ),
-                          validator: (v) =>
-                              (v ?? '').trim().isNotEmpty &&
-                                  normalizeWhatsapp(v!) == null
-                              ? 'Nomor belum benar, misalnya 0813 1111 2222.'
-                              : null,
-                        ),
-                      ),
-                      Text('Level', style: YbText.label()),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          for (final level in Level.values)
-                            YbChoiceChip(
-                              round: true,
-                              label: level.label,
-                              selected: _level == level,
-                              onTap: () => setState(
-                                () => _level = _level == level ? null : level,
-                              ),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 18),
-                      Text('Jenis member', style: YbText.label()),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          for (final type in MemberType.values)
-                            YbChoiceChip(
-                              label: type == MemberType.tetap
-                                  ? 'Tetap'
-                                  : 'Insidental',
-                              selected: _type == type,
-                              onTap: () => setState(() => _type = type),
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
+                      ],
+                    ),
+                    const SizedBox(height: 18),
+                    Text('Jenis member', style: YbText.label()),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final type in MemberType.values)
+                          YbChoiceChip(
+                            label: type == MemberType.tetap
+                                ? 'Tetap'
+                                : 'Insidental',
+                            selected: _type == type,
+                            onTap: () => setState(() => _type = type),
+                          ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
             ),
-            BottomActionBar(
-              children: [
-                Expanded(
-                  child: FilledButton(
-                    onPressed: _save,
-                    child: const Text('Simpan'),
-                  ),
+          ),
+          BottomActionBar(
+            children: [
+              Expanded(
+                child: FilledButton(
+                  onPressed: _save,
+                  child: const Text('Simpan'),
                 ),
-              ],
-            ),
-          ],
-        ),
+              ),
+            ],
+          ),
+        ],
       ),
+    );
+    return Scaffold(
+      body: editing
+          ? YbNightLayout(
+              header: YbNightHeader(
+                title: 'Detail member',
+                trailing: YbNightIconButton(
+                  icon: Icons.delete_outline,
+                  tooltip: 'Hapus member',
+                  onPressed: _delete,
+                ),
+              ),
+              body: form,
+            )
+          : form,
     );
   }
 }

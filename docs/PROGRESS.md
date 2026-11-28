@@ -1,6 +1,17 @@
 # YukBadmin: status dan konteks project
 
-Terakhir diperbarui: 27 November 2026, oleh Hanzelius (dibantu Claude Code). Sebelumnya oleh Bryan.
+Terakhir diperbarui: 29 November 2026, oleh Hanzelius. Sebelumnya oleh Bryan.
+
+## Pembaruan 29 November 2026 (MVP akhir)
+
+- **Data pengurus tersinkron ke Supabase.** Perubahan di Kelola PB dikirim per langkah (`manage_sync.dart`), dengan status "Mengirim", "Tersimpan", atau "Tertunda" kalau sedang offline. Data diambil ulang saat app dibuka.
+- **PB-ku dari server.** `SupabaseMembership` menggantikan data contoh di mode Supabase: jadwal, konfirmasi ikut, pengembalian dana, dan bukti transfer.
+- **Permintaan gabung di dalam app.** Pemain mengirim permintaan dari Detail PB, pengurus menekan Terima atau Tolak di dashboard. Yang diterima otomatis tercatat sebagai member. Migrasi `20261129090000_permintaan_gabung.sql` sudah diterapkan.
+- **Daftar member opt-in (P8c, P8d) sudah di app.** Detail PB menampilkan member yang menyalakan "Tampilkan profilku". Migrasi `20261129100000_member_publik.sql` sudah diterapkan.
+- **Titik lokasi PB** bisa dipilih di pendaftaran dan profil PB, jadi PB baru muncul di peta.
+- **Layar pengurus bergaya V5.**
+- **Belum:** login Google (butuh OAuth client), AI impor foto (butuh kunci di Edge Function), Site URL Supabase masih localhost, akun uji untuk tim.
+- Hasil terakhir: `flutter analyze` bersih, 171 tes lolos.
 
 Dokumen ini untuk anggota tim atau sesi Claude Code berikutnya yang melanjutkan pekerjaan. Isinya keputusan yang sudah diambil, apa yang sudah jadi, dan apa yang belum.
 
@@ -20,8 +31,8 @@ Tim OHEB: Hanzelius (PM), Bryan Carlie L. S. (Software Engineer), Mario Ruby A. 
 
 - **Tidak ada role admin.** PB hanya komunitas; konten bermasalah dibereskan lewat dashboard database.
 - **Satu akun untuk pemain dan pengurus.** Semua masuk sebagai pemain; menu Kelola PB muncul setelah mendaftarkan PB. Toko masuk lewat pintu terpisah di Akun.
-- **Gabung PB = menghubungi pengurus lewat WhatsApp.** Tidak ada permintaan gabung di dalam app.
-- **Daftar member PB bersifat opt-in** (diubah Hanzelius, 26 November 2026; sebelumnya nama member tidak pernah ditampilkan). Detail PB tetap menampilkan jumlah dan rentang level. Pemain yang menyalakan "Tampilkan profilku ke sesama member" di Akun muncul di daftar member PB beserta profilnya: nama, level, area, hari main, dan gaya main. Jenis member (tetap atau insidental) dan kontak tidak pernah ditampilkan. Pemain yang tidak menyalakannya hanya dihitung ("12 member lain memilih tidak menampilkan profilnya"). Desainnya ada di Figma, halaman "Final Design v2", layar P8c dan P8d. Kode di app belum mengikuti keputusan ini.
+- **Gabung PB = menghubungi pengurus lewat WhatsApp, atau mengirim permintaan gabung di app** (ditambahkan 29 November 2026). Pengurus menerima atau menolak di dashboard.
+- **Daftar member PB bersifat opt-in** (diubah Hanzelius, 26 November 2026; sebelumnya nama member tidak pernah ditampilkan). Detail PB tetap menampilkan jumlah dan rentang level. Pemain yang menyalakan "Tampilkan profilku ke sesama member" di Akun muncul di daftar member PB beserta profilnya: nama, level, area, hari main, dan gaya main. Jenis member (tetap atau insidental) dan kontak tidak pernah ditampilkan. Pemain yang tidak menyalakannya hanya dihitung ("12 member lain memilih tidak menampilkan profilnya"). Desainnya ada di Figma, halaman "Final Design v2", layar P8c dan P8d. Sudah diterapkan di app per 29 November 2026.
 - **Level pemain F sampai S** (F baru mulai, S paling mahir).
 - **Jenis member: tetap dan insidental.**
 - **Iuran dicatat per sesi per orang**, nominal diisi pengurus. App hanya mencatat status bayar dan membantu mengirim pengingat; **tidak ada pembayaran di dalam app.** Sewa lapangan dan shuttlecock di luar app. **Booking lapangan bukan fokus.**
@@ -91,6 +102,17 @@ Kode layar Figma ditulis di komentar tiap kelas halaman (misalnya `/// K9 Iuran 
 Rute pengurus dan toko dilindungi di `router.dart`: kalau belum punya PB atau toko, pengguna diarahkan ke halaman pendaftarannya.
 
 Semua layar dari Figma sudah dibangun.
+
+### V5 untuk Detail PB dan layar pengurus (28 November 2026, belum di-commit)
+
+Rancangan: `docs/superpowers/specs/2026-11-28-v5-detail-pb-pengurus-design.md`, rencana: `docs/superpowers/plans/2026-11-28-v5-detail-pb-pengurus.md`.
+
+- Komponen baru di `yb_brand.dart`: `YbNightHeader`, `YbNightLayout`, `YbNightPill`, `YbNightTextButton`. Kepala Riwayat transaksi dan Notifikasi ikut memakai `YbNightHeader`.
+- Detail PB mengikuti Figma P8/P9 (lihat DESIGN.md §5). Tombol bagikan dari Figma belum dibuat karena belum ada paket berbagi.
+- Beranda pengurus memakai hero berbusur; tab Member, Jadwal, Iuran dan semua layar tujuan pengurus memakai kepala biru malam. Form tetap terang.
+- Bug lama yang ikut diperbaiki: menutup Kirim pengingat saat semua iuran lunas memicu galat `ref` setelah unmount; tombol "Isi dengan contoh" di Impor meluber 65 px di layar 320 dengan teks 1,3.
+- Halaman PB-ku sisi member masih memakai `PageHeader` terang (di luar cakupan).
+- Tes: 159 lolos (`night_header_test.dart` dan `manage_v5_test.dart` baru). Dicek di simulator iPhone 17 mode terang: Detail PB (atas dan tergulir), dashboard, Member, Jadwal, Kehadiran. Mode gelap belum dicek di simulator.
 
 ### Supabase tahap 1 (27 November 2026)
 

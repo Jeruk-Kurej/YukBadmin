@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme.dart';
+import '../../../core/widgets/yb_brand.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../../pb/data/pb_models.dart' show dayNames;
 import '../data/manage_models.dart';
@@ -114,100 +115,106 @@ class RefundsPage extends ConsumerWidget {
     final selesai = by(RefundStatus.selesai);
 
     return Scaffold(
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-          children: [
-            const PageHeader(title: 'Pembatalan'),
-            const SizedBox(height: 12),
-            YbPageTitle('Pembatalan', subtitle: 'Transfer balik, lalu tandai.'),
-            const SizedBox(height: 20),
-            if (all.isEmpty)
-              const YbEmptyState(
-                icon: Icons.undo_rounded,
-                title: 'Belum ada pembatalan',
-                message: 'Member yang batal ikut setelah membayar akan muncul di sini.',
-              ),
-            section(
-              'Perlu dikembalikan',
-              perlu,
-              (r) => OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(44),
-                  foregroundColor: YbColors.primary,
-                  side: BorderSide(color: YbColors.primary),
+      body: YbNightLayout(
+        header: const YbNightHeader(
+          title: 'Pembatalan',
+          bottom: Text('Transfer balik, lalu tandai.'),
+        ),
+        body: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+            children: [
+              if (all.isEmpty)
+                const YbEmptyState(
+                  icon: Icons.undo_rounded,
+                  title: 'Belum ada pembatalan',
+                  message: 'Member yang batal ikut setelah membayar akan muncul di sini.',
                 ),
-                onPressed: () {
-                  notifier.markRefunded(r.$1.id, r.$2);
-                  undo(
-                    'Pengembalian ke ${name(r.$2)} ditandai selesai',
-                    () => notifier.setRefundStatus(
-                      r.$1.id,
-                      r.$2,
-                      RefundStatus.perlu,
-                    ),
-                  );
-                },
-                icon: const Icon(Icons.undo_rounded, size: 18),
-                label: const Text('Tandai sudah dikembalikan'),
-              ),
-            ),
-            section(
-              'Pengajuan pengembalian',
-              diajukan,
-              (r) => Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () async {
-                        final ok = await confirmDestructive(
-                          context,
-                          title: 'Tolak pengajuan ${name(r.$2)}?',
-                          message:
-                              'Uang ${formatRupiah(r.$3.amount)} tidak dikembalikan. Member melihat pengajuannya ditolak.',
-                          confirmLabel: 'Tolak',
-                        );
-                        if (ok) {
-                          notifier.decideRefund(r.$1.id, r.$2, approve: false);
-                        }
-                      },
-                      child: const Text('Tolak'),
-                    ),
+              section(
+                'Perlu dikembalikan',
+                perlu,
+                (r) => OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(44),
+                    foregroundColor: YbColors.primary,
+                    side: BorderSide(color: YbColors.primary),
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: FilledButton(
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size(0, 44),
+                  onPressed: () {
+                    notifier.markRefunded(r.$1.id, r.$2);
+                    undo(
+                      'Pengembalian ke ${name(r.$2)} ditandai selesai',
+                      () => notifier.setRefundStatus(
+                        r.$1.id,
+                        r.$2,
+                        RefundStatus.perlu,
                       ),
-                      onPressed: () {
-                        notifier.decideRefund(r.$1.id, r.$2, approve: true);
-                        undo(
-                          'Pengajuan ${name(r.$2).split(' ').first} disetujui',
-                          () => notifier.setRefundStatus(
-                            r.$1.id,
-                            r.$2,
-                            RefundStatus.diajukan,
-                          ),
-                        );
-                      },
-                      child: const Text('Setujui'),
-                    ),
-                  ),
-                ],
+                    );
+                  },
+                  icon: const Icon(Icons.undo_rounded, size: 18),
+                  label: const Text('Tandai sudah dikembalikan'),
+                ),
               ),
-            ),
-            section(
-              'Tidak dikembalikan',
-              tidak,
-              (_) => const SizedBox.shrink(),
-            ),
-            section(
-              'Sudah dikembalikan',
-              selesai,
-              (_) => const SizedBox.shrink(),
-            ),
-          ],
+              section(
+                'Pengajuan pengembalian',
+                diajukan,
+                (r) => Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () async {
+                          final ok = await confirmDestructive(
+                            context,
+                            title: 'Tolak pengajuan ${name(r.$2)}?',
+                            message:
+                                'Uang ${formatRupiah(r.$3.amount)} tidak dikembalikan. Member melihat pengajuannya ditolak.',
+                            confirmLabel: 'Tolak',
+                          );
+                          if (ok) {
+                            notifier.decideRefund(
+                              r.$1.id,
+                              r.$2,
+                              approve: false,
+                            );
+                          }
+                        },
+                        child: const Text('Tolak'),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: FilledButton(
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(0, 44),
+                        ),
+                        onPressed: () {
+                          notifier.decideRefund(r.$1.id, r.$2, approve: true);
+                          undo(
+                            'Pengajuan ${name(r.$2).split(' ').first} disetujui',
+                            () => notifier.setRefundStatus(
+                              r.$1.id,
+                              r.$2,
+                              RefundStatus.diajukan,
+                            ),
+                          );
+                        },
+                        child: const Text('Setujui'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              section(
+                'Tidak dikembalikan',
+                tidak,
+                (_) => const SizedBox.shrink(),
+              ),
+              section(
+                'Sudah dikembalikan',
+                selesai,
+                (_) => const SizedBox.shrink(),
+              ),
+            ],
+          ),
         ),
       ),
     );
