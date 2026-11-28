@@ -62,12 +62,17 @@ class Member {
     this.level,
     this.whatsapp,
     this.photoPath,
+    this.account,
   });
 
   final String id;
   final String name;
   final MemberType type;
   final Level? level;
+
+  /// Akun pemain yang tertaut lewat permintaan gabung (email di mode lokal,
+  /// id Supabase Auth di server). Null untuk member yang hanya dicatat.
+  final String? account;
 
   /// Nomor ternormalisasi (62...), kalau diisi.
   final String? whatsapp;
@@ -87,6 +92,7 @@ class Member {
     bool clearWhatsapp = false,
     String? photoPath,
     bool clearPhoto = false,
+    String? account,
   }) => Member(
     id: id,
     name: name ?? this.name,
@@ -94,6 +100,7 @@ class Member {
     level: clearLevel ? null : (level ?? this.level),
     whatsapp: clearWhatsapp ? null : (whatsapp ?? this.whatsapp),
     photoPath: clearPhoto ? null : (photoPath ?? this.photoPath),
+    account: account ?? this.account,
   );
 }
 
