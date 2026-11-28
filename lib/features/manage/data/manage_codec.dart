@@ -49,6 +49,7 @@ Map<String, Object?> memberToJson(Member m) => {
   'level': m.level?.name,
   'whatsapp': m.whatsapp,
   'photoPath': m.photoPath,
+  if (m.account != null) 'account': m.account,
 };
 
 Member memberFromJson(Object? json) {
@@ -61,6 +62,7 @@ Member memberFromJson(Object? json) {
     level: level == null ? null : Level.values.byName(level),
     whatsapp: m['whatsapp'] as String?,
     photoPath: m['photoPath'] as String?,
+    account: m['account'] as String?,
   );
 }
 
