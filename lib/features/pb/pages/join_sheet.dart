@@ -1,0 +1,247 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../app/theme.dart';
+import '../../manage/data/manage_models.dart' show normalizeWhatsapp;
+import '../../manage/pages/manage_widgets.dart'
+    show LabeledField, confirmDestructive;
+import '../data/join_request.dart';
+import '../data/pb_models.dart';
+import '../state/join_request_providers.dart';
+import '../state/providers.dart';
+import 'contact_sheet.dart';
+
+/// Bar bawah Detail PB: "Gabung" untuk PB yang punya pengurus di app, atau
+/// "Tanya pengurus" untuk PB yang belum punya.
+class JoinBar extends ConsumerWidget {
+  const JoinBar({super.key, required this.pb});
+
+  final Pb pb;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final accepts = ref.watch(pbAcceptsJoinProvider(pb.id)).value ?? false;
+    ref.watch(joinRequestsProvider);
+    final mine = ref.read(joinRequestsProvider.notifier).mineFor(pb.id);
+    final signedIn = ref.watch(sessionProvider) != null;
+
+    // Warna biru tenang, bukan merah: hasil UAT menyebut tombol merah
+    // terlalu mendesak untuk orang yang baru mau bertanya.
+    final ask = FilledButton.icon(
+      onPressed: () => showContactSheet(context, pb),
+      icon: const Icon(Icons.chat_bubble_outline, size: 20),
+      label: const Text('Tanya pengurus'),
+    );
+    if (!accepts || !signedIn) return ask;
+
+    return switch (mine?.status) {
+      JoinRequestStatus.diterima => FilledButton.icon(
+        onPressed: () => context.push('/pb-ku'),
+        icon: const Icon(Icons.check_circle_outline, size: 20),
+        label: const Text('Buka di PB-ku'),
+      ),
+      JoinRequestStatus.menunggu => OutlinedButton.icon(
+        onPressed: () => _cancel(context, ref, mine!),
+        icon: const Icon(Icons.hourglass_top_rounded, size: 20),
+        label: const Text('Menunggu diterima'),
+      ),
+      _ => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (mine?.status == JoinRequestStatus.ditolak) ...[
+            Text(
+              'Permintaan ditolak. Tanya pengurus dulu sebelum mengirim lagi.',
+              style: YbText.body(size: 13, color: YbColors.muted),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 8),
+          ],
+          FilledButton.icon(
+            onPressed: () => showJoinSheet(context, pb),
+            icon: const Icon(Icons.group_add_outlined, size: 20),
+            label: const Text('Gabung'),
+          ),
+        ],
+      ),
+    };
+  }
+
+  Future<void> _cancel(
+    BuildContext context,
+    WidgetRef ref,
+    JoinRequest r,
+  ) async {
+    final ok = await confirmDestructive(
+      context,
+      title: 'Batalkan permintaan gabung?',
+      message:
+          'Pengurus ${pb.name} tidak akan melihat permintaanmu lagi. Kamu bisa mengirim ulang kapan saja.',
+      confirmLabel: 'Batalkan permintaan',
+    );
+    if (!ok) return;
+    await ref.read(joinRequestsProvider.notifier).cancel(r);
+  }
+}
+
+Future<void> showJoinSheet(BuildContext context, Pb pb) =>
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _JoinSheet(pb: pb),
+    );
+
+class _JoinSheet extends ConsumerStatefulWidget {
+  const _JoinSheet({required this.pb});
+
+  final Pb pb;
+
+  @override
+  ConsumerState<_JoinSheet> createState() => _JoinSheetState();
+}
+
+class _JoinSheetState extends ConsumerState<_JoinSheet> {
+  final _form = GlobalKey<FormState>();
+  late final _name = TextEditingController(
+    text: ref.read(sessionProvider)?.name ?? '',
+  );
+  final _whatsapp = TextEditingController();
+  var _sending = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _whatsapp.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    if (!_form.currentState!.validate()) return;
+    setState(() {
+      _sending = true;
+      _error = null;
+    });
+    try {
+      await ref
+          .read(joinRequestsProvider.notifier)
+          .send(
+            pb: widget.pb,
+            name: _name.text,
+            whatsapp: _whatsapp.text,
+            level: ref.read(preferencesProvider).level,
+          );
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Permintaan terkirim. Pengurus ${widget.pb.name} akan mencocokkan dengan catatan member-nya.',
+          ),
+        ),
+      );
+    } on Object {
+      if (mounted) {
+        setState(() {
+          _sending = false;
+          _error = 'Permintaan belum terkirim. Periksa koneksi lalu coba lagi.';
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pb = widget.pb;
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          0,
+          20,
+          20 + MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: Form(
+          key: _form,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Gabung ${pb.name}', style: YbText.display(size: 22)),
+              const SizedBox(height: 16),
+              Text(
+                'Aku sudah main di PB ini',
+                style: YbText.body(size: 17, weight: FontWeight.w600),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Kirim permintaan gabung. Pengurus akan mencocokkan dengan catatan member-nya, jadi namamu tidak tercatat dua kali.',
+                style: YbText.body(size: 14, color: YbColors.muted),
+              ),
+              const SizedBox(height: 14),
+              LabeledField(
+                label: 'Nama',
+                child: TextFormField(
+                  controller: _name,
+                  textCapitalization: TextCapitalization.words,
+                  autofillHints: const [AutofillHints.name],
+                  validator: (v) => (v ?? '').trim().length < 2
+                      ? 'Isi namamu, minimal 2 huruf.'
+                      : null,
+                ),
+              ),
+              const SizedBox(height: 12),
+              LabeledField(
+                label: 'Nomor WhatsApp',
+                helper: 'Dipakai pengurus untuk mencocokkan dan menghubungimu.',
+                child: TextFormField(
+                  controller: _whatsapp,
+                  keyboardType: TextInputType.phone,
+                  autofillHints: const [AutofillHints.telephoneNumber],
+                  decoration: const InputDecoration(hintText: '0812 3456 7890'),
+                  validator: (v) => normalizeWhatsapp(v ?? '') == null
+                      ? 'Isi nomor WhatsApp yang aktif, misalnya 0812 3456 7890.'
+                      : null,
+                ),
+              ),
+              if (_error != null) ...[
+                const SizedBox(height: 10),
+                Text(
+                  _error!,
+                  style: YbText.body(size: 14, color: YbColors.error),
+                ),
+              ],
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: _sending ? null : _send,
+                child: Text(_sending ? 'Mengirim…' : 'Kirim permintaan'),
+              ),
+              const SizedBox(height: 20),
+              const Divider(),
+              const SizedBox(height: 12),
+              Text(
+                'Belum pernah main di sini?',
+                style: YbText.body(size: 15, weight: FontWeight.w600),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Tanya pengurus dulu lewat WhatsApp. Pesannya sudah kami siapkan.',
+                style: YbText.body(size: 14, color: YbColors.muted),
+              ),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                onPressed: () {
+                  Navigator.of(context).pop();
+                  showContactSheet(context, pb);
+                },
+                icon: const Icon(Icons.chat_bubble_outline, size: 20),
+                label: const Text('Tanya pengurus dulu'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
 
@@ -380,4 +381,163 @@ class YbHeroChip extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Kepala biru malam untuk layar tab dan layar dorongan (Final Design V5).
+///
+/// [back] `true`: tombol kembali bulat dan judul 22, untuk layar tujuan
+/// (Iuran sesi, Detail member). [back] `false`: judul besar miring seperti
+/// "Cari PB", untuk layar tab (Member, Jadwal, Iuran).
+class YbNightHeader extends StatelessWidget {
+  const YbNightHeader({
+    super.key,
+    required this.title,
+    this.back = true,
+    this.onBack,
+    this.trailing,
+    this.bottom,
+  });
+
+  final String title;
+  final bool back;
+
+  /// Pengganti aksi kembali bawaan (`context.pop()`), misalnya untuk kembali
+  /// ke langkah sebelumnya di layar yang sama.
+  final VoidCallback? onBack;
+  final Widget? trailing;
+  final Widget? bottom;
+
+  @override
+  Widget build(BuildContext context) {
+    return YbSheetHeader(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              if (back) ...[
+                YbNightIconButton(
+                  icon: Icons.arrow_back,
+                  tooltip: 'Kembali',
+                  onPressed: onBack ?? () => context.pop(),
+                ),
+                const SizedBox(width: 12),
+              ],
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    title,
+                    style: back
+                        ? YbText.display(size: 22, color: YbColors.onNight)
+                        : YbText.hero(size: 32, color: YbColors.onNight),
+                    maxLines: back ? 1 : 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+              if (trailing != null) ...[
+                const SizedBox(width: 12),
+                // Lebar dibatasi, bukan Flexible: Flexible membagi ruang sama
+                // rata dengan judul sehingga tombol tidak menempel ke kanan.
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 180),
+                  child: trailing!,
+                ),
+              ],
+            ],
+          ),
+          if (bottom != null) ...[
+            const SizedBox(height: 12),
+            DefaultTextStyle.merge(
+              style: YbText.body(
+                size: 14,
+                color: YbColors.onNight.withValues(alpha: 0.75),
+              ),
+              child: bottom!,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Tombol pil terang di kepala biru malam, misalnya "+ Tambah".
+class YbNightPill extends StatelessWidget {
+  const YbNightPill({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => FilledButton.icon(
+    onPressed: onPressed,
+    style: FilledButton.styleFrom(
+      backgroundColor: YbColors.surface,
+      foregroundColor: YbColors.ink,
+      minimumSize: const Size(44, 44),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      shape: const StadiumBorder(),
+    ),
+    icon: Icon(icon, size: 20),
+    label: Text(
+      label,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: YbText.body(size: 15, weight: FontWeight.w600),
+    ),
+  );
+}
+
+/// Kepala biru malam di atas isi halaman. Jarak status bar sudah dipakai
+/// kepala, jadi `SafeArea` di dalam [body] tidak menambah jarak atas lagi.
+class YbNightLayout extends StatelessWidget {
+  const YbNightLayout({super.key, required this.header, required this.body});
+
+  final YbNightHeader header;
+  final Widget body;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      header,
+      Expanded(
+        child: MediaQuery.removePadding(
+          context: context,
+          removeTop: true,
+          child: body,
+        ),
+      ),
+    ],
+  );
+}
+
+/// Aksi teks di kanan kepala biru malam, misalnya "Simpan" atau "Lihat".
+class YbNightTextButton extends StatelessWidget {
+  const YbNightTextButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+  });
+
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => TextButton(
+    onPressed: onPressed,
+    style: TextButton.styleFrom(
+      foregroundColor: YbColors.accent,
+      minimumSize: const Size(44, 44),
+    ),
+    child: Text(label, style: YbText.body(size: 16, weight: FontWeight.w700)),
+  );
 }
