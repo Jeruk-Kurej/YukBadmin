@@ -1,0 +1,478 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../../core/widgets/photo.dart' show storagePrefix;
+
+import '../../pb/data/pb_models.dart';
+import '../../pb/data/supabase_pb_repository.dart' show pbFromRow;
+import 'manage_codec.dart';
+import 'manage_models.dart';
+
+/// Baris tabel Supabase, dikelompokkan per tabel lalu per primary key.
+typedef TableRows = Map<String, Map<String, Map<String, Object?>>>;
+
+/// Urutan tabel dari induk ke anak. Insert dan update mengikuti urutan ini,
+/// hapus kebalikannya.
+const syncTables = [
+  'pbs',
+  'pb_private',
+  'members',
+  'session_events',
+  'attendance',
+  'rsvps',
+  'dues',
+  'pb_managers',
+];
+
+/// Kolom primary key tiap tabel.
+const _keys = {
+  'pbs': ['id'],
+  'pb_private': ['pb_id'],
+  'members': ['id'],
+  'session_events': ['id'],
+  'attendance': ['event_id', 'member_id'],
+  'rsvps': ['event_id', 'member_id'],
+  'dues': ['event_id', 'member_id'],
+  'pb_managers': ['id'],
+};
+
+String _two(int n) => n.toString().padLeft(2, '0');
+
+/// [ManageState] sebagai baris tabel Supabase. `user_id` member tidak pernah
+/// dikirim: penautan hanya lewat permintaan gabung.
+TableRows manageRows(ManageState s) {
+  final pb = s.pb;
+  final rows = <String, Map<String, Map<String, Object?>>>{
+    for (final t in syncTables) t: {},
+  };
+  if (pb == null) return rows;
+  rows['pbs']![pb.id] = {
+    'id': pb.id,
+    'name': pb.name,
+    'venue': pb.venue,
+    'district': pb.district,
+    'area': pb.area,
+    'quota': pb.quota,
+    'min_level': pb.minLevel.name,
+    'max_level': pb.maxLevel.name,
+    'member_types': [for (final t in pb.memberTypes) t.name],
+    'fee_per_session': pb.feePerSession,
+    'monthly_fee': pb.monthlyFee,
+    'about': pb.about,
+    'rules': pb.rules,
+    'manager_name': pb.manager.name,
+    'manager_whatsapp': pb.manager.whatsapp,
+    'open_for_new_members': pb.openForNewMembers,
+    'art_seed': pb.artSeed,
+    'latitude': pb.latitude,
+    'longitude': pb.longitude,
+    'founded_year': pb.foundedYear,
+    'level_test': pb.levelTest,
+    'logo_url': _remote(pb.logoPath),
+    'photo_urls': [for (final p in pb.photoPaths) ?_remote(p)],
+    'dues_system': duesSystemToJson(s.duesSystem),
+  };
+  rows['pb_private']![pb.id] = {'pb_id': pb.id, 'payment_info': pb.paymentInfo};
+  for (final m in s.members) {
+    rows['members']![m.id] = {
+      'id': m.id,
+      'pb_id': pb.id,
+      'name': m.name,
+      'type': m.type.name,
+      'level': m.level?.name,
+      'whatsapp': m.whatsapp,
+      'photo_url': _remote(m.photoPath),
+    };
+  }
+  for (final e in s.events) {
+    final json = eventToJson(e);
+    rows['session_events']![e.id] = {
+      'id': e.id,
+      'pb_id': pb.id,
+      'title': e.title,
+      'start_at': e.start.toUtc().toIso8601String(),
+      'duration_minutes': e.durationMinutes,
+      'venue': e.venue,
+      'courts': e.courts,
+      'attendance_saved': e.attendanceSaved,
+      'bills_sent': e.billsSent,
+      'usage': json['usage'],
+      'matches': json['matches'],
+    };
+    for (final m in e.attendees) {
+      rows['attendance']!['${e.id}|$m'] = {'event_id': e.id, 'member_id': m};
+    }
+    for (final r in e.rsvps.entries) {
+      rows['rsvps']!['${e.id}|${r.key}'] = {
+        'event_id': e.id,
+        'member_id': r.key,
+        'status': r.value.name,
+      };
+    }
+    for (final d in e.dues.entries) {
+      rows['dues']!['${e.id}|${d.key}'] = {
+        'event_id': e.id,
+        'member_id': d.key,
+        ..._dueColumns(d.value),
+      };
+    }
+  }
+  for (final c in s.coManagers) {
+    rows['pb_managers']![c.id] = {
+      'id': c.id,
+      'pb_id': pb.id,
+      'role': 'pengurus',
+      'status': c.status.name,
+      'name': c.name,
+      'whatsapp': c.whatsapp,
+    };
+  }
+  return rows;
+}
+
+/// Path bukti di bucket `bukti-transfer` (tanpa awalan) untuk kolom
+/// `proof_path`.
+String? _storagePath(String? path) {
+  const bucket = '${storagePrefix}bukti-transfer/';
+  if (path == null) return null;
+  return path.startsWith(bucket) ? path.substring(bucket.length) : path;
+}
+
+/// Hanya alamat web yang dikirim; path berkas di HP tidak berarti di HP lain.
+String? _remote(String? path) =>
+    path != null && path.startsWith('http') ? path : null;
+
+Map<String, Object?> _dueColumns(Due d) => {
+  'amount': d.amount,
+  'paid': d.paid,
+  'paid_at': d.paidAt?.toUtc().toIso8601String(),
+  'cancelled_at': d.cancelledAt?.toUtc().toIso8601String(),
+  'proof_path': _storagePath(d.proof?.path),
+  'proof_status': d.proof?.status.name,
+  'proof_reason': d.proof?.reason,
+  'proof_sent_at': d.proof?.sentAt.toUtc().toIso8601String(),
+  'refund_status': d.refund?.status.name,
+  'refund_cancelled_at': d.refund?.cancelledAt.toUtc().toIso8601String(),
+  'refund_reason': d.refund?.reason,
+  'refund_requested': d.refund?.requested ?? false,
+  'refund_rejected': d.refund?.rejected ?? false,
+  'refund_done_at': d.refund?.doneAt?.toUtc().toIso8601String(),
+};
+
+enum SyncKind { insert, update, delete }
+
+/// Satu perubahan untuk satu baris.
+class SyncOp {
+  const SyncOp(this.table, this.kind, this.key, [this.values = const {}]);
+
+  final String table;
+  final SyncKind kind;
+
+  /// Nilai primary key.
+  final Map<String, Object?> key;
+
+  /// Kolom yang dikirim (semua untuk insert, yang berubah saja untuk update).
+  final Map<String, Object?> values;
+
+  @override
+  String toString() => '$kind $table $key $values';
+}
+
+bool _same(Object? a, Object? b) {
+  if (a is List && b is List) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (!_same(a[i], b[i])) return false;
+    }
+    return true;
+  }
+  if (a is Map && b is Map) {
+    if (a.length != b.length) return false;
+    for (final k in a.keys) {
+      if (!b.containsKey(k) || !_same(a[k], b[k])) return false;
+    }
+    return true;
+  }
+  return a == b;
+}
+
+/// Perubahan yang perlu dikirim supaya server sama dengan [after]. Update
+/// hanya berisi kolom yang berubah, supaya kolom yang diisi member dari HP
+/// lain (bukti transfer, pengajuan pengembalian) tidak tertimpa salinan
+/// lama pengurus.
+List<SyncOp> diffManage(ManageState before, ManageState after) {
+  final a = manageRows(before);
+  final b = manageRows(after);
+  final upserts = <SyncOp>[];
+  final deletes = <SyncOp>[];
+  for (final table in syncTables) {
+    final keyCols = _keys[table]!;
+    final old = a[table]!;
+    final now = b[table]!;
+    for (final entry in now.entries) {
+      final prev = old[entry.key];
+      final key = {for (final k in keyCols) k: entry.value[k]};
+      if (prev == null) {
+        upserts.add(SyncOp(table, SyncKind.insert, key, entry.value));
+        continue;
+      }
+      final changed = {
+        for (final c in entry.value.entries)
+          if (!keyCols.contains(c.key) && !_same(prev[c.key], c.value))
+            c.key: c.value,
+      };
+      if (changed.isNotEmpty) {
+        upserts.add(SyncOp(table, SyncKind.update, key, changed));
+      }
+    }
+    for (final entry in old.entries) {
+      if (now.containsKey(entry.key)) continue;
+      // pb_private ikut terhapus bersama PB (cascade).
+      if (table == 'pb_private') continue;
+      deletes.add(
+        SyncOp(table, SyncKind.delete, {
+          for (final k in keyCols) k: entry.value[k],
+        }),
+      );
+    }
+  }
+  final sessionsChanged =
+      before.pb != null &&
+      after.pb != null &&
+      !_same(_sessionRows(before.pb!), _sessionRows(after.pb!));
+  final newPb = before.pb?.id != after.pb?.id && after.pb != null;
+  return [
+    ...upserts,
+    if (after.pb != null && (sessionsChanged || newPb))
+      SyncOp('pb_sessions', SyncKind.update, {'pb_id': after.pb!.id}, {
+        'rows': _sessionRows(after.pb!),
+      }),
+    ...deletes.reversed,
+  ];
+}
+
+List<Map<String, Object?>> _sessionRows(Pb pb) => [
+  for (final s in pb.sessions)
+    {
+      'pb_id': pb.id,
+      'weekday': s.weekday,
+      'start_time': '${_two(s.startHour)}:${_two(s.startMinute)}',
+      'end_time': '${_two(s.endHour)}:${_two(s.endMinute)}',
+      'venue': s.venue,
+    },
+];
+
+/// Mengirim perubahan ke Supabase berurutan. Melempar galat kalau satu
+/// perubahan gagal; pemanggil menyimpan sisanya untuk dicoba lagi.
+Future<void> pushOps(SupabaseClient client, List<SyncOp> ops) async {
+  for (final op in ops) {
+    if (op.table == 'pb_sessions') {
+      final pbId = op.key['pb_id']! as String;
+      await client.from('pb_sessions').delete().eq('pb_id', pbId);
+      final rows = op.values['rows']! as List;
+      if (rows.isNotEmpty) await client.from('pb_sessions').insert(rows);
+      continue;
+    }
+    switch (op.kind) {
+      case SyncKind.insert:
+        if (op.table == 'pb_private') {
+          // Baris pb_private dibuat otomatis saat PB dibuat.
+          await _match(
+            client.from('pb_private').update({
+              'payment_info': op.values['payment_info'],
+            }),
+            op.key,
+          );
+        } else {
+          await client.from(op.table).insert(op.values);
+        }
+      case SyncKind.update:
+        await _match(client.from(op.table).update(op.values), op.key);
+      case SyncKind.delete:
+        await _match(client.from(op.table).delete(), op.key);
+    }
+  }
+}
+
+Future<void> _match(PostgrestFilterBuilder<dynamic> q, Map<String, Object?> key) {
+  var query = q;
+  for (final k in key.entries) {
+    query = query.eq(k.key, k.value!);
+  }
+  return query;
+}
+
+/// Data PB yang diurus akun ini dari Supabase, atau null kalau belum
+/// mengurus PB mana pun.
+Future<ManageState?> loadManage(SupabaseClient client) async {
+  final uid = client.auth.currentUser?.id;
+  if (uid == null) return null;
+  final mine = await client
+      .from('pb_managers')
+      .select('pb_id')
+      .eq('user_id', uid)
+      .eq('status', 'aktif')
+      .limit(1)
+      .maybeSingle();
+  if (mine == null) return null;
+  final pbId = mine['pb_id'] as String;
+  final pbRow = await client
+      .from('pbs')
+      .select('*, pb_sessions(*), pb_private(payment_info)')
+      .eq('id', pbId)
+      .single();
+  final private = pbRow['pb_private'];
+  final paymentInfo = private is Map
+      ? private['payment_info'] as String?
+      : (private is List && private.isNotEmpty
+            ? (private.first as Map)['payment_info'] as String?
+            : null);
+  final pb = pbFromRow(pbRow);
+  final members = await client
+      .from('members')
+      .select()
+      .eq('pb_id', pbId)
+      .isFilter('archived_at', null)
+      .order('created_at');
+  final events = await client
+      .from('session_events')
+      .select('*, attendance(member_id), rsvps(member_id, status), dues(*)')
+      .eq('pb_id', pbId)
+      .order('start_at');
+  final managers = await client
+      .from('pb_managers')
+      .select()
+      .eq('pb_id', pbId)
+      .eq('role', 'pengurus');
+  return ManageState(
+    pb: Pb(
+      id: pb.id,
+      name: pb.name,
+      venue: pb.venue,
+      district: pb.district,
+      area: pb.area,
+      memberCount: members.length,
+      quota: pb.quota,
+      minLevel: pb.minLevel,
+      maxLevel: pb.maxLevel,
+      memberTypes: pb.memberTypes,
+      feePerSession: pb.feePerSession,
+      monthlyFee: pb.monthlyFee,
+      sessions: pb.sessions,
+      about: pb.about,
+      rules: pb.rules,
+      manager: pb.manager,
+      openForNewMembers: pb.openForNewMembers,
+      artSeed: pb.artSeed,
+      latitude: pb.latitude,
+      longitude: pb.longitude,
+      foundedYear: pb.foundedYear,
+      levelTest: pb.levelTest,
+      logoPath: pb.logoPath,
+      photoPaths: pb.photoPaths,
+      paymentInfo: paymentInfo,
+    ),
+    duesSystem: duesSystemFromRow(pbRow['dues_system']),
+    members: [for (final m in members) memberFromRow(m)],
+    events: [for (final e in events) eventFromRow(e)],
+    coManagers: [
+      for (final c in managers)
+        CoManager(
+          id: c['id'] as String,
+          name: c['name'] as String,
+          whatsapp: (c['whatsapp'] as String?) ?? '',
+          status: CoManagerStatus.values.byName(c['status'] as String),
+        ),
+    ],
+  );
+}
+
+/// `dues_system` di server bisa hanya berisi sebagian kunci; sisanya
+/// memakai nilai bawaan.
+DuesSystem duesSystemFromRow(Object? json) {
+  final base = duesSystemToJson(const DuesSystem());
+  if (json is! Map) return const DuesSystem();
+  return duesSystemFromJson({...base, ...json.cast<String, Object?>()});
+}
+
+Member memberFromRow(Map<String, dynamic> r) => Member(
+  id: r['id'] as String,
+  name: r['name'] as String,
+  type: MemberType.values.byName(r['type'] as String),
+  level: r['level'] == null ? null : Level.values.byName(r['level'] as String),
+  whatsapp: r['whatsapp'] as String?,
+  photoPath: r['photo_url'] as String?,
+  account: r['user_id'] as String?,
+);
+
+DateTime? _time(Object? v) => v == null ? null : DateTime.parse(v as String).toLocal();
+
+SessionEvent eventFromRow(Map<String, dynamic> r) {
+  final usage = eventFromJson({
+    'id': r['id'],
+    'title': r['title'],
+    'start': r['start_at'],
+    'durationMinutes': r['duration_minutes'],
+    'venue': r['venue'],
+    'attendees': const <String>[],
+    'dues': const <String, Object?>{},
+    'attendanceSaved': r['attendance_saved'],
+    'usage': r['usage'],
+    'matches': r['matches'],
+  });
+  return SessionEvent(
+    id: r['id'] as String,
+    title: r['title'] as String,
+    start: DateTime.parse(r['start_at'] as String).toLocal(),
+    durationMinutes: r['duration_minutes'] as int,
+    venue: r['venue'] as String,
+    courts: (r['courts'] as int?) ?? 2,
+    attendanceSaved: r['attendance_saved'] as bool,
+    billsSent: (r['bills_sent'] as bool?) ?? false,
+    usage: usage.usage,
+    matches: usage.matches,
+    attendees: {
+      for (final a in (r['attendance'] as List? ?? const []))
+        (a as Map)['member_id'] as String,
+    },
+    rsvps: {
+      for (final x in (r['rsvps'] as List? ?? const []))
+        (x as Map)['member_id'] as String: Rsvp.values.byName(
+          x['status'] as String,
+        ),
+    },
+    dues: {
+      for (final d in (r['dues'] as List? ?? const []))
+        (d as Map)['member_id'] as String: dueFromRow(
+          d.cast<String, dynamic>(),
+        ),
+    },
+  );
+}
+
+Due dueFromRow(Map<String, dynamic> d) => Due(
+  amount: d['amount'] as int,
+  paid: d['paid'] as bool,
+  paidAt: _time(d['paid_at']),
+  cancelledAt: _time(d['cancelled_at']),
+  proof: d['proof_path'] == null
+      ? null
+      : PaymentProof(
+          path: '$storagePrefix'
+              'bukti-transfer/${d['proof_path']}',
+          sentAt: _time(d['proof_sent_at']) ?? DateTime.now(),
+          status: ProofStatus.values.byName(
+            (d['proof_status'] as String?) ?? 'menunggu',
+          ),
+          reason: d['proof_reason'] as String?,
+        ),
+  refund: d['refund_status'] == null
+      ? null
+      : Refund(
+          status: RefundStatus.values.byName(d['refund_status'] as String),
+          cancelledAt: _time(d['refund_cancelled_at'])!,
+          reason: d['refund_reason'] as String?,
+          requested: (d['refund_requested'] as bool?) ?? false,
+          rejected: (d['refund_rejected'] as bool?) ?? false,
+          doneAt: _time(d['refund_done_at']),
+        ),
+);

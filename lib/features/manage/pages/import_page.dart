@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
+import '../../../core/widgets/yb_brand.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../../pb/data/pb_models.dart';
 import '../data/manage_models.dart';
@@ -160,9 +161,20 @@ class _ImportPageState extends ConsumerState<ImportPage> {
         if (!didPop) setState(() => _rows = null);
       },
       child: Scaffold(
-        body: SafeArea(
-          bottom: false,
-          child: _rows == null ? _inputStep() : _reviewStep(),
+        body: YbNightLayout(
+          header: YbNightHeader(
+            title: _rows == null ? 'Impor catatan' : 'Periksa hasil',
+            onBack: _rows == null ? null : () => setState(() => _rows = null),
+            bottom: Text(
+              _rows == null
+                  ? 'Pindahkan daftar member lama.'
+                  : '${_rows!.length} nama terbaca dari catatanmu.',
+            ),
+          ),
+          body: SafeArea(
+            bottom: false,
+            child: _rows == null ? _inputStep() : _reviewStep(),
+          ),
         ),
       ),
     );
@@ -175,16 +187,6 @@ class _ImportPageState extends ConsumerState<ImportPage> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
             children: [
-              const Align(
-                alignment: Alignment.centerLeft,
-                child: YbBackButton(),
-              ),
-              const SizedBox(height: 16),
-              const YbPageTitle(
-                'Impor catatan',
-                subtitle: 'Pindahkan daftar member lama.',
-              ),
-              const SizedBox(height: 16),
               YbSegmented<_Source>(
                 options: const [
                   (_Source.chat, 'Chat atau teks', Icons.chat_bubble_outline),
@@ -216,12 +218,19 @@ class _ImportPageState extends ConsumerState<ImportPage> {
                         style: YbText.body(size: 14, color: YbColors.muted),
                       ),
                     ),
-                    TextButton(
-                      onPressed: () => setState(() {
-                        _text.text = _example;
-                        _inputError = null;
-                      }),
-                      child: const Text('Isi dengan contoh'),
+                    // Flexible: di layar kecil dengan teks besar, tombol ini
+                    // sempat mendesak label sampai tidak terlihat.
+                    Flexible(
+                      child: TextButton(
+                        onPressed: () => setState(() {
+                          _text.text = _example;
+                          _inputError = null;
+                        }),
+                        child: const Text(
+                          'Isi dengan contoh',
+                          textAlign: TextAlign.end,
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -330,17 +339,6 @@ class _ImportPageState extends ConsumerState<ImportPage> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
             children: [
-              Align(
-                alignment: Alignment.centerLeft,
-                child: YbBackButton(
-                  onPressed: () => setState(() => _rows = null),
-                ),
-              ),
-              const SizedBox(height: 16),
-              YbPageTitle(
-                'Periksa hasil',
-                subtitle: '${rows.length} nama terbaca dari catatanmu.',
-              ),
               const SizedBox(height: 16),
               YbSegmented<bool>(
                 options: [

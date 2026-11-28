@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
+import '../../../core/widgets/yb_brand.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../../pb/data/pb_models.dart' show dayNames;
 import '../data/manage_models.dart';
@@ -23,21 +24,22 @@ class UsagePage extends ConsumerWidget {
     final sys = state.duesSystem;
     if (event == null) {
       return Scaffold(
-        body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              children: [
-                const PageHeader(title: 'Catat pemakaian'),
-                const SizedBox(height: 24),
-                YbEmptyState(
-                  icon: Icons.event_busy_outlined,
-                  title: 'Sesi tidak ditemukan',
-                  message: 'Sesi ini mungkin sudah dihapus.',
-                  actionLabel: 'Kembali',
-                  onAction: () => context.pop(),
-                ),
-              ],
+        body: YbNightLayout(
+          header: const YbNightHeader(title: 'Catat pemakaian'),
+          body: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                children: [
+                  YbEmptyState(
+                    icon: Icons.event_busy_outlined,
+                    title: 'Sesi tidak ditemukan',
+                    message: 'Sesi ini mungkin sudah dihapus.',
+                    actionLabel: 'Kembali',
+                    onAction: () => context.pop(),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -55,50 +57,51 @@ class UsagePage extends ConsumerWidget {
         '${dayNames[event.start.weekday]}, ${event.start.day} ${monthNames[event.start.month - 1].substring(0, 3)}';
 
     return Scaffold(
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-          children: [
-            PageHeader(title: date),
-            const SizedBox(height: 12),
-            YbPageTitle(
-              perMatch ? 'Catat per match' : 'Catat pemakaian',
-              subtitle: perMatch
-                  ? 'Pilih 4 pemain dan jumlah kok.'
-                  : 'Match ${formatRupiah(sys.matchPrice)} · Kok ${formatRupiah(sys.shuttlePrice)}',
-            ),
-            const SizedBox(height: 16),
-            if (players.isEmpty)
-              YbEmptyState(
-                icon: Icons.how_to_reg_outlined,
-                title: 'Kehadiran belum dicatat',
-                message: 'Catat siapa yang hadir dulu, lalu pemakaiannya bisa diisi.',
-                actionLabel: 'Catat kehadiran',
-                onAction: () => context.push('/sesi/$eventId/kehadiran'),
-              )
-            else if (perMatch)
-              _MatchList(event: event, players: players)
-            else ...[
-              Text(
-                '${players.length} hadir',
-                style: YbText.body(size: 13, color: YbColors.muted),
-              ),
-              const SizedBox(height: 8),
-              YbGroup(
-                children: [
-                  for (final m in players)
-                    _UsageRow(
-                      member: m,
-                      usage: event.usage[m.id] ?? const Usage(),
-                      bill: sys.billFor(event.usage[m.id] ?? const Usage()),
-                      onChanged: (u) => ref
-                          .read(manageProvider.notifier)
-                          .setUsage(eventId, m.id, u),
-                    ),
-                ],
-              ),
+      body: YbNightLayout(
+        header: YbNightHeader(
+          title: perMatch ? 'Catat per match' : 'Catat pemakaian',
+          bottom: Text(
+            perMatch
+                ? '$date · Pilih 4 pemain dan jumlah kok.'
+                : '$date · Match ${formatRupiah(sys.matchPrice)} · Kok ${formatRupiah(sys.shuttlePrice)}',
+          ),
+        ),
+        body: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+            children: [
+              if (players.isEmpty)
+                YbEmptyState(
+                  icon: Icons.how_to_reg_outlined,
+                  title: 'Kehadiran belum dicatat',
+                  message: 'Catat siapa yang hadir dulu, lalu pemakaiannya bisa diisi.',
+                  actionLabel: 'Catat kehadiran',
+                  onAction: () => context.push('/sesi/$eventId/kehadiran'),
+                )
+              else if (perMatch)
+                _MatchList(event: event, players: players)
+              else ...[
+                Text(
+                  '${players.length} hadir',
+                  style: YbText.body(size: 13, color: YbColors.muted),
+                ),
+                const SizedBox(height: 8),
+                YbGroup(
+                  children: [
+                    for (final m in players)
+                      _UsageRow(
+                        member: m,
+                        usage: event.usage[m.id] ?? const Usage(),
+                        bill: sys.billFor(event.usage[m.id] ?? const Usage()),
+                        onChanged: (u) => ref
+                            .read(manageProvider.notifier)
+                            .setUsage(eventId, m.id, u),
+                      ),
+                  ],
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
       bottomNavigationBar: players.isEmpty
@@ -480,53 +483,52 @@ class BillSummaryPage extends ConsumerWidget {
     final total = rows.fold(0, (s, r) => s + r.$3);
 
     return Scaffold(
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-          children: [
-            const PageHeader(title: 'Ringkasan'),
-            const SizedBox(height: 12),
-            YbPageTitle(
-              'Tagihan sesi',
-              subtitle: '${rows.length} pemain · ${formatRupiah(total)}',
-            ),
-            const SizedBox(height: 16),
-            if (rows.isEmpty)
-              YbEmptyState(
-                icon: Icons.receipt_long_outlined,
-                title: 'Belum ada pemakaian',
-                message: 'Isi match dan kok tiap pemain dulu.',
-                actionLabel: 'Kembali',
-                onAction: () => context.pop(),
-              )
-            else
-              YbGroup(
-                children: [
-                  for (final (m, u, bill) in rows)
-                    YbListRow(
-                      leading: YbAvatar(
-                        m.initials,
-                        size: 40,
-                        photoPath: m.photoPath,
+      body: YbNightLayout(
+        header: YbNightHeader(
+          title: 'Tagihan sesi',
+          bottom: Text('${rows.length} pemain · ${formatRupiah(total)}'),
+        ),
+        body: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+            children: [
+              if (rows.isEmpty)
+                YbEmptyState(
+                  icon: Icons.receipt_long_outlined,
+                  title: 'Belum ada pemakaian',
+                  message: 'Isi match dan kok tiap pemain dulu.',
+                  actionLabel: 'Kembali',
+                  onAction: () => context.pop(),
+                )
+              else
+                YbGroup(
+                  children: [
+                    for (final (m, u, bill) in rows)
+                      YbListRow(
+                        leading: YbAvatar(
+                          m.initials,
+                          size: 40,
+                          photoPath: m.photoPath,
+                        ),
+                        title: m.name,
+                        subtitle: '${u.matches} match · ${u.shuttles} kok',
+                        trailing: Text(
+                          formatRupiah(bill),
+                          style: YbText.body(size: 16, weight: FontWeight.w600),
+                        ),
                       ),
-                      title: m.name,
-                      subtitle: '${u.matches} match · ${u.shuttles} kok',
-                      trailing: Text(
-                        formatRupiah(bill),
-                        style: YbText.body(size: 16, weight: FontWeight.w600),
-                      ),
-                    ),
-                ],
-              ),
-            if (event.billsSent) ...[
-              const SizedBox(height: 12),
-              const YbTag(
-                'Tagihan sudah dikirim',
-                tone: YbTagTone.success,
-                icon: Icons.check,
-              ),
+                  ],
+                ),
+              if (event.billsSent) ...[
+                const SizedBox(height: 12),
+                const YbTag(
+                  'Tagihan sudah dikirim',
+                  tone: YbTagTone.success,
+                  icon: Icons.check,
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
       bottomNavigationBar: rows.isEmpty

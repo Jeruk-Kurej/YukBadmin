@@ -10,6 +10,7 @@ import '../../pb/data/pb_models.dart';
 import '../../pb/state/providers.dart';
 import '../data/manage_models.dart';
 import '../state/manage_providers.dart';
+import 'location_picker.dart';
 import 'manage_widgets.dart';
 import '../../pb/pages/pb_card.dart' show PbPhotoCard;
 import '../../../core/widgets/photo.dart';
@@ -44,6 +45,8 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
   final _name = TextEditingController();
   final _venue = TextEditingController();
   final _district = TextEditingController();
+  double? _lat;
+  double? _lng;
   final _whatsapp = TextEditingController();
   final _sessionFee = TextEditingController();
   final _monthlyFee = TextEditingController();
@@ -148,6 +151,8 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
         whatsapp: normalizeWhatsapp(_whatsapp.text)!,
       ),
       openForNewMembers: _open,
+      latitude: _lat,
+      longitude: _lng,
       artSeed: _name.text.trim().length,
       foundedYear: int.tryParse(_foundedYear.text.trim()),
       levelTest: _levelTest,
@@ -368,6 +373,17 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
                 validator: (v) => (v ?? '').trim().isEmpty
                     ? 'Isi kecamatan supaya pemain bisa mencari per area.'
                     : null,
+              ),
+            ),
+            LabeledField(
+              label: 'Lokasi di peta (opsional)',
+              child: LocationPicker(
+                latitude: _lat,
+                longitude: _lng,
+                onChanged: (p) => setState(() {
+                  _lat = p?.latitude;
+                  _lng = p?.longitude;
+                }),
               ),
             ),
             LabeledField(
