@@ -11,7 +11,17 @@ Project: `nbmssaxkvrobuuvttjlf` (https://nbmssaxkvrobuuvttjlf.supabase.co).
 | Daftar PB dan jadwal mingguannya (Beranda, Cari PB, Detail PB) | `pbs`, `pb_sessions` |
 | Toko partner dan produk (Perlengkapan) | `shops`, `products` |
 
-Masih lokal di HP (tabelnya sudah ada, app belum menulis ke sana): PB yang didaftarkan pengguna, member, jadwal sesi, kehadiran, konfirmasi ikut, iuran, bukti transfer, PB tersimpan, riwayat dihubungi, toko milik pengguna, dan foto. Itu tahap 2.
+Tahap 2 (29 November 2026):
+
+| Bagian | Sumber data |
+| --- | --- |
+| Kelola PB: PB milik pengurus, member, jadwal, kehadiran, iuran | `pbs`, `members`, `pb_sessions`, tabel kehadiran dan iuran, lewat `manage_sync.dart` (dikirim per langkah, antre saat offline) |
+| PB-ku pemain: jadwal, konfirmasi ikut, pengembalian dana, bukti transfer | RPC di `supabase_membership.dart` |
+| Permintaan gabung | `join_requests` (migrasi `20261129090000_permintaan_gabung.sql`, sudah diterapkan) |
+| Daftar member yang memilih tampil | RPC `pb_public_members` (migrasi `20261129100000_member_publik.sql`, sudah diterapkan) |
+| Foto dengan awalan `storage://` | Supabase Storage, ditampilkan lewat `YbPhoto` |
+
+Masih lokal di HP: PB tersimpan, riwayat dihubungi, dan toko milik pengguna.
 
 Tanpa `--dart-define`, app tetap memakai data lokal seperti sebelumnya, dan tes otomatis tidak menyentuh jaringan.
 
@@ -63,4 +73,5 @@ Hal penting:
 
 - Masuk dengan Google belum disambungkan (butuh OAuth client di Google Cloud Console).
 - Lupa kata sandi belum bisa dipakai dari app: tautannya butuh deep link ke layar "Buat kata sandi baru".
-- Undangan pengurus dan menghubungkan member dengan akun pemain belum punya fungsi server; itu bagian tahap 2.
+- Site URL di Auth masih `localhost:3000`, jadi tautan verifikasi email mengarah ke localhost. Ganti di dashboard Supabase.
+- Impor catatan dari foto (AI) butuh Edge Function dengan kunci API yang disimpan sebagai secret; belum dipasang.

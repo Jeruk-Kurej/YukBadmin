@@ -145,6 +145,13 @@ String resolvePhotoPath(String path, String? documentsDir) {
 
 /// Foto dari berkas di perangkat. Kalau [path] kosong atau berkasnya hilang,
 /// [fallback] yang ditampilkan.
+/// Awalan path berkas di Supabase Storage (`storage://bucket/path`).
+const storagePrefix = 'storage://';
+
+/// Membuat tautan bertanda tangan untuk `bucket/path`. Diisi saat Supabase
+/// aktif; null berarti tidak ada server.
+Future<String?> Function(String bucketPath)? signedPhotoUrl;
+
 class YbPhoto extends StatelessWidget {
   const YbPhoto({
     super.key,
@@ -160,6 +167,25 @@ class YbPhoto extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (path == null || path!.isEmpty) return fallback;
+    final p = path!;
+    Widget network(String url) => Image.network(
+      url,
+      fit: fit,
+      width: double.infinity,
+      height: double.infinity,
+      errorBuilder: (_, _, _) => fallback,
+    );
+    if (p.startsWith('http')) return network(p);
+    if (p.startsWith(storagePrefix)) {
+      // Berkas di bucket privat (bukti transfer): tautan bertanda tangan.
+      final resolve = signedPhotoUrl;
+      if (resolve == null) return fallback;
+      return FutureBuilder<String?>(
+        future: resolve(p.substring(storagePrefix.length)),
+        builder: (context, snap) =>
+            snap.data == null ? fallback : network(snap.data!),
+      );
+    }
     return Image.file(
       File(resolvePhotoPath(path!, photoDocumentsDir)),
       fit: fit,
