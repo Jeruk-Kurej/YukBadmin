@@ -74,4 +74,17 @@ Hal penting:
 - Masuk dengan Google belum disambungkan (butuh OAuth client di Google Cloud Console).
 - Lupa kata sandi belum bisa dipakai dari app: tautannya butuh deep link ke layar "Buat kata sandi baru".
 - Site URL di Auth masih `localhost:3000`, jadi tautan verifikasi email mengarah ke localhost. Ganti di dashboard Supabase.
-- Impor catatan dari foto (AI) butuh Edge Function dengan kunci API yang disimpan sebagai secret; belum dipasang.
+- Impor catatan dari foto memakai Edge Function `baca-catatan` (lihat bagian di bawah). Sampai fungsi itu dipasang, tombol Kamera dan Galeri di Impor catatan menampilkan pesan galat.
+
+## Edge Function `baca-catatan` (impor catatan dari foto)
+
+Kode: `supabase/functions/baca-catatan/index.ts`. Fungsi menerima foto (base64) dari layar Impor catatan, membacanya dengan Gemini (`gemini-3.5-flash-lite`) dari Google AI Studio, lalu mengembalikan baris member yang diperiksa pengurus sebelum disimpan. Foto tidak disimpan di server. Hanya pengguna yang sudah masuk yang bisa memanggilnya.
+
+Memasang (sekali, oleh anggota tim yang punya akses project):
+
+1. Buat kunci API gratis di https://aistudio.google.com (menu Get API key). Kunci ini **tidak boleh** masuk repo atau app.
+2. Simpan sebagai secret: Supabase Dashboard → Edge Functions → Secrets → tambah `GEMINI_API_KEY`. Atau lewat CLI: `supabase secrets set GEMINI_API_KEY=...`.
+3. Deploy fungsi: `supabase functions deploy baca-catatan` dari root repo (butuh Supabase CLI dan `supabase link --project-ref nbmssaxkvrobuuvttjlf`). Bisa juga lewat Dashboard → Edge Functions → Deploy a new function, beri nama `baca-catatan`, lalu tempel isi `index.ts`.
+4. Coba dari app: Kelola PB → Impor catatan → Foto → Kamera atau Galeri.
+
+Tingkat gratis Gemini API punya batas pemakaian per hari (lihat AI Studio); kalau habis, app menampilkan "Batas pemakaian gratis hari ini tercapai". **Privasi:** di tingkat gratis, Google memakai isi permintaan untuk meningkatkan produknya, termasuk nama dan status bayar di foto. Pengurus diberi tahu sebelum memilih foto. Sebelum dipakai pengguna sungguhan, aktifkan billing di AI Studio (biayanya kecil per foto) supaya data tidak dipakai; kodenya tidak perlu diubah.
