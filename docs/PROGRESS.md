@@ -10,7 +10,8 @@ Terakhir diperbarui: 29 November 2026, oleh Hanzelius. Sebelumnya oleh Bryan.
 - **Daftar member opt-in (P8c, P8d) sudah di app.** Detail PB menampilkan member yang menyalakan "Tampilkan profilku". Migrasi `20261129100000_member_publik.sql` sudah diterapkan.
 - **Titik lokasi PB** bisa dipilih di pendaftaran dan profil PB, jadi PB baru muncul di peta.
 - **Layar pengurus bergaya V5.**
-- **Belum:** login Google (butuh OAuth client), AI impor foto (butuh kunci di Edge Function), Site URL Supabase masih localhost, akun uji untuk tim.
+- **Impor catatan dari foto dengan AI** (29 November 2026): tab Foto di Impor catatan mengirim foto ke Edge Function `baca-catatan` (Gemini gratis dari Google AI Studio), hasilnya diperiksa pengurus sebelum disimpan. Cara memasang kunci dan deploy ada di `docs/SUPABASE.md`. Tanpa Supabase, tab Foto tetap "segera hadir".
+- **Belum:** login Google (butuh OAuth client), deploy Edge Function `baca-catatan` beserta secret `GEMINI_API_KEY`, dan aktifkan billing Gemini sebelum dipakai pengguna sungguhan (di tingkat gratis Google memakai isi foto untuk meningkatkan produknya), Site URL Supabase masih localhost, akun uji untuk tim.
 - Hasil terakhir: `flutter analyze` bersih, 171 tes lolos.
 
 Dokumen ini untuk anggota tim atau sesi Claude Code berikutnya yang melanjutkan pekerjaan. Isinya keputusan yang sudah diambil, apa yang sudah jadi, dan apa yang belum.
@@ -38,7 +39,7 @@ Tim OHEB: Hanzelius (PM), Bryan Carlie L. S. (Software Engineer), Mario Ruby A. 
 - **Iuran dicatat per sesi per orang**, nominal diisi pengurus. App hanya mencatat status bayar dan membantu mengirim pengingat; **tidak ada pembayaran di dalam app.** Sewa lapangan dan shuttlecock di luar app. **Booking lapangan bukan fokus.**
 - **Impor catatan** untuk pengurus: teks dari chat atau Sheets diubah jadi daftar member, pengurus memeriksa dulu sebelum disimpan.
 - **Saran perlengkapan memakai aturan, bukan AI.** Alasan tiap saran ditampilkan ke pemain (hasil UAT: pemain baru percaya kalau alasannya jelas). Logikanya ada di `lib/features/gear/data/advisor.dart` dan bisa diganti AI nanti tanpa mengubah layar.
-- **Stack yang direncanakan:** Flutter + Supabase. Penyedia AI belum dipilih.
+- **Stack:** Flutter + Supabase. AI untuk membaca foto catatan: Gemini (`gemini-3.5-flash-lite`, tingkat gratis) lewat Edge Function (dipilih 29 November 2026).
 - **Cara masuk: Google atau email + kata sandi** (diputuskan Hanzelius, 21 November 2026; sebelumnya hanya Google). Tidak ada Apple atau nomor WhatsApp. Verifikasi email **tidak menahan** pengguna: setelah daftar langsung bisa memakai app, pengingat "Email belum diverifikasi" ada di Akun. Login Google memakai OAuth client dari Google Cloud Console yang disambungkan ke Supabase Auth.
   - Catatan kalau app dirilis ke App Store: aturan 4.8 Apple meminta pilihan masuk yang setara privasinya kalau app memakai login pihak ketiga seperti Google. Untuk tugas kuliah ini tidak masalah; untuk rilis publik, cek lagi apakah perlu "Sign in with Apple".
 
@@ -280,7 +281,7 @@ Tampilan lama dinilai terlalu polos. Arah baru ("sporty energik, tetap hangat") 
 2. **Masuk dengan Google dan email** lewat Supabase Auth, menggantikan `signInDemo()`. Google: buat OAuth client di Google Cloud Console (Android, iOS, dan web client untuk Supabase), lalu isi di Supabase. Email: aktifkan provider email, matikan "Confirm email" supaya pengguna langsung masuk, dan siapkan tautan atur ulang kata sandi (deep link ke layar "Buat kata sandi baru"). Layar masuk dan daftar dengan email sudah ada di app (`/masuk/email`, tanpa server); verifikasi email dan atur ulang kata sandi belum.
 3. **Pindahkan foto** dari folder app ke Supabase Storage. Ganti `DevicePhotoPicker` (`core/widgets/photo.dart`) supaya mengunggah dan mengembalikan URL; `YbPhoto` perlu bisa menampilkan URL.
 4. **Sambungkan fitur member ke server.** Hubungkan member ke akun (lewat nomor WhatsApp atau undangan), ganti `SeedMembershipRepository` dengan data Supabase, simpan foto bukti transfer di Storage, dan aktifkan undangan pengurus (status "Aktif" saat diterima). Layar PB-ku, Pengurus PB, dan Cek bukti tidak perlu diubah.
-5. **Penyedia AI** untuk impor foto catatan dan poster (layar sudah ada, tinggal ganti `NoteParser`).
+5. ~~Penyedia AI untuk impor foto catatan~~ (sudah, Gemini lewat Edge Function `baca-catatan`; tinggal deploy dan isi secret).
 6. **Lokasi PB** untuk peta: tambahkan isian titik lokasi di pendaftaran dan profil PB, supaya PB baru muncul di peta.
 
 ## 7. Cara kerja tim di GitHub
