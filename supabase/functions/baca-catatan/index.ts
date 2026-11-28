@@ -1,0 +1,134 @@
+// Edge Function "baca-catatan": membaca foto catatan member PB (tulisan
+// tangan, buku absen, poster, atau tangkapan layar) dengan Gemini dari
+// Google AI Studio, lalu mengembalikan baris member yang diperiksa pengurus
+// sebelum disimpan.
+//
+// Kunci API disimpan sebagai secret GEMINI_API_KEY di Supabase dan tidak
+// pernah dikirim ke app. Fungsi ini hanya bisa dipanggil pengguna yang sudah
+// masuk (verify_jwt aktif secara bawaan). Foto tidak disimpan di server ini.
+//
+// Catatan privasi: di tingkat gratis Gemini API, Google memakai isi
+// permintaan untuk meningkatkan produknya. App memberi tahu pengurus soal
+// ini sebelum foto dipilih. Aktifkan billing di AI Studio supaya data tidak
+// dipakai, tanpa perlu mengubah kode.
+
+import { ApiError, FinishReason, GoogleGenAI } from "npm:@google/genai@3.6.1";
+
+const MODEL = "gemini-3.5-flash-lite";
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const MEDIA_TYPES = ["image/jpeg", "image/png", "image/webp"];
+
+const SYSTEM = `Kamu membantu pengurus PB (klub badminton komunitas di Indonesia) memindahkan catatan member lama ke aplikasi.
+Dari foto catatan, ambil satu baris per orang:
+- name: nama orang seperti tertulis, huruf besar di awal kata. Jangan menebak nama yang tidak terbaca.
+- type: "insidental" kalau tertulis insidental, tamu, harian, drop in, atau per sesi; selain itu "tetap".
+- amount: nominal iuran dalam rupiah sebagai angka bulat (300rb = 300000), atau null kalau tidak ada.
+- paid: true kalau ada tanda lunas, sudah bayar, transfer, atau centang; false kalau tertulis belum, nunggak, atau silang; null kalau tidak ada keterangan.
+- needsReview: true kalau tulisan kabur, nama terpotong, atau kamu tidak yakin; false kalau jelas.
+- reason: kalau needsReview true, alasan singkat dalam Bahasa Indonesia (misalnya "Tulisan nama kurang jelas"); selain itu null.
+- source: teks baris itu persis seperti di foto.
+Lewati judul, tanggal, jam, nomor HP, total, dan baris yang bukan nama orang. Kalau tidak ada daftar orang di foto, kembalikan rows kosong.`;
+
+const ROW_SCHEMA = {
+  type: "object",
+  properties: {
+    name: { type: "string" },
+    type: { type: "string", enum: ["tetap", "insidental"] },
+    amount: { anyOf: [{ type: "integer" }, { type: "null" }] },
+    paid: { anyOf: [{ type: "boolean" }, { type: "null" }] },
+    needsReview: { type: "boolean" },
+    reason: { anyOf: [{ type: "string" }, { type: "null" }] },
+    source: { type: "string" },
+  },
+  required: ["name", "type", "amount", "paid", "needsReview", "reason", "source"],
+};
+
+const OUTPUT_SCHEMA = {
+  type: "object",
+  properties: { rows: { type: "array", items: ROW_SCHEMA } },
+  required: ["rows"],
+};
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+/// Pesan galat untuk pengurus, dalam Bahasa Indonesia.
+function fail(status: number, message: string): Response {
+  return json({ error: message }, status);
+}
+
+const apiKey = Deno.env.get("GEMINI_API_KEY");
+const ai = apiKey ? new GoogleGenAI({ apiKey }) : null;
+
+Deno.serve(async (req) => {
+  if (req.method !== "POST") return fail(405, "Gunakan POST.");
+  if (!ai) {
+    console.error("Secret GEMINI_API_KEY belum diatur");
+    return fail(503, "Layanan baca foto belum siap. Hubungi tim YukBadmin.");
+  }
+
+  let image: string;
+  let mediaType: string;
+  try {
+    const body = await req.json();
+    image = String(body.image ?? "");
+    mediaType = String(body.mediaType ?? "image/jpeg");
+  } catch {
+    return fail(400, "Isi permintaan tidak bisa dibaca.");
+  }
+  if (!image) return fail(400, "Foto belum dikirim.");
+  if (!MEDIA_TYPES.includes(mediaType)) {
+    return fail(400, "Format foto tidak didukung. Pakai JPG atau PNG.");
+  }
+  // Panjang base64 kira-kira 4/3 ukuran berkas.
+  if (image.length * 0.75 > MAX_IMAGE_BYTES) {
+    return fail(413, "Foto terlalu besar. Maksimal 5 MB.");
+  }
+
+  try {
+    const response = await ai.models.generateContent({
+      model: MODEL,
+      contents: [
+        { inlineData: { mimeType: mediaType, data: image } },
+        { text: "Baca daftar member dari foto ini." },
+      ],
+      config: {
+        systemInstruction: SYSTEM,
+        responseMimeType: "application/json",
+        responseJsonSchema: OUTPUT_SCHEMA,
+      },
+    });
+
+    if (response.promptFeedback?.blockReason) {
+      return fail(422, "Foto ini tidak bisa dibaca. Coba foto lain atau tempel teksnya.");
+    }
+    const finish = response.candidates?.[0]?.finishReason;
+    if (finish === FinishReason.MAX_TOKENS) {
+      return fail(422, "Catatannya terlalu panjang. Foto sebagian demi sebagian.");
+    }
+    if (finish && finish !== FinishReason.STOP) {
+      return fail(422, "Foto ini tidak bisa dibaca. Coba foto lain atau tempel teksnya.");
+    }
+    const parsed = JSON.parse(response.text ?? "") as { rows?: unknown[] };
+    return json({ rows: parsed.rows ?? [] });
+  } catch (error) {
+    if (error instanceof ApiError) {
+      if (error.status === 429) {
+        return fail(429, "Batas pemakaian gratis hari ini tercapai. Coba lagi nanti atau tempel teksnya.");
+      }
+      if (error.status === 400) {
+        return fail(400, "Foto tidak bisa diproses. Coba foto lain.");
+      }
+      if (error.status === 401 || error.status === 403) {
+        console.error("GEMINI_API_KEY salah atau tidak punya akses");
+        return fail(503, "Layanan baca foto belum siap. Hubungi tim YukBadmin.");
+      }
+    }
+    console.error(error);
+    return fail(502, "Gagal membaca foto. Coba lagi.");
+  }
+});
