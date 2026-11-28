@@ -15,26 +15,22 @@ YbTag memberTypeTag(MemberType type) => YbTag(
 
 /// Tombol bintang untuk menyimpan PB.
 class SaveStar extends ConsumerWidget {
-  const SaveStar({super.key, required this.pb, this.boxed = false});
+  const SaveStar({super.key, required this.pb, this.onNight = false});
 
   final Pb pb;
 
-  /// Tampil sebagai tombol kotak bergaris (di bar aksi detail PB).
-  final bool boxed;
+  /// Tombol bulat buram di atas hero berfoto (Detail PB).
+  final bool onNight;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final saved = ref.watch(savedProvider.select((s) => s.contains(pb.id)));
     return IconButton(
       tooltip: saved ? 'Hapus dari tersimpan' : 'Simpan PB',
-      style: boxed
+      style: onNight
           ? IconButton.styleFrom(
-              backgroundColor: YbColors.surface,
-              fixedSize: const Size(52, 52),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(YbRadius.sm),
-                side: BorderSide(color: YbColors.ink, width: 1.5),
-              ),
+              backgroundColor: YbColors.night.withValues(alpha: 0.45),
+              fixedSize: const Size(44, 44),
             )
           : null,
       onPressed: () {
@@ -54,8 +50,71 @@ class SaveStar extends ConsumerWidget {
       },
       icon: Icon(
         saved ? Icons.star_rounded : Icons.star_outline_rounded,
-        color: saved ? YbColors.accent : YbColors.ink,
-        size: 26,
+        color: saved
+            ? YbColors.accent
+            : (onNight ? YbColors.onNight : YbColors.ink),
+        size: onNight ? 24 : 26,
+      ),
+    );
+  }
+}
+
+/// Label sorotan di pojok foto PB: kuota hampir penuh, kuota penuh, atau
+/// ramah pemula. Kosong kalau tidak ada yang perlu disorot.
+String? pbHighlight(Pb pb) {
+  final left = pb.quota - pb.memberCount;
+  if (!pb.openForNewMembers) return 'Kuota penuh';
+  if (left > 0 && left <= 8) return '$left tempat lagi';
+  if (pb.minLevel.index <= Level.e.index) return 'Ramah pemula';
+  return null;
+}
+
+/// Label sorotan di atas foto PB (kartu PB dan hero Detail PB).
+class PbHighlightTag extends StatelessWidget {
+  const PbHighlightTag(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final lime = text == 'Ramah pemula';
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: lime ? YbColors.accent : YbColors.night.withValues(alpha: 0.7),
+        borderRadius: BorderRadius.circular(YbRadius.sm),
+      ),
+      child: Text(
+        text,
+        style: YbText.body(
+          size: 12,
+          weight: FontWeight.w600,
+          color: lime ? YbColors.onAccent : YbColors.onNight,
+        ),
+      ),
+    );
+  }
+}
+
+/// Gradasi biru malam di atas foto PB supaya teks putih tetap terbaca.
+class PbCoverShade extends StatelessWidget {
+  const PbCoverShade({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final night = YbColors.night;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            night.withValues(alpha: 0.2),
+            night.withValues(alpha: 0),
+            night.withValues(alpha: 0.9),
+          ],
+          stops: const [0, 0.35, 1],
+        ),
       ),
     );
   }
@@ -77,18 +136,10 @@ class PbPhotoCard extends StatelessWidget {
   final double? width;
   final double photoHeight;
 
-  String? get _tag {
-    final left = pb.quota - pb.memberCount;
-    if (!pb.openForNewMembers) return 'Kuota penuh';
-    if (left > 0 && left <= 8) return '$left tempat lagi';
-    if (pb.minLevel.index <= Level.e.index) return 'Ramah pemula';
-    return null;
-  }
-
   @override
   Widget build(BuildContext context) {
     final s = pb.firstSession;
-    final tag = _tag;
+    final tag = pbHighlight(pb);
     final card = YbCard(
       padding: EdgeInsets.zero,
       onTap: () => context.push('/pb/${pb.id}'),
@@ -102,47 +153,9 @@ class PbPhotoCard extends StatelessWidget {
               children: [
                 // Tanpa lampu: posisinya bertabrakan dengan lencana dan level.
                 PbCover(pb: pb, showLamps: false),
-                const DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Color(0x3313283F),
-                        Color(0x0013283F),
-                        Color(0xE613283F),
-                      ],
-                      stops: [0, 0.35, 1],
-                    ),
-                  ),
-                ),
+                const PbCoverShade(),
                 if (tag != null)
-                  Positioned(
-                    left: 12,
-                    top: 12,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: tag == 'Ramah pemula'
-                            ? YbColors.accent
-                            : const Color(0xB313283F),
-                        borderRadius: BorderRadius.circular(YbRadius.sm),
-                      ),
-                      child: Text(
-                        tag,
-                        style: YbText.body(
-                          size: 12,
-                          weight: FontWeight.w600,
-                          color: tag == 'Ramah pemula'
-                              ? YbColors.onAccent
-                              : Colors.white,
-                        ),
-                      ),
-                    ),
-                  ),
+                  Positioned(left: 12, top: 12, child: PbHighlightTag(tag)),
                 Positioned(
                   right: 14,
                   top: 10,

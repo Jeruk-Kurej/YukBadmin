@@ -117,10 +117,7 @@ class AccountPage extends ConsumerWidget {
       if (shop.hasShop) (AccountMode.shop, 'Toko'),
     ];
     final (panelLabel, panelValue) = switch (mode) {
-      AccountMode.player => (
-        'Level pemain',
-        prefs.level?.label ?? '–',
-      ),
+      AccountMode.player => ('Level pemain', prefs.level?.label ?? '–'),
       AccountMode.manager => ('PB-mu', manage.pb?.name ?? '-'),
       AccountMode.shop => ('Tokomu', shop.shop?.name ?? '-'),
     };
@@ -673,7 +670,7 @@ class _VerifyBanner extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  'Tautan verifikasi ke $email dikirim setelah app tersambung ke server.',
+                  'Buka tautan verifikasi yang kami kirim ke $email, lalu masuk lagi.',
                   style: YbText.body(size: 13, color: YbColors.warning),
                 ),
               ],

@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
 import '../../../app/tours.dart';
 import '../../../core/widgets/tour.dart' show TourBanner;
+import '../../../core/widgets/yb_brand.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../../pb/data/pb_models.dart' show dayNames;
 import '../data/manage_models.dart';
@@ -69,201 +69,201 @@ class DashboardPage extends ConsumerWidget {
     final refundsToHandle = state.refundsToHandle;
     final lastPlayed = state.past(now).firstOrNull;
 
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
-      child: ListView(
-        padding: EdgeInsets.zero,
-        children: [
-          Container(
-            color: YbColors.night,
-            padding: EdgeInsets.fromLTRB(
-              16,
-              MediaQuery.viewPaddingOf(context).top + 12,
-              16,
-              72,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
+    return ListView(
+      padding: EdgeInsets.zero,
+      children: [
+        YbArcHero(
+          // Tanpa garis miring: bertabrakan dengan nama PB dan tombol tur.
+          slashes: false,
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 64),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Semantics(
+                      header: true,
                       child: Text(
                         pb.name,
-                        style: YbText.display(
-                          size: 32,
-                          color: YbColors.onNight,
-                        ),
+                        style: YbText.hero(size: 32, color: YbColors.onNight),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    const SizedBox(width: 12),
-                    IconButton(
-                      tooltip: 'Mulai tur pengurus',
-                      onPressed: () => startManagerTour(context, ref),
-                      style: IconButton.styleFrom(
-                        backgroundColor: Colors.white.withValues(alpha: 0.12),
-                        fixedSize: const Size(44, 44),
+                  ),
+                  const SizedBox(width: 12),
+                  YbNightIconButton(
+                    icon: Icons.help_outline,
+                    tooltip: 'Mulai tur pengurus',
+                    onPressed: () => startManagerTour(context, ref),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Container(
+                decoration: BoxDecoration(
+                  color: YbBrand.nightRaised,
+                  borderRadius: BorderRadius.circular(YbRadius.lg),
+                  border: Border.all(
+                    color: YbColors.onNight.withValues(alpha: 0.12),
+                  ),
+                ),
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: IntrinsicHeight(
+                  child: Row(
+                    children: [
+                      _Stat('${state.members.length}', 'Member'),
+                      VerticalDivider(
+                        width: 1,
+                        color: YbColors.onNight.withValues(alpha: 0.16),
                       ),
-                      icon: const Icon(
-                        Icons.help_outline,
-                        size: 22,
-                        color: Colors.white,
+                      _Stat(
+                        last == null ? '–' : '${last.attendees.length}',
+                        last == null
+                            ? 'Hadir'
+                            : 'Hadir ${dayNames[last.start.weekday]}',
                       ),
+                      VerticalDivider(
+                        width: 1,
+                        color: YbColors.onNight.withValues(alpha: 0.16),
+                      ),
+                      _Stat(paid == null ? '–' : '$paid%', 'Iuran lunas'),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Transform.translate(
+          offset: const Offset(0, -48),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (!ref.watch(managerGuideSeenProvider)) ...[
+                  TourBanner(
+                    title: 'Baru jadi pengurus?',
+                    message: 'Tur singkat: tambah member, catat kehadiran, dan tandai iuran.',
+                    onStart: () => startManagerTour(context, ref),
+                    onClose: () =>
+                        ref.read(managerGuideSeenProvider.notifier).markSeen(),
+                  ),
+                  const SizedBox(height: 14),
+                ],
+                if (state.members.isEmpty)
+                  _ImportBanner(onTap: () => context.push('/impor'))
+                else if (next != null)
+                  _NextSessionCard(event: next, members: state.members.length)
+                else
+                  YbEmptyState(
+                    icon: Icons.event_available_outlined,
+                    title: 'Belum ada sesi mendatang',
+                    message: 'Buat sesi supaya member bisa konfirmasi ikut.',
+                    actionLabel: 'Buka jadwal',
+                    onAction: () => context.go('/kelola/jadwal'),
+                  ),
+                if (ref.watch(syncStatusProvider) == SyncStatus.tertunda) ...[
+                  const SizedBox(height: 14),
+                  _Alert(
+                    icon: Icons.cloud_off_outlined,
+                    title: 'Perubahan belum terkirim',
+                    message: 'Tersimpan di HP ini. Ketuk untuk mencoba kirim lagi.',
+                    onTap: () =>
+                        ref.read(manageProvider.notifier).pushPending(),
+                  ),
+                ],
+                if (state.proofsToCheck > 0) ...[
+                  const SizedBox(height: 14),
+                  _Alert(
+                    icon: Icons.receipt_long_outlined,
+                    title: '${state.proofsToCheck} bukti transfer menunggu',
+                    message: 'Periksa supaya iurannya tercatat lunas.',
+                    onTap: () => context.go('/kelola/iuran'),
+                  ),
+                ],
+                const SizedBox(height: 24),
+                YbSectionTitle('Kelola PB'),
+                const SizedBox(height: 10),
+                YbGroup(
+                  children: [
+                    YbListRow(
+                      icon: Icons.people_outline,
+                      title: 'Member',
+                      subtitle: '${state.members.length} member',
+                      onTap: () => context.go('/kelola/member'),
+                    ),
+                    YbListRow(
+                      icon: Icons.calendar_today_outlined,
+                      title: 'Jadwal',
+                      subtitle: '$weekly sesi tiap minggu',
+                      onTap: () => context.go('/kelola/jadwal'),
+                    ),
+                    YbListRow(
+                      icon: Icons.account_balance_wallet_outlined,
+                      title: 'Iuran',
+                      subtitle: unpaidMembers == 0
+                          ? 'Semua sudah lunas'
+                          : '$unpaidMembers orang belum lunas',
+                      onTap: () => context.go('/kelola/iuran'),
+                    ),
+                    YbListRow(
+                      icon: Icons.content_paste_outlined,
+                      title: 'Impor catatan',
+                      subtitle: 'Salin daftar dari chat atau Sheets',
+                      onTap: () => context.push('/impor'),
+                    ),
+                    YbListRow(
+                      icon: Icons.groups_outlined,
+                      title: 'Pengurus PB',
+                      subtitle: state.coManagers.isEmpty
+                          ? 'Baru kamu sendiri'
+                          : 'Kamu dan ${state.coManagers.length} pengurus lain',
+                      onTap: () => context.push('/kelola/pengurus'),
+                    ),
+                    YbListRow(
+                      icon: Icons.tune,
+                      title: 'Sistem iuran',
+                      subtitle: sys.summary(pb.feePerSession),
+                      onTap: () => context.push('/kelola/sistem-iuran'),
+                    ),
+                    YbListRow(
+                      icon: Icons.undo_rounded,
+                      title: 'Pembatalan',
+                      subtitle: refundsToHandle == 0
+                          ? 'Tidak ada yang perlu diurus'
+                          : '$refundsToHandle perlu diurus',
+                      trailing: refundsToHandle == 0
+                          ? null
+                          : YbTag('$refundsToHandle', tone: YbTagTone.warning),
+                      chevron: true,
+                      onTap: () => context.push('/kelola/pembatalan'),
+                    ),
+                    if (sys.timing == DuesTiming.perOrang && lastPlayed != null)
+                      YbListRow(
+                        icon: Icons.sports_tennis,
+                        title: 'Catat pemakaian',
+                        subtitle:
+                            'Match dan kok sesi ${formatSessionDate(lastPlayed.start, now)}',
+                        onTap: () =>
+                            context.push('/sesi/${lastPlayed.id}/pemakaian'),
+                      ),
+                    YbListRow(
+                      icon: Icons.visibility_outlined,
+                      title: 'Lihat sebagai member',
+                      subtitle: 'Coba tampilan member PB-mu',
+                      onTap: () => context.push('/kelola/lihat-member'),
                     ),
                   ],
-                ),
-                const SizedBox(height: 16),
-                Container(
-                  decoration: BoxDecoration(
-                    color: YbColors.surface,
-                    borderRadius: BorderRadius.circular(YbRadius.md),
-                  ),
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  child: IntrinsicHeight(
-                    child: Row(
-                      children: [
-                        _Stat('${state.members.length}', 'Member'),
-                        VerticalDivider(width: 1, color: YbColors.line),
-                        _Stat(
-                          last == null ? '–' : '${last.attendees.length}',
-                          last == null
-                              ? 'Hadir'
-                              : 'Hadir ${dayNames[last.start.weekday]}',
-                        ),
-                        VerticalDivider(width: 1, color: YbColors.line),
-                        _Stat(paid == null ? '–' : '$paid%', 'Iuran lunas'),
-                      ],
-                    ),
-                  ),
                 ),
               ],
             ),
           ),
-          Transform.translate(
-            offset: const Offset(0, -48),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (!ref.watch(managerGuideSeenProvider)) ...[
-                    TourBanner(
-                      title: 'Baru jadi pengurus?',
-                      message: 'Tur singkat: tambah member, catat kehadiran, dan tandai iuran.',
-                      onStart: () => startManagerTour(context, ref),
-                      onClose: () => ref
-                          .read(managerGuideSeenProvider.notifier)
-                          .markSeen(),
-                    ),
-                    const SizedBox(height: 14),
-                  ],
-                  if (state.members.isEmpty)
-                    _ImportBanner(onTap: () => context.push('/impor'))
-                  else if (next != null)
-                    _NextSessionCard(event: next, members: state.members.length)
-                  else
-                    YbEmptyState(
-                      icon: Icons.event_available_outlined,
-                      title: 'Belum ada sesi mendatang',
-                      message: 'Buat sesi supaya member bisa konfirmasi ikut.',
-                      actionLabel: 'Buka jadwal',
-                      onAction: () => context.go('/kelola/jadwal'),
-                    ),
-                  if (state.proofsToCheck > 0) ...[
-                    const SizedBox(height: 14),
-                    _Alert(
-                      icon: Icons.receipt_long_outlined,
-                      title: '${state.proofsToCheck} bukti transfer menunggu',
-                      message: 'Periksa supaya iurannya tercatat lunas.',
-                      onTap: () => context.go('/kelola/iuran'),
-                    ),
-                  ],
-                  const SizedBox(height: 24),
-                  YbSectionTitle('Kelola PB'),
-                  const SizedBox(height: 10),
-                  YbGroup(
-                    children: [
-                      YbListRow(
-                        icon: Icons.people_outline,
-                        title: 'Member',
-                        subtitle: '${state.members.length} member',
-                        onTap: () => context.go('/kelola/member'),
-                      ),
-                      YbListRow(
-                        icon: Icons.calendar_today_outlined,
-                        title: 'Jadwal',
-                        subtitle: '$weekly sesi tiap minggu',
-                        onTap: () => context.go('/kelola/jadwal'),
-                      ),
-                      YbListRow(
-                        icon: Icons.account_balance_wallet_outlined,
-                        title: 'Iuran',
-                        subtitle: unpaidMembers == 0
-                            ? 'Semua sudah lunas'
-                            : '$unpaidMembers orang belum lunas',
-                        onTap: () => context.go('/kelola/iuran'),
-                      ),
-                      YbListRow(
-                        icon: Icons.content_paste_outlined,
-                        title: 'Impor catatan',
-                        subtitle: 'Salin daftar dari chat atau Sheets',
-                        onTap: () => context.push('/impor'),
-                      ),
-                      YbListRow(
-                        icon: Icons.groups_outlined,
-                        title: 'Pengurus PB',
-                        subtitle: state.coManagers.isEmpty
-                            ? 'Baru kamu sendiri'
-                            : 'Kamu dan ${state.coManagers.length} pengurus lain',
-                        onTap: () => context.push('/kelola/pengurus'),
-                      ),
-                      YbListRow(
-                        icon: Icons.tune,
-                        title: 'Sistem iuran',
-                        subtitle: sys.summary(pb.feePerSession),
-                        onTap: () => context.push('/kelola/sistem-iuran'),
-                      ),
-                      YbListRow(
-                        icon: Icons.undo_rounded,
-                        title: 'Pembatalan',
-                        subtitle: refundsToHandle == 0
-                            ? 'Tidak ada yang perlu diurus'
-                            : '$refundsToHandle perlu diurus',
-                        trailing: refundsToHandle == 0
-                            ? null
-                            : YbTag(
-                                '$refundsToHandle',
-                                tone: YbTagTone.warning,
-                              ),
-                        chevron: true,
-                        onTap: () => context.push('/kelola/pembatalan'),
-                      ),
-                      if (sys.timing == DuesTiming.perOrang &&
-                          lastPlayed != null)
-                        YbListRow(
-                          icon: Icons.sports_tennis,
-                          title: 'Catat pemakaian',
-                          subtitle:
-                              'Match dan kok sesi ${formatSessionDate(lastPlayed.start, now)}',
-                          onTap: () =>
-                              context.push('/sesi/${lastPlayed.id}/pemakaian'),
-                        ),
-                      YbListRow(
-                        icon: Icons.visibility_outlined,
-                        title: 'Lihat sebagai member',
-                        subtitle: 'Coba tampilan member PB-mu',
-                        onTap: () => context.push('/kelola/lihat-member'),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -282,11 +282,17 @@ class _Stat extends StatelessWidget {
         children: [
           FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text(value, style: YbText.display(size: 24)),
+            child: Text(
+              value,
+              style: YbText.score(size: 26, color: YbColors.onNight),
+            ),
           ),
           Text(
             label,
-            style: YbText.body(size: 13, color: YbColors.muted),
+            style: YbText.body(
+              size: 13,
+              color: YbColors.onNight.withValues(alpha: 0.75),
+            ),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
