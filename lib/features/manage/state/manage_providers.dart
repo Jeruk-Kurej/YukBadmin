@@ -14,11 +14,19 @@ import '../data/manage_codec.dart';
 import '../../pb/data/pb_models.dart';
 import '../../pb/state/providers.dart' show accountCacheKey, sessionProvider;
 import '../data/import_parser.dart';
+import '../data/photo_note_reader.dart';
 import '../data/manage_models.dart';
 
 final noteParserProvider = Provider<NoteParser>(
   (ref) => const RuleBasedNoteParser(),
 );
+
+/// Pembaca foto catatan lewat AI di server, atau null kalau app berjalan
+/// tanpa Supabase (baca foto tidak tersedia).
+final photoNoteReaderProvider = Provider<PhotoNoteReader?>((ref) {
+  final client = ref.watch(supabaseClientProvider);
+  return client == null ? null : EdgePhotoNoteReader(client);
+});
 
 /// Apakah pengurus sudah membuka atau menutup panduan singkat. Masih di
 /// memori, jadi kartu panduan muncul lagi setiap app dibuka ulang.
