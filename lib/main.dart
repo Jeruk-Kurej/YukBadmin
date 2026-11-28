@@ -21,6 +21,12 @@ Future<void> main() async {
       url: SupabaseConfig.url,
       publishableKey: SupabaseConfig.anonKey,
     );
+    signedPhotoUrl = (bucketPath) async {
+      final i = bucketPath.indexOf('/');
+      return Supabase.instance.client.storage
+          .from(bucketPath.substring(0, i))
+          .createSignedUrl(bucketPath.substring(i + 1), 3600);
+    };
   }
   runApp(
     ProviderScope(

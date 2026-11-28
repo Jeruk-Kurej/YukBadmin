@@ -1,10 +1,18 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:math';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/local_store.dart';
+import '../../../core/data/supabase_config.dart';
+import '../../../core/widgets/photo.dart'
+    show photoDocumentsDir, resolvePhotoPath, storagePrefix;
+import '../data/manage_sync.dart';
 import '../data/manage_codec.dart';
 
 import '../../pb/data/pb_models.dart';
-import '../../pb/state/providers.dart' show accountCacheKey;
+import '../../pb/state/providers.dart' show accountCacheKey, sessionProvider;
 import '../data/import_parser.dart';
 import '../data/manage_models.dart';
 
@@ -31,6 +39,20 @@ final managerGuideSeenProvider =
       ManagerGuideSeenNotifier.new,
     );
 
+/// Status kirim perubahan pengurus ke server.
+enum SyncStatus { tersimpan, mengirim, tertunda }
+
+class SyncStatusNotifier extends Notifier<SyncStatus> {
+  @override
+  SyncStatus build() => SyncStatus.tersimpan;
+
+  void set(SyncStatus s) => state = s;
+}
+
+final syncStatusProvider = NotifierProvider<SyncStatusNotifier, SyncStatus>(
+  SyncStatusNotifier.new,
+);
+
 /// Jam saat ini. Dijadikan provider supaya bisa diganti di tes.
 final nowProvider = Provider<DateTime Function()>((ref) => DateTime.now);
 
@@ -38,12 +60,29 @@ final nowProvider = Provider<DateTime Function()>((ref) => DateTime.now);
 /// ke Supabase.
 class ManageNotifier extends Notifier<ManageState> {
   var _seq = 0;
+  static final _random = Random();
+
+  /// True saat state diganti dari server, supaya tidak dikirim balik.
+  var _applyingRemote = false;
+  final _pending = <SyncOp>[];
+  var _pushing = false;
 
   @override
   ManageState build() {
     final store = ref.watch(localStoreProvider);
     final key = accountCacheKey(ref, CacheKeys.manage);
     listenSelf((_, next) => writeCached(store, key, manageStateToJson(next)));
+    final client = ref.watch(supabaseClientProvider);
+    final signedIn = ref.watch(sessionProvider.select((s) => s != null));
+    if (client != null && signedIn) {
+      // Mode Supabase: setiap perubahan dikirim sebagai selisih baris.
+      listenSelf((prev, next) {
+        if (_applyingRemote || prev == null) return;
+        _pending.addAll(diffManage(prev, next));
+        unawaited(pushPending().then((_) => _uploadPhotos()));
+      });
+      Future.microtask(reloadFromServer);
+    }
     final restored = readCached(
       store,
       key,
@@ -64,11 +103,101 @@ class ManageNotifier extends Notifier<ManageState> {
     return restored;
   }
 
-  String _id(String prefix) => '$prefix-${++_seq}';
+  /// Id baru. Di server primary key berlaku untuk semua PB, jadi memakai
+  /// bagian acak; di mode lokal cukup nomor urut.
+  String _id(String prefix) => ref.read(supabaseClientProvider) == null
+      ? '$prefix-${++_seq}'
+      : '$prefix-${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}${_random.nextInt(1 << 30).toRadixString(36)}';
+
+  /// Mengambil ulang data PB dari server dan menggantikan cache.
+  Future<void> reloadFromServer() async {
+    final client = ref.read(supabaseClientProvider);
+    if (client == null || _pending.isNotEmpty) return;
+    try {
+      final remote = await loadManage(client);
+      if (!ref.mounted || remote == null) return;
+      _applyingRemote = true;
+      state = remote;
+    } on Exception {
+      // Tetap memakai cache; dicoba lagi saat layar dibuka berikutnya.
+    } finally {
+      _applyingRemote = false;
+    }
+  }
+
+  final _uploading = <String>{};
+
+  /// Foto PB dan member yang masih berupa berkas di HP diunggah ke
+  /// `pb-media/<pb_id>/`, lalu path-nya diganti alamat web supaya terlihat
+  /// di HP lain.
+  Future<void> _uploadPhotos() async {
+    final client = ref.read(supabaseClientProvider);
+    final pb = state.pb;
+    if (client == null || pb == null) return;
+    bool isLocal(String? p) =>
+        p != null &&
+        p.isNotEmpty &&
+        !p.startsWith('http') &&
+        !p.startsWith(storagePrefix);
+    final todo = <String>{
+      if (isLocal(pb.logoPath)) pb.logoPath!,
+      ...pb.photoPaths.where(isLocal),
+      for (final m in state.members)
+        if (isLocal(m.photoPath)) m.photoPath!,
+    }.difference(_uploading);
+    for (final local in todo) {
+      _uploading.add(local);
+      try {
+        final file = File(resolvePhotoPath(local, photoDocumentsDir));
+        final name = local.split('/').last;
+        final path = '${pb.id}/${DateTime.now().millisecondsSinceEpoch}-$name';
+        await client.storage.from('pb-media').upload(path, file);
+        final url = client.storage.from('pb-media').getPublicUrl(path);
+        final cur = state.pb;
+        if (!ref.mounted || cur == null) return;
+        state = state.copyWith(
+          pb: copyPb(
+            cur,
+            logoPath: cur.logoPath == local ? url : null,
+            photoPaths: [for (final p in cur.photoPaths) p == local ? url : p],
+          ),
+          members: [
+            for (final m in state.members)
+              m.photoPath == local ? m.copyWith(photoPath: url) : m,
+          ],
+        );
+      } on Object {
+        // Dicoba lagi pada perubahan berikutnya.
+      } finally {
+        _uploading.remove(local);
+      }
+    }
+  }
+
+  /// Mengirim perubahan yang tertunda berurutan. Yang gagal disimpan untuk
+  /// dicoba lagi.
+  Future<void> pushPending() async {
+    final client = ref.read(supabaseClientProvider);
+    if (client == null || _pushing || _pending.isEmpty) return;
+    _pushing = true;
+    ref.read(syncStatusProvider.notifier).set(SyncStatus.mengirim);
+    try {
+      while (_pending.isNotEmpty) {
+        await pushOps(client, [_pending.first]);
+        _pending.removeAt(0);
+      }
+      ref.read(syncStatusProvider.notifier).set(SyncStatus.tersimpan);
+    } on Object {
+      ref.read(syncStatusProvider.notifier).set(SyncStatus.tertunda);
+    } finally {
+      _pushing = false;
+    }
+  }
 
   /// Mendaftarkan PB baru dan menyiapkan sesi untuk tiap jadwal rutinnya.
   void registerPb(Pb pb) {
     final now = ref.read(nowProvider)();
+    if (ref.read(supabaseClientProvider) != null) pb = copyPb(pb, id: _id('pb'));
     state = ManageState(
       pb: pb,
       events: [
@@ -109,6 +238,48 @@ class ManageNotifier extends Notifier<ManageState> {
     );
     _setMembers([...state.members, member]);
     return member;
+  }
+
+  /// Menerima permintaan gabung: menautkan akun ke catatan member yang
+  /// sudah ada ([existingId]), atau menambah member baru dari data
+  /// permintaan. [newId] dipakai sebagai id member baru (mode Supabase
+  /// memakai id dari server). Mengembalikan id member.
+  String acceptJoin({
+    required String account,
+    required String name,
+    required String? whatsapp,
+    required Level? level,
+    required MemberType type,
+    String? existingId,
+    String? newId,
+  }) {
+    if (existingId != null) {
+      _setMembers([
+        for (final m in state.members)
+          m.id == existingId
+              ? Member(
+                  id: m.id,
+                  name: m.name,
+                  type: m.type,
+                  level: m.level ?? level,
+                  whatsapp: m.whatsapp ?? whatsapp,
+                  photoPath: m.photoPath,
+                  account: account,
+                )
+              : m,
+      ]);
+      return existingId;
+    }
+    final member = Member(
+      id: newId ?? _id('m'),
+      name: name.trim(),
+      type: type,
+      level: level,
+      whatsapp: whatsapp,
+      account: account,
+    );
+    _setMembers([...state.members, member]);
+    return member.id;
   }
 
   void updateMember(Member member) => _setMembers([
@@ -468,6 +639,7 @@ final manageProvider = NotifierProvider<ManageNotifier, ManageState>(
 /// Salinan [Pb] dengan sebagian nilai diganti.
 Pb copyPb(
   Pb pb, {
+  String? id,
   String? name,
   String? venue,
   String? district,
@@ -492,8 +664,11 @@ Pb copyPb(
   List<String>? photoPaths,
   String? paymentInfo,
   bool clearPaymentInfo = false,
+  double? latitude,
+  double? longitude,
+  bool clearLocation = false,
 }) => Pb(
-  id: pb.id,
+  id: id ?? pb.id,
   name: name ?? pb.name,
   venue: venue ?? pb.venue,
   district: district ?? pb.district,
@@ -511,8 +686,8 @@ Pb copyPb(
   manager: manager ?? pb.manager,
   openForNewMembers: openForNewMembers ?? pb.openForNewMembers,
   artSeed: pb.artSeed,
-  latitude: pb.latitude,
-  longitude: pb.longitude,
+  latitude: clearLocation ? null : (latitude ?? pb.latitude),
+  longitude: clearLocation ? null : (longitude ?? pb.longitude),
   foundedYear: clearFoundedYear ? null : (foundedYear ?? pb.foundedYear),
   levelTest: levelTest ?? pb.levelTest,
   logoPath: clearLogo ? null : (logoPath ?? pb.logoPath),
