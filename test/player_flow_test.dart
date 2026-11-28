@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yukbadmin/app/router.dart';
+import 'package:yukbadmin/core/widgets/court_art.dart';
 import 'package:yukbadmin/features/pb/state/providers.dart';
 import 'package:yukbadmin/main.dart';
 
@@ -131,7 +132,12 @@ void main() {
     await tester.pump();
     expect(find.text('PB Garuda Muda disimpan'), findsOneWidget);
 
-    await tester.tap(find.text('Tanya pengurus'));
+    // Pemula: Gabung, lalu tanya pengurus dulu lewat WhatsApp.
+    await tester.tap(find.text('Gabung'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Tanya pengurus dulu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tanya pengurus dulu'));
     await tester.pumpAndSettle();
     expect(find.text('Buka WhatsApp'), findsOneWidget);
     expect(find.textContaining('Halo Pak Bambang, saya Bryan'), findsOneWidget);
@@ -158,6 +164,92 @@ void main() {
     expect(find.text('Dihubungi lewat WhatsApp · Sen, 16 Nov'), findsOneWidget);
   });
 
+  testWidgets('detail PB menampilkan level di hero dan satu tombol utama', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await signIn(tester);
+    await tester.tap(find.text('Lewati'));
+    await tester.pumpAndSettle();
+    final c = ProviderScope.containerOf(
+      tester.element(find.byType(YukBadminApp)),
+    );
+    c.read(routerProvider).push('/pb/pb-smash-surabaya');
+    await tester.pumpAndSettle();
+
+    // Bilah atas juga memuat nama PB (tampil setelah hero tergulir), jadi
+    // isi hero dicari di FlexibleSpaceBar.
+    final hero = find.byType(FlexibleSpaceBar);
+    expect(
+      find.descendant(of: hero, matching: find.text('D–B')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: hero, matching: find.text('PB Smash Surabaya')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(SliverAppBar),
+        matching: find.byTooltip('Simpan PB'),
+      ),
+      findsOneWidget,
+    );
+    // PB contoh tanpa foto memakai ilustrasi lapangan.
+    expect(find.descendant(of: hero, matching: find.byType(CourtArt)),
+        findsOneWidget);
+    // Bar bawah tinggal satu tombol utama: Gabung.
+    expect(find.text('Gabung'), findsOneWidget);
+    expect(find.byTooltip('Simpan PB'), findsOneWidget);
+    // Strip angka papan skor.
+    expect(find.text('tempat terisi'), findsOneWidget);
+    expect(find.text('sesi/minggu'), findsOneWidget);
+
+    // Setelah hero tergulir habis, nama PB tampil di bilah atas.
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -600));
+    await tester.pumpAndSettle();
+    final barTitle = find.descendant(
+      of: find.byType(SliverAppBar),
+      matching: find.byType(AnimatedOpacity),
+    );
+    expect(tester.widget<AnimatedOpacity>(barTitle).opacity, 1);
+  });
+
+  testWidgets('bilah atas Detail PB baru berganti saat hero habis tergulir', (
+    tester,
+  ) async {
+    // iPhone ber-notch: status bar 59 px.
+    tester.view.padding = const FakeViewPadding(top: 59);
+    addTearDown(tester.view.resetPadding);
+    await pumpApp(tester);
+    await signIn(tester);
+    await tester.tap(find.text('Lewati'));
+    await tester.pumpAndSettle();
+    final c = ProviderScope.containerOf(
+      tester.element(find.byType(YukBadminApp)),
+    );
+    c.read(routerProvider).push('/pb/pb-smash-surabaya');
+    await tester.pumpAndSettle();
+
+    double titleOpacity() => tester
+        .widget<AnimatedOpacity>(
+          find.descendant(
+            of: find.byType(SliverAppBar),
+            matching: find.byType(AnimatedOpacity),
+          ),
+        )
+        .opacity;
+
+    // Hero (380 - 56 - 28 = 296 px gulir) masih terlihat sebagian.
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -250));
+    await tester.pumpAndSettle();
+    expect(titleOpacity(), 0);
+
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -100));
+    await tester.pumpAndSettle();
+    expect(titleOpacity(), 1);
+  });
+
   testWidgets('layar kecil dan teks besar tidak meluber', (tester) async {
     tester.platformDispatcher.textScaleFactorTestValue = 1.3;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
@@ -176,6 +268,6 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('PB Smash Surabaya'));
     await tester.pumpAndSettle();
-    expect(find.text('Tanya pengurus'), findsOneWidget);
+    expect(find.text('Gabung'), findsOneWidget);
   });
 }

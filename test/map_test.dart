@@ -105,7 +105,7 @@ void main() {
 
       await tester.tap(find.text('PB Rajawali').last);
       await tester.pumpAndSettle();
-      expect(find.text('Tanya pengurus'), findsOneWidget);
+      expect(find.text('Gabung'), findsOneWidget);
     });
 
     testWidgets('kembali ke daftar lewat tombol Daftar', (tester) async {
