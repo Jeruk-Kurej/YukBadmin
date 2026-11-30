@@ -56,17 +56,23 @@ class LoginPage extends ConsumerWidget {
                 child: Column(
                   children: [
                     FilledButton.icon(
-                      // Masuk dengan Google butuh server (Supabase Auth).
-                      // Sampai itu ada, tombol ini tidak berpura-pura masuk.
-                      onPressed: () => ScaffoldMessenger.of(context)
-                        ..hideCurrentSnackBar()
-                        ..showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              'Masuk dengan Google tersedia setelah app tersambung ke server. Untuk sekarang, pakai email.',
-                            ),
-                          ),
-                        ),
+                      // Halaman masuk Google dibuka di browser. Setelah
+                      // selesai, app dibuka lagi lewat tautan balik dan router
+                      // mengarahkan ke Beranda atau Preferensi. Tanpa Supabase
+                      // (mode lokal), yang muncul hanya pesan.
+                      onPressed: () async {
+                        final messenger = ScaffoldMessenger.of(context);
+                        final outcome = await ref
+                            .read(authServiceProvider)
+                            .signInWithGoogle();
+                        final error = outcome.error;
+                        if (error == null) return;
+                        messenger
+                          ..hideCurrentSnackBar()
+                          ..showSnackBar(
+                            SnackBar(content: Text(error.message)),
+                          );
+                      },
                       icon: const Icon(Icons.account_circle_outlined),
                       label: const Text('Lanjut dengan Google'),
                     ),

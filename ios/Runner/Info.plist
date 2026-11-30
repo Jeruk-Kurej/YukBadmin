@@ -70,5 +70,21 @@
 	<string>YukBadmin memakai kamera untuk mengambil foto PB, member, toko, dan produk.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>YukBadmin membuka galeri supaya kamu bisa memilih foto PB, member, toko, dan produk.</string>
+	<!-- Tautan balik setelah masuk dengan Google lewat Supabase.
+	     Harus sama dengan googleRedirectUrl di auth_providers.dart. -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>com.oheb.yukbadmin</string>
+			</array>
+		</dict>
+	</array>
+	<!-- Tautan diproses supabase_flutter, bukan go_router. -->
+	<key>FlutterDeepLinkingEnabled</key>
+	<false/>
 </dict>
 </plist>
