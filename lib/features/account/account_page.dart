@@ -11,7 +11,8 @@ import '../shop/data/partner_invite.dart';
 import '../club/state/club_providers.dart';
 import '../gear/state/gear_providers.dart';
 import '../manage/data/manage_models.dart' show DuesSystemLabel;
-import '../manage/pages/manage_widgets.dart' show confirmProceed;
+import '../manage/pages/manage_widgets.dart'
+    show confirmDestructive, confirmProceed;
 import '../manage/state/manage_providers.dart';
 import '../pb/data/pb_models.dart';
 import '../pb/pages/level_guide.dart';
@@ -482,29 +483,13 @@ class AccountPage extends ConsumerWidget {
                       side: BorderSide(color: YbColors.line),
                     ),
                     onPressed: () async {
-                      final ok = await showDialog<bool>(
-                        context: context,
-                        builder: (context) => AlertDialog(
-                          title: const Text('Keluar dari YukBadmin?'),
-                          content: const Text(
-                            'PB, toko, dan simpananmu tetap ada di HP ini. Semuanya muncul lagi saat kamu masuk dengan akun yang sama.',
-                          ),
-                          actions: [
-                            TextButton(
-                              onPressed: () => Navigator.pop(context, false),
-                              child: const Text('Batal'),
-                            ),
-                            TextButton(
-                              style: TextButton.styleFrom(
-                                foregroundColor: YbColors.error,
-                              ),
-                              onPressed: () => Navigator.pop(context, true),
-                              child: const Text('Keluar'),
-                            ),
-                          ],
-                        ),
+                      final ok = await confirmDestructive(
+                        context,
+                        title: 'Keluar dari YukBadmin?',
+                        message: 'PB, toko, dan simpananmu tetap ada di HP ini. Semuanya muncul lagi saat kamu masuk dengan akun yang sama.',
+                        confirmLabel: 'Keluar',
                       );
-                      if (ok != true) return;
+                      if (!ok || !context.mounted) return;
                       // Data tiap akun disimpan terpisah, jadi akun berikutnya tetap
                       // mulai bersih tanpa menghapus apa pun.
                       ref.read(sessionProvider.notifier).signOut();

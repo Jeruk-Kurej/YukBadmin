@@ -203,40 +203,27 @@ class StatTile extends StatelessWidget {
   }
 }
 
-/// Alert gaya iOS 26: kartu membulat, judul dan pesan rata kiri, dua tombol
-/// pil berdampingan. [destructive] mewarnai tombol kanan merah.
-Future<bool> _ybAlert(
-  BuildContext context, {
-  required String title,
-  required String message,
-  required String confirmLabel,
-  bool destructive = false,
-}) async {
-  Widget pill(
-    BuildContext context,
-    String label, {
-    required bool value,
-    Color? color,
-  }) => Expanded(
-    child: TextButton(
-      style: TextButton.styleFrom(
-        backgroundColor: YbColors.ink.withValues(alpha: 0.08),
-        foregroundColor: color ?? YbColors.primary,
-        minimumSize: const Size.fromHeight(48),
-        shape: const StadiumBorder(),
-        textStyle: YbText.body(size: 16, weight: FontWeight.w600),
-      ),
-      onPressed: () => Navigator.of(context).pop(value),
-      child: Text(label, textAlign: TextAlign.center),
-    ),
-  );
-  final result = await showDialog<bool>(
-    context: context,
-    barrierColor: Colors.black.withValues(alpha: 0.4),
-    builder: (context) => Dialog(
+/// Kartu alert gaya iOS 26, dipakai semua dialog di app: sudut membulat 32,
+/// judul dan isi rata kiri, tombol pil berdampingan. Parameternya sama
+/// dengan `AlertDialog`, jadi tombol di [actions] cukup `TextButton` biasa.
+class YbAlertCard extends StatelessWidget {
+  const YbAlertCard({
+    super.key,
+    required this.title,
+    this.content,
+    this.actions = const [],
+  });
+
+  final Widget title;
+  final Widget? content;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
       backgroundColor: YbColors.surface,
       surfaceTintColor: Colors.transparent,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 36),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 36, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(32)),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(22, 22, 22, 18),
@@ -246,29 +233,77 @@ Future<bool> _ybAlert(
           children: [
             Semantics(
               header: true,
-              child: Text(
-                title,
+              child: DefaultTextStyle(
                 style: YbText.body(size: 18, weight: FontWeight.w700),
+                child: title,
               ),
             ),
-            const SizedBox(height: 6),
-            Text(message, style: YbText.body(size: 15, color: YbColors.muted)),
-            const SizedBox(height: 20),
-            Row(
-              children: [
-                pill(context, 'Batal', value: false),
-                const SizedBox(width: 10),
-                pill(
-                  context,
-                  confirmLabel,
-                  value: true,
-                  color: destructive ? YbColors.error : null,
+            if (content != null) ...[
+              const SizedBox(height: 6),
+              Flexible(
+                child: SingleChildScrollView(
+                  child: DefaultTextStyle(
+                    style: YbText.body(size: 15, color: YbColors.muted),
+                    child: content!,
+                  ),
                 ),
-              ],
-            ),
+              ),
+            ],
+            if (actions.isNotEmpty) ...[
+              const SizedBox(height: 20),
+              TextButtonTheme(
+                data: TextButtonThemeData(
+                  style: TextButton.styleFrom(
+                    backgroundColor: YbColors.ink.withValues(alpha: 0.08),
+                    foregroundColor: YbColors.primary,
+                    minimumSize: const Size.fromHeight(48),
+                    shape: const StadiumBorder(),
+                    textStyle: YbText.body(size: 16, weight: FontWeight.w600),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    for (final (i, a) in actions.indexed) ...[
+                      if (i > 0) const SizedBox(width: 10),
+                      Expanded(child: a),
+                    ],
+                  ],
+                ),
+              ),
+            ],
           ],
         ),
       ),
+    );
+  }
+}
+
+Future<bool> _ybAlert(
+  BuildContext context, {
+  required String title,
+  required String message,
+  required String confirmLabel,
+  bool destructive = false,
+}) async {
+  final result = await showDialog<bool>(
+    context: context,
+    barrierColor: Colors.black.withValues(alpha: 0.4),
+    builder: (context) => YbAlertCard(
+      title: Text(title),
+      content: Text(message),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: const Text('Batal', textAlign: TextAlign.center),
+        ),
+        TextButton(
+          style: destructive
+              ? TextButton.styleFrom(foregroundColor: YbColors.error)
+              : null,
+          onPressed: () => Navigator.of(context).pop(true),
+          child: Text(confirmLabel, textAlign: TextAlign.center),
+        ),
+      ],
     ),
   );
   return result ?? false;

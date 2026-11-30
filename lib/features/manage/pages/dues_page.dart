@@ -234,9 +234,7 @@ class SessionDuesPage extends ConsumerWidget {
       context: context,
       builder: (_) => TextControllerScope(
         initialText: '${due.amount}',
-        builder: (context, controller) => AlertDialog(
-          backgroundColor: YbColors.surface,
-          surfaceTintColor: Colors.transparent,
+        builder: (context, controller) => YbAlertCard(
           title: Text('Iuran ${member.name}', style: YbText.display(size: 18)),
           content: Form(
             key: formKey,
