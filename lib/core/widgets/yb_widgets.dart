@@ -543,7 +543,7 @@ class YbTabBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ColoredBox(
-      color: YbColors.bg,
+      color: Colors.transparent,
       child: SafeArea(
         top: false,
         minimum: const EdgeInsets.only(bottom: 8),
@@ -556,9 +556,12 @@ class YbTabBar extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.all(4),
                 decoration: BoxDecoration(
-                  color: YbColors.surface.withValues(alpha: 0.92),
+                  // Kaca buram mengambang seperti tab bar iOS 26.
+                  color: YbColors.surface.withValues(alpha: 0.78),
                   borderRadius: BorderRadius.circular(YbRadius.pill),
-                  border: Border.all(color: YbColors.line),
+                  border: Border.all(
+                    color: YbColors.ink.withValues(alpha: 0.08),
+                  ),
                 ),
                 child: Stack(
                   children: [
@@ -579,7 +582,8 @@ class YbTabBar extends StatelessWidget {
                           heightFactor: 1,
                           child: DecoratedBox(
                             decoration: BoxDecoration(
-                              color: YbColors.primarySoft,
+                              // Kapsul kaca abu-abu yang bergeser.
+                              color: YbColors.ink.withValues(alpha: 0.08),
                               borderRadius: BorderRadius.circular(
                                 YbRadius.pill,
                               ),

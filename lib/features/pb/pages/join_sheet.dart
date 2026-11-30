@@ -63,19 +63,22 @@ class JoinBar extends ConsumerWidget {
           // sebagai tombol kedua.
           Row(
             children: [
-              Expanded(
-                child: OutlinedButton.icon(
+              // Tombol ikon bulat supaya teks tidak terpotong di layar sempit.
+              Tooltip(
+                message: 'Tanya pengurus',
+                child: OutlinedButton(
                   style: OutlinedButton.styleFrom(
-                    minimumSize: const Size.fromHeight(52),
+                    minimumSize: const Size(52, 52),
+                    fixedSize: const Size(52, 52),
+                    padding: EdgeInsets.zero,
+                    shape: const CircleBorder(),
                   ),
                   onPressed: () => showContactSheet(context, pb),
-                  icon: const Icon(Icons.chat_bubble_outline, size: 20),
-                  label: const Text('Tanya'),
+                  child: const Icon(Icons.chat_bubble_outline, size: 22),
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
-                flex: 2,
                 child: FilledButton.icon(
                   onPressed: () => showJoinSheet(context, pb),
                   icon: const Icon(Icons.group_add_outlined, size: 20),
