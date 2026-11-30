@@ -8,6 +8,7 @@ import '../pb/data/pb_models.dart';
 import '../pb/pages/level_guide.dart';
 import '../pb/state/providers.dart';
 import 'state/auth_providers.dart';
+import '../../core/widgets/pull_down.dart';
 
 const areaOptions = [
   'Surabaya Timur',
@@ -145,20 +146,11 @@ class _PreferencesPageState extends ConsumerState<PreferencesPage> {
                   ),
                   const SizedBox(height: 18),
                   const _Section('Area main'),
-                  DropdownButtonFormField<String>(
-                    initialValue: _draft.area,
-                    isExpanded: true,
-                    decoration: InputDecoration(
-                      prefixIcon: Icon(
-                        Icons.place_outlined,
-                        color: YbColors.ink,
-                      ),
-                    ),
-                    style: YbText.body(size: 16, color: YbColors.ink),
-                    items: [
-                      for (final area in areaOptions)
-                        DropdownMenuItem(value: area, child: Text(area)),
-                    ],
+                  YbPullDown<String>(
+                    value: _draft.area,
+                    icon: Icons.place_outlined,
+                    semanticLabel: 'Area main',
+                    options: [for (final area in areaOptions) (area, area)],
                     onChanged: (area) =>
                         setState(() => _draft = _draft.copyWith(area: area)),
                   ),

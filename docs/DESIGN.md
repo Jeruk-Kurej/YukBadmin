@@ -52,7 +52,7 @@ Satu keluarga huruf: **Inter** (`google_fonts`).
 ## 5. Komponen (di `yb_widgets.dart` dan `manage_widgets.dart`)
 
 - **`YbLogo` / `YbLogoMark`** (`yb_brand.dart`): logo kok lima bulu (biru malam, dua biru, dua limau), sama dengan komponen "V5 / Logo" di Figma. `onDark: true` di atas biru malam.
-- **`YbArcHero`**: hero biru malam berbusur dengan garis lapangan samar dan garis miring limau. Dipakai Beranda (logo, sapaan, judul, area + Cari PB, pintasan `YbHeroChip` di tepi busur) dan Akun (profil, panel Level dan Mode).
+- **`YbArcHero`**: hero biru malam berbusur dengan garis lapangan samar dan garis miring limau. Dipakai Beranda (logo, sapaan, keadaan hari ini; tombol Cari PB hanya untuk yang belum punya PB) dan Akun (profil, panel Level dan Mode).
 - **`YbSheetHeader`**: kepala biru malam dengan lembar terang melengkung di bawahnya (Cari PB, Perlengkapan, Riwayat transaksi, Notifikasi). Tombol ikon di atasnya memakai `YbNightIconButton`.
 - **`YbNightHeader` + `YbNightLayout`** (`yb_brand.dart`): kepala biru malam di atas lembar terang. `back: false` untuk layar tab pengurus (Member, Jadwal, Iuran): judul `YbText.hero` 32 dan satu `YbNightPill` ("+ Tambah", "+ Buat sesi") atau `YbNightIconButton` di kanan. `back: true` (bawaan) untuk layar tujuan (Detail member, Iuran sesi, Kehadiran, Profil PB, Pengurus PB, Sistem iuran, Pembatalan, Impor, Catat pemakaian): tombol kembali bulat, judul 22, aksi teks `YbNightTextButton` ("Simpan", "Lihat"), dan keterangan di `bottom`. `onBack` untuk kembali ke langkah sebelumnya di layar yang sama. Form (Daftarkan PB, Tambah member, Buat sesi, Undang pengurus) tetap terang dengan `PageHeader`.
 - **Detail PB**: hero berfoto 380 dengan label sorotan (`PbHighlightTag`), level `YbText.hero` 40, nama miring 32, lalu lembar terang melengkung 28 dan strip angka papan skor (tempat terisi, per sesi, sesi/minggu). Tombol simpan bulat di atas foto (`SaveStar(onNight: true)`); bar bawah hanya "Tanya pengurus". Setelah hero tergulir, nama PB tampil di bilah atas.
@@ -62,13 +62,18 @@ Satu keluarga huruf: **Inter** (`google_fonts`).
 - **`YbGroup` + `YbListRow`**: daftar berkelompok. Baris: ikon dalam lingkaran atau avatar, judul, subjudul, lalu tag atau panah.
 - **`YbSectionTitle`**: judul seksi 20 dengan tautan opsional di kanan, tanpa garis aksen.
 - **`YbSegmented`**: pilihan 2–3 opsi tetap (Ikut/Tidak ikut, Mendatang/Riwayat, Masuk/Daftar, Sistem/Terang/Gelap).
-- **`YbChoiceChip`**: chip pil; terpilih = `primarySoft`, garis `primary`, tanda centang. `round: true` untuk kotak level F–S.
+- **`YbChoiceChip`**: chip pil; terpilih = `primarySoft` dan garis `primary`, **tanpa centang** (seperti kontrol pilihan iOS). `round: true` untuk kotak level F–S.
+- **`YbPullDown`** (`core/widgets/pull_down.dart`): pilihan dari daftar pendek (area, hari) memakai pull-down menu gaya iOS yang menempel di tombolnya, dengan centang di kiri pilihan aktif. Jangan memakai sheet dari bawah untuk dropdown.
+- **`showYbHalfSheet`** (`core/widgets/half_sheet.dart`): sheet penjelasan (misalnya "Arti level") terbuka setengah layar dengan grabber, lalu ditarik ke atas oleh pengguna. Tanpa tombol X.
+- **`LevelHeading`**: label "Level" dengan ikon "?" persis di sebelahnya (bukan tautan rata kanan), membuka "Arti level".
 - **`YbTabBar`**: tab bar pil mengambang dengan latar buram; tab aktif kapsul `accent` dengan ikon dan teks `onAccent`, sama di semua mode. Layar yang tombolnya dekat tepi bawah harus tetap bisa digulir sampai tombol itu terlihat.
 - **Kartu PB** (`PbPhotoCard`): foto dengan gradasi, label kuota di kiri atas, level `YbText.hero` di kanan atas, nama miring; di bawahnya jadwal, iuran `YbText.score`, jumlah dan jenis member.
 - **Tombol:** utama pil 52 `primary`; kedua bergaris `control` 44. Satu tombol utama per kartu.
 - **`TourBanner`**: kartu putih dengan ikon lampu limau, tombol "Mulai tur" dan tutup.
 - **Kotak tanggal**: latar `accent`, hari singkat kapital kecil + tanggal `YbText.score` (Jadwal pengurus).
 - **Tiket sesi** (`SessionTicket`, Beranda): potongan tanggal limau, garis sobekan putus-putus dengan dua lubang, badan `night` berisi foto PB sangat tipis (opasitas ±0,34, ditutup gradasi `night` dari kiri supaya teks terbaca; tanpa foto, garis lapangan putih samar). Isi: jenis sesi dan PB kapital kecil, jam `YbText.score`, tempat, jumlah yang ikut, dan label status kalau sudah menjawab ("Kamu ikut", "Bayar Rp…", "Tidak ikut"). Tanpa tombol: seluruh tiket diketuk untuk menjawab ikut atau batal di halaman PB-ku.
+- **Hierarki navigasi (Apple HIG):** halaman utama hanya yang ada di tab bar (Beranda, Cari PB, Perlengkapan, Akun). Semua subhalaman, dan subhalaman di dalamnya, punya tombol kembali (chevron) di kiri atas. Peta PB adalah subhalaman `/cari/peta`; mengetuk tab Cari PB kembali ke daftar.
+- **Beranda punya tugas sendiri, bukan salinan Cari PB.** Member: keadaan hari ini di hero, kalender mini tujuh hari (titik di hari yang ada sesi, ketuk hari untuk melihat tiketnya), pintasan PB-ku, dan Iuranku. Belum punya PB: langkah memulai (preferensi, simpan PB, minta gabung), status permintaan gabung, dan PB tersimpan. Pengurus juga melihat Kas PB-mu.
 - **Aksen sporty**: hero berbusur, garis miring limau, judul miring, tab aktif limau, strip angka papan skor. Semua angka dari data asli.
 
 ## 6. Gerak

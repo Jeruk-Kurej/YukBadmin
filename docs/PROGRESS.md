@@ -1,6 +1,15 @@
 # YukBadmin: status dan konteks project
 
-Terakhir diperbarui: 29 November 2026, oleh Hanzelius. Sebelumnya oleh Bryan.
+Terakhir diperbarui: 30 November 2026, oleh Hanzelius. Sebelumnya oleh Bryan.
+
+## Pembaruan 30 November 2026 (masukan Apple HIG, belum di-commit)
+
+- **Dropdown jadi pull-down menu iOS** (`YbPullDown`) di Preferensi dan Daftarkan PB (area dan hari), bukan sheet dari bawah.
+- **"Arti level" jadi half sheet** yang ditarik ke atas, tanpa tombol X. Label "Level" diberi ikon "?" persis di sebelahnya (`LevelHeading`) di Cari PB dan filter.
+- **Chip terpilih tanpa centang**, cukup isi dan garis tepi.
+- **Peta PB jadi subhalaman** (`/cari/peta`) dengan tombol kembali di kiri atas; tab Cari PB kembali ke daftar. Tombol kembali di kepala biru malam memakai chevron.
+- **Beranda baru** (opsi A, tanpa tabel baru): keadaan hari ini, kalender mini satu minggu, pintasan PB-ku, Iuranku; yang belum punya PB melihat langkah memulai, status permintaan gabung, dan PB tersimpan; pengurus melihat Kas PB-mu. Area, pintasan filter, dan "PB dekat kamu" dihapus dari Beranda karena sudah ada di Cari PB.
+- Hasil: `flutter analyze` bersih, 191 tes lolos (tambahan `test/home_test.dart`).
 
 ## Pembaruan 29 November 2026 (MVP akhir)
 

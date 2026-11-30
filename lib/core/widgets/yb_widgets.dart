@@ -128,10 +128,9 @@ class YbChoiceChip extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  if (selected) ...[
-                    Icon(Icons.check_rounded, size: 18, color: fg),
-                    const SizedBox(width: 6),
-                  ] else if (icon != null) ...[
+                  // Pilihan aktif cukup ditandai isi dan garis tepi, tanpa
+                  // centang, seperti kontrol pilihan di iOS.
+                  if (icon != null) ...[
                     Icon(icon, size: 18, color: fg),
                     const SizedBox(width: 6),
                   ],

@@ -6,6 +6,7 @@ import '../../../app/theme.dart';
 import '../../../app/tours.dart';
 import '../../../core/widgets/yb_brand.dart';
 import '../../../core/widgets/yb_widgets.dart';
+import '../../manage/pages/manage_widgets.dart' show PageHeader;
 import '../data/pb_models.dart';
 import '../state/providers.dart';
 import 'filter_sheet.dart';
@@ -16,7 +17,10 @@ import 'pb_card.dart';
 /// P4 Cari PB (daftar) dan P5 Cari PB (peta). Keduanya memakai pencarian
 /// dan filter yang sama, jadi hasilnya selalu sama.
 class SearchPage extends ConsumerStatefulWidget {
-  const SearchPage({super.key});
+  const SearchPage({super.key, this.mapView = false});
+
+  /// Tampilan peta (subhalaman `/cari/peta`), bukan daftar.
+  final bool mapView;
 
   @override
   ConsumerState<SearchPage> createState() => _SearchPageState();
@@ -26,7 +30,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
   late final _query = TextEditingController(
     text: ref.read(filterProvider).query,
   );
-  bool _mapView = false;
+  bool get _mapView => widget.mapView;
 
   void _clearAll() {
     _query.clear();
@@ -87,41 +91,15 @@ class _SearchPageState extends ConsumerState<SearchPage> {
       ),
       if (levels) ...[
         const SizedBox(height: 16),
-        Row(
-          children: [
-            Text(
-              'Level',
-              style: YbText.body(
-                size: 13,
-                color: onNight
-                    ? YbColors.onNight.withValues(alpha: 0.75)
-                    : YbColors.muted,
-              ),
-            ),
-            const Spacer(),
-            Flexible(
-              child: InkWell(
-                onTap: () => showLevelGuide(context),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  child: Text(
-                    myLevel == null
-                        ? 'Panduan level ›'
-                        : 'Levelmu ${myLevel.label} · Panduan level ›',
-                    style: YbText.body(
-                      size: 13,
-                      weight: FontWeight.w600,
-                      color: onNight ? YbColors.accent : YbColors.primary,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ),
-            ),
-          ],
+        Align(
+          alignment: Alignment.centerLeft,
+          child: LevelHeading(
+            color: onNight
+                ? YbColors.onNight.withValues(alpha: 0.75)
+                : YbColors.muted,
+            iconColor: onNight ? YbColors.accent : YbColors.primary,
+          ),
         ),
-        const SizedBox(height: 6),
         Row(
           children: [
             for (final (i, l) in Level.values.indexed) ...[
@@ -152,7 +130,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
         child: Row(
           children: [
             _FilterButton(
-              key: TourKeys.searchFilter,
+              key: _mapView ? null : TourKeys.searchFilter,
               count: filter.activeCount,
               onTap: () => showFilterSheet(context),
             ),
@@ -213,14 +191,9 @@ class _SearchPageState extends ConsumerState<SearchPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  YbPageTitle(
-                    'Peta PB',
-                    trailing: _RoundIcon(
-                      icon: Icons.list,
-                      tooltip: 'Tampilkan daftar',
-                      onTap: () => setState(() => _mapView = false),
-                    ),
-                  ),
+                  // Subhalaman dari Cari PB: kembali lewat tombol di kiri atas
+                  // atau dengan mengetuk tab Cari PB.
+                  const PageHeader(title: 'Peta PB'),
                   const SizedBox(height: 12),
                   ..._controls(filter, nightOnly, levels: false),
                 ],
@@ -229,7 +202,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
             Expanded(
               child: PbMapView(
                 onClearFilters: _clearAll,
-                onShowList: () => setState(() => _mapView = false),
+                onShowList: () => context.pop(),
               ),
             ),
           ],
@@ -270,7 +243,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                       YbNightIconButton(
                         icon: Icons.map_outlined,
                         tooltip: 'Tampilkan peta',
-                        onPressed: () => setState(() => _mapView = true),
+                        onPressed: () => context.push('/cari/peta'),
                       ),
                     ],
                   ),
@@ -341,30 +314,6 @@ class _SearchPageState extends ConsumerState<SearchPage> {
   }
 }
 
-/// Tombol ikon bulat putih di kanan judul.
-class _RoundIcon extends StatelessWidget {
-  const _RoundIcon({
-    required this.icon,
-    required this.tooltip,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String tooltip;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => IconButton(
-    tooltip: tooltip,
-    onPressed: onTap,
-    style: IconButton.styleFrom(
-      backgroundColor: YbColors.surface,
-      fixedSize: const Size(44, 44),
-    ),
-    icon: Icon(icon, size: 22, color: YbColors.ink),
-  );
-}
-
 /// Kotak level F–S. Yang dipilih biru tua; level pemain ditandai titik.
 class _LevelSquare extends StatelessWidget {
   const _LevelSquare({
@@ -411,17 +360,37 @@ class _LevelSquare extends StatelessWidget {
           onTap: onTap,
           child: SizedBox(
             height: 48,
-            child: Center(
-              child: Text(
-                level.label,
-                style: YbText.body(
-                  size: 18,
-                  weight: FontWeight.w700,
-                  color: onNight
-                      ? (selected ? YbColors.onAccent : YbColors.onNight)
-                      : (selected ? YbColors.onPrimary : YbColors.ink),
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Text(
+                  level.label,
+                  style: YbText.body(
+                    size: 18,
+                    weight: FontWeight.w700,
+                    color: onNight
+                        ? (selected ? YbColors.onAccent : YbColors.onNight)
+                        : (selected ? YbColors.onPrimary : YbColors.ink),
+                  ),
                 ),
-              ),
+                // Titik kecil menandai level pemain sendiri.
+                if (mine)
+                  Positioned(
+                    bottom: 6,
+                    child: Container(
+                      width: 5,
+                      height: 5,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: onNight
+                            ? (selected ? YbColors.onAccent : YbColors.accent)
+                            : (selected
+                                  ? YbColors.onPrimary
+                                  : YbColors.primary),
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
         ),

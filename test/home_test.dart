@@ -1,0 +1,169 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:yukbadmin/app/router.dart';
+import 'package:yukbadmin/features/club/data/club_models.dart';
+import 'package:yukbadmin/features/club/data/club_repository.dart';
+import 'package:yukbadmin/features/club/pages/session_ticket.dart';
+import 'package:yukbadmin/features/club/state/club_providers.dart';
+import 'package:yukbadmin/features/manage/state/manage_providers.dart';
+import 'package:yukbadmin/features/pb/data/pb_models.dart';
+import 'package:yukbadmin/features/pb/data/pb_repository.dart';
+import 'package:yukbadmin/features/pb/state/providers.dart';
+import 'package:yukbadmin/main.dart';
+
+final _now = DateTime(2026, 11, 16, 10);
+
+class _NoMemberships implements MembershipRepository {
+  @override
+  List<Membership> forUser(String email, DateTime now) => const [];
+}
+
+bool _sameDay(DateTime a, DateTime b) =>
+    a.year == b.year && a.month == b.month && a.day == b.day;
+
+void main() {
+  Future<ProviderContainer> start(
+    WidgetTester tester, {
+    bool member = true,
+    Size size = const Size(390, 844),
+  }) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          nowProvider.overrideWithValue(() => _now),
+          if (!member)
+            membershipRepositoryProvider.overrideWithValue(_NoMemberships()),
+        ],
+        child: const YukBadminApp(),
+      ),
+    );
+    final c = ProviderScope.containerOf(
+      tester.element(find.byType(YukBadminApp)),
+    );
+    c.read(sessionProvider.notifier).signInDemo();
+    await tester.pumpAndSettle();
+    return c;
+  }
+
+  String location(ProviderContainer c) =>
+      c.read(routerProvider).routerDelegate.currentConfiguration.uri.path;
+
+  Future<void> tapVisible(WidgetTester tester, Finder finder) async {
+    await tester.ensureVisible(finder);
+    await tester.pumpAndSettle();
+    await tester.tap(finder);
+    await tester.pumpAndSettle();
+  }
+
+  group('Beranda member', () {
+    testWidgets('jadwal, kalender mini, PB-ku, dan iuran; tanpa salinan '
+        'Cari PB', (tester) async {
+      final c = await start(tester);
+      expect(find.text('Halo, Bryan'), findsOneWidget);
+      expect(find.text('Jadwalmu'), findsOneWidget);
+      expect(find.text('PB-ku'), findsWidgets);
+      expect(find.text('Iuranku'), findsOneWidget);
+      // Beranda tidak lagi meniru Cari PB.
+      expect(find.text('PB dekat kamu'), findsNothing);
+      expect(find.text('Main malam'), findsNothing);
+      // Kartu kas hanya untuk pengurus.
+      expect(find.text('Kas PB-mu'), findsNothing);
+
+      // Hari tanpa sesi di kalender mini menampilkan keterangan kosong.
+      final tickets = c.read(upcomingTicketsProvider);
+      final today = DateTime(_now.year, _now.month, _now.day);
+      final free = [for (var i = 0; i < 7; i++) today.add(Duration(days: i))]
+          .where((d) => !tickets.any((t) => _sameDay(t.event.start, d)))
+          .first;
+      final label = _sameDay(free, today)
+          ? 'Hari ini ${free.day}, tidak ada sesi'
+          : '${dayNames[free.weekday]} ${free.day}, tidak ada sesi';
+      await tapVisible(tester, find.bySemanticsLabel(label));
+      expect(find.byType(SessionTicket), findsNothing);
+      expect(
+        find.text('Tidak ada sesi di hari ${dayNames[free.weekday]}.'),
+        findsOneWidget,
+      );
+
+      // Hari yang ada sesinya menampilkan tiket hari itu saja.
+      final busy = tickets.first.event.start;
+      final count = tickets.where((t) => _sameDay(t.event.start, busy)).length;
+      await tapVisible(
+        tester,
+        find.bySemanticsLabel(RegExp('${busy.day}, $count sesi\$')),
+      );
+      expect(find.byType(SessionTicket), findsNWidgets(count));
+    });
+
+    testWidgets('pintasan PB-ku membuka halaman PB itu', (tester) async {
+      final c = await start(tester);
+      final pbId = c.read(membershipProvider).first.pbId;
+      final pb = (await c.read(pbListProvider.future))
+          .firstWhere((p) => p.id == pbId);
+      final row = find.textContaining('Berikutnya');
+      await tapVisible(tester, row.first);
+      // Halaman PB-ku ditumpuk di atas Beranda.
+      expect(find.text('Jadwalmu'), findsNothing);
+      expect(find.text(pb.name), findsWidgets);
+      expect(find.byTooltip('Kembali'), findsOneWidget);
+    });
+
+    testWidgets('pengurus melihat Kas PB-mu dan bisa membuka Iuran', (
+      tester,
+    ) async {
+      final c = await start(tester);
+      final pb = (await const SeedPbRepository().fetchAll()).first;
+      c.read(manageProvider.notifier).registerPb(pb);
+      await tester.pumpAndSettle();
+      expect(find.text('Kas PB-mu'), findsOneWidget);
+      await tapVisible(tester, find.text('Kas PB-mu'));
+      await tapVisible(tester, find.text(pb.name).last);
+      expect(location(c), '/kelola/iuran');
+    });
+  });
+
+  group('Beranda tanpa PB', () {
+    testWidgets('langkah memulai, PB tersimpan, dan satu tombol Cari PB', (
+      tester,
+    ) async {
+      final c = await start(tester, member: false);
+      expect(find.text('Langkah memulai (0/3)'), findsOneWidget);
+      expect(find.text('Jadwalmu'), findsNothing);
+      expect(find.text('PB tersimpan'), findsNothing);
+
+      final pb = (await c.read(pbListProvider.future)).first;
+      c.read(savedProvider.notifier).toggle(pb.id);
+      await tester.pumpAndSettle();
+      expect(find.text('Langkah memulai (1/3)'), findsOneWidget);
+      expect(find.text('PB tersimpan'), findsOneWidget);
+
+      await tapVisible(tester, find.widgetWithText(FilledButton, 'Cari PB'));
+      expect(location(c), '/cari');
+    });
+  });
+
+  for (final member in [true, false]) {
+    testWidgets('layar kecil dan teks besar tidak meluber '
+        '(${member ? 'member dan pengurus' : 'tanpa PB'})', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final c = await start(tester, member: member, size: const Size(320, 640));
+      if (member) {
+        c
+            .read(manageProvider.notifier)
+            .registerPb((await const SeedPbRepository().fetchAll()).first);
+        await tester.pumpAndSettle();
+      }
+      await tester.drag(
+        find.byType(SingleChildScrollView).first,
+        const Offset(0, -2000),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+  }
+}
