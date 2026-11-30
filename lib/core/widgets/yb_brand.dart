@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -577,56 +578,70 @@ class _YbCollapsingTitleState extends State<YbCollapsingTitle> {
   @override
   Widget build(BuildContext context) {
     final top = MediaQuery.paddingOf(context).top;
-    return Stack(
-      children: [
-        NotificationListener<ScrollNotification>(
-          onNotification: _onScroll,
-          child: widget.child,
-        ),
-        Positioned(
-          left: 0,
-          right: 0,
-          top: 0,
-          // Bilah hanya berisi judul, jadi ketukan diteruskan ke isi di
-          // bawahnya.
-          child: IgnorePointer(
-            child: AnimatedOpacity(
-              opacity: _compact ? 1 : 0,
-              duration: const Duration(milliseconds: 180),
-              child: ExcludeSemantics(
-                excluding: !_compact,
-                child: Container(
-                  height: top + 44,
-                  padding: EdgeInsets.only(top: top, left: 56, right: 56),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: YbColors.night,
-                    border: Border(
-                      bottom: BorderSide(
-                        color: Colors.white.withValues(alpha: 0.08),
+    // Ikon status bar gelap saat bilah terang tampil.
+    final style = !_compact || YbColors.isDark
+        ? SystemUiOverlayStyle.light
+        : SystemUiOverlayStyle.dark;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: style,
+      child: Stack(
+        children: [
+          NotificationListener<ScrollNotification>(
+            onNotification: _onScroll,
+            child: widget.child,
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            // Bilah hanya berisi judul, jadi ketukan diteruskan ke isi di
+            // bawahnya.
+            child: IgnorePointer(
+              child: AnimatedOpacity(
+                opacity: _compact ? 1 : 0,
+                duration: const Duration(milliseconds: 180),
+                child: ExcludeSemantics(
+                  excluding: !_compact,
+                  child: ClipRect(
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+                      child: Container(
+                        height: top + 44,
+                        padding: EdgeInsets.only(top: top, left: 56, right: 56),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          // Tembus pandang seperti bilah navigasi iOS: isi di
+                          // bawahnya samar terlihat.
+                          color: YbColors.bg.withValues(alpha: 0.72),
+                          border: Border(
+                            bottom: BorderSide(
+                              color: YbColors.line.withValues(alpha: 0.6),
+                              width: 0.5,
+                            ),
+                          ),
+                        ),
+                        // Teks hanya dibangun saat bilah tampil, supaya judul
+                        // tidak terbaca dua kali.
+                        child: !_compact
+                            ? null
+                            : Text(
+                                widget.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: YbText.body(
+                                  size: 17,
+                                  weight: FontWeight.w600,
+                                ),
+                              ),
                       ),
                     ),
                   ),
-                  // Teks hanya dibangun saat bilah tampil, supaya judul tidak
-                  // terbaca dua kali.
-                  child: !_compact
-                      ? null
-                      : Text(
-                          widget.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: YbText.body(
-                            size: 17,
-                            weight: FontWeight.w600,
-                            color: YbColors.onNight,
-                          ),
-                        ),
                 ),
               ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
