@@ -3,10 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
+import '../../../core/widgets/photo.dart' show PhotoSource, photoPickerProvider;
 import '../../../core/widgets/yb_brand.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../../pb/data/pb_models.dart';
 import '../data/manage_models.dart';
+import '../data/photo_note_reader.dart' show PhotoNoteException;
 import '../state/manage_providers.dart';
 import 'manage_widgets.dart';
 
@@ -25,6 +27,7 @@ class _ImportPageState extends ConsumerState<ImportPage> {
   final _text = TextEditingController();
   var _source = _Source.chat;
   String? _inputError;
+  String? _photoError;
   var _reading = false;
 
   /// Null berarti masih di langkah menempel catatan.
@@ -67,6 +70,96 @@ class _ImportPageState extends ConsumerState<ImportPage> {
       }
     });
   }
+
+  bool get _photoReady => ref.watch(photoNoteReaderProvider) != null;
+
+  Future<void> _readPhoto(PhotoSource source) async {
+    final reader = ref.read(photoNoteReaderProvider);
+    if (reader == null) return;
+    final String? path;
+    try {
+      path = await ref.read(photoPickerProvider).pick(source);
+    } catch (_) {
+      if (!mounted) return;
+      setState(
+        () => _photoError = source == PhotoSource.camera
+            ? 'Kamera tidak bisa dibuka. Izinkan akses kamera di Pengaturan HP.'
+            : 'Galeri tidak bisa dibuka. Izinkan akses foto di Pengaturan HP.',
+      );
+      return;
+    }
+    if (path == null || !mounted) return;
+    setState(() {
+      _reading = true;
+      _photoError = null;
+    });
+    String? error;
+    List<ImportRow> rows = const [];
+    try {
+      rows = await reader.read(path);
+      if (rows.isEmpty) {
+        error = 'Tidak ada nama yang terbaca dari foto. Coba foto yang lebih terang dan tegak, atau tempel teksnya.';
+      }
+    } on PhotoNoteException catch (e) {
+      error = e.message;
+    } catch (_) {
+      error = 'Gagal membaca foto. Coba lagi.';
+    }
+    if (!mounted) return;
+    setState(() {
+      _reading = false;
+      _photoError = error;
+      if (error == null) {
+        _rows = rows;
+        _onlyReview = false;
+      }
+    });
+  }
+
+  List<Widget> _photoStep() => [
+    if (_photoError != null) ...[
+      Text(_photoError!, style: YbText.body(size: 14, color: YbColors.error)),
+      const SizedBox(height: 12),
+    ],
+    Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: YbColors.surface,
+        borderRadius: BorderRadius.circular(YbRadius.lg),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Foto catatan member',
+            style: YbText.body(weight: FontWeight.w600),
+          ),
+          const SizedBox(height: 6),
+          for (final tip in const [
+            'Buku absen, tulisan tangan, poster, atau tangkapan layar',
+            'Foto tegak lurus, terang, dan satu halaman saja',
+            'Hasilnya kamu periksa dulu sebelum disimpan',
+          ])
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.check_rounded, size: 18, color: YbColors.success),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(tip, style: YbText.body(size: 14))),
+                ],
+              ),
+            ),
+        ],
+      ),
+    ),
+    const SizedBox(height: 12),
+    _Note(
+      icon: Icons.lock_outline_rounded,
+      text: 'Foto dikirim ke Gemini (Google) untuk dibaca dan tidak disimpan di YukBadmin. Karena memakai layanan gratis, Google dapat memakai isi foto, termasuk nama dan status bayar, untuk meningkatkan produknya.',
+    ),
+  ];
 
   Future<void> _editRow(int index) async {
     final row = _rows![index];
@@ -188,20 +281,31 @@ class _ImportPageState extends ConsumerState<ImportPage> {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
             children: [
               YbSegmented<_Source>(
-                options: const [
+                options: [
                   (_Source.chat, 'Chat atau teks', Icons.chat_bubble_outline),
-                  (_Source.foto, 'Foto (segera)', Icons.photo_camera_outlined),
+                  (
+                    _Source.foto,
+                    _photoReady ? 'Foto' : 'Foto (segera)',
+                    Icons.photo_camera_outlined,
+                  ),
                 ],
                 selected: _source,
-                onChanged: (v) => setState(() => _source = v),
+                onChanged: (v) => setState(() {
+                  _source = v;
+                  _photoError = null;
+                }),
               ),
-              const SizedBox(height: 8),
-              _Note(
-                icon: Icons.info_outline_rounded,
-                text: 'Baca foto segera hadir. Tempel teks dulu.',
-              ),
+              if (!_photoReady) ...[
+                const SizedBox(height: 8),
+                _Note(
+                  icon: Icons.info_outline_rounded,
+                  text: 'Baca foto segera hadir. Tempel teks dulu.',
+                ),
+              ],
               const SizedBox(height: 16),
-              if (_source == _Source.foto)
+              if (_source == _Source.foto && _photoReady)
+                ..._photoStep()
+              else if (_source == _Source.foto)
                 YbEmptyState(
                   icon: Icons.auto_awesome_outlined,
                   title: 'Baca foto catatan belum tersedia',
@@ -300,6 +404,43 @@ class _ImportPageState extends ConsumerState<ImportPage> {
             ],
           ),
         ),
+        if (_source == _Source.foto && _photoReady)
+          BottomActionBar(
+            children: [
+              if (_reading)
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: null,
+                    icon: SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: YbColors.onPrimary,
+                      ),
+                    ),
+                    label: const Text('Membaca foto'),
+                  ),
+                )
+              else ...[
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => _readPhoto(PhotoSource.gallery),
+                    icon: const Icon(Icons.photo_library_outlined, size: 20),
+                    label: const Text('Galeri'),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: () => _readPhoto(PhotoSource.camera),
+                    icon: const Icon(Icons.photo_camera_outlined, size: 20),
+                    label: const Text('Kamera'),
+                  ),
+                ),
+              ],
+            ],
+          ),
         if (_source == _Source.chat)
           BottomActionBar(
             children: [
