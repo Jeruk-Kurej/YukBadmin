@@ -1,5 +1,3 @@
-import 'package:flutter/cupertino.dart'
-    show CupertinoAlertDialog, CupertinoDialogAction;
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -205,66 +203,104 @@ class StatTile extends StatelessWidget {
   }
 }
 
+/// Alert gaya iOS 26: kartu membulat, judul dan pesan rata kiri, dua tombol
+/// pil berdampingan. [destructive] mewarnai tombol kanan merah.
+Future<bool> _ybAlert(
+  BuildContext context, {
+  required String title,
+  required String message,
+  required String confirmLabel,
+  bool destructive = false,
+}) async {
+  Widget pill(
+    BuildContext context,
+    String label, {
+    required bool value,
+    Color? color,
+  }) => Expanded(
+    child: TextButton(
+      style: TextButton.styleFrom(
+        backgroundColor: YbColors.ink.withValues(alpha: 0.08),
+        foregroundColor: color ?? YbColors.primary,
+        minimumSize: const Size.fromHeight(48),
+        shape: const StadiumBorder(),
+        textStyle: YbText.body(size: 16, weight: FontWeight.w600),
+      ),
+      onPressed: () => Navigator.of(context).pop(value),
+      child: Text(label, textAlign: TextAlign.center),
+    ),
+  );
+  final result = await showDialog<bool>(
+    context: context,
+    barrierColor: Colors.black.withValues(alpha: 0.4),
+    builder: (context) => Dialog(
+      backgroundColor: YbColors.surface,
+      surfaceTintColor: Colors.transparent,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 36),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(32)),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(22, 22, 22, 18),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Semantics(
+              header: true,
+              child: Text(
+                title,
+                style: YbText.body(size: 18, weight: FontWeight.w700),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(message, style: YbText.body(size: 15, color: YbColors.muted)),
+            const SizedBox(height: 20),
+            Row(
+              children: [
+                pill(context, 'Batal', value: false),
+                const SizedBox(width: 10),
+                pill(
+                  context,
+                  confirmLabel,
+                  value: true,
+                  color: destructive ? YbColors.error : null,
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+  return result ?? false;
+}
+
 /// Tanya ulang sebelum tindakan yang tidak bisa dibatalkan.
 Future<bool> confirmDestructive(
   BuildContext context, {
   required String title,
   required String message,
   required String confirmLabel,
-}) async {
-  final result = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text(title),
-      content: Text(message),
-      actions: [
-        TextButton(
-          style: TextButton.styleFrom(foregroundColor: YbColors.ink),
-          onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('Batal'),
-        ),
-        TextButton(
-          style: TextButton.styleFrom(foregroundColor: YbColors.error),
-          onPressed: () => Navigator.of(context).pop(true),
-          child: Text(confirmLabel),
-        ),
-      ],
-    ),
-  );
-  return result ?? false;
-}
+}) => _ybAlert(
+  context,
+  title: title,
+  message: message,
+  confirmLabel: confirmLabel,
+  destructive: true,
+);
 
-/// Tanya dulu sebelum membuka alur besar (misalnya mendaftarkan PB), dengan
-/// alert gaya iOS. Mengembalikan true kalau pengguna memilih lanjut.
+/// Tanya dulu sebelum membuka alur besar (misalnya mendaftarkan PB).
+/// Mengembalikan true kalau pengguna memilih lanjut.
 Future<bool> confirmProceed(
   BuildContext context, {
   required String title,
   required String message,
   required String confirmLabel,
-}) async {
-  final result = await showDialog<bool>(
-    context: context,
-    builder: (context) => CupertinoAlertDialog(
-      title: Text(title),
-      content: Padding(
-        padding: const EdgeInsets.only(top: 4),
-        child: Text(message),
-      ),
-      actions: [
-        CupertinoDialogAction(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('Batal'),
-        ),
-        CupertinoDialogAction(
-          isDefaultAction: true,
-          onPressed: () => Navigator.of(context).pop(true),
-          child: Text(confirmLabel),
-        ),
-      ],
-    ),
-  );
-  return result ?? false;
-}
+}) => _ybAlert(
+  context,
+  title: title,
+  message: message,
+  confirmLabel: confirmLabel,
+);
 
 /// Memeriksa isian tahun berdiri. Kosong boleh; kalau diisi harus tahun
 /// yang masuk akal dan tidak melewati [thisYear].
