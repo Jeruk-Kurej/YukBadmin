@@ -8,6 +8,7 @@ import '../../../core/widgets/yb_brand.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../data/manage_models.dart';
 import '../state/manage_providers.dart';
+import 'manage_widgets.dart' show YbAlertCard;
 
 /// K22 Sistem iuran: cara bayar (sebelum main, setelah main harga tetap,
 /// atau dihitung per orang), harga, batas pembatalan, dan pengingat.
@@ -375,7 +376,7 @@ class _NumberDialogState extends State<_NumberDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
+    return YbAlertCard(
       title: Text(widget.title),
       content: TextField(
         controller: _c,
