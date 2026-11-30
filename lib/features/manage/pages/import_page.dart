@@ -414,10 +414,7 @@ class _ImportPageState extends ConsumerState<ImportPage> {
                     icon: SizedBox(
                       width: 18,
                       height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: YbColors.onPrimary,
-                      ),
+                      child: YbLoading(color: YbColors.onPrimary, radius: 9),
                     ),
                     label: const Text('Membaca foto'),
                   ),
@@ -451,9 +448,9 @@ class _ImportPageState extends ConsumerState<ImportPage> {
                       ? SizedBox(
                           width: 18,
                           height: 18,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
+                          child: YbLoading(
                             color: YbColors.onPrimary,
+                            radius: 9,
                           ),
                         )
                       : const Icon(Icons.auto_awesome_outlined, size: 20),

@@ -194,7 +194,7 @@ class ClubListPage extends ConsumerWidget {
             ),
             const SizedBox(height: 14),
             ...pbs.when(
-              loading: () => [const Center(child: CircularProgressIndicator())],
+              loading: () => [const Center(child: YbLoading())],
               error: (_, _) => [
                 const YbEmptyState(
                   icon: Icons.cloud_off_outlined,
@@ -301,8 +301,7 @@ class ClubDetailPage extends ConsumerWidget {
     );
 
     return pb.when(
-      loading: () =>
-          body('PB-ku', [const Center(child: CircularProgressIndicator())]),
+      loading: () => body('PB-ku', [const Center(child: YbLoading())]),
       error: (_, _) => body('PB-ku', [
         const YbEmptyState(
           icon: Icons.cloud_off_outlined,

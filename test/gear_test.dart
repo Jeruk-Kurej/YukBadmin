@@ -148,6 +148,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Raket Falcon 80'), findsOneWidget);
 
+      // Chip kategori bisa digeser; Senar mungkin di luar layar.
+      await tester.ensureVisible(find.text('Senar'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Senar'));
       await tester.pumpAndSettle();
       expect(find.text('Raket Falcon 80'), findsNothing);

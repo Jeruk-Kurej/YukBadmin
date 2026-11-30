@@ -1,8 +1,13 @@
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yukbadmin/app/router.dart';
+import 'package:yukbadmin/app/theme.dart';
+import 'package:yukbadmin/core/widgets/yb_brand.dart';
+import 'package:yukbadmin/core/widgets/yb_widgets.dart';
 import 'package:yukbadmin/features/club/data/club_models.dart';
+import 'package:yukbadmin/features/gear/pages/gear_feed_page.dart';
 import 'package:yukbadmin/features/club/data/club_repository.dart';
 import 'package:yukbadmin/features/club/pages/session_ticket.dart';
 import 'package:yukbadmin/features/club/state/club_providers.dart';
@@ -144,6 +149,121 @@ void main() {
       await tapVisible(tester, find.widgetWithText(FilledButton, 'Cari PB'));
       expect(location(c), '/cari');
     });
+  });
+
+  group('beralih ke mode pengurus', () {
+    Future<void> tapPengurus(WidgetTester tester, ProviderContainer c) async {
+      c.read(routerProvider).go('/akun');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Pengurus').first);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('belum punya PB: Batal tetap di Akun', (tester) async {
+      final c = await start(tester);
+      await tapPengurus(tester, c);
+      expect(find.text('Belum punya PB'), findsOneWidget);
+      await tester.tap(find.text('Batal'));
+      await tester.pumpAndSettle();
+      expect(find.text('Belum punya PB'), findsNothing);
+      expect(find.textContaining('Langkah 1 dari 3'), findsNothing);
+      expect(location(c), '/akun');
+    });
+
+    testWidgets('belum punya PB: Daftarkan PB membuka formulir', (
+      tester,
+    ) async {
+      final c = await start(tester);
+      await tapPengurus(tester, c);
+      await tester.tap(find.text('Daftarkan PB'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Langkah 1 dari 3'), findsOneWidget);
+    });
+
+    testWidgets('sudah punya PB: langsung ke Kelola PB tanpa pop up', (
+      tester,
+    ) async {
+      final c = await start(tester);
+      c
+          .read(manageProvider.notifier)
+          .registerPb((await const SeedPbRepository().fetchAll()).first);
+      await tapPengurus(tester, c);
+      expect(find.text('Belum punya PB'), findsNothing);
+      expect(location(c), '/kelola/beranda');
+    });
+
+    testWidgets('pop up di layar kecil dan teks besar', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final c = await start(tester, size: const Size(320, 640));
+      await tapPengurus(tester, c);
+      expect(find.text('Belum punya PB'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  test('semua platform memakai transisi halaman iOS', () {
+    final builders = buildYbTheme().pageTransitionsTheme.builders;
+    for (final p in TargetPlatform.values) {
+      expect(builders[p], isA<CupertinoPageTransitionsBuilder>());
+    }
+  });
+
+  testWidgets('kapsul tab bar bergeser ke tab yang diketuk', (tester) async {
+    await start(tester);
+    double x() => tester
+        .widget<AnimatedAlign>(
+          find.descendant(
+            of: find.byType(YbTabBar),
+            matching: find.byType(AnimatedAlign),
+          ),
+        )
+        .alignment
+        .resolve(TextDirection.ltr)
+        .x;
+    expect(x(), -1);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(YbTabBar),
+        matching: find.text('Perlengkapan'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(x(), closeTo(1 / 3, 0.001));
+  });
+
+  testWidgets('Perlengkapan: produk sudah terlihat tanpa menggulir', (
+    tester,
+  ) async {
+    final c = await start(tester);
+    c.read(routerProvider).go('/perlengkapan');
+    await tester.pumpAndSettle();
+    final top = tester.getTopLeft(find.byType(ProductCard).first).dy;
+    expect(top, lessThan(844 / 2));
+    // Kategori berupa chip satu baris, bukan ubin besar.
+    expect(find.text('Semua'), findsOneWidget);
+    expect(find.text('Dari toko partner di Surabaya'), findsNothing);
+  });
+
+  testWidgets('bilah judul ringkas muncul setelah judul besar tergulir', (
+    tester,
+  ) async {
+    final c = await start(tester);
+    c.read(routerProvider).go('/perlengkapan');
+    await tester.pumpAndSettle();
+    Finder bar() => find.descendant(
+      of: find.byType(YbCollapsingTitle),
+      matching: find.text('Perlengkapan'),
+    );
+    // Hanya judul besar.
+    expect(bar(), findsOneWidget);
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -300));
+    await tester.pumpAndSettle();
+    // Judul besar dan judul di bilah ringkas.
+    expect(bar(), findsNWidgets(2));
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 300));
+    await tester.pumpAndSettle();
+    expect(bar(), findsOneWidget);
   });
 
   for (final member in [true, false]) {

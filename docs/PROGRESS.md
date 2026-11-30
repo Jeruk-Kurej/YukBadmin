@@ -2,7 +2,17 @@
 
 Terakhir diperbarui: 30 November 2026, oleh Hanzelius. Sebelumnya oleh Bryan.
 
-## Pembaruan 30 November 2026 (masukan Apple HIG, belum di-commit)
+## Pembaruan 30 November 2026, bagian 2 (rasa iOS, belum di-commit)
+
+- **Pop up sebelum mode pengurus:** mengetuk "Pengurus" di Akun tanpa PB menampilkan alert "Belum punya PB" (Batal atau Daftarkan PB), bukan langsung membuka formulir.
+- **Paket 1 rasa iOS:** transisi halaman Cupertino dan geser kembali di semua platform, kapsul tab bar yang bergeser, riak tinta dihapus (termasuk kotak abu-abu di kategori Perlengkapan), indikator memuat iOS, pesan singkat berupa kapsul mengambang.
+- **Paket 2 Perlengkapan:** subjudul dihapus, banner saran jadi satu baris berikon, lima ubin kategori jadi chip berikon yang bisa digeser; produk pertama terlihat tanpa menggulir.
+- **Paket 3 judul iOS:** semua judul dan angka besar tegak (tidak lagi miring), dan bilah judul ringkas muncul saat layar tab digulir.
+- **Paket 4 satu jalur gabung:** `myJoinsProvider` menyatukan permintaan di app dan PB yang dihubungi lewat WhatsApp. Permintaan di app jadi sumber utama (statusnya dari pengurus, tidak ditandai sendiri) dan menggantikan status WhatsApp untuk PB yang sama. PB tersimpan, Beranda, dan Notifikasi memakai daftar yang sama ("Status gabung"). Detail PB menampilkan "Gabung" sebagai tombol utama dengan "Tanya" di sebelahnya.
+- **Belum:** lupa kata sandi masih tombol mati; PB tersimpan dan riwayat dihubungi masih di HP; 76 SnackBar belum diganti alert atau status di layar.
+- Hasil: `flutter analyze` bersih, 200 tes lolos.
+
+## Pembaruan 30 November 2026 (masukan Apple HIG)
 
 - **Dropdown jadi pull-down menu iOS** (`YbPullDown`) di Preferensi dan Daftarkan PB (area dan hari), bukan sheet dari bawah.
 - **"Arti level" jadi half sheet** yang ditarik ke atas, tanpa tombol X. Label "Level" diberi ikon "?" persis di sebelahnya (`LevelHeading`) di Cari PB dan filter.

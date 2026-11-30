@@ -153,15 +153,15 @@ void main() {
     );
     c.read(routerProvider).push('/tersimpan');
     await tester.pumpAndSettle();
-    expect(find.text('Sudah kamu hubungi'), findsNothing);
+    expect(find.text('Status gabung'), findsNothing);
     expect(find.text('Belum ada PB tersimpan'), findsOneWidget);
 
     c
         .read(contactedProvider.notifier)
         .mark('pb-smash-surabaya', DateTime(2026, 11, 16, 9));
     await tester.pumpAndSettle();
-    expect(find.text('Sudah kamu hubungi'), findsOneWidget);
-    expect(find.text('Dihubungi lewat WhatsApp · Sen, 16 Nov'), findsOneWidget);
+    expect(find.text('Status gabung'), findsOneWidget);
+    expect(find.text('Lewat WhatsApp · Sen, 16 Nov'), findsOneWidget);
   });
 
   testWidgets('detail PB menampilkan level di hero dan satu tombol utama', (
@@ -196,8 +196,10 @@ void main() {
       findsOneWidget,
     );
     // PB contoh tanpa foto memakai ilustrasi lapangan.
-    expect(find.descendant(of: hero, matching: find.byType(CourtArt)),
-        findsOneWidget);
+    expect(
+      find.descendant(of: hero, matching: find.byType(CourtArt)),
+      findsOneWidget,
+    );
     // Bar bawah tinggal satu tombol utama: Gabung.
     expect(find.text('Gabung'), findsOneWidget);
     expect(find.byTooltip('Simpan PB'), findsOneWidget);

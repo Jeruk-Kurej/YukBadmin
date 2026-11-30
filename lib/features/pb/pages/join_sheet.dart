@@ -12,8 +12,9 @@ import '../state/join_request_providers.dart';
 import '../state/providers.dart';
 import 'contact_sheet.dart';
 
-/// Bar bawah Detail PB: "Gabung" untuk PB yang punya pengurus di app, atau
-/// "Tanya pengurus" untuk PB yang belum punya.
+/// Bar bawah Detail PB. PB yang punya pengurus di app: "Gabung" sebagai jalur
+/// utama dan "Tanya" lewat WhatsApp di sebelahnya. PB yang belum punya
+/// pengurus di app: hanya "Tanya pengurus".
 class JoinBar extends ConsumerWidget {
   const JoinBar({super.key, required this.pb});
 
@@ -58,10 +59,30 @@ class JoinBar extends ConsumerWidget {
             ),
             const SizedBox(height: 8),
           ],
-          FilledButton.icon(
-            onPressed: () => showJoinSheet(context, pb),
-            icon: const Icon(Icons.group_add_outlined, size: 20),
-            label: const Text('Gabung'),
+          // Jalur utama: Gabung di app. Bertanya lewat WhatsApp tetap ada
+          // sebagai tombol kedua.
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(52),
+                  ),
+                  onPressed: () => showContactSheet(context, pb),
+                  icon: const Icon(Icons.chat_bubble_outline, size: 20),
+                  label: const Text('Tanya'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                flex: 2,
+                child: FilledButton.icon(
+                  onPressed: () => showJoinSheet(context, pb),
+                  icon: const Icon(Icons.group_add_outlined, size: 20),
+                  label: const Text('Gabung'),
+                ),
+              ),
+            ],
           ),
         ],
       ),
