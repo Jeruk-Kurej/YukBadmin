@@ -233,7 +233,7 @@ class SessionDuesPage extends ConsumerWidget {
     final amount = await showDialog<int>(
       context: context,
       builder: (_) => TextControllerScope(
-        initialText: '${due.amount}',
+        initialText: groupRupiah(due.amount),
         builder: (context, controller) => YbAlertCard(
           title: Text('Iuran ${member.name}', style: YbText.display(size: 18)),
           content: Form(
@@ -242,7 +242,7 @@ class SessionDuesPage extends ConsumerWidget {
               controller: controller,
               autofocus: true,
               keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              inputFormatters: [RupiahInputFormatter()],
               decoration: const InputDecoration(
                 prefixText: 'Rp ',
                 helperText: 'Termasuk shuttlecock yang dipakai, kalau ada.',

@@ -533,13 +533,21 @@ class YbNightTextButton extends StatelessWidget {
   final VoidCallback onPressed;
 
   @override
+  // Tombol kapsul kaca seperti tombol bilah navigasi iOS ("Edit"): latar
+  // tembus pandang dengan garis tipis, jadi selalu terlihat di atas latar
+  // biru malam.
   Widget build(BuildContext context) => TextButton(
     onPressed: onPressed,
     style: TextButton.styleFrom(
-      foregroundColor: YbColors.accent,
-      minimumSize: const Size(44, 44),
+      foregroundColor: YbColors.onNight,
+      backgroundColor: Colors.white.withValues(alpha: 0.16),
+      minimumSize: const Size(64, 40),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      shape: StadiumBorder(
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.24)),
+      ),
     ),
-    child: Text(label, style: YbText.body(size: 16, weight: FontWeight.w700)),
+    child: Text(label, style: YbText.body(size: 16, weight: FontWeight.w600)),
   );
 }
 

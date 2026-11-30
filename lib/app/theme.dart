@@ -184,6 +184,22 @@ abstract final class YbBrand {
   static const featherBlueLightOnDark = Color(0xFFA9C8EF);
 }
 
+/// Warna tombol "Lanjut dengan Google" menurut pedoman merek Google
+/// (Sign in with Google branding guidelines). Tidak boleh diganti warna app.
+abstract final class GoogleBrand {
+  static const blue = Color(0xFF4285F4);
+  static const red = Color(0xFFEA4335);
+  static const yellow = Color(0xFFFBBC05);
+  static const green = Color(0xFF34A853);
+
+  static Color get fill =>
+      YbColors.isDark ? const Color(0xFF131314) : const Color(0xFFFFFFFF);
+  static Color get stroke =>
+      YbColors.isDark ? const Color(0xFF8E918F) : const Color(0xFF747775);
+  static Color get text =>
+      YbColors.isDark ? const Color(0xFFE3E3E3) : const Color(0xFF1F1F1F);
+}
+
 abstract final class YbRadius {
   static const sm = 8.0;
   static const md = 14.0;

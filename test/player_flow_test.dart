@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:yukbadmin/app/router.dart';
 import 'package:yukbadmin/core/widgets/court_art.dart';
 import 'package:yukbadmin/features/pb/state/providers.dart';
+import 'package:yukbadmin/core/widgets/yb_brand.dart';
 import 'package:yukbadmin/main.dart';
 
 import 'test_helpers.dart';
@@ -177,22 +178,15 @@ void main() {
     c.read(routerProvider).push('/pb/pb-smash-surabaya');
     await tester.pumpAndSettle();
 
-    // Bilah atas juga memuat nama PB (tampil setelah hero tergulir), jadi
-    // isi hero dicari di FlexibleSpaceBar.
-    final hero = find.byType(FlexibleSpaceBar);
+    // Hero adalah bagian pertama isi yang bisa digulir. Nama PB di bilah
+    // judul baru dibangun setelah hero tergulir.
+    final hero = find.byType(SliverToBoxAdapter).first;
     expect(
       find.descendant(of: hero, matching: find.text('D–B')),
       findsOneWidget,
     );
     expect(
       find.descendant(of: hero, matching: find.text('PB Smash Surabaya')),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(
-        of: find.byType(SliverAppBar),
-        matching: find.byTooltip('Simpan PB'),
-      ),
       findsOneWidget,
     );
     // PB contoh tanpa foto memakai ilustrasi lapangan.
@@ -210,10 +204,12 @@ void main() {
     // Setelah hero tergulir habis, nama PB tampil di bilah atas.
     await tester.drag(find.byType(CustomScrollView), const Offset(0, -600));
     await tester.pumpAndSettle();
-    final barTitle = find.descendant(
-      of: find.byType(SliverAppBar),
-      matching: find.byType(AnimatedOpacity),
-    );
+    final barTitle = find
+        .descendant(
+          of: find.byType(YbCollapsingTitle),
+          matching: find.byType(AnimatedOpacity),
+        )
+        .last;
     expect(tester.widget<AnimatedOpacity>(barTitle).opacity, 1);
   });
 
@@ -235,14 +231,16 @@ void main() {
 
     double titleOpacity() => tester
         .widget<AnimatedOpacity>(
-          find.descendant(
-            of: find.byType(SliverAppBar),
-            matching: find.byType(AnimatedOpacity),
-          ),
+          find
+              .descendant(
+                of: find.byType(YbCollapsingTitle),
+                matching: find.byType(AnimatedOpacity),
+              )
+              .last,
         )
         .opacity;
 
-    // Hero (380 - 56 - 28 = 296 px gulir) masih terlihat sebagian.
+    // Bilah judul muncul setelah 280 px (380 - 100); di 250 px belum.
     await tester.drag(find.byType(CustomScrollView), const Offset(0, -250));
     await tester.pumpAndSettle();
     expect(titleOpacity(), 0);

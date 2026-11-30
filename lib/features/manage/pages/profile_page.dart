@@ -33,7 +33,7 @@ class _PbProfilePageState extends ConsumerState<PbProfilePage> {
   late double? _lng = _pb.longitude;
   late final _about = TextEditingController(text: _pb.about);
   late final _rules = TextEditingController(text: _pb.rules.join('\n'));
-  late final _fee = TextEditingController(text: '${_pb.feePerSession}');
+  late final _fee = TextEditingController(text: groupRupiah(_pb.feePerSession));
   late final _whatsapp = TextEditingController(
     text: displayWhatsapp(_pb.manager.whatsapp),
   );
@@ -269,7 +269,7 @@ class _PbProfilePageState extends ConsumerState<PbProfilePage> {
                     child: TextFormField(
                       controller: _fee,
                       keyboardType: TextInputType.number,
-                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      inputFormatters: [RupiahInputFormatter()],
                       decoration: const InputDecoration(prefixText: 'Rp '),
                       validator: (v) {
                         final amount = parseRupiah(v ?? '');
@@ -322,9 +322,8 @@ class _PbProfilePageState extends ConsumerState<PbProfilePage> {
                           foundedYearError(v ?? '', DateTime.now().year),
                     ),
                   ),
-                  SwitchListTile(
+                  YbSwitchTile(
                     contentPadding: EdgeInsets.zero,
-                    activeTrackColor: YbColors.primary,
                     title: Text(
                       'Terima member baru',
                       style: YbText.body(size: 15, weight: FontWeight.w700),
@@ -336,9 +335,8 @@ class _PbProfilePageState extends ConsumerState<PbProfilePage> {
                     value: _open,
                     onChanged: (v) => setState(() => _open = v),
                   ),
-                  SwitchListTile(
+                  YbSwitchTile(
                     contentPadding: EdgeInsets.zero,
-                    activeTrackColor: YbColors.primary,
                     title: Text(
                       'Pakai tes level',
                       style: YbText.body(size: 15, weight: FontWeight.w700),

@@ -8,7 +8,8 @@ import '../../../core/widgets/yb_brand.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../data/manage_models.dart';
 import '../state/manage_providers.dart';
-import 'manage_widgets.dart' show YbAlertCard;
+import 'manage_widgets.dart'
+    show RupiahInputFormatter, YbAlertCard, groupRupiah, parseRupiah;
 
 /// K22 Sistem iuran: cara bayar (sebelum main, setelah main harga tetap,
 /// atau dihitung per orang), harga, batas pembatalan, dan pengingat.
@@ -77,7 +78,7 @@ class _DuesSystemPageState extends ConsumerState<DuesSystemPage> {
       String subtitle,
       bool value,
       ValueChanged<bool> onChanged,
-    ) => SwitchListTile(
+    ) => YbSwitchTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       value: value,
       onChanged: onChanged,
@@ -352,11 +353,13 @@ class _NumberDialog extends StatefulWidget {
 }
 
 class _NumberDialogState extends State<_NumberDialog> {
-  late final _c = TextEditingController(text: '${widget.value}');
+  late final _c = TextEditingController(
+    text: widget.rupiah ? groupRupiah(widget.value) : '${widget.value}',
+  );
   String? _error;
 
   void _submit() {
-    final v = int.tryParse(_c.text.trim());
+    final v = parseRupiah(_c.text);
     if (v == null || v < widget.min || v > widget.max) {
       setState(
         () => _error = widget.rupiah
@@ -382,7 +385,9 @@ class _NumberDialogState extends State<_NumberDialog> {
         controller: _c,
         autofocus: true,
         keyboardType: TextInputType.number,
-        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        inputFormatters: widget.rupiah
+            ? [RupiahInputFormatter()]
+            : [FilteringTextInputFormatter.digitsOnly],
         onSubmitted: (_) => _submit(),
         decoration: InputDecoration(
           prefixText: widget.rupiah ? 'Rp ' : null,
