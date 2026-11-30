@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../app/theme.dart';
@@ -8,6 +9,34 @@ import '../../../core/widgets/yb_widgets.dart';
 int? parseRupiah(String input) {
   final digits = input.replaceAll(RegExp(r'[^0-9]'), '');
   return digits.isEmpty ? null : int.tryParse(digits);
+}
+
+/// Menulis nominal dengan titik ribuan saat diketik: "12000" jadi "12.000".
+class RupiahInputFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final digits = newValue.text.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.isEmpty) return const TextEditingValue();
+    final text = groupRupiah(int.parse(digits));
+    return TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+  }
+}
+
+/// 12000 jadi "12.000" (tanpa "Rp").
+String groupRupiah(int amount) {
+  final s = amount.toString();
+  final out = StringBuffer();
+  for (var i = 0; i < s.length; i++) {
+    if (i > 0 && (s.length - i) % 3 == 0) out.write('.');
+    out.write(s[i]);
+  }
+  return out.toString();
 }
 
 /// "19.00"

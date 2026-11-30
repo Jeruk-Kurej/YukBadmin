@@ -2,6 +2,13 @@
 
 Terakhir diperbarui: 30 November 2026, oleh Hanzelius. Sebelumnya oleh Bryan.
 
+## Pembaruan 1 Desember 2026 (belum di-commit)
+
+- Dialog, sakelar, tombol "Lihat", nominal rupiah, tombol Google, dan bilah Detail PB diseragamkan (lihat `docs/DESIGN.md`).
+- **Daftarkan PB:** tombol "Buat sekarang" di langkah pertama membuat PB dengan nilai awal (semua level, iuran 0, tanpa jadwal); sisanya dilengkapi nanti dari Kelola PB. Galat isian hilang sendiri saat diperbaiki.
+- **Penting untuk tim:** app yang dijalankan tanpa `--dart-define-from-file=env/dev.json` memakai mode lokal. Akun, PB, dan data tersimpan di HP saja (hilang saat app dihapus), login Google hanya menampilkan pesan, dan tab Foto tertulis "segera". Selalu jalankan dengan `env/dev.json`.
+- Hasil: `flutter analyze` bersih, 206 tes lolos.
+
 ## Pembaruan 30 November 2026, bagian 2 (rasa iOS, belum di-commit)
 
 - **Pop up sebelum mode pengurus:** mengetuk "Pengurus" di Akun tanpa PB menampilkan alert "Belum punya PB" (Batal atau Daftarkan PB), bukan langsung membuka formulir.

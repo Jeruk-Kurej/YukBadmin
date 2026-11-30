@@ -439,7 +439,7 @@ class AccountPage extends ConsumerWidget {
                     const SizedBox(height: 10),
                     YbGroup(
                       children: [
-                        SwitchListTile(
+                        YbSwitchTile(
                           contentPadding: const EdgeInsets.symmetric(
                             horizontal: 16,
                             vertical: 4,

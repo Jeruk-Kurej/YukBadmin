@@ -1,6 +1,7 @@
 import 'dart:ui' show ImageFilter;
 
-import 'package:flutter/cupertino.dart' show CupertinoActivityIndicator;
+import 'package:flutter/cupertino.dart'
+    show CupertinoActivityIndicator, CupertinoSwitch;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:intl/intl.dart';
@@ -506,6 +507,61 @@ class YbSegmented<T> extends StatelessWidget {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// Baris dengan sakelar iOS asli (`CupertinoSwitch`) di semua platform:
+/// kenop putih yang ukurannya tetap, jalur hijau saat menyala dan abu-abu saat
+/// mati. Mengetuk seluruh baris juga mengubah nilainya.
+class YbSwitchTile extends StatelessWidget {
+  const YbSwitchTile({
+    super.key,
+    required this.title,
+    this.subtitle,
+    required this.value,
+    required this.onChanged,
+    this.contentPadding = EdgeInsets.zero,
+  });
+
+  final Widget title;
+  final Widget? subtitle;
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+  final EdgeInsetsGeometry contentPadding;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onChanged != null;
+    return MergeSemantics(
+      child: InkWell(
+        onTap: enabled ? () => onChanged!(!value) : null,
+        child: Padding(
+          padding: contentPadding,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 52),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [title, ?subtitle],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                CupertinoSwitch(
+                  value: value,
+                  activeTrackColor: YbColors.success,
+                  inactiveTrackColor: YbColors.ink.withValues(alpha: 0.16),
+                  thumbColor: Colors.white,
+                  onChanged: onChanged,
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
