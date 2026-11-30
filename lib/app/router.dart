@@ -118,7 +118,17 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           StatefulShellBranch(
             routes: [
-              GoRoute(path: '/cari', builder: (_, _) => const SearchPage()),
+              GoRoute(
+                path: '/cari',
+                builder: (_, _) => const SearchPage(),
+                routes: [
+                  // Subhalaman: tab bar tetap ada, kembali di kiri atas.
+                  GoRoute(
+                    path: 'peta',
+                    builder: (_, _) => const SearchPage(mapView: true),
+                  ),
+                ],
+              ),
             ],
           ),
           StatefulShellBranch(

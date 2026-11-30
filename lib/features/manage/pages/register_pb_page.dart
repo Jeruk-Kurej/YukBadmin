@@ -14,6 +14,7 @@ import 'location_picker.dart';
 import 'manage_widgets.dart';
 import '../../pb/pages/pb_card.dart' show PbPhotoCard;
 import '../../../core/widgets/photo.dart';
+import '../../../core/widgets/pull_down.dart';
 
 /// K1–K3 Daftarkan PB: data dasar, jadwal dan biaya, lalu periksa.
 class RegisterPbPage extends ConsumerStatefulWidget {
@@ -388,15 +389,11 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
             ),
             LabeledField(
               label: 'Area',
-              child: DropdownButtonFormField<String>(
-                initialValue: areaOptions.contains(_area) ? _area : null,
-                isExpanded: true,
-                style: YbText.body(size: 15),
-                items: [
-                  for (final a in areaOptions)
-                    DropdownMenuItem(value: a, child: Text(a)),
-                ],
-                onChanged: (a) => setState(() => _area = a ?? _area),
+              child: YbPullDown<String>(
+                value: areaOptions.contains(_area) ? _area : null,
+                semanticLabel: 'Area',
+                options: [for (final a in areaOptions) (a, a)],
+                onChanged: (a) => setState(() => _area = a),
               ),
             ),
             LabeledField(
@@ -748,25 +745,18 @@ class _ScheduleRow extends StatelessWidget {
         children: [
           Expanded(
             flex: 5,
-            child: DropdownButtonFormField<int>(
-              initialValue: draft.weekday,
-              isExpanded: true,
-              style: YbText.body(size: 15, weight: FontWeight.w600),
-              decoration: const InputDecoration(
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-                contentPadding: EdgeInsets.zero,
-                filled: false,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: YbPullDown<int>(
+                value: draft.weekday,
+                style: YbPullDownStyle.pill,
+                semanticLabel: 'Hari',
+                options: [for (final d in dayNames.entries) (d.key, d.value)],
+                onChanged: (d) {
+                  draft.weekday = d;
+                  onChanged();
+                },
               ),
-              items: [
-                for (final d in dayNames.entries)
-                  DropdownMenuItem(value: d.key, child: Text(d.value)),
-              ],
-              onChanged: (d) {
-                draft.weekday = d ?? draft.weekday;
-                onChanged();
-              },
             ),
           ),
           TextButton(

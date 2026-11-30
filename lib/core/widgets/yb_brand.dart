@@ -417,7 +417,7 @@ class YbNightHeader extends StatelessWidget {
             children: [
               if (back) ...[
                 YbNightIconButton(
-                  icon: Icons.arrow_back,
+                  icon: Icons.chevron_left_rounded,
                   tooltip: 'Kembali',
                   onPressed: onBack ?? () => context.pop(),
                 ),
