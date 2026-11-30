@@ -541,3 +541,92 @@ class YbNightTextButton extends StatelessWidget {
     child: Text(label, style: YbText.body(size: 16, weight: FontWeight.w700)),
   );
 }
+
+/// Judul besar gaya iOS: judul besar ikut tergulir bersama isi, lalu bilah
+/// judul ringkas di atas muncul pelan-pelan setelah judul besar lewat.
+/// [child] adalah isi halaman yang bisa digulir (gulirannya dibaca lewat
+/// notifikasi, jadi tidak perlu ScrollController).
+class YbCollapsingTitle extends StatefulWidget {
+  const YbCollapsingTitle({
+    super.key,
+    required this.title,
+    required this.child,
+    this.threshold = 56,
+  });
+
+  final String title;
+  final Widget child;
+
+  /// Jarak gulir sampai bilah ringkas mulai tampil.
+  final double threshold;
+
+  @override
+  State<YbCollapsingTitle> createState() => _YbCollapsingTitleState();
+}
+
+class _YbCollapsingTitleState extends State<YbCollapsingTitle> {
+  bool _compact = false;
+
+  bool _onScroll(ScrollNotification n) {
+    if (n.depth != 0 || n.metrics.axis != Axis.vertical) return false;
+    final compact = n.metrics.pixels > widget.threshold;
+    if (compact != _compact) setState(() => _compact = compact);
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final top = MediaQuery.paddingOf(context).top;
+    return Stack(
+      children: [
+        NotificationListener<ScrollNotification>(
+          onNotification: _onScroll,
+          child: widget.child,
+        ),
+        Positioned(
+          left: 0,
+          right: 0,
+          top: 0,
+          // Bilah hanya berisi judul, jadi ketukan diteruskan ke isi di
+          // bawahnya.
+          child: IgnorePointer(
+            child: AnimatedOpacity(
+              opacity: _compact ? 1 : 0,
+              duration: const Duration(milliseconds: 180),
+              child: ExcludeSemantics(
+                excluding: !_compact,
+                child: Container(
+                  height: top + 44,
+                  padding: EdgeInsets.only(top: top, left: 56, right: 56),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: YbColors.night,
+                    border: Border(
+                      bottom: BorderSide(
+                        color: Colors.white.withValues(alpha: 0.08),
+                      ),
+                    ),
+                  ),
+                  // Teks hanya dibangun saat bilah tampil, supaya judul tidak
+                  // terbaca dua kali.
+                  child: !_compact
+                      ? null
+                      : Text(
+                          widget.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: YbText.body(
+                            size: 17,
+                            weight: FontWeight.w600,
+                            color: YbColors.onNight,
+                          ),
+                        ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}

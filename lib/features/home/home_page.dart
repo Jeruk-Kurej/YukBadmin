@@ -13,7 +13,8 @@ import '../club/state/club_providers.dart';
 import '../manage/state/manage_providers.dart' show manageProvider, nowProvider;
 import '../pb/data/pb_models.dart';
 import '../pb/pages/pb_card.dart';
-import '../pb/state/join_status.dart';
+import '../pb/pages/saved_page.dart' show JoinStageTag;
+import '../pb/state/my_joins.dart';
 import '../pb/state/providers.dart';
 
 bool _sameDay(DateTime a, DateTime b) =>
@@ -46,57 +47,61 @@ class HomePage extends ConsumerWidget {
 
     // Bukan ListView, supaya semua bagian sudah dibangun dan bisa disorot
     // tur meski berada di bawah hero.
-    return SingleChildScrollView(
-      padding: const EdgeInsets.only(bottom: 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _HomeHero(name: user?.firstName ?? 'pemain', member: isMember),
-          if (!tourSeen) ...[
-            const SizedBox(height: 16),
-            pad(
-              TourBanner(
-                title: 'Baru di YukBadmin?',
-                message: 'Ikuti tur singkat: cari PB, saring, dan cara gabung.',
-                onStart: () => startPlayerTour(context, ref),
-                onClose: () =>
-                    ref.read(playerTourSeenProvider.notifier).markSeen(),
+    return YbCollapsingTitle(
+      title: 'Beranda',
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.only(bottom: 24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _HomeHero(name: user?.firstName ?? 'pemain', member: isMember),
+            if (!tourSeen) ...[
+              const SizedBox(height: 16),
+              pad(
+                TourBanner(
+                  title: 'Baru di YukBadmin?',
+                  message:
+                      'Ikuti tur singkat: cari PB, saring, dan cara gabung.',
+                  onStart: () => startPlayerTour(context, ref),
+                  onClose: () =>
+                      ref.read(playerTourSeenProvider.notifier).markSeen(),
+                ),
               ),
-            ),
-          ],
-          const SizedBox(height: 20),
-          if (pbs.hasError && !pbs.hasValue) ...[
-            pad(
-              const YbEmptyState(
-                icon: Icons.cloud_off_outlined,
-                title: 'Data PB gagal dimuat',
-                message:
-                    'Periksa koneksi internet, lalu buka lagi aplikasinya.',
+            ],
+            const SizedBox(height: 20),
+            if (pbs.hasError && !pbs.hasValue) ...[
+              pad(
+                const YbEmptyState(
+                  icon: Icons.cloud_off_outlined,
+                  title: 'Data PB gagal dimuat',
+                  message:
+                      'Periksa koneksi internet, lalu buka lagi aplikasinya.',
+                ),
               ),
-            ),
-            gap,
-          ],
-          if (isMember) ...[
-            pad(
-              YbSectionTitle(
-                'Jadwalmu',
-                action: 'PB-ku',
-                onAction: () => context.push('/pb-ku'),
+              gap,
+            ],
+            if (isMember) ...[
+              pad(
+                YbSectionTitle(
+                  'Jadwalmu',
+                  action: 'PB-ku',
+                  onAction: () => context.push('/pb-ku'),
+                ),
               ),
-            ),
-            const SizedBox(height: 8),
-            const _WeekSchedule(),
-            gap,
-            pad(const _MyPbSection()),
-            gap,
-            pad(const _MyDuesSection()),
-          ] else ...[
-            pad(const _GettingStarted()),
-            const _JoinRequestsSection(),
-            const _SavedSection(),
+              const SizedBox(height: 8),
+              const _WeekSchedule(),
+              gap,
+              pad(const _MyPbSection()),
+              gap,
+              pad(const _MyDuesSection()),
+            ] else ...[
+              pad(const _GettingStarted()),
+              const _JoinRequestsSection(),
+              const _SavedSection(),
+            ],
+            if (hasPb) ...[gap, pad(const _ClubCashSection())],
           ],
-          if (hasPb) ...[gap, pad(const _ClubCashSection())],
-        ],
+        ),
       ),
     );
   }
@@ -530,8 +535,7 @@ class _GettingStarted extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final prefs = ref.watch(preferencesProvider);
     final saved = ref.watch(savedProvider);
-    final joins = ref.watch(joinStatusProvider);
-    final contacted = ref.watch(contactedProvider);
+    final joins = ref.watch(myJoinsProvider);
     final steps = [
       (
         done: prefs.level != null || prefs.weekdays.isNotEmpty,
@@ -546,7 +550,7 @@ class _GettingStarted extends ConsumerWidget {
         onTap: () => context.go('/cari'),
       ),
       (
-        done: joins.isNotEmpty || contacted.isNotEmpty,
+        done: joins.isNotEmpty,
         title: 'Minta gabung',
         hint: 'Hubungi pengurus atau kirim permintaan dari halaman PB.',
         onTap: () => context.push('/tersimpan'),
@@ -608,33 +612,33 @@ class _JoinRequestsSection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final joins = ref.watch(joinStatusProvider);
-    final pbs = ref.watch(pbListProvider).value ?? const <Pb>[];
-    final rows = [
-      for (final MapEntry(key: id, value: record) in joins.entries)
-        if (pbs.where((p) => p.id == id).firstOrNull case final pb?)
-          (pb, record),
-    ];
-    if (rows.isEmpty) return const SizedBox.shrink();
+    final joins = ref.watch(myJoinsProvider);
+    if (joins.isEmpty) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           YbSectionTitle(
-            'Permintaan gabung',
+            'Status gabung',
             action: 'Semua',
             onAction: () => context.push('/tersimpan'),
           ),
           const SizedBox(height: 8),
           YbGroup(
             children: [
-              for (final (pb, record) in rows)
+              for (final j in joins)
                 YbListRow(
-                  icon: Icons.mark_email_read_outlined,
-                  title: pb.name,
-                  subtitle: '${record.status.label}. ${record.status.hint}',
-                  onTap: () => context.push('/pb/${pb.id}'),
+                  icon: j.source == JoinSource.app
+                      ? Icons.group_add_outlined
+                      : Icons.chat_bubble_outline,
+                  title: j.pb.name,
+                  subtitle: j.source == JoinSource.app
+                      ? 'Permintaan di app'
+                      : 'Lewat WhatsApp',
+                  trailing: JoinStageTag(progress: j),
+                  chevron: true,
+                  onTap: () => context.push('/pb/${j.pb.id}'),
                 ),
             ],
           ),

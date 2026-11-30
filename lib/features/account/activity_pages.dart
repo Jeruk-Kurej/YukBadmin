@@ -10,7 +10,7 @@ import '../manage/data/manage_models.dart';
 import '../manage/state/manage_providers.dart' show nowProvider;
 import '../pb/data/pb_models.dart' show Pb;
 import 'data/activity_feed.dart';
-import '../pb/state/join_status.dart';
+import '../pb/state/my_joins.dart';
 import '../pb/state/providers.dart';
 
 /// Riwayat transaksi pemain: iuran per sesi dari semua PB-ku.
@@ -406,16 +406,15 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
         pb.id: pb.name,
     };
     final now = ref.watch(nowProvider)();
-    final records = ref.watch(joinStatusProvider);
     final all = playerNotices(
       ref.watch(membershipProvider),
       now,
       names,
+      // Hanya PB yang dihubungi lewat WhatsApp; permintaan di app dijawab
+      // pengurus langsung di app.
       followUps: [
-        for (final (pb, at) in ref.watch(contactedPbProvider))
-          if (joinRecordFor(records, pb.id, at) case final r
-              when r.needsFollowUp(now))
-            (pb.id, r.updatedAt),
+        for (final j in ref.watch(myJoinsProvider))
+          if (j.followUp) (j.pb.id, j.at),
       ],
     );
     final shown = _actionOnly ? all.where((n) => n.needsAction).toList() : all;

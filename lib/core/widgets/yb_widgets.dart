@@ -1,6 +1,8 @@
 import 'dart:ui' show ImageFilter;
 
+import 'package:flutter/cupertino.dart' show CupertinoActivityIndicator;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:intl/intl.dart';
 
 import '../../app/theme.dart';
@@ -509,6 +511,18 @@ class YbSegmented<T> extends StatelessWidget {
   }
 }
 
+/// Indikator memuat gaya iOS.
+class YbLoading extends StatelessWidget {
+  const YbLoading({super.key, this.color, this.radius = 12});
+
+  final Color? color;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) =>
+      CupertinoActivityIndicator(color: color, radius: radius);
+}
+
 /// Tab bar mengambang dengan latar buram, dipakai pemain, pengurus, dan toko.
 class YbTabBar extends StatelessWidget {
   const YbTabBar({
@@ -546,18 +560,54 @@ class YbTabBar extends StatelessWidget {
                   borderRadius: BorderRadius.circular(YbRadius.pill),
                   border: Border.all(color: YbColors.line),
                 ),
-                child: Row(
+                child: Stack(
                   children: [
-                    for (final (i, (icon, activeIcon, label)) in tabs.indexed)
-                      Expanded(
-                        child: _TabItem(
-                          key: itemKeys[i],
-                          icon: i == currentIndex ? activeIcon : icon,
-                          label: label,
-                          selected: i == currentIndex,
-                          onTap: () => onTap(i),
+                    // Satu kapsul yang bergeser ke tab aktif, seperti tab bar
+                    // iOS 26, bukan kapsul yang muncul-hilang per tab.
+                    Positioned.fill(
+                      child: AnimatedAlign(
+                        duration: const Duration(milliseconds: 320),
+                        curve: Curves.easeOutCubic,
+                        alignment: Alignment(
+                          tabs.length == 1
+                              ? 0
+                              : -1 + 2 * currentIndex / (tabs.length - 1),
+                          0,
+                        ),
+                        child: FractionallySizedBox(
+                          widthFactor: 1 / tabs.length,
+                          heightFactor: 1,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: YbColors.primarySoft,
+                              borderRadius: BorderRadius.circular(
+                                YbRadius.pill,
+                              ),
+                            ),
+                          ),
                         ),
                       ),
+                    ),
+                    Row(
+                      children: [
+                        for (final (i, (icon, activeIcon, label))
+                            in tabs.indexed)
+                          Expanded(
+                            child: _TabItem(
+                              key: itemKeys[i],
+                              icon: i == currentIndex ? activeIcon : icon,
+                              label: label,
+                              selected: i == currentIndex,
+                              onTap: () {
+                                if (i != currentIndex) {
+                                  HapticFeedback.selectionClick();
+                                }
+                                onTap(i);
+                              },
+                            ),
+                          ),
+                      ],
+                    ),
                   ],
                 ),
               ),
@@ -585,6 +635,8 @@ class _TabItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Tab aktif hanya diberi warna aksen, seperti tab bar iOS.
+    final color = selected ? YbColors.primary : YbColors.muted;
     return Semantics(
       button: true,
       selected: selected,
@@ -593,38 +645,32 @@ class _TabItem extends StatelessWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
+        child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 52),
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          decoration: BoxDecoration(
-            // Tab aktif: kapsul limau dengan ikon dan teks biru malam
-            // (Final Design V5); tab lain tetap netral.
-            color: selected ? YbColors.accent : Colors.transparent,
-            borderRadius: BorderRadius.circular(YbRadius.pill),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                icon,
-                color: selected ? YbColors.onAccent : YbColors.ink,
-                size: 22,
-              ),
-              const SizedBox(height: 2),
-              Text(
-                label,
-                style: YbText.body(
-                  size: 11,
-                  color: selected ? YbColors.onAccent : YbColors.ink,
-                  weight: selected ? FontWeight.w700 : FontWeight.w500,
-                  height: 1.2,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, color: color, size: 22),
+                const SizedBox(height: 2),
+                AnimatedDefaultTextStyle(
+                  duration: const Duration(milliseconds: 200),
+                  style: YbText.body(
+                    size: 11,
+                    color: color,
+                    weight: selected ? FontWeight.w700 : FontWeight.w500,
+                    height: 1.2,
+                  ),
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

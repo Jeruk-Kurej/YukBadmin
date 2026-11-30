@@ -1,3 +1,5 @@
+import 'package:flutter/cupertino.dart'
+    show CupertinoAlertDialog, CupertinoDialogAction;
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -223,6 +225,38 @@ Future<bool> confirmDestructive(
         ),
         TextButton(
           style: TextButton.styleFrom(foregroundColor: YbColors.error),
+          onPressed: () => Navigator.of(context).pop(true),
+          child: Text(confirmLabel),
+        ),
+      ],
+    ),
+  );
+  return result ?? false;
+}
+
+/// Tanya dulu sebelum membuka alur besar (misalnya mendaftarkan PB), dengan
+/// alert gaya iOS. Mengembalikan true kalau pengguna memilih lanjut.
+Future<bool> confirmProceed(
+  BuildContext context, {
+  required String title,
+  required String message,
+  required String confirmLabel,
+}) async {
+  final result = await showDialog<bool>(
+    context: context,
+    builder: (context) => CupertinoAlertDialog(
+      title: Text(title),
+      content: Padding(
+        padding: const EdgeInsets.only(top: 4),
+        child: Text(message),
+      ),
+      actions: [
+        CupertinoDialogAction(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: const Text('Batal'),
+        ),
+        CupertinoDialogAction(
+          isDefaultAction: true,
           onPressed: () => Navigator.of(context).pop(true),
           child: Text(confirmLabel),
         ),

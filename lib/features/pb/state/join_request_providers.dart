@@ -53,6 +53,20 @@ class JoinRequestsNotifier extends Notifier<List<JoinRequest>> {
     }
   }
 
+  /// Permintaan terbaru akun ini per PB, terbaru di atas.
+  List<JoinRequest> mine() {
+    final me = _repo.account;
+    final latest = <String, JoinRequest>{};
+    for (final r in state.where((r) => r.account == me)) {
+      final prev = latest[r.pbId];
+      if (prev == null || r.createdAt.isAfter(prev.createdAt)) {
+        latest[r.pbId] = r;
+      }
+    }
+    return latest.values.toList()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+  }
+
   /// Permintaan terbaru akun ini ke PB tertentu.
   JoinRequest? mineFor(String pbId) {
     final me = _repo.account;

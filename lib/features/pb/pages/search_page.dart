@@ -210,105 +210,108 @@ class _SearchPageState extends ConsumerState<SearchPage> {
       );
     }
 
-    return MediaQuery.removePadding(
-      context: context,
-      removeBottom: true,
-      child: CustomScrollView(
-        slivers: [
-          SliverToBoxAdapter(
-            child: YbSheetHeader(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Semantics(
-                          header: true,
-                          child: Text(
-                            'Cari PB',
-                            style: YbText.hero(
-                              size: 32,
-                              color: YbColors.onNight,
+    return YbCollapsingTitle(
+      title: 'Cari PB',
+      child: MediaQuery.removePadding(
+        context: context,
+        removeBottom: true,
+        child: CustomScrollView(
+          slivers: [
+            SliverToBoxAdapter(
+              child: YbSheetHeader(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Semantics(
+                            header: true,
+                            child: Text(
+                              'Cari PB',
+                              style: YbText.hero(
+                                size: 32,
+                                color: YbColors.onNight,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                      YbNightIconButton(
-                        icon: Icons.star_outline_rounded,
-                        tooltip: 'PB tersimpan',
-                        onPressed: () => context.push('/tersimpan'),
-                      ),
-                      const SizedBox(width: 8),
-                      YbNightIconButton(
-                        icon: Icons.map_outlined,
-                        tooltip: 'Tampilkan peta',
-                        onPressed: () => context.push('/cari/peta'),
-                      ),
-                    ],
+                        YbNightIconButton(
+                          icon: Icons.star_outline_rounded,
+                          tooltip: 'PB tersimpan',
+                          onPressed: () => context.push('/tersimpan'),
+                        ),
+                        const SizedBox(width: 8),
+                        YbNightIconButton(
+                          icon: Icons.map_outlined,
+                          tooltip: 'Tampilkan peta',
+                          onPressed: () => context.push('/cari/peta'),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    ..._controls(filter, nightOnly, onNight: true),
+                  ],
+                ),
+              ),
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+              sliver: SliverList.list(
+                children: [
+                  Text(
+                    count == null
+                        ? 'Memuat PB…'
+                        : filtering
+                        ? '$count PB cocok'
+                        : '$count PB terdaftar',
+                    style: YbText.display(size: 20),
                   ),
-                  const SizedBox(height: 14),
-                  ..._controls(filter, nightOnly, onNight: true),
+                  const SizedBox(height: 12),
                 ],
               ),
             ),
-          ),
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
-            sliver: SliverList.list(
-              children: [
-                Text(
-                  count == null
-                      ? 'Memuat PB…'
-                      : filtering
-                      ? '$count PB cocok'
-                      : '$count PB terdaftar',
-                  style: YbText.display(size: 20),
-                ),
-                const SizedBox(height: 12),
-              ],
-            ),
-          ),
-          results.when(
-            loading: () => const SliverFillRemaining(
-              hasScrollBody: false,
-              child: Center(child: CircularProgressIndicator()),
-            ),
-            error: (_, _) => SliverPadding(
-              padding: const EdgeInsets.all(20),
-              sliver: SliverToBoxAdapter(
-                child: YbEmptyState(
-                  icon: Icons.cloud_off_outlined,
-                  title: 'Daftar PB gagal dimuat',
-                  message: 'Periksa koneksimu, lalu coba lagi.',
-                  actionLabel: 'Coba lagi',
-                  onAction: () => ref.invalidate(pbListProvider),
+            results.when(
+              loading: () => const SliverFillRemaining(
+                hasScrollBody: false,
+                child: Center(child: YbLoading()),
+              ),
+              error: (_, _) => SliverPadding(
+                padding: const EdgeInsets.all(20),
+                sliver: SliverToBoxAdapter(
+                  child: YbEmptyState(
+                    icon: Icons.cloud_off_outlined,
+                    title: 'Daftar PB gagal dimuat',
+                    message: 'Periksa koneksimu, lalu coba lagi.',
+                    actionLabel: 'Coba lagi',
+                    onAction: () => ref.invalidate(pbListProvider),
+                  ),
                 ),
               ),
-            ),
-            data: (list) => list.isEmpty
-                ? SliverPadding(
-                    padding: const EdgeInsets.all(20),
-                    sliver: SliverToBoxAdapter(
-                      child: YbEmptyState(
-                        icon: Icons.search_off,
-                        title: 'Belum ada PB yang cocok',
-                        message: 'Coba longgarkan filter atau pakai kata kunci lain, misalnya nama kecamatan.',
-                        actionLabel: 'Hapus semua filter',
-                        onAction: _clearAll,
+              data: (list) => list.isEmpty
+                  ? SliverPadding(
+                      padding: const EdgeInsets.all(20),
+                      sliver: SliverToBoxAdapter(
+                        child: YbEmptyState(
+                          icon: Icons.search_off,
+                          title: 'Belum ada PB yang cocok',
+                          message: 'Coba longgarkan filter atau pakai kata kunci lain, misalnya nama kecamatan.',
+                          actionLabel: 'Hapus semua filter',
+                          onAction: _clearAll,
+                        ),
+                      ),
+                    )
+                  : SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+                      sliver: SliverList.separated(
+                        itemCount: list.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 14),
+                        itemBuilder: (_, i) => PbPhotoCard(pb: list[i]),
                       ),
                     ),
-                  )
-                : SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-                    sliver: SliverList.separated(
-                      itemCount: list.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 14),
-                      itemBuilder: (_, i) => PbPhotoCard(pb: list[i]),
-                    ),
-                  ),
-          ),
-        ],
+            ),
+          ],
+        ),
       ),
     );
   }

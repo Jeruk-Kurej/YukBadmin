@@ -7,12 +7,13 @@ import '../../../core/widgets/yb_widgets.dart';
 import '../../manage/state/manage_providers.dart' show nowProvider;
 import '../data/pb_models.dart' show Pb, dayNames;
 import '../state/join_status.dart';
+import '../state/my_joins.dart';
 import '../state/providers.dart';
 import 'contact_sheet.dart';
 import 'pb_card.dart';
 
-/// P7 PB tersimpan: PB yang sudah dihubungi beserta status gabungnya, lalu PB
-/// yang disimpan untuk dibandingkan.
+/// P7 PB tersimpan: status gabung (permintaan di app dan PB yang dihubungi
+/// lewat WhatsApp) dalam satu daftar, lalu PB yang disimpan untuk dibandingkan.
 class SavedPage extends ConsumerWidget {
   const SavedPage({super.key});
 
@@ -37,9 +38,8 @@ class SavedPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final saved = ref.watch(savedPbProvider);
-    final contacted = ref.watch(contactedPbProvider);
-    final records = ref.watch(joinStatusProvider);
-    final now = ref.watch(nowProvider)();
+    final joins = ref.watch(myJoinsProvider);
+    final hasWhatsapp = joins.any((j) => j.source == JoinSource.whatsapp);
 
     return Scaffold(
       body: SafeArea(
@@ -50,26 +50,39 @@ class SavedPage extends ConsumerWidget {
             const SizedBox(height: 20),
             const YbPageTitle('PB tersimpan'),
             const SizedBox(height: 20),
-            if (contacted.isNotEmpty) ...[
-              YbSectionTitle('Sudah kamu hubungi'),
+            if (joins.isNotEmpty) ...[
+              YbSectionTitle('Status gabung'),
               const SizedBox(height: 10),
               YbGroup(
                 children: [
-                  for (final (pb, at) in contacted)
+                  for (final j in joins)
                     YbListRow(
-                      title: pb.name,
-                      subtitle: 'Dihubungi lewat WhatsApp · ${_date(at)}',
-                      trailing: _JoinTag(
-                        record: joinRecordFor(records, pb.id, at),
-                        now: now,
-                      ),
-                      onTap: () => showJoinStatusSheet(context, pb, at),
+                      title: j.pb.name,
+                      subtitle: switch (j.source) {
+                        JoinSource.app => 'Permintaan di app · ${_date(j.at)}',
+                        JoinSource.whatsapp =>
+                          'Lewat WhatsApp · ${_date(j.at)}',
+                      },
+                      trailing: JoinStageTag(progress: j),
+                      onTap: () => switch ((j.source, j.stage)) {
+                        (JoinSource.app, JoinStage.diterima) => context.push(
+                          '/pb-ku/${j.pb.id}',
+                        ),
+                        (JoinSource.app, _) => context.push('/pb/${j.pb.id}'),
+                        (JoinSource.whatsapp, _) => showJoinStatusSheet(
+                          context,
+                          j.pb,
+                          j.at,
+                        ),
+                      },
                     ),
                 ],
               ),
               const SizedBox(height: 8),
               Text(
-                'Balasan pengurus ada di WhatsApp. Ketuk PB untuk menandai statusnya.',
+                hasWhatsapp
+                    ? 'Status permintaan di app diubah pengurus. Untuk PB yang kamu hubungi lewat WhatsApp, ketuk untuk menandai statusnya.'
+                    : 'Status permintaan diubah pengurus. Ketuk PB untuk melihat detailnya.',
                 style: YbText.body(size: 13, color: YbColors.muted),
               ),
               const SizedBox(height: 24),
@@ -78,7 +91,7 @@ class SavedPage extends ConsumerWidget {
               loading: () => const [
                 Padding(
                   padding: EdgeInsets.all(24),
-                  child: Center(child: CircularProgressIndicator()),
+                  child: Center(child: YbLoading()),
                 ),
               ],
               error: (_, _) => [
@@ -100,7 +113,7 @@ class SavedPage extends ConsumerWidget {
                     onAction: () => context.go('/cari'),
                   )
                 else ...[
-                  if (contacted.isNotEmpty) ...[
+                  if (joins.isNotEmpty) ...[
                     YbSectionTitle('Disimpan'),
                     const SizedBox(height: 10),
                   ],
@@ -133,25 +146,25 @@ class SavedPage extends ConsumerWidget {
   }
 }
 
-/// Label status gabung di baris PB yang sudah dihubungi.
-class _JoinTag extends StatelessWidget {
-  const _JoinTag({required this.record, required this.now});
+/// Label status gabung, sama untuk permintaan di app dan WhatsApp.
+class JoinStageTag extends StatelessWidget {
+  const JoinStageTag({super.key, required this.progress});
 
-  final JoinRecord record;
-  final DateTime now;
+  final JoinProgress progress;
 
   @override
   Widget build(BuildContext context) {
-    if (record.needsFollowUp(now)) {
+    if (progress.followUp) {
       return const YbTag('Belum dibalas', tone: YbTagTone.warning);
     }
     return YbTag(
-      record.status.label,
-      tone: switch (record.status) {
-        JoinStatus.menunggu => YbTagTone.pending,
-        JoinStatus.dibalas => YbTagTone.primarySoft,
-        JoinStatus.diterima => YbTagTone.success,
-        JoinStatus.batal => YbTagTone.neutral,
+      progress.stage.label,
+      tone: switch (progress.stage) {
+        JoinStage.menunggu => YbTagTone.pending,
+        JoinStage.dibalas => YbTagTone.primarySoft,
+        JoinStage.diterima => YbTagTone.success,
+        JoinStage.ditolak => YbTagTone.warning,
+        JoinStage.batal => YbTagTone.neutral,
       },
     );
   }

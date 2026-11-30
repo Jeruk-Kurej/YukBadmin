@@ -26,8 +26,7 @@ class PbDetailPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final pb = ref.watch(pbByIdProvider(pbId));
     return pb.when(
-      loading: () =>
-          const Scaffold(body: Center(child: CircularProgressIndicator())),
+      loading: () => const Scaffold(body: Center(child: YbLoading())),
       error: (_, _) => const _NotFound(),
       data: (pb) => pb == null ? const _NotFound() : _Detail(pb: pb),
     );
