@@ -29,6 +29,9 @@ enum AuthError {
     'Terlalu banyak percobaan. Tunggu beberapa menit, lalu coba lagi.',
   ),
   network('Tidak tersambung ke server. Periksa internet, lalu coba lagi.'),
+  googleUnavailable(
+    'Masuk dengan Google tersedia setelah app tersambung ke server. Untuk sekarang, pakai email.',
+  ),
   unknown('Gagal memproses akun. Coba lagi sebentar lagi.');
 
   const AuthError(this.message);
@@ -60,6 +63,13 @@ class AuthOutcome {
       preferencesDone = false,
       needsVerification = true;
 
+  /// Halaman masuk Google sudah dibuka di browser. Hasilnya datang lewat
+  /// tautan balik ke app, bukan lewat nilai ini.
+  const AuthOutcome.redirected()
+    : error = null,
+      preferencesDone = false,
+      needsVerification = false;
+
   final AuthError? error;
   final bool preferencesDone;
   final bool needsVerification;
@@ -74,6 +84,9 @@ abstract interface class AuthService {
     required String password,
   });
   Future<AuthOutcome> signIn({required String email, required String password});
+
+  /// Masuk dengan akun Google lewat browser.
+  Future<AuthOutcome> signInWithGoogle();
 
   /// Halaman preferensi selesai (diisi atau dilewati): tidak muncul lagi.
   Future<void> completePreferences(PlayerPreferences prefs);
@@ -116,9 +129,14 @@ class LocalAuthService implements AuthService {
   }
 
   @override
+  Future<AuthOutcome> signInWithGoogle() async =>
+      const AuthOutcome.failed(AuthError.googleUnavailable);
+
+  @override
   Future<void> completePreferences(PlayerPreferences prefs) async {
     final email = ref.read(sessionProvider)?.email;
     if (email != null) _accounts.markPreferencesDone(email);
+    ref.read(pendingPreferencesProvider.notifier).set(false);
   }
 
   @override
@@ -170,7 +188,23 @@ class SupabaseAuthService implements AuthService {
   });
 
   @override
+  Future<AuthOutcome> signInWithGoogle() => _guard(() async {
+    // Halaman Google dibuka di browser. Setelah selesai, Google kembali ke
+    // app lewat [googleRedirectUrl], lalu sesi diproses oleh supabase_flutter
+    // dan [signInLandingProvider].
+    final opened = await client.auth.signInWithOAuth(
+      OAuthProvider.google,
+      redirectTo: googleRedirectUrl,
+      authScreenLaunchMode: LaunchMode.externalApplication,
+    );
+    return opened
+        ? const AuthOutcome.redirected()
+        : const AuthOutcome.failed(AuthError.unknown);
+  });
+
+  @override
   Future<void> completePreferences(PlayerPreferences prefs) async {
+    ref.read(pendingPreferencesProvider.notifier).set(false);
     final id = client.auth.currentUser?.id;
     if (id == null) return;
     await client
@@ -224,6 +258,53 @@ PlayerPreferences profileToPreferences(Map<String, dynamic> row) {
     },
   );
 }
+
+/// Tautan balik dari halaman masuk Google ke app. Harus sama dengan yang
+/// didaftarkan di AndroidManifest.xml, Info.plist, dan daftar Redirect URLs
+/// di Supabase (Authentication → URL Configuration).
+const googleRedirectUrl = 'com.oheb.yukbadmin://login-callback';
+
+/// True kalau pengguna yang baru masuk belum pernah mengisi atau melewati
+/// halaman preferensi. Router lalu mengarahkannya ke /preferensi.
+class PendingPreferencesNotifier extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void set(bool value) => state = value;
+}
+
+final pendingPreferencesProvider =
+    NotifierProvider<PendingPreferencesNotifier, bool>(
+      PendingPreferencesNotifier.new,
+    );
+
+/// Mendengarkan setiap kali pengguna masuk, termasuk lewat tautan balik
+/// (masuk dengan Google, atau tautan verifikasi email yang membuka app).
+/// Profil dicek: preferensi yang sudah ada dimuat, kalau belum ada pengguna
+/// diarahkan ke halaman preferensi sekali.
+final signInLandingProvider = Provider<void>((ref) {
+  final client = ref.watch(supabaseClientProvider);
+  if (client == null) return;
+  final sub = client.auth.onAuthStateChange.listen((data) async {
+    final user = data.session?.user;
+    if (data.event != AuthChangeEvent.signedIn || user == null) return;
+    try {
+      final row = await client
+          .from('profiles')
+          .select('prefs_done, area, level, weekdays')
+          .eq('id', user.id)
+          .maybeSingle();
+      final done = row?['prefs_done'] == true;
+      if (done) {
+        ref.read(preferencesProvider.notifier).save(profileToPreferences(row!));
+      }
+      ref.read(pendingPreferencesProvider.notifier).set(!done);
+    } on Exception {
+      // Profil gagal dibaca: tetap masuk; preferensi bisa diisi dari Akun.
+    }
+  });
+  ref.onDispose(sub.cancel);
+});
 
 final authServiceProvider = Provider<AuthService>((ref) {
   final client = ref.watch(supabaseClientProvider);

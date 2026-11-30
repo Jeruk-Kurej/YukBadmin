@@ -5,7 +5,8 @@
 //
 // Kunci API disimpan sebagai secret GEMINI_API_KEY di Supabase dan tidak
 // pernah dikirim ke app. Fungsi ini hanya bisa dipanggil pengguna yang sudah
-// masuk (verify_jwt aktif secara bawaan). Foto tidak disimpan di server ini.
+// masuk: selain verify_jwt di gateway (yang juga meloloskan publishable key),
+// token pemanggil dicek ke Supabase Auth. Foto tidak disimpan di server ini.
 //
 // Catatan privasi: di tingkat gratis Gemini API, Google memakai isi
 // permintaan untuk meningkatkan produknya. App memberi tahu pengurus soal
@@ -61,11 +62,33 @@ function fail(status: number, message: string): Response {
   return json({ error: message }, status);
 }
 
+// Memastikan pemanggil adalah pengguna yang sudah masuk. Publishable key
+// ikut di dalam app, jadi kunci itu saja tidak cukup untuk memakai kuota AI.
+async function isSignedIn(req: Request): Promise<boolean> {
+  const auth = req.headers.get("Authorization") ?? "";
+  if (!auth.startsWith("Bearer ")) return false;
+  const url = Deno.env.get("SUPABASE_URL");
+  const key = req.headers.get("apikey") ?? Deno.env.get("SUPABASE_ANON_KEY");
+  if (!url || !key) return false;
+  try {
+    const res = await fetch(`${url}/auth/v1/user`, {
+      headers: { Authorization: auth, apikey: key },
+    });
+    return res.ok;
+  } catch (error) {
+    console.error("Gagal memeriksa pengguna", error);
+    return false;
+  }
+}
+
 const apiKey = Deno.env.get("GEMINI_API_KEY");
 const ai = apiKey ? new GoogleGenAI({ apiKey }) : null;
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") return fail(405, "Gunakan POST.");
+  if (!(await isSignedIn(req))) {
+    return fail(401, "Masuk dulu untuk membaca foto catatan.");
+  }
   if (!ai) {
     console.error("Secret GEMINI_API_KEY belum diatur");
     return fail(503, "Layanan baca foto belum siap. Hubungi tim YukBadmin.");
