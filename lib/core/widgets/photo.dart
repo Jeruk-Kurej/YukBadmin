@@ -8,7 +8,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../app/theme.dart';
 import '../../features/manage/pages/manage_widgets.dart'
-    show confirmDestructive;
+    show confirmDestructive, confirmProceed;
 
 enum PhotoSource { camera, gallery }
 
@@ -282,23 +282,32 @@ class PhotoPlaceholder extends StatelessWidget {
   }
 }
 
-/// Deretan foto yang bisa ditambah dan dihapus, misalnya foto PB.
+/// Deretan foto yang bisa ditambah, dihapus, dan dipilih foto utamanya,
+/// misalnya foto PB atau foto produk. Foto pertama adalah foto utama.
 class PhotoStrip extends ConsumerWidget {
   const PhotoStrip({
     super.key,
     required this.paths,
     required this.onChanged,
     this.max = 6,
+    this.addTitle = 'Tambah foto PB',
+    this.removeMessage = 'Foto tidak lagi tampil di halaman PB.',
+    this.coverLabel = 'Sampul',
   });
 
   final List<String> paths;
   final ValueChanged<List<String>> onChanged;
   final int max;
+  final String addTitle;
+  final String removeMessage;
+
+  /// Label di foto pertama, misalnya "Sampul" atau "Utama".
+  final String coverLabel;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     Future<void> add() async {
-      final change = await changePhoto(context, ref, title: 'Tambah foto PB');
+      final change = await changePhoto(context, ref, title: addTitle);
       final path = change?.path;
       if (path != null) onChanged([...paths, path]);
     }
@@ -307,10 +316,20 @@ class PhotoStrip extends ConsumerWidget {
       final ok = await confirmDestructive(
         context,
         title: 'Hapus foto ini?',
-        message: 'Foto tidak lagi tampil di halaman PB.',
+        message: removeMessage,
         confirmLabel: 'Hapus foto',
       );
       if (ok) onChanged([...paths]..removeAt(index));
+    }
+
+    Future<void> makeCover(int index) async {
+      final ok = await confirmProceed(
+        context,
+        title: 'Jadikan ${coverLabel.toLowerCase()}?',
+        message: 'Foto ini dipindah ke urutan pertama dan tampil paling depan.',
+        confirmLabel: 'Jadikan ${coverLabel.toLowerCase()}',
+      );
+      if (ok) onChanged([paths[index], ...paths]..removeAt(index + 1));
     }
 
     return SizedBox(
@@ -345,12 +364,25 @@ class PhotoStrip extends ConsumerWidget {
             width: 84,
             child: Stack(
               children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(YbRadius.sm),
-                  child: YbPhoto(
-                    path: paths[i],
-                    fallback: const PhotoPlaceholder(
-                      icon: Icons.broken_image_outlined,
+                Semantics(
+                  button: i > 0,
+                  label: i == 0
+                      ? 'Foto ${i + 1}, $coverLabel'
+                      : 'Foto ${i + 1}. Ketuk untuk menjadikan '
+                            '${coverLabel.toLowerCase()}.',
+                  excludeSemantics: true,
+                  child: GestureDetector(
+                    onTap: i == 0 ? null : () => makeCover(i),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(YbRadius.sm),
+                      child: SizedBox.expand(
+                        child: YbPhoto(
+                          path: paths[i],
+                          fallback: const PhotoPlaceholder(
+                            icon: Icons.broken_image_outlined,
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -368,7 +400,7 @@ class PhotoStrip extends ConsumerWidget {
                         borderRadius: BorderRadius.circular(YbRadius.pill),
                       ),
                       child: Text(
-                        'Sampul',
+                        coverLabel,
                         style: YbText.body(size: 10, color: Colors.white),
                       ),
                     ),
@@ -418,35 +450,7 @@ class PhotoGallery extends StatelessWidget {
           excludeSemantics: true,
           child: InkWell(
             borderRadius: BorderRadius.circular(YbRadius.sm),
-            onTap: () => showDialog<void>(
-              context: context,
-              builder: (context) => Dialog(
-                insetPadding: const EdgeInsets.all(16),
-                clipBehavior: Clip.antiAlias,
-                child: Stack(
-                  children: [
-                    InteractiveViewer(
-                      child: YbPhoto(
-                        path: paths[i],
-                        fit: BoxFit.contain,
-                        fallback: const PhotoPlaceholder(
-                          icon: Icons.broken_image_outlined,
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      right: 8,
-                      top: 8,
-                      child: IconButton.filledTonal(
-                        tooltip: 'Tutup foto',
-                        onPressed: () => Navigator.of(context).pop(),
-                        icon: const Icon(Icons.close),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+            onTap: () => showPhotoViewer(context, paths, initialIndex: i),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(YbRadius.sm),
               child: SizedBox(
@@ -461,6 +465,185 @@ class PhotoGallery extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Penanda urutan foto, misalnya "2/5", di atas foto.
+class PhotoCounter extends StatelessWidget {
+  const PhotoCounter({super.key, required this.index, required this.count});
+
+  final int index;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: 'Foto ${index + 1} dari $count',
+      excludeSemantics: true,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: YbColors.night.withValues(alpha: 0.72),
+          borderRadius: BorderRadius.circular(YbRadius.pill),
+        ),
+        child: Text(
+          '${index + 1}/$count',
+          style: YbText.body(
+            size: 12,
+            weight: FontWeight.w600,
+            color: YbColors.onNight,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Foto yang digeser sendiri ke samping (seperti halaman produk di toko
+/// online), dengan penanda "2/5". Ketuk untuk melihat layar penuh. Tanpa
+/// foto, [fallback] yang tampil. Tidak bergeser otomatis.
+class PhotoCarousel extends StatefulWidget {
+  const PhotoCarousel({
+    super.key,
+    required this.paths,
+    required this.fallback,
+    this.semanticLabel,
+  });
+
+  final List<String> paths;
+  final Widget fallback;
+  final String? semanticLabel;
+
+  @override
+  State<PhotoCarousel> createState() => _PhotoCarouselState();
+}
+
+class _PhotoCarouselState extends State<PhotoCarousel> {
+  final _controller = PageController();
+  int _index = 0;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final paths = widget.paths;
+    if (paths.isEmpty) return widget.fallback;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        PageView.builder(
+          controller: _controller,
+          itemCount: paths.length,
+          onPageChanged: (i) => setState(() => _index = i),
+          itemBuilder: (_, i) => Semantics(
+            image: true,
+            button: true,
+            label:
+                '${widget.semanticLabel ?? 'Foto'}, ${i + 1} dari '
+                '${paths.length}. Ketuk untuk memperbesar.',
+            excludeSemantics: true,
+            child: GestureDetector(
+              onTap: () => showPhotoViewer(context, paths, initialIndex: i),
+              child: YbPhoto(path: paths[i], fallback: widget.fallback),
+            ),
+          ),
+        ),
+        if (paths.length > 1)
+          Positioned(
+            right: 12,
+            bottom: 12,
+            child: PhotoCounter(index: _index, count: paths.length),
+          ),
+      ],
+    );
+  }
+}
+
+/// Membuka foto layar penuh: geser ke samping untuk foto lain, cubit untuk
+/// memperbesar.
+Future<void> showPhotoViewer(
+  BuildContext context,
+  List<String> paths, {
+  int initialIndex = 0,
+}) => Navigator.of(context, rootNavigator: true).push(
+  PageRouteBuilder<void>(
+    opaque: false,
+    barrierColor: Colors.black,
+    pageBuilder: (_, _, _) =>
+        _PhotoViewer(paths: paths, initialIndex: initialIndex),
+    transitionsBuilder: (_, animation, _, child) =>
+        FadeTransition(opacity: animation, child: child),
+  ),
+);
+
+class _PhotoViewer extends StatefulWidget {
+  const _PhotoViewer({required this.paths, required this.initialIndex});
+
+  final List<String> paths;
+  final int initialIndex;
+
+  @override
+  State<_PhotoViewer> createState() => _PhotoViewerState();
+}
+
+class _PhotoViewerState extends State<_PhotoViewer> {
+  late final _controller = PageController(initialPage: widget.initialIndex);
+  late int _index = widget.initialIndex;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final paths = widget.paths;
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: Stack(
+        children: [
+          PageView.builder(
+            controller: _controller,
+            itemCount: paths.length,
+            onPageChanged: (i) => setState(() => _index = i),
+            itemBuilder: (_, i) => InteractiveViewer(
+              maxScale: 4,
+              child: Center(
+                child: YbPhoto(
+                  path: paths[i],
+                  fit: BoxFit.contain,
+                  fallback: const PhotoPlaceholder(
+                    icon: Icons.broken_image_outlined,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                children: [
+                  IconButton.filledTonal(
+                    tooltip: 'Tutup foto',
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.close),
+                  ),
+                  const Spacer(),
+                  if (paths.length > 1)
+                    PhotoCounter(index: _index, count: paths.length),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
