@@ -56,7 +56,7 @@ class DuesTabPage extends ConsumerWidget {
       body: SafeArea(
         bottom: false,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+          padding: EdgeInsets.fromLTRB(16, 0, 16, ybScrollBottom(context)),
           children: [
             if (sessions.isEmpty && toBill.isEmpty && unbilled.isEmpty)
               YbEmptyState(
@@ -379,249 +379,113 @@ class SessionDuesPage extends ConsumerWidget {
         ),
         body: SafeArea(
           bottom: false,
-          child: Column(
-            children: [
-              Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-                  children: [
-                    if (state.members.isEmpty)
-                      YbEmptyState(
-                        icon: Icons.people_outline,
-                        title: 'Belum ada member',
-                        message:
-                            'Tambah member dulu, lalu catat iurannya di sini.',
-                        actionLabel: 'Tambah member',
-                        onAction: () => context.push('/member/baru'),
-                      )
-                    else ...[
-                      if (!event.attendanceSaved) ...[
-                        Container(
-                          padding: const EdgeInsets.all(16),
-                          decoration: BoxDecoration(
-                            color: YbColors.warningSoft,
-                            borderRadius: BorderRadius.circular(YbRadius.lg),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Text(
-                                'Kehadiran belum dicatat',
-                                style: YbText.body(weight: FontWeight.w700),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                'Catat yang sudah bayar di muka sekarang. Setelah sesi, catat kehadiran supaya yang datang tanpa bayar ikut tertagih.',
-                                style: YbText.label(color: YbColors.ink),
-                              ),
-                              const SizedBox(height: 10),
-                              OutlinedButton(
-                                onPressed: () => context.pushReplacement(
-                                  '/sesi/${event.id}/kehadiran',
-                                ),
-                                child: const Text('Catat kehadiran'),
-                              ),
-                            ],
-                          ),
+          child: YbGlassBottomLayout(
+            // Builder: jarak bawah dibaca di bawah YbGlassBottomLayout.
+            body: Builder(
+              builder: (context) => ListView(
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  12,
+                  20,
+                  ybScrollBottom(context, 20),
+                ),
+                children: [
+                  if (state.members.isEmpty)
+                    YbEmptyState(
+                      icon: Icons.people_outline,
+                      title: 'Belum ada member',
+                      message:
+                          'Tambah member dulu, lalu catat iurannya di sini.',
+                      actionLabel: 'Tambah member',
+                      onAction: () => context.push('/member/baru'),
+                    )
+                  else ...[
+                    if (!event.attendanceSaved) ...[
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: YbColors.warningSoft,
+                          borderRadius: BorderRadius.circular(YbRadius.lg),
                         ),
-                        const SizedBox(height: 14),
-                      ],
-                      _DuesSummary(
-                        collected: event.collected,
-                        outstanding: event.outstanding,
-                      ),
-                      if (state.duesSystem.timing == DuesTiming.perOrang &&
-                          event.attendanceSaved) ...[
-                        const SizedBox(height: 10),
-                        YbGroup(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            YbListRow(
-                              icon: Icons.edit_note_rounded,
-                              title: event.billsSent
-                                  ? 'Ubah pemakaian'
-                                  : 'Catat pemakaian',
-                              subtitle: event.billsSent
-                                  ? 'Tagihan sudah dikirim ke pemain'
-                                  : 'Match dan kok tiap pemain, lalu kirim tagihan',
-                              onTap: () =>
-                                  context.push('/sesi/${event.id}/pemakaian'),
+                            Text(
+                              'Kehadiran belum dicatat',
+                              style: YbText.body(weight: FontWeight.w700),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Catat yang sudah bayar di muka sekarang. Setelah sesi, catat kehadiran supaya yang datang tanpa bayar ikut tertagih.',
+                              style: YbText.label(color: YbColors.ink),
+                            ),
+                            const SizedBox(height: 10),
+                            OutlinedButton(
+                              onPressed: () => context.pushReplacement(
+                                '/sesi/${event.id}/kehadiran',
+                              ),
+                              child: const Text('Catat kehadiran'),
                             ),
                           ],
                         ),
-                      ],
-                      if (state.duesSystem.timing == DuesTiming.setelahTetap &&
-                          event.attendanceSaved &&
-                          event.unbilledAttendees.isNotEmpty) ...[
-                        const SizedBox(height: 10),
-                        FilledButton.icon(
-                          onPressed: () => ref
-                              .read(manageProvider.notifier)
-                              .billAttendees(event.id),
-                          icon: const Icon(
-                            Icons.receipt_long_outlined,
-                            size: 20,
-                          ),
-                          label: Text(
-                            'Tagih ${event.unbilledAttendees.length} yang hadir',
-                          ),
-                        ),
-                      ],
+                      ),
                       const SizedBox(height: 14),
-                      if (rows.isNotEmpty) ...[
-                        Text(
-                          'Ketuk nominal untuk mengubahnya per orang.',
-                          style: YbText.label(),
-                        ),
-                        const SizedBox(height: 8),
-                      ],
-                      for (final (member, due) in rows) ...[
-                        YbCard(
-                          padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      member.name,
-                                      style: YbText.body(
-                                        size: 15,
-                                        weight: FontWeight.w700,
-                                      ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                    InkWell(
-                                      onTap: () => _editAmount(
-                                        context,
-                                        ref,
-                                        event,
-                                        member,
-                                        due,
-                                      ),
-                                      child: Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                          vertical: 6,
-                                        ),
-                                        child: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Flexible(
-                                              child: Text(
-                                                [
-                                                  member.typeShort,
-                                                  formatRupiah(due.amount),
-                                                  if (due.cancelledAt != null ||
-                                                      due.refund != null)
-                                                    'batal ikut'
-                                                  else if (due.paid &&
-                                                      !event.attendees.contains(
-                                                        member.id,
-                                                      ))
-                                                    'bayar di muka',
-                                                  if (due.awaitingCheck)
-                                                    'bukti dikirim',
-                                                  if (!due.paid &&
-                                                      due.proof?.status ==
-                                                          ProofStatus.ditolak)
-                                                    'bukti ditolak',
-                                                ].join(' · '),
-                                                style: YbText.label(),
-                                              ),
-                                            ),
-                                            const SizedBox(width: 6),
-                                            Icon(
-                                              Icons.edit_outlined,
-                                              size: 14,
-                                              color: YbColors.muted,
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              if (due.refund != null)
-                                TextButton(
-                                  onPressed: () =>
-                                      context.push('/kelola/pembatalan'),
-                                  child: Text(switch (due.refund!.status) {
-                                    RefundStatus.selesai => 'Dikembalikan',
-                                    RefundStatus.tidakKembali =>
-                                      'Tidak kembali',
-                                    _ => 'Pengembalian',
-                                  }),
-                                )
-                              else if (due.paid)
-                                TextButton.icon(
-                                  onPressed: () => _unmarkPaid(
-                                    context,
-                                    ref,
-                                    event,
-                                    member,
-                                    due,
-                                  ),
-                                  icon: Icon(
-                                    Icons.check,
-                                    size: 16,
-                                    color: YbColors.success,
-                                  ),
-                                  label: Text(
-                                    'Lunas',
-                                    style: YbText.body(
-                                      size: 13,
-                                      color: YbColors.success,
-                                      weight: FontWeight.w700,
-                                    ),
-                                  ),
-                                )
-                              else if (due.awaitingCheck)
-                                FilledButton(
-                                  style: FilledButton.styleFrom(
-                                    minimumSize: const Size(0, 44),
-                                  ),
-                                  onPressed: () => showProofReviewSheet(
-                                    context,
-                                    event: event,
-                                    member: member,
-                                  ),
-                                  child: const Text('Cek bukti'),
-                                )
-                              else
-                                OutlinedButton(
-                                  onPressed: () => _markPaid(
-                                    context,
-                                    ref,
-                                    event,
-                                    member,
-                                    due,
-                                  ),
-                                  child: const Text('Tandai lunas'),
-                                ),
-                            ],
+                    ],
+                    _DuesSummary(
+                      collected: event.collected,
+                      outstanding: event.outstanding,
+                    ),
+                    if (state.duesSystem.timing == DuesTiming.perOrang &&
+                        event.attendanceSaved) ...[
+                      const SizedBox(height: 10),
+                      YbGroup(
+                        children: [
+                          YbListRow(
+                            icon: Icons.edit_note_rounded,
+                            title: event.billsSent
+                                ? 'Ubah pemakaian'
+                                : 'Catat pemakaian',
+                            subtitle: event.billsSent
+                                ? 'Tagihan sudah dikirim ke pemain'
+                                : 'Match dan kok tiap pemain, lalu kirim tagihan',
+                            onTap: () =>
+                                context.push('/sesi/${event.id}/pemakaian'),
                           ),
+                        ],
+                      ),
+                    ],
+                    if (state.duesSystem.timing == DuesTiming.setelahTetap &&
+                        event.attendanceSaved &&
+                        event.unbilledAttendees.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      FilledButton.icon(
+                        onPressed: () => ref
+                            .read(manageProvider.notifier)
+                            .billAttendees(event.id),
+                        icon: const Icon(Icons.receipt_long_outlined, size: 20),
+                        label: Text(
+                          'Tagih ${event.unbilledAttendees.length} yang hadir',
                         ),
-                        const SizedBox(height: 8),
-                      ],
-                      if (prepayCandidates.isNotEmpty) ...[
-                        const SizedBox(height: 10),
-                        Text('Bayar di muka', style: YbText.display(size: 17)),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Member yang sudah transfer sebelum sesi. Nominal awal ${formatRupiah(state.pb?.feePerSession ?? 0)}, bisa diubah.',
-                          style: YbText.label(),
-                        ),
-                        const SizedBox(height: 8),
-                        for (final member in prepayCandidates) ...[
-                          YbCard(
-                            padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
+                      ),
+                    ],
+                    const SizedBox(height: 14),
+                    if (rows.isNotEmpty) ...[
+                      Text(
+                        'Ketuk nominal untuk mengubahnya per orang.',
+                        style: YbText.label(),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                    for (final (member, due) in rows) ...[
+                      YbCard(
+                        padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
                                     member.name,
                                     style: YbText.body(
                                       size: 15,
@@ -630,43 +494,175 @@ class SessionDuesPage extends ConsumerWidget {
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                   ),
-                                ),
-                                OutlinedButton(
-                                  onPressed: () => _markPaid(
-                                    context,
-                                    ref,
-                                    event,
-                                    member,
-                                    null,
+                                  InkWell(
+                                    onTap: () => _editAmount(
+                                      context,
+                                      ref,
+                                      event,
+                                      member,
+                                      due,
+                                    ),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 6,
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Flexible(
+                                            child: Text(
+                                              [
+                                                member.typeShort,
+                                                formatRupiah(due.amount),
+                                                if (due.cancelledAt != null ||
+                                                    due.refund != null)
+                                                  'batal ikut'
+                                                else if (due.paid &&
+                                                    !event.attendees.contains(
+                                                      member.id,
+                                                    ))
+                                                  'bayar di muka',
+                                                if (due.awaitingCheck)
+                                                  'bukti dikirim',
+                                                if (!due.paid &&
+                                                    due.proof?.status ==
+                                                        ProofStatus.ditolak)
+                                                  'bukti ditolak',
+                                              ].join(' · '),
+                                              style: YbText.label(),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Icon(
+                                            Icons.edit_outlined,
+                                            size: 14,
+                                            color: YbColors.muted,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
                                   ),
-                                  child: const Text('Sudah bayar'),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
+                            const SizedBox(width: 8),
+                            if (due.refund != null)
+                              TextButton(
+                                onPressed: () =>
+                                    context.push('/kelola/pembatalan'),
+                                child: Text(switch (due.refund!.status) {
+                                  RefundStatus.selesai => 'Dikembalikan',
+                                  RefundStatus.tidakKembali => 'Tidak kembali',
+                                  _ => 'Pengembalian',
+                                }),
+                              )
+                            else if (due.paid)
+                              TextButton.icon(
+                                onPressed: () => _unmarkPaid(
+                                  context,
+                                  ref,
+                                  event,
+                                  member,
+                                  due,
+                                ),
+                                icon: Icon(
+                                  Icons.check,
+                                  size: 16,
+                                  color: YbColors.success,
+                                ),
+                                label: Text(
+                                  'Lunas',
+                                  style: YbText.body(
+                                    size: 13,
+                                    color: YbColors.success,
+                                    weight: FontWeight.w700,
+                                  ),
+                                ),
+                              )
+                            else if (due.awaitingCheck)
+                              FilledButton(
+                                style: FilledButton.styleFrom(
+                                  minimumSize: const Size(0, 44),
+                                ),
+                                onPressed: () => showProofReviewSheet(
+                                  context,
+                                  event: event,
+                                  member: member,
+                                ),
+                                child: const Text('Cek bukti'),
+                              )
+                            else
+                              OutlinedButton(
+                                onPressed: () =>
+                                    _markPaid(context, ref, event, member, due),
+                                child: const Text('Tandai lunas'),
+                              ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                    if (prepayCandidates.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      Text('Bayar di muka', style: YbText.display(size: 17)),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Member yang sudah transfer sebelum sesi. Nominal awal ${formatRupiah(state.pb?.feePerSession ?? 0)}, bisa diubah.',
+                        style: YbText.label(),
+                      ),
+                      const SizedBox(height: 8),
+                      for (final member in prepayCandidates) ...[
+                        YbCard(
+                          padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  member.name,
+                                  style: YbText.body(
+                                    size: 15,
+                                    weight: FontWeight.w700,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              OutlinedButton(
+                                onPressed: () => _markPaid(
+                                  context,
+                                  ref,
+                                  event,
+                                  member,
+                                  null,
+                                ),
+                                child: const Text('Sudah bayar'),
+                              ),
+                            ],
                           ),
-                          const SizedBox(height: 8),
-                        ],
+                        ),
+                        const SizedBox(height: 8),
                       ],
                     ],
                   ],
-                ),
+                ],
               ),
-              if (event.remindableCount > 0)
-                BottomActionBar(
-                  children: [
-                    Expanded(
-                      child: FilledButton.icon(
-                        onPressed: () =>
-                            context.push('/sesi/${event.id}/pengingat'),
-                        icon: const Icon(Icons.chat_bubble_outline, size: 20),
-                        label: Text(
-                          'Kirim pengingat (${event.remindableCount})',
+            ),
+            bar: event.remindableCount == 0
+                ? null
+                : BottomActionBar(
+                    children: [
+                      Expanded(
+                        child: FilledButton.icon(
+                          onPressed: () =>
+                              context.push('/sesi/${event.id}/pengingat'),
+                          icon: const Icon(Icons.chat_bubble_outline, size: 20),
+                          label: Text(
+                            'Kirim pengingat (${event.remindableCount})',
+                          ),
                         ),
                       ),
-                    ),
-                  ],
-                ),
-            ],
+                    ],
+                  ),
           ),
         ),
       ),

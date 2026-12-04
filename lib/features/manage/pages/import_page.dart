@@ -274,192 +274,192 @@ class _ImportPageState extends ConsumerState<ImportPage> {
   }
 
   Widget _inputStep() {
-    return Column(
-      children: [
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
-            children: [
-              YbSegmented<_Source>(
-                options: [
-                  (_Source.chat, 'Chat atau teks', Icons.chat_bubble_outline),
-                  (
-                    _Source.foto,
-                    _photoReady ? 'Foto' : 'Foto (segera)',
-                    Icons.photo_camera_outlined,
+    return YbGlassBottomLayout(
+      // Builder: jarak bawah dibaca di bawah YbGlassBottomLayout.
+      body: Builder(
+        builder: (context) => ListView(
+          padding: EdgeInsets.fromLTRB(16, 8, 16, ybScrollBottom(context, 20)),
+          children: [
+            YbSegmented<_Source>(
+              options: [
+                (_Source.chat, 'Chat atau teks', Icons.chat_bubble_outline),
+                (
+                  _Source.foto,
+                  _photoReady ? 'Foto' : 'Foto (segera)',
+                  Icons.photo_camera_outlined,
+                ),
+              ],
+              selected: _source,
+              onChanged: (v) => setState(() {
+                _source = v;
+                _photoError = null;
+              }),
+            ),
+            if (!_photoReady) ...[
+              const SizedBox(height: 8),
+              _Note(
+                icon: Icons.info_outline_rounded,
+                text: 'Baca foto segera hadir. Tempel teks dulu.',
+              ),
+            ],
+            const SizedBox(height: 16),
+            if (_source == _Source.foto && _photoReady)
+              ..._photoStep()
+            else if (_source == _Source.foto)
+              YbEmptyState(
+                icon: Icons.auto_awesome_outlined,
+                title: 'Baca foto catatan belum tersedia',
+                message: 'Fitur ini butuh layanan AI yang belum tersambung. Untuk sekarang, ketik atau tempel isinya lewat "Chat atau teks".',
+                actionLabel: 'Pakai chat atau teks',
+                onAction: () => setState(() => _source = _Source.chat),
+              )
+            else ...[
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Daftar member',
+                      style: YbText.body(size: 14, color: YbColors.muted),
+                    ),
+                  ),
+                  // Flexible: di layar kecil dengan teks besar, tombol ini
+                  // sempat mendesak label sampai tidak terlihat.
+                  Flexible(
+                    child: TextButton(
+                      onPressed: () => setState(() {
+                        _text.text = _example;
+                        _inputError = null;
+                      }),
+                      child: const Text(
+                        'Isi dengan contoh',
+                        textAlign: TextAlign.end,
+                      ),
+                    ),
                   ),
                 ],
-                selected: _source,
-                onChanged: (v) => setState(() {
-                  _source = v;
-                  _photoError = null;
-                }),
               ),
-              if (!_photoReady) ...[
-                const SizedBox(height: 8),
-                _Note(
-                  icon: Icons.info_outline_rounded,
-                  text: 'Baca foto segera hadir. Tempel teks dulu.',
+              TextField(
+                controller: _text,
+                minLines: 7,
+                maxLines: 12,
+                style: YbText.body(height: 1.5),
+                onChanged: (_) {
+                  if (_inputError != null) setState(() => _inputError = null);
+                },
+                decoration: InputDecoration(
+                  hintText: 'Tempel daftar member dari grup WhatsApp atau Sheets di sini',
+                  hintMaxLines: 3,
+                  errorText: _inputError,
+                  errorMaxLines: 3,
+                  filled: true,
+                  fillColor: YbColors.surface,
                 ),
-              ],
+              ),
               const SizedBox(height: 16),
-              if (_source == _Source.foto && _photoReady)
-                ..._photoStep()
-              else if (_source == _Source.foto)
-                YbEmptyState(
-                  icon: Icons.auto_awesome_outlined,
-                  title: 'Baca foto catatan belum tersedia',
-                  message: 'Fitur ini butuh layanan AI yang belum tersambung. Untuk sekarang, ketik atau tempel isinya lewat "Chat atau teks".',
-                  actionLabel: 'Pakai chat atau teks',
-                  onAction: () => setState(() => _source = _Source.chat),
-                )
-              else ...[
-                Row(
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: YbColors.surface,
+                  borderRadius: BorderRadius.circular(YbRadius.lg),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Text(
-                        'Daftar member',
-                        style: YbText.body(size: 14, color: YbColors.muted),
-                      ),
+                    Text(
+                      'Supaya terbaca jelas',
+                      style: YbText.body(weight: FontWeight.w600),
                     ),
-                    // Flexible: di layar kecil dengan teks besar, tombol ini
-                    // sempat mendesak label sampai tidak terlihat.
-                    Flexible(
-                      child: TextButton(
-                        onPressed: () => setState(() {
-                          _text.text = _example;
-                          _inputError = null;
-                        }),
-                        child: const Text(
-                          'Isi dengan contoh',
-                          textAlign: TextAlign.end,
+                    const SizedBox(height: 6),
+                    for (final tip in const [
+                      'Satu nama per baris',
+                      'Tulis "tetap" atau "insidental" kalau ada',
+                      'Nominal dan "lunas" atau "belum" ikut terbaca',
+                    ])
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(
+                              Icons.check_rounded,
+                              size: 18,
+                              color: YbColors.success,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(tip, style: YbText.body(size: 14)),
+                            ),
+                          ],
                         ),
                       ),
-                    ),
                   ],
                 ),
-                TextField(
-                  controller: _text,
-                  minLines: 7,
-                  maxLines: 12,
-                  style: YbText.body(height: 1.5),
-                  onChanged: (_) {
-                    if (_inputError != null) setState(() => _inputError = null);
-                  },
-                  decoration: InputDecoration(
-                    hintText: 'Tempel daftar member dari grup WhatsApp atau Sheets di sini',
-                    hintMaxLines: 3,
-                    errorText: _inputError,
-                    errorMaxLines: 3,
-                    filled: true,
-                    fillColor: YbColors.surface,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: YbColors.surface,
-                    borderRadius: BorderRadius.circular(YbRadius.lg),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Supaya terbaca jelas',
-                        style: YbText.body(weight: FontWeight.w600),
-                      ),
-                      const SizedBox(height: 6),
-                      for (final tip in const [
-                        'Satu nama per baris',
-                        'Tulis "tetap" atau "insidental" kalau ada',
-                        'Nominal dan "lunas" atau "belum" ikut terbaca',
-                      ])
-                        Padding(
-                          padding: const EdgeInsets.only(top: 4),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Icon(
-                                Icons.check_rounded,
-                                size: 18,
-                                color: YbColors.success,
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(tip, style: YbText.body(size: 14)),
-                              ),
-                            ],
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 12),
-                _Note(
-                  icon: Icons.lock_outline_rounded,
-                  text: 'Dibaca di HP ini saja, tidak dikirim ke mana pun.',
-                ),
-              ],
-            ],
-          ),
-        ),
-        if (_source == _Source.foto && _photoReady)
-          BottomActionBar(
-            children: [
-              if (_reading)
-                Expanded(
-                  child: FilledButton.icon(
-                    onPressed: null,
-                    icon: SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: YbLoading(color: YbColors.onPrimary, radius: 9),
-                    ),
-                    label: const Text('Membaca foto'),
-                  ),
-                )
-              else ...[
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () => _readPhoto(PhotoSource.gallery),
-                    icon: const Icon(Icons.photo_library_outlined, size: 20),
-                    label: const Text('Galeri'),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: FilledButton.icon(
-                    onPressed: () => _readPhoto(PhotoSource.camera),
-                    icon: const Icon(Icons.photo_camera_outlined, size: 20),
-                    label: const Text('Kamera'),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        if (_source == _Source.chat)
-          BottomActionBar(
-            children: [
-              Expanded(
-                child: FilledButton.icon(
-                  onPressed: _reading ? null : _read,
-                  icon: _reading
-                      ? SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: YbLoading(
-                            color: YbColors.onPrimary,
-                            radius: 9,
-                          ),
-                        )
-                      : const Icon(Icons.auto_awesome_outlined, size: 20),
-                  label: Text(_reading ? 'Membaca catatan' : 'Baca catatan'),
-                ),
+              ),
+              const SizedBox(height: 12),
+              _Note(
+                icon: Icons.lock_outline_rounded,
+                text: 'Dibaca di HP ini saja, tidak dikirim ke mana pun.',
               ),
             ],
-          ),
-      ],
+          ],
+        ),
+      ),
+      bar: _source == _Source.foto && _photoReady
+          ? BottomActionBar(
+              children: [
+                if (_reading)
+                  Expanded(
+                    child: FilledButton.icon(
+                      onPressed: null,
+                      icon: SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: YbLoading(color: YbColors.onPrimary, radius: 9),
+                      ),
+                      label: const Text('Membaca foto'),
+                    ),
+                  )
+                else ...[
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => _readPhoto(PhotoSource.gallery),
+                      icon: const Icon(Icons.photo_library_outlined, size: 20),
+                      label: const Text('Galeri'),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: FilledButton.icon(
+                      onPressed: () => _readPhoto(PhotoSource.camera),
+                      icon: const Icon(Icons.photo_camera_outlined, size: 20),
+                      label: const Text('Kamera'),
+                    ),
+                  ),
+                ],
+              ],
+            )
+          : _source == _Source.chat
+          ? BottomActionBar(
+              children: [
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: _reading ? null : _read,
+                    icon: _reading
+                        ? SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: YbLoading(
+                              color: YbColors.onPrimary,
+                              radius: 9,
+                            ),
+                          )
+                        : const Icon(Icons.auto_awesome_outlined, size: 20),
+                    label: Text(_reading ? 'Membaca catatan' : 'Baca catatan'),
+                  ),
+                ),
+              ],
+            )
+          : null,
     );
   }
 
@@ -471,74 +471,73 @@ class _ImportPageState extends ConsumerState<ImportPage> {
         if (!_onlyReview || r.needsReview) (i, r),
     ];
 
-    return Column(
-      children: [
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
-            children: [
-              const SizedBox(height: 16),
-              YbSegmented<bool>(
-                options: [
-                  (false, 'Semua ${rows.length}', null),
-                  (true, 'Perlu dicek $reviewCount', null),
-                ],
-                selected: _onlyReview,
-                onChanged: (v) => setState(() => _onlyReview = v),
-              ),
-              const SizedBox(height: 16),
-              if (shown.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 24),
-                  child: Text(
-                    'Tidak ada baris yang perlu dicek.',
-                    textAlign: TextAlign.center,
-                    style: YbText.body(color: YbColors.muted),
-                  ),
-                )
-              else
-                YbGroup(
-                  children: [
-                    for (final (i, row) in shown)
-                      _ImportRowCard(
-                        row: row,
-                        onEdit: () => _editRow(i),
-                        onRemove: () => setState(() {
-                          rows.removeAt(i);
-                          if (rows.isEmpty) _rows = null;
-                        }),
-                      ),
-                  ],
-                ),
-              const SizedBox(height: 4),
-              Text(
-                'Yang disimpan hanya nama dan jenis member. Nominal dan status bayar ditampilkan untuk kamu cocokkan, lalu dicatat per sesi di menu Iuran.',
-                style: YbText.body(size: 13, color: YbColors.muted),
-              ),
-              const SizedBox(height: 8),
-              TextButton(
-                style: TextButton.styleFrom(foregroundColor: YbColors.ink),
-                onPressed: () => setState(() => _rows = null),
-                child: const Text('Ulangi dari awal'),
-              ),
-            ],
-          ),
-        ),
-        BottomActionBar(
+    return YbGlassBottomLayout(
+      // Builder: jarak bawah dibaca di bawah YbGlassBottomLayout.
+      body: Builder(
+        builder: (context) => ListView(
+          padding: EdgeInsets.fromLTRB(16, 8, 16, ybScrollBottom(context, 20)),
           children: [
-            Expanded(
-              child: FilledButton(
-                onPressed: reviewCount > 0 ? null : _save,
+            const SizedBox(height: 16),
+            YbSegmented<bool>(
+              options: [
+                (false, 'Semua ${rows.length}', null),
+                (true, 'Perlu dicek $reviewCount', null),
+              ],
+              selected: _onlyReview,
+              onChanged: (v) => setState(() => _onlyReview = v),
+            ),
+            const SizedBox(height: 16),
+            if (shown.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 24),
                 child: Text(
-                  reviewCount > 0
-                      ? 'Cek $reviewCount baris dulu'
-                      : 'Simpan ${rows.length} member ke PB',
+                  'Tidak ada baris yang perlu dicek.',
+                  textAlign: TextAlign.center,
+                  style: YbText.body(color: YbColors.muted),
                 ),
+              )
+            else
+              YbGroup(
+                children: [
+                  for (final (i, row) in shown)
+                    _ImportRowCard(
+                      row: row,
+                      onEdit: () => _editRow(i),
+                      onRemove: () => setState(() {
+                        rows.removeAt(i);
+                        if (rows.isEmpty) _rows = null;
+                      }),
+                    ),
+                ],
               ),
+            const SizedBox(height: 4),
+            Text(
+              'Yang disimpan hanya nama dan jenis member. Nominal dan status bayar ditampilkan untuk kamu cocokkan, lalu dicatat per sesi di menu Iuran.',
+              style: YbText.body(size: 13, color: YbColors.muted),
+            ),
+            const SizedBox(height: 8),
+            TextButton(
+              style: TextButton.styleFrom(foregroundColor: YbColors.ink),
+              onPressed: () => setState(() => _rows = null),
+              child: const Text('Ulangi dari awal'),
             ),
           ],
         ),
-      ],
+      ),
+      bar: BottomActionBar(
+        children: [
+          Expanded(
+            child: FilledButton(
+              onPressed: reviewCount > 0 ? null : _save,
+              child: Text(
+                reviewCount > 0
+                    ? 'Cek $reviewCount baris dulu'
+                    : 'Simpan ${rows.length} member ke PB',
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

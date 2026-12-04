@@ -66,7 +66,7 @@ class _MembersPageState extends ConsumerState<MembersPage> {
       body: SafeArea(
         bottom: false,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+          padding: EdgeInsets.fromLTRB(16, 0, 16, ybScrollBottom(context)),
           children: [
             const JoinRequestsSection(),
             if (all.isEmpty)
@@ -266,149 +266,151 @@ class _MemberFormPageState extends ConsumerState<MemberFormPage> {
 
     final form = SafeArea(
       bottom: false,
-      child: Column(
-        children: [
-          Expanded(
-            child: Form(
-              key: _form,
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // Detail member memakai kepala biru malam; form tambah
-                    // tetap terang.
-                    if (!editing) ...[
-                      const PageHeader(title: 'Tambah member'),
-                      const SizedBox(height: 20),
-                    ],
-                    Center(
-                      child: Column(
-                        children: [
-                          PhotoCircle(
-                            path: _photoPath,
-                            tooltip: 'Ubah foto member',
-                            fallback: ValueListenableBuilder(
-                              valueListenable: _name,
-                              builder: (_, value, _) =>
-                                  YbAvatar(initialsOf(value.text), size: 76),
-                            ),
-                            onTap: () async {
-                              final change = await changePhoto(
-                                context,
-                                ref,
-                                title: 'Foto member',
-                                hasPhoto: _photoPath != null,
-                              );
-                              if (change != null) {
-                                setState(() => _photoPath = change.path);
-                              }
-                            },
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            _photoPath == null ? 'Tambah foto' : 'Ubah foto',
-                            style: YbText.label(),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    LabeledField(
-                      label: 'Nama lengkap',
-                      child: TextFormField(
-                        controller: _name,
-                        autofocus: !editing,
-                        textCapitalization: TextCapitalization.words,
-                        textInputAction: TextInputAction.next,
-                        validator: (v) {
-                          final name = (v ?? '').trim();
-                          if (name.length < 2) return 'Isi nama member.';
-                          final taken = ref
-                              .read(manageProvider)
-                              .members
-                              .any(
-                                (m) =>
-                                    m.id != _original?.id &&
-                                    m.name.toLowerCase() == name.toLowerCase(),
-                              );
-                          return taken
-                              ? 'Sudah ada member dengan nama ini. Tambahkan pembeda, misalnya nama belakang.'
-                              : null;
-                        },
-                      ),
-                    ),
-                    LabeledField(
-                      label: 'Nomor WhatsApp (opsional)',
-                      helper: 'Dipakai untuk mengirim pengingat iuran.',
-                      child: TextFormField(
-                        controller: _whatsapp,
-                        keyboardType: TextInputType.phone,
-                        inputFormatters: [
-                          FilteringTextInputFormatter.allow(
-                            RegExp(r'[0-9+ -]'),
-                          ),
-                        ],
-                        decoration: const InputDecoration(
-                          hintText: '0813 1111 2222',
-                        ),
-                        validator: (v) =>
-                            (v ?? '').trim().isNotEmpty &&
-                                normalizeWhatsapp(v!) == null
-                            ? 'Nomor belum benar, misalnya 0813 1111 2222.'
-                            : null,
-                      ),
-                    ),
-                    Text('Level', style: YbText.label()),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (final level in Level.values)
-                          YbChoiceChip(
-                            round: true,
-                            label: level.label,
-                            selected: _level == level,
-                            onTap: () => setState(
-                              () => _level = _level == level ? null : level,
-                            ),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 18),
-                    Text('Jenis member', style: YbText.label()),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (final type in MemberType.values)
-                          YbChoiceChip(
-                            label: type == MemberType.tetap
-                                ? 'Tetap'
-                                : 'Insidental',
-                            selected: _type == type,
-                            onTap: () => setState(() => _type = type),
-                          ),
-                      ],
-                    ),
+      child: YbGlassBottomLayout(
+        // Builder: jarak bawah dibaca di bawah YbGlassBottomLayout.
+        body: Builder(
+          builder: (context) => Form(
+            key: _form,
+            child: SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(
+                20,
+                12,
+                20,
+                ybScrollBottom(context, 20),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Detail member memakai kepala biru malam; form tambah
+                  // tetap terang.
+                  if (!editing) ...[
+                    const PageHeader(title: 'Tambah member'),
+                    const SizedBox(height: 20),
                   ],
-                ),
+                  Center(
+                    child: Column(
+                      children: [
+                        PhotoCircle(
+                          path: _photoPath,
+                          tooltip: 'Ubah foto member',
+                          fallback: ValueListenableBuilder(
+                            valueListenable: _name,
+                            builder: (_, value, _) =>
+                                YbAvatar(initialsOf(value.text), size: 76),
+                          ),
+                          onTap: () async {
+                            final change = await changePhoto(
+                              context,
+                              ref,
+                              title: 'Foto member',
+                              hasPhoto: _photoPath != null,
+                            );
+                            if (change != null) {
+                              setState(() => _photoPath = change.path);
+                            }
+                          },
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          _photoPath == null ? 'Tambah foto' : 'Ubah foto',
+                          style: YbText.label(),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  LabeledField(
+                    label: 'Nama lengkap',
+                    child: TextFormField(
+                      controller: _name,
+                      autofocus: !editing,
+                      textCapitalization: TextCapitalization.words,
+                      textInputAction: TextInputAction.next,
+                      validator: (v) {
+                        final name = (v ?? '').trim();
+                        if (name.length < 2) return 'Isi nama member.';
+                        final taken = ref
+                            .read(manageProvider)
+                            .members
+                            .any(
+                              (m) =>
+                                  m.id != _original?.id &&
+                                  m.name.toLowerCase() == name.toLowerCase(),
+                            );
+                        return taken
+                            ? 'Sudah ada member dengan nama ini. Tambahkan pembeda, misalnya nama belakang.'
+                            : null;
+                      },
+                    ),
+                  ),
+                  LabeledField(
+                    label: 'Nomor WhatsApp (opsional)',
+                    helper: 'Dipakai untuk mengirim pengingat iuran.',
+                    child: TextFormField(
+                      controller: _whatsapp,
+                      keyboardType: TextInputType.phone,
+                      inputFormatters: [
+                        FilteringTextInputFormatter.allow(RegExp(r'[0-9+ -]')),
+                      ],
+                      decoration: const InputDecoration(
+                        hintText: '0813 1111 2222',
+                      ),
+                      validator: (v) =>
+                          (v ?? '').trim().isNotEmpty &&
+                              normalizeWhatsapp(v!) == null
+                          ? 'Nomor belum benar, misalnya 0813 1111 2222.'
+                          : null,
+                    ),
+                  ),
+                  Text('Level', style: YbText.label()),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final level in Level.values)
+                        YbChoiceChip(
+                          round: true,
+                          label: level.label,
+                          selected: _level == level,
+                          onTap: () => setState(
+                            () => _level = _level == level ? null : level,
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+                  Text('Jenis member', style: YbText.label()),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final type in MemberType.values)
+                        YbChoiceChip(
+                          label: type == MemberType.tetap
+                              ? 'Tetap'
+                              : 'Insidental',
+                          selected: _type == type,
+                          onTap: () => setState(() => _type = type),
+                        ),
+                    ],
+                  ),
+                ],
               ),
             ),
           ),
-          BottomActionBar(
-            children: [
-              Expanded(
-                child: FilledButton(
-                  onPressed: _save,
-                  child: const Text('Simpan'),
-                ),
+        ),
+        bar: BottomActionBar(
+          children: [
+            Expanded(
+              child: FilledButton(
+                onPressed: _save,
+                child: const Text('Simpan'),
               ),
-            ],
-          ),
-        ],
+            ),
+          ],
+        ),
       ),
     );
     return Scaffold(
@@ -424,7 +426,7 @@ class _MemberFormPageState extends ConsumerState<MemberFormPage> {
               ),
               body: form,
             )
-          : form,
+          : YbCollapsingTitle(title: 'Tambah member', back: true, child: form),
     );
   }
 }
