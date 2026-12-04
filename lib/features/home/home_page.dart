@@ -54,7 +54,7 @@ class HomePage extends ConsumerWidget {
     return YbCollapsingTitle(
       title: 'Beranda',
       child: SingleChildScrollView(
-        padding: const EdgeInsets.only(bottom: 24),
+        padding: EdgeInsets.only(bottom: ybScrollBottom(context)),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

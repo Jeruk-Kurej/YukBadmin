@@ -166,7 +166,7 @@ class _GearFeedPageState extends ConsumerState<GearFeedPage> {
         context: context,
         removeBottom: true,
         child: ListView(
-          padding: const EdgeInsets.only(bottom: 24),
+          padding: EdgeInsets.only(bottom: ybScrollBottom(context)),
           children: [
             YbSheetHeader(
               child: Column(

@@ -181,8 +181,8 @@ class _SearchPageState extends ConsumerState<SearchPage> {
         filter.dayParts.length == 1 && filter.dayParts.contains(DayPart.malam);
 
     if (_mapView) {
+      // Peta tidak lewat di balik tab bar, supaya panel bawahnya tidak tertutup.
       return SafeArea(
-        bottom: false,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -210,6 +210,8 @@ class _SearchPageState extends ConsumerState<SearchPage> {
       );
     }
 
+    // Dibaca sebelum padding bawah dibuang untuk CustomScrollView.
+    final bottomInset = ybScrollBottom(context, 0);
     return YbCollapsingTitle(
       title: 'Cari PB',
       child: MediaQuery.removePadding(
@@ -310,6 +312,8 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                       ),
                     ),
             ),
+            // Ruang supaya kartu terakhir bisa digulir ke atas tab bar.
+            SliverToBoxAdapter(child: SizedBox(height: bottomInset)),
           ],
         ),
       ),

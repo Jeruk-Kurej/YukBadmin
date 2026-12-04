@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
+import '../../../core/widgets/yb_brand.dart' show YbCollapsingTitle;
 import '../../../core/widgets/yb_widgets.dart';
 import '../../manage/pages/manage_widgets.dart';
 import '../../pb/data/pb_models.dart';
@@ -59,175 +60,181 @@ class _AdvisorPageState extends ConsumerState<AdvisorPage> {
         if (!didPop) setState(() => _showResult = false);
       },
       child: Scaffold(
-        body: SafeArea(bottom: false, child: _showResult ? _result() : _form()),
+        // Bilah judul kaca berada di luar SafeArea supaya tahu tinggi status
+        // bar.
+        body: _showResult
+            ? YbCollapsingTitle(
+                title: 'Hasil saran',
+                back: true,
+                onBack: () => setState(() => _showResult = false),
+                child: SafeArea(bottom: false, child: _result()),
+              )
+            : YbCollapsingTitle(
+                title: 'Saran perlengkapan',
+                back: true,
+                child: SafeArea(bottom: false, child: _form()),
+              ),
       ),
     );
   }
 
   Widget _form() {
-    return Column(
-      children: [
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
-            children: [
-              const Align(
-                alignment: Alignment.centerLeft,
-                child: YbBackButton(),
+    return YbGlassBottomLayout(
+      // Builder: jarak bawah dibaca di bawah YbGlassBottomLayout.
+      body: Builder(
+        builder: (context) => ListView(
+          padding: EdgeInsets.fromLTRB(16, 8, 16, ybScrollBottom(context, 20)),
+          children: [
+            const Align(alignment: Alignment.centerLeft, child: YbBackButton()),
+            const SizedBox(height: 16),
+            const YbPageTitle(
+              'Saran perlengkapan',
+              subtitle:
+                  'Jawab beberapa pertanyaan, kami carikan dari toko partner.',
+            ),
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: YbColors.primarySoft,
+                borderRadius: BorderRadius.circular(YbRadius.md),
               ),
-              const SizedBox(height: 16),
-              const YbPageTitle(
-                'Saran perlengkapan',
-                subtitle: 'Jawab beberapa pertanyaan, kami carikan dari toko partner.',
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    Icons.info_outline_rounded,
+                    size: 20,
+                    color: YbColors.primaryDark,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Dicocokkan dari level dan gaya main, lengkap dengan alasannya. Kamu tetap bisa lihat semua produk sendiri.',
+                      style: YbText.body(size: 14, color: YbColors.primaryDark),
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: YbColors.primarySoft,
-                  borderRadius: BorderRadius.circular(YbRadius.md),
+            ),
+            const SizedBox(height: 20),
+            _Question(
+              number: 1,
+              title: 'Kamu cari apa?',
+              child: Row(
+                children: [
+                  Expanded(
+                    child: YbChoiceChip(
+                      icon: Icons.sports_tennis,
+                      label: 'Raket',
+                      selected: _need == _Need.raket,
+                      onTap: () => setState(() => _need = _Need.raket),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: YbChoiceChip(
+                      icon: Icons.directions_run,
+                      label: 'Sepatu',
+                      selected: _need == _Need.sepatu,
+                      onTap: () => setState(() => _need = _Need.sepatu),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (_need == _Need.raket) ...[
+              _Question(
+                number: 2,
+                title: 'Levelmu sekarang',
+                child: Column(
+                  children: [
+                    for (final s in SkillGroup.values)
+                      _OptionTile(
+                        title: s.label,
+                        subtitle: s.tiers,
+                        selected: _skill == s,
+                        onTap: () => setState(() => _skill = s),
+                      ),
+                  ],
                 ),
-                child: Row(
+              ),
+              _Question(
+                number: 3,
+                title: 'Gaya mainmu',
+                child: Column(
+                  children: [
+                    for (final s in PlayStyle.values)
+                      _OptionTile(
+                        title: s.label,
+                        subtitle: s.hint,
+                        selected: _style == s,
+                        onTap: () => setState(() => _style = s),
+                      ),
+                  ],
+                ),
+              ),
+              _Question(
+                number: 4,
+                title: 'Posisi yang paling sering (opsional)',
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final p in CourtPosition.values)
+                      YbChoiceChip(
+                        label: p.label,
+                        selected: _position == p,
+                        onTap: () => setState(() => _position = p),
+                      ),
+                  ],
+                ),
+              ),
+            ] else
+              _Question(
+                number: 2,
+                title: 'Ukuran sepatumu (EU)',
+                subtitle: 'Lihat label di dalam sepatu yang biasa kamu pakai.',
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(
-                      Icons.info_outline_rounded,
-                      size: 20,
-                      color: YbColors.primaryDark,
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (var size = 36; size <= 46; size++)
+                          YbChoiceChip(
+                            round: true,
+                            label: '$size',
+                            selected: _shoeSize == size,
+                            onTap: () => setState(() {
+                              _shoeSize = size;
+                              _sizeError = null;
+                            }),
+                          ),
+                      ],
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'Dicocokkan dari level dan gaya main, lengkap dengan alasannya. Kamu tetap bisa lihat semua produk sendiri.',
-                        style: YbText.body(
-                          size: 14,
-                          color: YbColors.primaryDark,
-                        ),
-                      ),
-                    ),
+                    if (_sizeError != null) FieldError(_sizeError!),
                   ],
                 ),
               ),
-              const SizedBox(height: 20),
-              _Question(
-                number: 1,
-                title: 'Kamu cari apa?',
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: YbChoiceChip(
-                        icon: Icons.sports_tennis,
-                        label: 'Raket',
-                        selected: _need == _Need.raket,
-                        onTap: () => setState(() => _need = _Need.raket),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: YbChoiceChip(
-                        icon: Icons.directions_run,
-                        label: 'Sepatu',
-                        selected: _need == _Need.sepatu,
-                        onTap: () => setState(() => _need = _Need.sepatu),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (_need == _Need.raket) ...[
-                _Question(
-                  number: 2,
-                  title: 'Levelmu sekarang',
-                  child: Column(
-                    children: [
-                      for (final s in SkillGroup.values)
-                        _OptionTile(
-                          title: s.label,
-                          subtitle: s.tiers,
-                          selected: _skill == s,
-                          onTap: () => setState(() => _skill = s),
-                        ),
-                    ],
-                  ),
-                ),
-                _Question(
-                  number: 3,
-                  title: 'Gaya mainmu',
-                  child: Column(
-                    children: [
-                      for (final s in PlayStyle.values)
-                        _OptionTile(
-                          title: s.label,
-                          subtitle: s.hint,
-                          selected: _style == s,
-                          onTap: () => setState(() => _style = s),
-                        ),
-                    ],
-                  ),
-                ),
-                _Question(
-                  number: 4,
-                  title: 'Posisi yang paling sering (opsional)',
-                  child: Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final p in CourtPosition.values)
-                        YbChoiceChip(
-                          label: p.label,
-                          selected: _position == p,
-                          onTap: () => setState(() => _position = p),
-                        ),
-                    ],
-                  ),
-                ),
-              ] else
-                _Question(
-                  number: 2,
-                  title: 'Ukuran sepatumu (EU)',
-                  subtitle:
-                      'Lihat label di dalam sepatu yang biasa kamu pakai.',
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          for (var size = 36; size <= 46; size++)
-                            YbChoiceChip(
-                              round: true,
-                              label: '$size',
-                              selected: _shoeSize == size,
-                              onTap: () => setState(() {
-                                _shoeSize = size;
-                                _sizeError = null;
-                              }),
-                            ),
-                        ],
-                      ),
-                      if (_sizeError != null) FieldError(_sizeError!),
-                    ],
-                  ),
-                ),
-              _MethodLink(
-                rules: _need == _Need.raket ? racketMethod : shoeMethod,
-              ),
-            ],
-          ),
-        ),
-        BottomActionBar(
-          children: [
-            Expanded(
-              child: FilledButton.icon(
-                onPressed: _submit,
-                icon: const Icon(Icons.tips_and_updates_outlined, size: 20),
-                label: const Text('Lihat saran'),
-              ),
+            _MethodLink(
+              rules: _need == _Need.raket ? racketMethod : shoeMethod,
             ),
           ],
         ),
-      ],
+      ),
+      bar: BottomActionBar(
+        children: [
+          Expanded(
+            child: FilledButton.icon(
+              onPressed: _submit,
+              icon: const Icon(Icons.tips_and_updates_outlined, size: 20),
+              label: const Text('Lihat saran'),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -256,7 +263,7 @@ class _AdvisorPageState extends ConsumerState<AdvisorPage> {
         : ['Sepatu', 'Ukuran $_shoeSize'];
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      padding: EdgeInsets.fromLTRB(16, 8, 16, ybScrollBottom(context)),
       children: [
         Row(
           children: [
