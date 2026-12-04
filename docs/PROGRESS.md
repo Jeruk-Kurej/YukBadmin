@@ -1,6 +1,36 @@
 # YukBadmin: status dan konteks project
 
-Terakhir diperbarui: 4 Desember 2026, oleh Hanzelius. Sebelumnya oleh Bryan.
+Terakhir diperbarui: 5 Desember 2026, oleh Hanzelius. Sebelumnya oleh Bryan.
+
+## Pembaruan 5 Desember 2026: bilah kaca gaya iOS di semua layar
+
+Masukan Hanzelius: tab bar belum sesuai HIG, dan semua bilah yang melayang harus kaca seperti bilah judul "Cari PB".
+
+- **Tab bar** (`YbTabBar`): shell memakai `Scaffold(extendBody: true)` sehingga isi lewat di balik kaca; ikon diganti `CupertinoIcons` gaya SF Symbols (garis saat tidak aktif, isi saat aktif). Padding bawah halaman tab memakai `ybScrollBottom(context)`.
+- **Kaca seragam:** nilai kaca dipusatkan di `YbGlass` (`theme.dart`): buram 24, latar `bg` 72 %, garis tipis. Dipakai tab bar, bilah judul ringkas, dan `BottomActionBar`.
+- **Bilah judul ringkas di semua layar:** `YbCollapsingTitle` sekarang punya `back` untuk layar dorongan. `YbNightLayout` memakai `NestedScrollView`: kepala biru malam ikut tergulir lalu bilah kaca muncul. Layar terang (Bantuan, PB-ku, Info lomba, artikel, formulir, dan lainnya) dibungkus `YbCollapsingTitle(back: true)`.
+- **Bar tombol bawah kaca:** `YbGlassBottomLayout(body:, bar:)` di `manage_widgets.dart`, atau `extendBody` untuk `bottomNavigationBar`.
+- **Jebakan NestedScrollView:** gulir beranimasi di daftar dalam tidak jalan selama kepala terbuka. Karena itu `YbNightLayout` menutup kepala saat kolom teks aktif, dan tur melompat ke sasaran kalau animasinya gagal.
+- **Hasil:** `flutter analyze` bersih, 282 tes lolos (tambahan `tab_bar_test.dart` dan `glass_bars_test.dart`). Perubahan dibagi per anggota tim untuk di-commit (zip di folder `YukBadmin-commit-5des`).
+
+## Pemeriksaan server 5 Desember 2026
+
+Dicek langsung di dashboard Supabase, Midtrans Sandbox, dan Google Cloud:
+
+- **Semua migrasi sudah diterapkan**, termasuk `20261204110000_realtime.sql`: kesepuluh tabel sudah ada di publikasi `supabase_realtime`.
+- **Admin:** `blukitosetiawan@gmail.com` dan `kwanhanzelius@gmail.com`. `pius.marioruby@gmail.com` ditambahkan setelah Mario masuk sekali ke app (belum punya akun per 5 Desember). Akun admin harus sudah ada di Supabase Auth sebelum dimasukkan ke `admins`.
+- **App jalan di emulator Android** (Windows, Flutter 3.47.9) dengan `env/dev.json`, dan masuk dengan Google berhasil.
+- **Edge Function** `baca-catatan`, `buat-pembayaran`, dan `notifikasi-midtrans` sudah ter-deploy. Kode `buat-pembayaran` yang ter-deploy sudah memuat `langganan_toko`.
+- **Secret** `GEMINI_API_KEY` dan `MIDTRANS_SERVER_KEY` sudah diisi. `notifikasi-midtrans` menjawab 400 "Data kurang." untuk permintaan kosong, artinya kunci terbaca.
+- **Notification URL Midtrans** sudah mengarah ke `.../functions/v1/notifikasi-midtrans`.
+- **Auth:**
+  - Site URL dan Redirect URL sudah `com.oheb.yukbadmin://login-callback`;
+  - provider Google aktif;
+  - OAuth consent masih "Testing" dengan tiga test user (Bryan, Hanzelius, Mario). Anggota lain perlu ditambahkan di Google Auth Platform → Audience → Test users supaya bisa masuk dengan Google.
+- **Kode undangan toko** `MITRA-YB-2026` ternyata **belum terpakai** di server (catatan 4 Desember keliru).
+- **Isi server:** artikel 0 dan lomba 0, jadi Beranda belum menampilkan Tips, Edukasi, atau Info lomba sampai admin menulisnya.
+- **Tes di Windows:** `flutter analyze` bersih dan 269 tes lolos dengan Flutter 3.47.9. `photo_test.dart` sebelumnya gagal di Windows karena pemisah folder `\`; tesnya sekarang memakai `p.join`.
+- **Versi Flutter:** pakai 3.47.x. Di Flutter 3.50, impor `material.dart` dianggap usang (98 info di `flutter analyze`) dan `pubspec.lock` ikut berubah.
 
 ## Pembaruan 4 Desember 2026: foto ke Supabase, toko tersinkron, foto profil (belum di-commit)
 

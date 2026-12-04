@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -17,21 +18,24 @@ class ManageShell extends StatelessWidget {
 
   final StatefulNavigationShell shell;
 
+  // Ikon gaya SF Symbols: garis saat tidak aktif, isi saat aktif.
   static const _tabs = [
-    (Icons.home_outlined, Icons.home_rounded, 'Beranda'),
-    (Icons.people_outline, Icons.people, 'Member'),
-    (Icons.calendar_today_outlined, Icons.calendar_today, 'Jadwal'),
+    (CupertinoIcons.house, CupertinoIcons.house_fill, 'Beranda'),
+    (CupertinoIcons.person_2, CupertinoIcons.person_2_fill, 'Member'),
+    (CupertinoIcons.calendar, CupertinoIcons.calendar, 'Jadwal'),
+    (CupertinoIcons.creditcard, CupertinoIcons.creditcard_fill, 'Iuran'),
     (
-      Icons.account_balance_wallet_outlined,
-      Icons.account_balance_wallet,
-      'Iuran',
+      CupertinoIcons.person_crop_circle,
+      CupertinoIcons.person_crop_circle_fill,
+      'Akun',
     ),
-    (Icons.person_outline, Icons.person, 'Akun'),
   ];
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      // Tab bar mengambang: isi tetap terlihat di balik kacanya.
+      extendBody: true,
       body: shell,
       bottomNavigationBar: YbTabBar(
         tabs: _tabs,
@@ -72,7 +76,7 @@ class DashboardPage extends ConsumerWidget {
     return YbCollapsingTitle(
       title: pb.name,
       child: ListView(
-        padding: EdgeInsets.zero,
+        padding: EdgeInsets.only(bottom: ybScrollBottom(context, 0)),
         children: [
           YbArcHero(
             // Tanpa garis miring: bertabrakan dengan nama PB dan tombol tur.

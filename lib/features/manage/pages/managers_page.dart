@@ -69,162 +69,167 @@ class ManagersPage extends ConsumerWidget {
     if (pb == null) return const SizedBox.shrink();
 
     return Scaffold(
+      // Bar bawah kaca: isi lewat di baliknya.
+      extendBody: true,
       body: YbNightLayout(
         header: const YbNightHeader(title: 'Pengurus PB'),
         body: SafeArea(
           bottom: false,
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-            children: [
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: YbColors.accentSoft,
-                  borderRadius: BorderRadius.circular(YbRadius.md),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Siapa bisa mengubah apa',
-                      style: YbText.body(weight: FontWeight.w700),
-                    ),
-                    const SizedBox(height: 6),
-                    for (final line in const [
-                      'Pengurus bisa mengubah profil PB, member, jadwal, kehadiran, dan iuran.',
-                      'Hanya pemilik yang bisa mengundang atau mengeluarkan pengurus.',
-                      'Member hanya bisa melihat jadwal dan iurannya sendiri.',
-                    ])
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.only(top: 2),
-                              child: Icon(
-                                Icons.check_circle_outline,
-                                size: 16,
-                                color: YbColors.success,
+          // Builder: jarak bawah dibaca di dalam Scaffold (sudah termasuk bar).
+          child: Builder(
+            builder: (context) => ListView(
+              padding: EdgeInsets.fromLTRB(20, 12, 20, ybScrollBottom(context)),
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: YbColors.accentSoft,
+                    borderRadius: BorderRadius.circular(YbRadius.md),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Siapa bisa mengubah apa',
+                        style: YbText.body(weight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 6),
+                      for (final line in const [
+                        'Pengurus bisa mengubah profil PB, member, jadwal, kehadiran, dan iuran.',
+                        'Hanya pemilik yang bisa mengundang atau mengeluarkan pengurus.',
+                        'Member hanya bisa melihat jadwal dan iurannya sendiri.',
+                      ])
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.only(top: 2),
+                                child: Icon(
+                                  Icons.check_circle_outline,
+                                  size: 16,
+                                  color: YbColors.success,
+                                ),
                               ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                line,
-                                style: YbText.label(color: YbColors.ink),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  line,
+                                  style: YbText.label(color: YbColors.ink),
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-              YbCard(
-                child: Row(
-                  children: [
-                    YbAvatar(user?.initials ?? '?', accent: true),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            user?.name ?? pb.manager.name,
-                            style: YbText.body(
-                              size: 15,
-                              weight: FontWeight.w700,
-                            ),
-                          ),
-                          Text(
-                            displayWhatsapp(pb.manager.whatsapp),
-                            style: YbText.label(),
-                          ),
-                          const SizedBox(height: 4),
-                          const YbTag(
-                            'Kamu · Pemilik',
-                            tone: YbTagTone.primary,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 8),
-              if (state.coManagers.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Text(
-                    'Belum ada pengurus lain. Undang rekanmu supaya pencatatan tidak bergantung pada satu orang.',
-                    style: YbText.body(color: YbColors.muted),
+                    ],
                   ),
                 ),
-              for (final c in state.coManagers) ...[
+                const SizedBox(height: 16),
                 YbCard(
-                  padding: const EdgeInsets.fromLTRB(14, 10, 4, 10),
                   child: Row(
                     children: [
-                      YbAvatar(c.initials),
+                      YbAvatar(user?.initials ?? '?', accent: true),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              c.name,
+                              user?.name ?? pb.manager.name,
                               style: YbText.body(
                                 size: 15,
                                 weight: FontWeight.w700,
                               ),
                             ),
                             Text(
-                              displayWhatsapp(c.whatsapp),
+                              displayWhatsapp(pb.manager.whatsapp),
                               style: YbText.label(),
                             ),
                             const SizedBox(height: 4),
-                            c.status == CoManagerStatus.aktif
-                                ? const YbTag(
-                                    'Aktif',
-                                    tone: YbTagTone.success,
-                                    icon: Icons.check,
-                                  )
-                                : const YbTag(
-                                    'Menunggu diterima',
-                                    tone: YbTagTone.accent,
-                                  ),
+                            const YbTag(
+                              'Kamu · Pemilik',
+                              tone: YbTagTone.primary,
+                            ),
                           ],
-                        ),
-                      ),
-                      if (c.status == CoManagerStatus.diundang)
-                        IconButton(
-                          tooltip: 'Kirim ulang undangan ke ${c.name}',
-                          onPressed: () => _resend(context, pb.name, c),
-                          icon: Icon(
-                            Icons.send_outlined,
-                            size: 20,
-                            color: YbColors.ink,
-                          ),
-                        ),
-                      IconButton(
-                        tooltip: c.status == CoManagerStatus.diundang
-                            ? 'Batalkan undangan ${c.name}'
-                            : 'Keluarkan ${c.name}',
-                        onPressed: () => _remove(context, ref, c),
-                        icon: Icon(
-                          Icons.person_remove_outlined,
-                          size: 20,
-                          color: YbColors.muted,
                         ),
                       ),
                     ],
                   ),
                 ),
                 const SizedBox(height: 8),
+                if (state.coManagers.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Text(
+                      'Belum ada pengurus lain. Undang rekanmu supaya pencatatan tidak bergantung pada satu orang.',
+                      style: YbText.body(color: YbColors.muted),
+                    ),
+                  ),
+                for (final c in state.coManagers) ...[
+                  YbCard(
+                    padding: const EdgeInsets.fromLTRB(14, 10, 4, 10),
+                    child: Row(
+                      children: [
+                        YbAvatar(c.initials),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                c.name,
+                                style: YbText.body(
+                                  size: 15,
+                                  weight: FontWeight.w700,
+                                ),
+                              ),
+                              Text(
+                                displayWhatsapp(c.whatsapp),
+                                style: YbText.label(),
+                              ),
+                              const SizedBox(height: 4),
+                              c.status == CoManagerStatus.aktif
+                                  ? const YbTag(
+                                      'Aktif',
+                                      tone: YbTagTone.success,
+                                      icon: Icons.check,
+                                    )
+                                  : const YbTag(
+                                      'Menunggu diterima',
+                                      tone: YbTagTone.accent,
+                                    ),
+                            ],
+                          ),
+                        ),
+                        if (c.status == CoManagerStatus.diundang)
+                          IconButton(
+                            tooltip: 'Kirim ulang undangan ke ${c.name}',
+                            onPressed: () => _resend(context, pb.name, c),
+                            icon: Icon(
+                              Icons.send_outlined,
+                              size: 20,
+                              color: YbColors.ink,
+                            ),
+                          ),
+                        IconButton(
+                          tooltip: c.status == CoManagerStatus.diundang
+                              ? 'Batalkan undangan ${c.name}'
+                              : 'Keluarkan ${c.name}',
+                          onPressed: () => _remove(context, ref, c),
+                          icon: Icon(
+                            Icons.person_remove_outlined,
+                            size: 20,
+                            color: YbColors.muted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),
