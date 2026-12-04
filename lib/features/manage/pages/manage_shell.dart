@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
 import '../../../app/tours.dart';
 import '../../../core/widgets/tour.dart' show TourBanner;
+import '../../../core/widgets/yb_brand.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../../pb/data/pb_models.dart' show dayNames;
 import '../data/manage_models.dart';
@@ -69,70 +69,68 @@ class DashboardPage extends ConsumerWidget {
     final refundsToHandle = state.refundsToHandle;
     final lastPlayed = state.past(now).firstOrNull;
 
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
+    return YbCollapsingTitle(
+      title: pb.name,
       child: ListView(
         padding: EdgeInsets.zero,
         children: [
-          Container(
-            color: YbColors.night,
-            padding: EdgeInsets.fromLTRB(
-              16,
-              MediaQuery.viewPaddingOf(context).top + 12,
-              16,
-              72,
-            ),
+          YbArcHero(
+            // Tanpa garis miring: bertabrakan dengan nama PB dan tombol tur.
+            slashes: false,
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 64),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
-                      child: Text(
-                        pb.name,
-                        style: YbText.display(
-                          size: 32,
-                          color: YbColors.onNight,
+                      child: Semantics(
+                        header: true,
+                        child: Text(
+                          pb.name,
+                          style: YbText.hero(size: 32, color: YbColors.onNight),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
                     const SizedBox(width: 12),
-                    IconButton(
+                    YbNightIconButton(
+                      icon: Icons.help_outline,
                       tooltip: 'Mulai tur pengurus',
                       onPressed: () => startManagerTour(context, ref),
-                      style: IconButton.styleFrom(
-                        backgroundColor: Colors.white.withValues(alpha: 0.12),
-                        fixedSize: const Size(44, 44),
-                      ),
-                      icon: const Icon(
-                        Icons.help_outline,
-                        size: 22,
-                        color: Colors.white,
-                      ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 16),
                 Container(
                   decoration: BoxDecoration(
-                    color: YbColors.surface,
-                    borderRadius: BorderRadius.circular(YbRadius.md),
+                    color: YbBrand.nightRaised,
+                    borderRadius: BorderRadius.circular(YbRadius.lg),
+                    border: Border.all(
+                      color: YbColors.onNight.withValues(alpha: 0.12),
+                    ),
                   ),
-                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  padding: const EdgeInsets.symmetric(vertical: 12),
                   child: IntrinsicHeight(
                     child: Row(
                       children: [
                         _Stat('${state.members.length}', 'Member'),
-                        VerticalDivider(width: 1, color: YbColors.line),
+                        VerticalDivider(
+                          width: 1,
+                          color: YbColors.onNight.withValues(alpha: 0.16),
+                        ),
                         _Stat(
                           last == null ? '–' : '${last.attendees.length}',
                           last == null
                               ? 'Hadir'
                               : 'Hadir ${dayNames[last.start.weekday]}',
                         ),
-                        VerticalDivider(width: 1, color: YbColors.line),
+                        VerticalDivider(
+                          width: 1,
+                          color: YbColors.onNight.withValues(alpha: 0.16),
+                        ),
                         _Stat(paid == null ? '–' : '$paid%', 'Iuran lunas'),
                       ],
                     ),
@@ -171,6 +169,16 @@ class DashboardPage extends ConsumerWidget {
                       actionLabel: 'Buka jadwal',
                       onAction: () => context.go('/kelola/jadwal'),
                     ),
+                  if (ref.watch(syncStatusProvider) == SyncStatus.tertunda) ...[
+                    const SizedBox(height: 14),
+                    _Alert(
+                      icon: Icons.cloud_off_outlined,
+                      title: 'Perubahan belum terkirim',
+                      message: 'Tersimpan di HP ini. Ketuk untuk mencoba kirim lagi.',
+                      onTap: () =>
+                          ref.read(manageProvider.notifier).pushPending(),
+                    ),
+                  ],
                   if (state.proofsToCheck > 0) ...[
                     const SizedBox(height: 14),
                     _Alert(
@@ -282,11 +290,17 @@ class _Stat extends StatelessWidget {
         children: [
           FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text(value, style: YbText.display(size: 24)),
+            child: Text(
+              value,
+              style: YbText.score(size: 26, color: YbColors.onNight),
+            ),
           ),
           Text(
             label,
-            style: YbText.body(size: 13, color: YbColors.muted),
+            style: YbText.body(
+              size: 13,
+              color: YbColors.onNight.withValues(alpha: 0.75),
+            ),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),

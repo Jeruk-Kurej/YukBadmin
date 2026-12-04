@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -183,6 +184,22 @@ abstract final class YbBrand {
   static const featherBlueLightOnDark = Color(0xFFA9C8EF);
 }
 
+/// Warna tombol "Lanjut dengan Google" menurut pedoman merek Google
+/// (Sign in with Google branding guidelines). Tidak boleh diganti warna app.
+abstract final class GoogleBrand {
+  static const blue = Color(0xFF4285F4);
+  static const red = Color(0xFFEA4335);
+  static const yellow = Color(0xFFFBBC05);
+  static const green = Color(0xFF34A853);
+
+  static Color get fill =>
+      YbColors.isDark ? const Color(0xFF131314) : const Color(0xFFFFFFFF);
+  static Color get stroke =>
+      YbColors.isDark ? const Color(0xFF8E918F) : const Color(0xFF747775);
+  static Color get text =>
+      YbColors.isDark ? const Color(0xFFE3E3E3) : const Color(0xFF1F1F1F);
+}
+
 abstract final class YbRadius {
   static const sm = 8.0;
   static const md = 14.0;
@@ -190,8 +207,8 @@ abstract final class YbRadius {
   static const pill = 999.0;
 }
 
-/// Gaya teks Final Design v4: semuanya Inter. Judul tebal tegak, angka besar
-/// (jam, nominal) tebal miring seperti papan skor.
+/// Gaya teks: semuanya Inter dan tegak, seperti teks sistem iOS. Judul besar
+/// tebal (Large Title), angka besar memakai angka tabular.
 abstract final class YbText {
   /// Judul. 32 untuk judul layar, 20 untuk judul seksi, 17 untuk judul kartu.
   static TextStyle display({
@@ -206,29 +223,27 @@ abstract final class YbText {
     letterSpacing: size >= 24 ? -0.6 : -0.2,
   );
 
-  /// Angka besar miring, misalnya "19.00–22.00" atau "Rp150.000".
+  /// Angka besar, misalnya "19.00–22.00" atau "Rp150.000".
   static TextStyle score({double size = 32, Color? color}) => GoogleFonts.inter(
     fontSize: size,
-    fontWeight: FontWeight.w800,
-    fontStyle: FontStyle.italic,
+    fontWeight: FontWeight.w700,
     color: color ?? YbColors.ink,
     height: 1.05,
-    letterSpacing: -0.8,
+    letterSpacing: -0.6,
     fontFeatures: const [FontFeature.tabularFigures()],
   );
 
-  /// Judul hero dan nama PB di Final Design V5: tebal miring, gaya sporty.
+  /// Large Title iOS: judul layar tab, judul hero, dan nama PB. Tebal tegak.
   static TextStyle hero({
     double size = 34,
     Color? color,
     double height = 1.12,
   }) => GoogleFonts.inter(
     fontSize: size,
-    fontWeight: FontWeight.w800,
-    fontStyle: FontStyle.italic,
+    fontWeight: FontWeight.w700,
     color: color ?? YbColors.ink,
     height: height,
-    letterSpacing: -0.7,
+    letterSpacing: -0.5,
   );
 
   static TextStyle body({
@@ -265,7 +280,19 @@ ThemeData buildYbTheme() {
       onError: YbColors.onError,
     ),
     scaffoldBackgroundColor: YbColors.bg,
-    splashFactory: InkSparkle.splashFactory,
+    // Rasa iOS: tanpa riak tinta. Saat ditekan cukup redup sebentar.
+    splashFactory: NoSplash.splashFactory,
+    highlightColor: YbColors.ink.withValues(alpha: 0.06),
+    hoverColor: Colors.transparent,
+    focusColor: Colors.transparent,
+    // Semua platform memakai transisi iOS: halaman baru masuk dari kanan
+    // dan bisa digeser dari tepi kiri untuk kembali.
+    pageTransitionsTheme: PageTransitionsTheme(
+      builders: {
+        for (final p in TargetPlatform.values)
+          p: const CupertinoPageTransitionsBuilder(),
+      },
+    ),
   );
 
   OutlineInputBorder border(Color color, [double width = 1]) =>
@@ -369,9 +396,12 @@ ThemeData buildYbTheme() {
       backgroundColor: YbColors.night,
       contentTextStyle: YbText.body(color: YbColors.onNight),
       actionTextColor: YbColors.accent,
+      // Kapsul kecil mengambang seperti pemberitahuan singkat di iOS.
       behavior: SnackBarBehavior.floating,
+      elevation: 0,
+      insetPadding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(YbRadius.md),
+        borderRadius: BorderRadius.circular(YbRadius.lg),
       ),
     ),
   );

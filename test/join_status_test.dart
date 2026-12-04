@@ -4,7 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:yukbadmin/app/router.dart';
 import 'package:yukbadmin/core/data/local_store.dart';
 import 'package:yukbadmin/features/manage/state/manage_providers.dart';
+import 'package:yukbadmin/features/pb/state/join_request_providers.dart';
 import 'package:yukbadmin/features/pb/state/join_status.dart';
+import 'package:yukbadmin/features/pb/state/my_joins.dart';
 import 'package:yukbadmin/features/pb/state/providers.dart';
 import 'package:yukbadmin/main.dart';
 
@@ -91,7 +93,7 @@ void main() {
       );
       c.read(routerProvider).push('/tersimpan');
       await tester.pumpAndSettle();
-      expect(find.text('Menunggu balasan'), findsOneWidget);
+      expect(find.text('Menunggu'), findsOneWidget);
 
       await tester.tap(find.text('PB Smash Surabaya'));
       await tester.pumpAndSettle();
@@ -130,7 +132,39 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Lihat PB tersimpan'));
       await tester.pumpAndSettle();
-      expect(find.text('Sudah kamu hubungi'), findsOneWidget);
+      expect(find.text('Status gabung'), findsOneWidget);
+    });
+
+    testWidgets('permintaan di app menggantikan status WhatsApp dan tidak '
+        'ditandai sendiri', (tester) async {
+      final c = await start(
+        tester,
+        now: _contacted.add(const Duration(days: 3)),
+      );
+      final pb = (await c.read(pbListProvider.future))
+          .firstWhere((p) => p.id == 'pb-smash-surabaya');
+      await tester.runAsync(
+        () => c
+            .read(joinRequestsProvider.notifier)
+            .send(pb: pb, name: 'Bryan Carlie', whatsapp: '081234567890'),
+      );
+      await tester.pumpAndSettle();
+
+      final joins = c.read(myJoinsProvider);
+      expect(joins, hasLength(1));
+      expect(joins.single.source, JoinSource.app);
+      // Status dari pengurus, jadi pengingat "belum dibalas" WhatsApp hilang.
+      expect(joins.single.followUp, isFalse);
+
+      c.read(routerProvider).push('/tersimpan');
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Permintaan di app'), findsOneWidget);
+      expect(find.text('Belum dibalas'), findsNothing);
+      await tester.tap(find.text('PB Smash Surabaya'));
+      await tester.pumpAndSettle();
+      // Membuka Detail PB, bukan lembar penanda status.
+      expect(find.text('Hubungi lagi lewat WhatsApp'), findsNothing);
+      expect(find.text('Menunggu diterima'), findsOneWidget);
     });
 
     testWidgets('layar kecil dan teks besar tidak meluber', (tester) async {

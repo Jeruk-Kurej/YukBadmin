@@ -32,6 +32,10 @@ Shop shopFromRow(Map<String, dynamic> r) => Shop(
   mapsUrl: r['maps_url'] as String?,
   logoPath: r['logo_url'] as String?,
   coverPath: r['cover_url'] as String?,
+  subscribedUntil: r['subscribed_until'] == null
+      ? null
+      : DateTime.parse(r['subscribed_until'] as String),
+  hidden: (r['hidden'] as bool?) ?? false,
 );
 
 Product productFromRow(Map<String, dynamic> r) {
@@ -58,6 +62,12 @@ Product productFromRow(Map<String, dynamic> r) {
       for (final x in (r['shoe_sizes'] as List? ?? const [])) x as int,
     ],
     stringType: string == null ? null : StringType.values.byName(string),
-    photoPath: r['photo_url'] as String?,
+    // photo_urls (beberapa foto); data lama hanya punya photo_url.
+    photoPaths: [
+      for (final x
+          in (r['photo_urls'] as List?) ??
+              [if (r['photo_url'] != null) r['photo_url']])
+        x as String,
+    ],
   );
 }

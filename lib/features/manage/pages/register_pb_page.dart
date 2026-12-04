@@ -10,9 +10,11 @@ import '../../pb/data/pb_models.dart';
 import '../../pb/state/providers.dart';
 import '../data/manage_models.dart';
 import '../state/manage_providers.dart';
+import 'location_picker.dart';
 import 'manage_widgets.dart';
 import '../../pb/pages/pb_card.dart' show PbPhotoCard;
 import '../../../core/widgets/photo.dart';
+import '../../../core/widgets/pull_down.dart';
 
 /// K1–K3 Daftarkan PB: data dasar, jadwal dan biaya, lalu periksa.
 class RegisterPbPage extends ConsumerStatefulWidget {
@@ -44,6 +46,8 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
   final _name = TextEditingController();
   final _venue = TextEditingController();
   final _district = TextEditingController();
+  double? _lat;
+  double? _lng;
   final _whatsapp = TextEditingController();
   final _sessionFee = TextEditingController();
   final _monthlyFee = TextEditingController();
@@ -148,6 +152,8 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
         whatsapp: normalizeWhatsapp(_whatsapp.text)!,
       ),
       openForNewMembers: _open,
+      latitude: _lat,
+      longitude: _lng,
       artSeed: _name.text.trim().length,
       foundedYear: int.tryParse(_foundedYear.text.trim()),
       levelTest: _levelTest,
@@ -157,6 +163,23 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
 
   void _submit() {
     ref.read(manageProvider.notifier).registerPb(_build());
+    context.go('/kelola/beranda');
+  }
+
+  /// Membuat PB hanya dengan profil. Level, jadwal, dan iuran memakai nilai
+  /// awal dan bisa dilengkapi nanti dari Kelola PB.
+  void _createNow() {
+    if (!_basicForm.currentState!.validate()) return;
+    if (_levels.isEmpty) _levels.addAll(Level.values);
+    _schedules.removeWhere((s) => !s.valid);
+    ref.read(manageProvider.notifier).registerPb(_build());
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'PB dibuat. Lengkapi jadwal dan iuran kapan saja dari Kelola PB.',
+        ),
+      ),
+    );
     context.go('/kelola/beranda');
   }
 
@@ -236,6 +259,20 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
               ),
               BottomActionBar(
                 children: [
+                  // Langkah pertama: PB bisa langsung dibuat, sisanya diisi
+                  // nanti.
+                  if (_step == 0) ...[
+                    Expanded(
+                      child: OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size.fromHeight(52),
+                        ),
+                        onPressed: _createNow,
+                        child: const Text('Buat sekarang'),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                  ],
                   if (_step == 1) ...[
                     Expanded(
                       child: OutlinedButton(
@@ -267,6 +304,7 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
     final user = ref.watch(sessionProvider);
     return Form(
       key: _basicForm,
+      autovalidateMode: AutovalidateMode.onUserInteraction,
       child: SingleChildScrollView(
         // Bukan ListView: kolom yang belum terlihat harus tetap dibangun
         // supaya ikut divalidasi.
@@ -371,16 +409,23 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
               ),
             ),
             LabeledField(
+              label: 'Lokasi di peta (opsional)',
+              child: LocationPicker(
+                latitude: _lat,
+                longitude: _lng,
+                onChanged: (p) => setState(() {
+                  _lat = p?.latitude;
+                  _lng = p?.longitude;
+                }),
+              ),
+            ),
+            LabeledField(
               label: 'Area',
-              child: DropdownButtonFormField<String>(
-                initialValue: areaOptions.contains(_area) ? _area : null,
-                isExpanded: true,
-                style: YbText.body(size: 15),
-                items: [
-                  for (final a in areaOptions)
-                    DropdownMenuItem(value: a, child: Text(a)),
-                ],
-                onChanged: (a) => setState(() => _area = a ?? _area),
+              child: YbPullDown<String>(
+                value: areaOptions.contains(_area) ? _area : null,
+                semanticLabel: 'Area',
+                options: [for (final a in areaOptions) (a, a)],
+                onChanged: (a) => setState(() => _area = a),
               ),
             ),
             LabeledField(
@@ -421,6 +466,7 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
   Widget _scheduleStep() {
     return Form(
       key: _feeForm,
+      autovalidateMode: AutovalidateMode.onUserInteraction,
       child: SingleChildScrollView(
         // Bukan ListView: kolom yang belum terlihat harus tetap dibangun
         // supaya ikut divalidasi.
@@ -509,7 +555,7 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
               child: TextFormField(
                 controller: _sessionFee,
                 keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                inputFormatters: [RupiahInputFormatter()],
                 decoration: const InputDecoration(
                   prefixText: 'Rp ',
                   hintText: '150000',
@@ -532,7 +578,7 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
                 child: TextFormField(
                   controller: _monthlyFee,
                   keyboardType: TextInputType.number,
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  inputFormatters: [RupiahInputFormatter()],
                   decoration: const InputDecoration(
                     prefixText: 'Rp ',
                     hintText: '300000',
@@ -565,9 +611,8 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
               value: _quota,
               onChanged: (v) => setState(() => _quota = v),
             ),
-            SwitchListTile(
+            YbSwitchTile(
               contentPadding: EdgeInsets.zero,
-              activeTrackColor: YbColors.primary,
               title: Text(
                 'Terima member baru',
                 style: YbText.body(size: 15, weight: FontWeight.w700),
@@ -579,9 +624,8 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
               value: _open,
               onChanged: (v) => setState(() => _open = v),
             ),
-            SwitchListTile(
+            YbSwitchTile(
               contentPadding: EdgeInsets.zero,
-              activeTrackColor: YbColors.primary,
               title: Text(
                 'Pakai tes level',
                 style: YbText.body(size: 15, weight: FontWeight.w700),
@@ -732,25 +776,18 @@ class _ScheduleRow extends StatelessWidget {
         children: [
           Expanded(
             flex: 5,
-            child: DropdownButtonFormField<int>(
-              initialValue: draft.weekday,
-              isExpanded: true,
-              style: YbText.body(size: 15, weight: FontWeight.w600),
-              decoration: const InputDecoration(
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-                contentPadding: EdgeInsets.zero,
-                filled: false,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: YbPullDown<int>(
+                value: draft.weekday,
+                style: YbPullDownStyle.pill,
+                semanticLabel: 'Hari',
+                options: [for (final d in dayNames.entries) (d.key, d.value)],
+                onChanged: (d) {
+                  draft.weekday = d;
+                  onChanged();
+                },
               ),
-              items: [
-                for (final d in dayNames.entries)
-                  DropdownMenuItem(value: d.key, child: Text(d.value)),
-              ],
-              onChanged: (d) {
-                draft.weekday = d ?? draft.weekday;
-                onChanged();
-              },
             ),
           ),
           TextButton(

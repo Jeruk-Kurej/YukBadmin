@@ -56,28 +56,58 @@ class LoginPage extends ConsumerWidget {
                 child: Column(
                   children: [
                     FilledButton.icon(
-                      // Masuk dengan Google butuh server (Supabase Auth).
-                      // Sampai itu ada, tombol ini tidak berpura-pura masuk.
-                      onPressed: () => ScaffoldMessenger.of(context)
-                        ..hideCurrentSnackBar()
-                        ..showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              'Masuk dengan Google tersedia setelah app tersambung ke server. Untuk sekarang, pakai email.',
-                            ),
-                          ),
-                        ),
-                      icon: const Icon(Icons.account_circle_outlined),
-                      label: const Text('Lanjut dengan Google'),
-                    ),
-                    const SizedBox(height: 10),
-                    OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
+                      style: FilledButton.styleFrom(
                         minimumSize: const Size.fromHeight(52),
                       ),
                       onPressed: () => context.push('/masuk/email'),
                       icon: const Icon(Icons.mail_outline_rounded),
                       label: const Text('Masuk dengan email'),
+                    ),
+                    const SizedBox(height: 10),
+                    // Tombol Google mengikuti pedoman merek Google: latar
+                    // putih (gelap di mode gelap), garis abu-abu, logo "G".
+                    OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(52),
+                        backgroundColor: GoogleBrand.fill,
+                        foregroundColor: GoogleBrand.text,
+                        side: BorderSide(color: GoogleBrand.stroke),
+                      ),
+                      // Halaman masuk Google dibuka di browser. Setelah
+                      // selesai, app dibuka lagi lewat tautan balik dan router
+                      // mengarahkan ke Beranda atau Preferensi. Tanpa Supabase
+                      // (mode lokal), yang muncul hanya pesan.
+                      onPressed: () async {
+                        final messenger = ScaffoldMessenger.of(context);
+                        final outcome = await ref
+                            .read(authServiceProvider)
+                            .signInWithGoogle();
+                        final error = outcome.error;
+                        if (error == null) return;
+                        messenger
+                          ..hideCurrentSnackBar()
+                          ..showSnackBar(
+                            SnackBar(content: Text(error.message)),
+                          );
+                      },
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const GoogleLogo(size: 20),
+                          const SizedBox(width: 10),
+                          Flexible(
+                            child: Text(
+                              'Lanjut dengan Google',
+                              overflow: TextOverflow.ellipsis,
+                              style: YbText.body(
+                                size: 16,
+                                weight: FontWeight.w600,
+                                color: GoogleBrand.text,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                     const SizedBox(height: 14),
                     Text(
@@ -463,4 +493,48 @@ class _EmailSignInPageState extends ConsumerState<EmailSignInPage> {
       ),
     );
   }
+}
+
+/// Logo "G" Google empat warna, digambar tanpa berkas gambar.
+class GoogleLogo extends StatelessWidget {
+  const GoogleLogo({super.key, this.size = 20});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: SizedBox.square(
+      dimension: size,
+      child: const CustomPaint(painter: _GooglePainter()),
+    ),
+  );
+}
+
+class _GooglePainter extends CustomPainter {
+  const _GooglePainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final stroke = w * 0.2;
+    final rect = Rect.fromLTWH(stroke / 2, stroke / 2, w - stroke, w - stroke);
+    Paint arc(Color c) => Paint()
+      ..color = c
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke;
+    const deg = 3.1415926535 / 180;
+    // Sudut dari arah jam 3, searah jarum jam.
+    canvas.drawArc(rect, 0 * deg, 45 * deg, false, arc(GoogleBrand.blue));
+    canvas.drawArc(rect, 45 * deg, 100 * deg, false, arc(GoogleBrand.green));
+    canvas.drawArc(rect, 145 * deg, 70 * deg, false, arc(GoogleBrand.yellow));
+    canvas.drawArc(rect, 215 * deg, 100 * deg, false, arc(GoogleBrand.red));
+    // Batang mendatar biru.
+    canvas.drawRect(
+      Rect.fromLTWH(w / 2, w / 2 - stroke / 2, w / 2, stroke),
+      Paint()..color = GoogleBrand.blue,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_GooglePainter oldDelegate) => false;
 }

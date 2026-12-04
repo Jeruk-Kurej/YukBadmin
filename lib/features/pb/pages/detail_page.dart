@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
+import '../../../core/widgets/yb_brand.dart' show YbCollapsingTitle;
 import '../../../core/widgets/yb_widgets.dart';
 import '../data/pb_models.dart';
 import '../state/providers.dart';
@@ -26,8 +26,7 @@ class PbDetailPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final pb = ref.watch(pbByIdProvider(pbId));
     return pb.when(
-      loading: () =>
-          const Scaffold(body: Center(child: CircularProgressIndicator())),
+      loading: () => const Scaffold(body: Center(child: YbLoading())),
       error: (_, _) => const _NotFound(),
       data: (pb) => pb == null ? const _NotFound() : _Detail(pb: pb),
     );
@@ -88,7 +87,7 @@ class _DetailState extends State<_Detail> {
     // Tinggi maksimum dan minimum SliverAppBar sama-sama sudah memuat
     // padding status bar, jadi jarak gulir sampai menciut tidak bergantung
     // padanya.
-    final threshold = _heroHeight - kToolbarHeight - _sheetRadius;
+    final threshold = _heroHeight - 100;
     final collapsed = n.metrics.pixels > threshold;
     if (collapsed != _collapsed) setState(() => _collapsed = collapsed);
     return false;
@@ -112,209 +111,226 @@ class _DetailState extends State<_Detail> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: NotificationListener<ScrollNotification>(
-        onNotification: _onScroll,
-        child: CustomScrollView(
-          slivers: [
-            SliverAppBar(
-              pinned: true,
-              expandedHeight: _heroHeight,
-              backgroundColor: YbColors.bg,
-              surfaceTintColor: Colors.transparent,
-              // Gambar hero gelap, jadi ikon status bar dibuat terang.
-              systemOverlayStyle: _collapsed
-                  ? (YbColors.bg.computeLuminance() > 0.5
-                        ? SystemUiOverlayStyle.dark
-                        : SystemUiOverlayStyle.light)
-                  : SystemUiOverlayStyle.light,
-              automaticallyImplyLeading: false,
-              leadingWidth: 68,
-              leading: const Padding(
-                padding: EdgeInsets.only(left: 16),
-                child: Center(child: YbBackButton()),
-              ),
-              centerTitle: true,
-              title: AnimatedOpacity(
-                opacity: _collapsed ? 1 : 0,
-                duration: const Duration(milliseconds: 150),
-                child: Text(
-                  pb.name,
-                  style: YbText.body(size: 17, weight: FontWeight.w600),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              actions: [
-                Padding(
-                  padding: const EdgeInsets.only(right: 16),
-                  child: SaveStar(pb: pb, onNight: !_collapsed),
-                ),
-              ],
-              flexibleSpace: FlexibleSpaceBar(
-                collapseMode: CollapseMode.pin,
-                background: _Hero(pb: pb),
-              ),
-              // Lembar terang bersudut melengkung di atas hero (Figma P8).
-              bottom: PreferredSize(
-                preferredSize: const Size.fromHeight(_sheetRadius),
-                child: Container(
-                  height: _sheetRadius,
-                  decoration: BoxDecoration(
-                    color: YbColors.bg,
-                    borderRadius: const BorderRadius.vertical(
-                      top: Radius.circular(_sheetRadius),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-              sliver: SliverList.list(
-                children: [
-                  _ScoreStrip(pb: pb),
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      for (final type in pb.memberTypes) memberTypeTag(type),
-                      if (pb.levelTest)
-                        const YbTag(
-                          'Ada tes level',
-                          tone: YbTagTone.accent,
-                          icon: Icons.sports_tennis,
-                        ),
-                      TextButton(
-                        style: TextButton.styleFrom(
-                          minimumSize: const Size(0, 44),
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                        ),
-                        onPressed: () =>
-                            showLevelGuide(context, highlight: pb.minLevel),
-                        child: Text(
-                          'Panduan level ›',
-                          style: YbText.body(
-                            size: 14,
-                            weight: FontWeight.w600,
-                            color: YbColors.primaryDark,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  _FitCard(pb: pb),
-                  const _Heading('Tentang'),
-                  Text(
-                    pb.about,
-                    style: YbText.body(color: YbColors.muted, height: 1.5),
-                  ),
-                  if (pb.photoPaths.isNotEmpty) ...[
-                    const _Heading('Galeri'),
-                    PhotoGallery(paths: pb.photoPaths),
-                  ],
-                  const _Heading('Jadwal'),
-                  YbGroup(
-                    children: [
-                      for (final session in pb.sessions)
-                        YbListRow(
-                          icon: Icons.event_outlined,
-                          title: session.dayName,
-                          subtitle: '${session.timeRange} · ${session.venue}',
-                        ),
-                    ],
-                  ),
-                  const _Heading('Iuran'),
-                  YbGroup(
-                    children: [
-                      if (pb.monthlyFee != null &&
-                          pb.memberTypes.contains(MemberType.tetap))
-                        _FeeRow(
-                          type: MemberType.tetap,
-                          amount: pb.monthlyFee!,
-                          unit: 'per bulan',
-                        ),
-                      _FeeRow(
-                        type: pb.memberTypes.contains(MemberType.insidental)
-                            ? MemberType.insidental
-                            : MemberType.tetap,
-                        amount: pb.feePerSession,
-                        unit: 'per sesi',
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Sewa lapangan sudah termasuk. Pembayaran di luar app.',
-                    style: YbText.body(size: 13, color: YbColors.muted),
-                  ),
-                  const _Heading('Lokasi'),
-                  YbGroup(
-                    children: [
-                      YbListRow(
-                        icon: Icons.place_outlined,
-                        title: 'Buka di Google Maps',
-                        subtitle: '${pb.venue}, ${pb.district}',
-                        onTap: () => _openMaps(context),
-                      ),
-                    ],
-                  ),
-                  const _Heading('Aturan main'),
-                  if (pb.rules.isEmpty)
-                    Text(
-                      'Pengurus belum menulis aturan main.',
-                      style: YbText.body(color: YbColors.muted),
-                    )
-                  else
-                    YbCard(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+      body: Stack(
+        children: [
+          // Bilah judul tembus pandang yang sama dengan layar tab: nama PB
+          // muncul setelah hero tergulir.
+          YbCollapsingTitle(
+            title: pb.name,
+            threshold: _heroHeight - 100,
+            child: NotificationListener<ScrollNotification>(
+              onNotification: _onScroll,
+              child: CustomScrollView(
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: SizedBox(
+                      height: _heroHeight,
+                      child: Stack(
+                        fit: StackFit.expand,
                         children: [
-                          for (final (i, rule) in pb.rules.indexed)
-                            Padding(
-                              padding: EdgeInsets.only(
-                                bottom: i == pb.rules.length - 1 ? 0 : 12,
-                              ),
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Padding(
-                                    padding: const EdgeInsets.only(top: 2),
-                                    child: Icon(
-                                      Icons.check_circle_rounded,
-                                      size: 18,
-                                      color: YbColors.success,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Text(rule, style: YbText.body()),
-                                  ),
-                                ],
+                          _Hero(pb: pb),
+                          // Lembar terang bersudut melengkung di atas hero.
+                          Positioned(
+                            left: 0,
+                            right: 0,
+                            bottom: 0,
+                            child: Container(
+                              height: _sheetRadius,
+                              decoration: BoxDecoration(
+                                color: YbColors.bg,
+                                borderRadius: const BorderRadius.vertical(
+                                  top: Radius.circular(_sheetRadius),
+                                ),
                               ),
                             ),
+                          ),
                         ],
                       ),
                     ),
-                  const _Heading('Member'),
-                  PublicMembersSection(pb: pb),
-                  const _Heading('Pengurus'),
-                  YbGroup(
-                    children: [
-                      YbListRow(
-                        leading: YbAvatar(pb.manager.initials, size: 40),
-                        title: pb.manager.name,
-                        subtitle: 'Pengurus PB',
-                      ),
-                    ],
+                  ),
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                    sliver: SliverList.list(
+                      children: [
+                        _ScoreStrip(pb: pb),
+                        const SizedBox(height: 12),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            for (final type in pb.memberTypes)
+                              memberTypeTag(type),
+                            if (pb.levelTest)
+                              const YbTag(
+                                'Ada tes level',
+                                tone: YbTagTone.accent,
+                                icon: Icons.sports_tennis,
+                              ),
+                            TextButton(
+                              style: TextButton.styleFrom(
+                                minimumSize: const Size(0, 44),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 4,
+                                ),
+                              ),
+                              onPressed: () => showLevelGuide(
+                                context,
+                                highlight: pb.minLevel,
+                              ),
+                              child: Text(
+                                'Panduan level ›',
+                                style: YbText.body(
+                                  size: 14,
+                                  weight: FontWeight.w600,
+                                  color: YbColors.primaryDark,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        _FitCard(pb: pb),
+                        const _Heading('Tentang'),
+                        Text(
+                          pb.about,
+                          style: YbText.body(
+                            color: YbColors.muted,
+                            height: 1.5,
+                          ),
+                        ),
+                        if (pb.photoPaths.isNotEmpty) ...[
+                          const _Heading('Galeri'),
+                          PhotoGallery(paths: pb.photoPaths),
+                        ],
+                        const _Heading('Jadwal'),
+                        YbGroup(
+                          children: [
+                            for (final session in pb.sessions)
+                              YbListRow(
+                                icon: Icons.event_outlined,
+                                title: session.dayName,
+                                subtitle:
+                                    '${session.timeRange} · ${session.venue}',
+                              ),
+                          ],
+                        ),
+                        const _Heading('Iuran'),
+                        YbGroup(
+                          children: [
+                            if (pb.monthlyFee != null &&
+                                pb.memberTypes.contains(MemberType.tetap))
+                              _FeeRow(
+                                type: MemberType.tetap,
+                                amount: pb.monthlyFee!,
+                                unit: 'per bulan',
+                              ),
+                            _FeeRow(
+                              type:
+                                  pb.memberTypes.contains(MemberType.insidental)
+                                  ? MemberType.insidental
+                                  : MemberType.tetap,
+                              amount: pb.feePerSession,
+                              unit: 'per sesi',
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Sewa lapangan sudah termasuk. Pembayaran di luar app.',
+                          style: YbText.body(size: 13, color: YbColors.muted),
+                        ),
+                        const _Heading('Lokasi'),
+                        YbGroup(
+                          children: [
+                            YbListRow(
+                              icon: Icons.place_outlined,
+                              title: 'Buka di Google Maps',
+                              subtitle: '${pb.venue}, ${pb.district}',
+                              onTap: () => _openMaps(context),
+                            ),
+                          ],
+                        ),
+                        const _Heading('Aturan main'),
+                        if (pb.rules.isEmpty)
+                          Text(
+                            'Pengurus belum menulis aturan main.',
+                            style: YbText.body(color: YbColors.muted),
+                          )
+                        else
+                          YbCard(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                for (final (i, rule) in pb.rules.indexed)
+                                  Padding(
+                                    padding: EdgeInsets.only(
+                                      bottom: i == pb.rules.length - 1 ? 0 : 12,
+                                    ),
+                                    child: Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Padding(
+                                          padding: const EdgeInsets.only(
+                                            top: 2,
+                                          ),
+                                          child: Icon(
+                                            Icons.check_circle_rounded,
+                                            size: 18,
+                                            color: YbColors.success,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 10),
+                                        Expanded(
+                                          child: Text(
+                                            rule,
+                                            style: YbText.body(),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        const _Heading('Member'),
+                        PublicMembersSection(pb: pb),
+                        const _Heading('Pengurus'),
+                        YbGroup(
+                          children: [
+                            YbListRow(
+                              leading: YbAvatar(pb.manager.initials, size: 40),
+                              title: pb.manager.name,
+                              subtitle: 'Pengurus PB',
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
             ),
-          ],
-        ),
+          ),
+          // Tombol kembali dan simpan tetap di tempat, di atas hero maupun
+          // bilah judul.
+          Positioned(
+            top: MediaQuery.paddingOf(context).top,
+            left: 16,
+            right: 16,
+            child: SizedBox(
+              height: 44,
+              child: Row(
+                children: [
+                  const YbBackButton(),
+                  const Spacer(),
+                  SaveStar(pb: pb, onNight: !_collapsed),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
       bottomNavigationBar: DecoratedBox(
         decoration: BoxDecoration(color: YbColors.bg),

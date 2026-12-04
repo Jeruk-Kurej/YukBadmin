@@ -1,0 +1,222 @@
+/// Status lomba di YukBadmin. "Selesai" tidak disimpan; dihitung dari
+/// tanggal selesai ([Competition.isFinished]).
+enum CompetitionStatus {
+  menungguBayar('Menunggu pembayaran', 'menunggu_bayar'),
+  tayang('Tayang', 'tayang'),
+  diturunkan('Diturunkan', 'diturunkan');
+
+  const CompetitionStatus(this.label, this.db);
+  final String label;
+
+  /// Nilai di kolom `competitions.status`.
+  final String db;
+
+  static CompetitionStatus fromDb(String value) =>
+      values.firstWhere((s) => s.db == value);
+}
+
+/// Lomba badminton yang dipromosikan di Info Lomba.
+class Competition {
+  const Competition({
+    required this.id,
+    required this.title,
+    required this.organizer,
+    required this.city,
+    required this.venue,
+    required this.startDate,
+    required this.endDate,
+    required this.registrationDeadline,
+    required this.categories,
+    required this.entryFee,
+    required this.contactWhatsapp,
+    required this.status,
+    required this.createdBy,
+    required this.createdAt,
+    this.registrationUrl,
+    this.promoted = false,
+  });
+
+  final String id;
+  final String title;
+  final String organizer;
+  final String city;
+  final String venue;
+
+  /// Tanggal saja (jam diabaikan).
+  final DateTime startDate;
+  final DateTime endDate;
+  final DateTime registrationDeadline;
+
+  /// Kategori yang dipertandingkan, teks bebas.
+  final String categories;
+
+  /// Biaya pendaftaran per peserta atau pasangan. 0 berarti gratis.
+  final int entryFee;
+
+  /// Nomor ternormalisasi (62...).
+  final String contactWhatsapp;
+  final String? registrationUrl;
+  final CompetitionStatus status;
+
+  /// Dibayar penyelenggara lewat Midtrans (diberi label "Promosi").
+  final bool promoted;
+
+  /// Pembuat: id pengguna Supabase, atau email di mode lokal.
+  final String createdBy;
+  final DateTime createdAt;
+
+  static DateTime _day(DateTime d) => DateTime(d.year, d.month, d.day);
+
+  bool isFinished(DateTime now) => _day(endDate).isBefore(_day(now));
+
+  /// Tampil ke pemain: sudah tayang dan belum selesai.
+  bool isPublic(DateTime now) =>
+      status == CompetitionStatus.tayang && !isFinished(now);
+
+  bool registrationOpen(DateTime now) =>
+      !_day(registrationDeadline).isBefore(_day(now));
+
+  Competition copyWith({CompetitionStatus? status, bool? promoted}) =>
+      Competition(
+        id: id,
+        title: title,
+        organizer: organizer,
+        city: city,
+        venue: venue,
+        startDate: startDate,
+        endDate: endDate,
+        registrationDeadline: registrationDeadline,
+        categories: categories,
+        entryFee: entryFee,
+        contactWhatsapp: contactWhatsapp,
+        registrationUrl: registrationUrl,
+        status: status ?? this.status,
+        promoted: promoted ?? this.promoted,
+        createdBy: createdBy,
+        createdAt: createdAt,
+      );
+}
+
+/// Memeriksa urutan tanggal lomba. Null kalau masuk akal.
+String? competitionDatesError(DateTime start, DateTime end, DateTime deadline) {
+  if (end.isBefore(start)) {
+    return 'Tanggal selesai tidak boleh sebelum tanggal mulai.';
+  }
+  if (deadline.isAfter(start)) {
+    return 'Batas pendaftaran harus sebelum atau pada tanggal mulai.';
+  }
+  return null;
+}
+
+const _monthShort = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'Mei',
+  'Jun',
+  'Jul',
+  'Agu',
+  'Sep',
+  'Okt',
+  'Nov',
+  'Des',
+];
+
+/// "12 Des 2026", atau "12–14 Des 2026" untuk rentang.
+String competitionDateRange(DateTime start, DateTime end) {
+  String full(DateTime d) => '${d.day} ${_monthShort[d.month - 1]} ${d.year}';
+  if (start.year == end.year && start.month == end.month) {
+    return start.day == end.day ? full(start) : '${start.day}–${full(end)}';
+  }
+  return '${full(start)} – ${full(end)}';
+}
+
+/// "12 Des"
+String shortDate(DateTime d) => '${d.day} ${_monthShort[d.month - 1]}';
+
+/// "DES"
+String monthAbbr(DateTime d) => _monthShort[d.month - 1].toUpperCase();
+
+String _dateOnly(DateTime d) =>
+    '${d.year.toString().padLeft(4, '0')}-'
+    '${d.month.toString().padLeft(2, '0')}-'
+    '${d.day.toString().padLeft(2, '0')}';
+
+Map<String, Object?> competitionToJson(Competition c) => {
+  'id': c.id,
+  'title': c.title,
+  'organizer': c.organizer,
+  'city': c.city,
+  'venue': c.venue,
+  'startDate': _dateOnly(c.startDate),
+  'endDate': _dateOnly(c.endDate),
+  'registrationDeadline': _dateOnly(c.registrationDeadline),
+  'categories': c.categories,
+  'entryFee': c.entryFee,
+  'contactWhatsapp': c.contactWhatsapp,
+  'registrationUrl': c.registrationUrl,
+  'status': c.status.db,
+  'promoted': c.promoted,
+  'createdBy': c.createdBy,
+  'createdAt': c.createdAt.toIso8601String(),
+};
+
+Competition competitionFromJson(Object? json) {
+  final m = json! as Map<String, Object?>;
+  return Competition(
+    id: m['id']! as String,
+    title: m['title']! as String,
+    organizer: m['organizer']! as String,
+    city: m['city']! as String,
+    venue: m['venue']! as String,
+    startDate: DateTime.parse(m['startDate']! as String),
+    endDate: DateTime.parse(m['endDate']! as String),
+    registrationDeadline: DateTime.parse(m['registrationDeadline']! as String),
+    categories: m['categories']! as String,
+    entryFee: m['entryFee']! as int,
+    contactWhatsapp: m['contactWhatsapp']! as String,
+    registrationUrl: m['registrationUrl'] as String?,
+    status: CompetitionStatus.fromDb(m['status']! as String),
+    promoted: (m['promoted'] as bool?) ?? false,
+    createdBy: m['createdBy']! as String,
+    createdAt: DateTime.parse(m['createdAt']! as String),
+  );
+}
+
+/// Baris tabel `competitions` di Supabase.
+Competition competitionFromRow(Map<String, dynamic> r) => Competition(
+  id: r['id'] as String,
+  title: r['title'] as String,
+  organizer: r['organizer'] as String,
+  city: r['city'] as String,
+  venue: r['venue'] as String,
+  startDate: DateTime.parse(r['start_date'] as String),
+  endDate: DateTime.parse(r['end_date'] as String),
+  registrationDeadline: DateTime.parse(r['registration_deadline'] as String),
+  categories: r['categories'] as String,
+  entryFee: r['entry_fee'] as int,
+  contactWhatsapp: r['contact_whatsapp'] as String,
+  registrationUrl: r['registration_url'] as String?,
+  status: CompetitionStatus.fromDb(r['status'] as String),
+  promoted: (r['promoted'] as bool?) ?? false,
+  createdBy: (r['created_by'] as String?) ?? '',
+  createdAt: DateTime.parse(r['created_at'] as String),
+);
+
+/// Kolom yang boleh dikirim app. `promoted`, `created_by`, dan `created_at`
+/// diisi server.
+Map<String, Object?> competitionToRow(Competition c) => {
+  'title': c.title,
+  'organizer': c.organizer,
+  'city': c.city,
+  'venue': c.venue,
+  'start_date': _dateOnly(c.startDate),
+  'end_date': _dateOnly(c.endDate),
+  'registration_deadline': _dateOnly(c.registrationDeadline),
+  'categories': c.categories,
+  'entry_fee': c.entryFee,
+  'contact_whatsapp': c.contactWhatsapp,
+  'registration_url': c.registrationUrl,
+  'status': c.status.db,
+};

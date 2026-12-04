@@ -71,7 +71,54 @@ Hal penting:
 
 ## Batasan yang masih ada
 
-- Masuk dengan Google belum disambungkan (butuh OAuth client di Google Cloud Console).
+- Masuk dengan Google sudah ada di kode, tapi baru jalan setelah provider Google diaktifkan di dashboard (lihat bagian "Masuk dengan Google").
 - Lupa kata sandi belum bisa dipakai dari app: tautannya butuh deep link ke layar "Buat kata sandi baru".
-- Site URL di Auth masih `localhost:3000`, jadi tautan verifikasi email mengarah ke localhost. Ganti di dashboard Supabase.
-- Impor catatan dari foto (AI) butuh Edge Function dengan kunci API yang disimpan sebagai secret; belum dipasang.
+- Site URL di Auth harus `com.oheb.yukbadmin://login-callback` (lihat bagian "Masuk dengan Google"). Kalau masih `localhost:3000`, tautan verifikasi email mengarah ke localhost.
+- Pengirim email bawaan Supabase hanya mengirim ke anggota organisasi project dan dibatasi beberapa email per jam. Untuk pengguna di luar tim, pasang SMTP sendiri (Authentication → Emails → SMTP Settings) atau konfirmasi akun secara manual di Authentication → Users.
+- Impor catatan dari foto memakai Edge Function `baca-catatan` (lihat bagian di bawah). Sampai fungsi itu dipasang, tombol Kamera dan Galeri di Impor catatan menampilkan pesan galat.
+
+## Edge Function `baca-catatan` (impor catatan dari foto)
+
+Kode: `supabase/functions/baca-catatan/index.ts`. Fungsi menerima foto (base64) dari layar Impor catatan, membacanya dengan Gemini (`gemini-3.5-flash-lite`) dari Google AI Studio, lalu mengembalikan baris member yang diperiksa pengurus sebelum disimpan. Foto tidak disimpan di server. Hanya pengguna yang sudah masuk yang bisa memanggilnya: selain verify_jwt di gateway (yang juga meloloskan publishable key), fungsi memeriksa token pemanggil ke Supabase Auth dan menjawab 401 kalau belum masuk.
+
+Memasang (sekali, oleh anggota tim yang punya akses project):
+
+1. Buat kunci API gratis di https://aistudio.google.com (menu Get API key). Kunci ini **tidak boleh** masuk repo atau app.
+2. Simpan sebagai secret: Supabase Dashboard → Edge Functions → Secrets → tambah `GEMINI_API_KEY`. Atau lewat CLI: `supabase secrets set GEMINI_API_KEY=...`.
+3. Deploy fungsi: `supabase functions deploy baca-catatan` dari root repo (butuh Supabase CLI dan `supabase link --project-ref nbmssaxkvrobuuvttjlf`). Bisa juga lewat Dashboard → Edge Functions → Deploy a new function, beri nama `baca-catatan`, lalu tempel isi `index.ts`.
+4. Coba dari app: Kelola PB → Impor catatan → Foto → Kamera atau Galeri.
+
+Tingkat gratis Gemini API punya batas pemakaian per hari (lihat AI Studio); kalau habis, app menampilkan "Batas pemakaian gratis hari ini tercapai". **Privasi:** di tingkat gratis, Google memakai isi permintaan untuk meningkatkan produknya, termasuk nama dan status bayar di foto. Pengurus diberi tahu sebelum memilih foto. Sebelum dipakai pengguna sungguhan, aktifkan billing di AI Studio (biayanya kecil per foto) supaya data tidak dipakai; kodenya tidak perlu diubah.
+
+## Masuk dengan Google
+
+Kode: tombol "Lanjut dengan Google" di layar Masuk memanggil `signInWithGoogle()` (`lib/features/auth/state/auth_providers.dart`). Halaman Google dibuka di browser, lalu Google kembali ke app lewat tautan `com.oheb.yukbadmin://login-callback` (terdaftar di `AndroidManifest.xml` dan `ios/Runner/Info.plist`). Akun Google yang baru pertama masuk diarahkan ke halaman preferensi sekali, sama seperti daftar dengan email. Tanpa `env/dev.json` (mode lokal), tombol hanya menampilkan pesan.
+
+Setup sekali di dashboard (butuh akun yang punya akses):
+
+1. **Google Cloud Console** (console.cloud.google.com), project baru atau yang sudah ada:
+   - APIs & Services → OAuth consent screen: jenis **External**, isi nama app dan email kontak, lalu tambahkan email anggota tim di **Test users** selama app masih tahap pengujian.
+   - APIs & Services → Credentials → Create credentials → OAuth client ID → jenis **Web application**. Di **Authorized redirect URIs** isi `https://nbmssaxkvrobuuvttjlf.supabase.co/auth/v1/callback`.
+   - Salin **Client ID** dan **Client secret**. Client secret jangan ditaruh di repo atau chat.
+2. **Supabase → Authentication → Sign In / Providers → Google**: nyalakan, isi Client ID dan Client secret, simpan.
+3. **Supabase → Authentication → URL Configuration**:
+   - **Site URL**: `com.oheb.yukbadmin://login-callback`. Ini juga membetulkan tautan verifikasi email yang sebelumnya mengarah ke `localhost:3000`.
+   - **Redirect URLs**: tambahkan `com.oheb.yukbadmin://login-callback`.
+
+Tidak perlu SHA-1 Android atau OAuth client iOS terpisah, karena login berjalan di browser lewat Supabase.
+
+
+## Pembayaran Midtrans Sandbox (Info Lomba, 2 Desember 2026)
+
+Promosi lomba dibayar lewat Midtrans Snap. App tidak pernah memegang server key dan tidak mengirim nominal; harga ditentukan Edge Function `buat-pembayaran`.
+
+1. Terapkan migrasi berurutan: `20261202090000_admin_dan_artikel.sql`, `20261202100000_lomba_dan_pembayaran.sql`, lalu `20261202110000_langganan_toko.sql`. Migrasi kedua memakai `is_admin()` dari yang pertama. Migrasi ketiga memberi toko yang sudah ada masa aktif 30 hari.
+2. Buat akun Midtrans dan pakai mode **Sandbox**. Ambil **Server Key** dari Dashboard Sandbox → Settings → Access Keys. Jangan kirim kunci ini lewat chat atau repo.
+3. Simpan sebagai secret: Dashboard Supabase → Edge Functions → Secrets → `MIDTRANS_SERVER_KEY`. Jangan isi `MIDTRANS_IS_PRODUCTION` selama memakai Sandbox.
+4. Deploy dua fungsi:
+   - `supabase functions deploy buat-pembayaran`
+   - `supabase functions deploy notifikasi-midtrans --no-verify-jwt`. Fungsi ini dipanggil server Midtrans, bukan app; keamanannya dari tanda tangan SHA-512 dan cek ulang status ke API Midtrans.
+5. Di Dashboard Midtrans Sandbox → Settings → Payment → Notification URL, isi `https://nbmssaxkvrobuuvttjlf.supabase.co/functions/v1/notifikasi-midtrans`.
+6. Uji: promosikan lomba dari app (mode Supabase), bayar memakai metode uji Sandbox (misalnya simulator di https://simulator.sandbox.midtrans.com), lalu ketuk "Cek status". Lomba harus berubah jadi Tayang dengan label Promosi.
+
+Tanpa Supabase (mode lokal), pembayaran disimulasikan dan lomba langsung tayang ("Mode demo").

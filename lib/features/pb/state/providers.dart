@@ -151,6 +151,22 @@ class ProfilePublicNotifier extends Notifier<bool> {
     final store = ref.watch(localStoreProvider);
     final key = accountCacheKey(ref, CacheKeys.profilePublic);
     listenSelf((_, next) => writeCached(store, key, next));
+    final client = ref.watch(supabaseClientProvider);
+    if (client != null) {
+      // Pilihan ini menentukan apakah profil tampil di Detail PB (P8c).
+      listenSelf((_, next) async {
+        final id = client.auth.currentUser?.id;
+        if (id == null) return;
+        try {
+          await client
+              .from('profiles')
+              .update({'profile_public': next})
+              .eq('id', id);
+        } on Exception {
+          // Dicoba lagi saat pengguna mengubahnya lagi.
+        }
+      });
+    }
     return readCached<bool>(
       store,
       key,
