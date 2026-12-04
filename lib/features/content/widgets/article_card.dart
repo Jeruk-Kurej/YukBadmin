@@ -1,0 +1,124 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../app/theme.dart';
+import '../../../core/widgets/yb_widgets.dart';
+import '../data/content_models.dart';
+import '../state/content_providers.dart';
+
+/// Kartu artikel: topik, judul, ringkasan, lalu sumber atau penulis.
+/// Seluruh kartu diketuk untuk membuka artikel.
+class ArticleCard extends StatelessWidget {
+  const ArticleCard({super.key, required this.article, this.width});
+
+  final Article article;
+
+  /// Lebar tetap untuk baris yang digeser. Null berarti selebar induknya.
+  final double? width;
+
+  @override
+  Widget build(BuildContext context) {
+    final a = article;
+    final card = YbCard(
+      onTap: () => context.push('/artikel/${a.id}'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(a.topic.icon, size: 16, color: YbColors.primary),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  a.topic.label,
+                  style: YbText.body(
+                    size: 13,
+                    weight: FontWeight.w600,
+                    color: YbColors.primary,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            a.title,
+            style: YbText.display(size: 17),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: 6),
+          Text(
+            a.summary,
+            style: YbText.body(size: 14, color: YbColors.muted),
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+          ),
+          // Di baris yang digeser, kartu sama tinggi dan penulis rata bawah.
+          if (width != null) const Spacer(),
+          const SizedBox(height: 12),
+          Text(
+            a.hasSource ? 'Sumber: ${a.sourceName}' : a.author,
+            style: YbText.body(size: 12, color: YbColors.muted),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
+      ),
+    );
+    return width == null ? card : SizedBox(width: width, child: card);
+  }
+}
+
+/// Seksi Beranda untuk satu jenis artikel: judul dengan "Lihat semua" dan
+/// satu baris kartu yang digeser. Tidak tampil kalau belum ada isinya.
+class ArticleCarouselSection extends ConsumerWidget {
+  const ArticleCarouselSection({super.key, required this.kind});
+
+  final ArticleKind kind;
+
+  static const _max = 6;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final list = ref.watch(visibleArticlesProvider(kind)).value ?? const [];
+    if (list.isEmpty) return const SizedBox.shrink();
+    final shown = list.take(_max).toList();
+    final cardWidth = (MediaQuery.sizeOf(context).width * 0.72).clamp(
+      220.0,
+      300.0,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: YbSectionTitle(
+            kind.label,
+            action: 'Lihat semua',
+            onAction: () => context.push('/artikel?jenis=${kind.name}'),
+          ),
+        ),
+        const SizedBox(height: 10),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (i, a) in shown.indexed) ...[
+                  if (i > 0) const SizedBox(width: 12),
+                  ArticleCard(article: a, width: cardWidth),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}

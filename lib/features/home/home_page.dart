@@ -10,6 +10,10 @@ import '../../core/widgets/yb_widgets.dart';
 import '../club/data/club_models.dart';
 import '../club/pages/session_ticket.dart';
 import '../club/state/club_providers.dart';
+import '../competition/widgets/competition_card.dart';
+import '../content/data/content_models.dart';
+import '../content/state/content_providers.dart';
+import '../content/widgets/article_card.dart';
 import '../manage/state/manage_providers.dart' show manageProvider, nowProvider;
 import '../pb/data/pb_models.dart';
 import '../pb/pages/pb_card.dart';
@@ -100,6 +104,11 @@ class HomePage extends ConsumerWidget {
               const _SavedSection(),
             ],
             if (hasPb) ...[gap, pad(const _ClubCashSection())],
+            // Konten komunitas setelah bagian pribadi. Seksi kosong tidak
+            // tampil (jaraknya ikut di dalam seksi).
+            const CompetitionSection(),
+            for (final kind in ArticleKind.values)
+              _CommunitySection(kind: kind),
           ],
         ),
       ),
@@ -687,6 +696,24 @@ class _SavedSection extends ConsumerWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Jarak lalu [ArticleCarouselSection]; tidak memakan tempat kalau kosong.
+class _CommunitySection extends ConsumerWidget {
+  const _CommunitySection({required this.kind});
+
+  final ArticleKind kind;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final empty =
+        ref.watch(visibleArticlesProvider(kind)).value?.isEmpty ?? true;
+    if (empty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 28),
+      child: ArticleCarouselSection(kind: kind),
     );
   }
 }
