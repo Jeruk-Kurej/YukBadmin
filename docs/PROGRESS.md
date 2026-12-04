@@ -1,8 +1,147 @@
 # YukBadmin: status dan konteks project
 
-Terakhir diperbarui: 30 November 2026, oleh Hanzelius. Sebelumnya oleh Bryan.
+Terakhir diperbarui: 4 Desember 2026, oleh Hanzelius. Sebelumnya oleh Bryan.
 
-## Pembaruan 1 Desember 2026 (belum di-commit)
+## Pembaruan 4 Desember 2026: foto ke Supabase, toko tersinkron, foto profil (belum di-commit)
+
+- **Foto PB dan member sudah lama terunggah** ke `pb-media` di mode Supabase (`ManageNotifier._uploadPhotos`). Yang belum: toko dan foto profil. Keduanya sekarang ditangani.
+- **Toko partner tersinkron ke Supabase:**
+  - daftar lewat `redeem_partner_invite` (kode diperiksa server, galatnya tampil di halaman Daftarkan toko);
+  - profil, produk, stok, dan hapus produk dikirim ke tabel `shops`/`products`;
+  - logo, sampul, dan foto produk diunggah ke `toko-media/<id toko>/`;
+  - status "Mengirim…/Tertunda" tampil di tab Produk.
+  - Mode lokal tidak berubah.
+  - **Catatan:** toko yang dulu dibuat di HP dalam mode Supabase tidak ada di server, jadi harus didaftarkan ulang. Kode `MITRA-YB-2026` di server hanya sekali pakai; buat kode baru di tabel `partner_invites` lewat SQL Editor.
+- **Langganan toko memakai Midtrans** kalau toko ada di server; ada tombol "Cek status" setelah membayar. Mode lokal tetap demo.
+- **Beberapa foto per produk (1–5), seperti toko online:**
+  - formulir memakai `PhotoStrip` (ketuk foto lain untuk menjadikannya "Utama");
+  - halaman produk memakai `PhotoCarousel` yang digeser sendiri, dengan penanda "2/5" dan layar penuh yang bisa diperbesar;
+  - kartu Perlengkapan menampilkan foto utama dan "1/5", tanpa bergeser otomatis (sesuai DESIGN.md dan HIG).
+  - Data lama dengan satu foto tetap terbaca.
+- **Foto profil untuk semua akun:** diketuk di hero Akun (kamera, galeri, hapus). Mode Supabase mengunggah ke bucket baru `profil-media/<id akun>/` dan menyimpan `profiles.avatar_url`.
+- **Migrasi baru** `20261204090000_foto_produk_dan_profil.sql` (**belum diterapkan**):
+  - `products.photo_urls` (maks. 5);
+  - `profiles.avatar_url`;
+  - bucket `profil-media` dengan policy folder per akun.
+- **Hasil:** `flutter analyze` bersih, 264 tes (saat itu) lolos (tambahan `test/photo_sync_test.dart`, termasuk sinkron toko dengan server tiruan).
+- **Migrasi `20261204090000` sudah diterapkan** (dijalankan Hanzelius di SQL Editor). Pemeriksaan sesudahnya menemukan galat dari `20261202110000`: pengunjung tanpa akun tidak bisa membaca produk (`permission denied for function is_shop_owner`). Diperbaiki dengan `20261204100000_perbaikan_produk_anon.sql` (sudah diterapkan, dicek: produk, toko, artikel, dan lomba terbaca tanpa akun).
+- **Realtime:** `lib/app/realtime_sync.dart` mendengarkan perubahan pada `join_requests`, `members`, `session_events`, `rsvps`, `attendance`, `dues`, `competitions`, `shops`, `payments`, dan `articles`. Hasilnya, status gabung, kehadiran, iuran, lomba yang baru dibayar, dan langganan toko berubah tanpa membuka ulang halaman.
+  - Perubahan beruntun digabung (jeda 400 ms).
+  - Mode lokal dan tes tidak membuka koneksi.
+  - Migrasi `20261204110000_realtime.sql` (mendaftarkan tabel ke publikasi `supabase_realtime`) **belum diterapkan**.
+  - Hasil: 269 tes lolos (tambahan `test/realtime_test.dart`).
+
+## Pembaruan 2 Desember 2026: komunitas dan pendapatan, fase 1–4 (belum di-commit)
+
+**Status server (2 Desember 2026, dicek):**
+- **Sudah diterapkan** di project Supabase lewat SQL Editor: ketiga migrasi (`20261202090000`, `20261202100000`, `20261202110000`). Kedua toko yang ada mendapat masa aktif 30 hari.
+- **Sudah di-deploy** lewat Dashboard: Edge Function `buat-pembayaran` dan `notifikasi-midtrans` (Verify JWT dimatikan untuk `notifikasi-midtrans`). Uji kosong: `notifikasi-midtrans` menjawab 503 "Belum siap" (secret belum ada), `buat-pembayaran` menolak tanpa login (401).
+- **Belum:**
+  - secret `MIDTRANS_SERVER_KEY` (diisi Hanzelius sendiri);
+  - Notification URL di Midtrans;
+  - baris admin: akun admin belum ada di Supabase Auth, jadi masuk dulu sekali ke app dengan `env/dev.json`, lalu jalankan baris di kepala migrasi `20261202090000`;
+  - uji bayar Sandbox.
+
+Masukan dosen: YukBadmin harus terasa seperti komunitas dan punya pemasukan. Arah yang disepakati PM:
+- **Tidak ada tab baru.** Tips, Edukasi, dan Info Lomba masuk Beranda.
+- **Pemasukan:**
+  - langganan bulanan toko partner (produk hanya tampil selama langganan aktif);
+  - promosi lomba, bayar sekali per lomba lewat formulir.
+- **Pembayaran:** Midtrans Sandbox lewat Edge Function. Server key hanya sebagai secret Supabase.
+- **Satu mode Admin di app** untuk mengelola semuanya.
+
+**Fase 1 sudah di app:**
+- **Peran admin.**
+  - Mode Supabase: tabel `admins` dan fungsi `is_admin()`.
+  - Mode lokal: `--dart-define=ADMIN_EMAILS=email@kamu`.
+  - Admin melihat baris "Admin" di Akun → Peran lain. Rute `/admin/...` ditolak untuk akun lain.
+- **Mode Admin:** tab Konten dan Akun.
+  - Tulis, ubah, turunkan, tayangkan lagi, dan hapus Tips/Edukasi.
+  - Sumber opsional, tetapi nama dan tautan https wajib berpasangan.
+- **Pemain:**
+  - seksi Tips dan Edukasi di bawah bagian pribadi Beranda, berupa kartu yang digeser dan "Lihat semua";
+  - `/artikel?jenis=...` dengan chip topik, dan `/artikel/:id` dengan kartu Sumber (dibuka di browser dalam app);
+  - edukasi raket, sepatu, senar, dan grip punya tombol ke Perlengkapan.
+- **Isi awal mode lokal:** 10 artikel tulisan tim, tanpa kutipan atau tautan karangan.
+- **Migrasi** `20261202090000_admin_dan_artikel.sql` **belum diterapkan**. Setelah diterapkan, tabel `articles` di Supabase masih kosong sampai admin menulis. Akun admin ditambahkan manual lewat SQL Editor (contoh di kepala file migrasi); email admin tidak ditulis di repo.
+- **Hasil fase 1:** `flutter analyze` bersih, 223 tes lolos (tambahan `test/content_test.dart` dan `test/admin_test.dart`).
+
+**Fase 2 (Info Lomba + Midtrans) sudah di app:**
+- **Pemain:**
+  - seksi "Info lomba" paling atas di bagian komunitas Beranda, berupa kartu dengan kotak tanggal;
+  - `/info-lomba` daftar lomba yang tayang dan belum selesai, urut terdekat;
+  - `/info-lomba/:id` detail dengan tombol "Hubungi penyelenggara" (WhatsApp) dan "Daftar di situs penyelenggara" kalau ada tautan.
+  - Lomba yang belum dibayar atau diturunkan hanya bisa dibuka pembuatnya dan admin.
+- **Penyelenggara:**
+  - "Promosikan lombamu" (di daftar lomba) atau Akun → Lombaku membuka `/info-lomba/promosi`;
+  - setelah formulir diisi, detail lomba menampilkan kartu "Menunggu pembayaran" dan "Bayar Rp150.000";
+  - mode lokal langsung lunas ("Mode demo"); mode Supabase membuka halaman Midtrans Snap lalu "Cek status".
+- **Admin:**
+  - tab Lomba (Tayang · Menunggu · Turun · Selesai);
+  - "Tambah" untuk lomba gratis yang langsung tayang (tanpa label Promosi);
+  - ubah, turunkan (dengan konfirmasi), tayangkan lagi.
+- **Server (belum diterapkan dan belum di-deploy):**
+  - migrasi `20261202100000_lomba_dan_pembayaran.sql`:
+    - tabel `competitions` dan `payments`;
+    - trigger yang mencegah penyelenggara menayangkan lombanya sendiri;
+    - fungsi `mark_payment_paid`.
+  - Edge Function `buat-pembayaran` dan `notifikasi-midtrans`.
+  - Langkah pasangnya di `docs/SUPABASE.md`. Kode TypeScript belum dicek dengan Deno (Deno tidak terpasang di laptop ini).
+- **Data contoh mode lokal:** 4 lomba fiktif; satu sudah lewat untuk contoh "Selesai".
+- **Ditemukan saat tes:** pesan mengambang setelah simpan menutupi tombol bawah halaman berikutnya. Untuk formulir admin (artikel dan lomba), pesan itu dihapus karena hasilnya terlihat di daftar.
+- **Belum:** pemilih tanggal masih bawaan Material berbahasa Inggris (sama dengan Buat sesi), karena app belum memakai `flutter_localizations`.
+- **Hasil fase 2:** `flutter analyze` bersih, 236 tes lolos (tambahan `test/competition_test.dart`).
+
+**Fase 3 (langganan toko) sudah di app:**
+- **Pemain:**
+  - Perlengkapan, Saran, Detail toko, dan Detail produk hanya menampilkan toko yang langganannya aktif dan tidak diturunkan.
+  - Toko contoh selalu aktif.
+- **Toko:**
+  - kartu status di tab Produk: "Langganan aktif", "Belum berlangganan", "Langganan berakhir", atau "Toko diturunkan". Tanpa tanggal, sesuai keputusan PM;
+  - tombol "Berlangganan/Perpanjang Rp99.000/bulan" menambah 30 hari (dari akhir langganan kalau masih aktif);
+  - pemilik tetap bisa melihat pratinjau tokonya walau belum aktif;
+  - mengubah profil toko tidak menghapus langganan.
+- **Admin:** tab Toko berisi semua toko dengan "Aktif sampai …" / "Langganan berakhir" / "Belum berlangganan", serta tombol Turunkan (dengan konfirmasi) dan Tayangkan.
+- **Server (belum diterapkan):**
+  - migrasi `20261202110000_langganan_toko.sql`:
+    - kolom `subscribed_until` dan `hidden`;
+    - RLS toko/produk hanya untuk yang aktif;
+    - pemilik tidak bisa mengubah langganannya sendiri;
+    - `mark_payment_paid` memperpanjang 30 hari;
+    - toko yang sudah ada diberi masa aktif 30 hari supaya tidak langsung hilang.
+  - `buat-pembayaran` menerima `langganan_toko`.
+  - `seed.sql` mengaktifkan toko contoh.
+- **Penting:** toko partner (profil, produk, kode undangan) masih tersimpan di HP, juga dalam mode Supabase. Karena itu langganan toko selalu memakai pembayaran demo (`shopPaymentGatewayProvider`). Midtrans untuk toko baru jalan setelah toko disinkronkan ke Supabase (memakai `redeem_partner_invite` dan tabel `products` yang sudah ada).
+- **Hasil fase 3:** `flutter analyze` bersih, 245 tes lolos (tambahan `test/shop_subscription_test.dart`; tes alur toko di `gear_test.dart` sekarang berlangganan dulu sebelum produk muncul di feed).
+
+**Fase 4 (Ringkasan) sudah di app:**
+- Atas keputusan PM, Ringkasan **bukan tab sendiri**. Isinya ada di Akun mode Admin, supaya mode Admin tetap empat tab: Konten, Lomba, Toko, Akun.
+- **Kartu "Ringkasan <bulan>":**
+  - pemasukan bulan ini (promosi lomba dan langganan toko);
+  - jumlah toko tampil, lomba tayang, dan lomba yang menunggu bayar.
+- **Subhalaman "Riwayat pembayaran" (`/admin/pembayaran`):** semua pembayaran terbaru dulu, dengan nominal dan status (Lunas, Menunggu, Gagal, Kedaluwarsa).
+- **Sumber data:**
+  - mode Supabase: tabel `payments`;
+  - mode lokal: catatan pembayaran demo di perangkat (`paymentLogProvider`), diberi label "demo" supaya tidak dikira uang sungguhan.
+- **Hasil:** `flutter analyze` bersih, 251 tes lolos (tambahan `test/admin_summary_test.dart`).
+
+**Fase berikutnya dan pembagian kerja:**
+
+| Fase | Isi | Pemilik utama | Pendukung |
+|---|---|---|---|
+| 1. Admin + Konten (selesai di app) | lihat di atas | Bryan (review app), Filemon (terapkan migrasi + cek RLS) | Jason (Figma kartu dan mode Admin), Hanzelius (isi konten + sumber asli), Mario (uji) |
+| 2. Info Lomba (selesai di app, server belum dipasang) | lomba di Beranda, tab Lomba admin, formulir promosi + bayar, tabel `payments`, Edge Function Midtrans | Filemon (Edge Function + migrasi), Anjello (layar) | Hanzelius (akun Midtrans Sandbox + secret), Mario (uji bayar Sandbox) |
+| 3. Langganan toko (selesai di app; Midtrans toko menunggu sinkron toko ke Supabase) | status langganan + Perpanjang di Toko, produk toko tidak aktif disembunyikan, tab Toko admin | Anjello (layar), Filemon (RLS/view) | Bryan (review), Mario (uji) |
+| 4. Ringkasan (selesai di app, di Akun admin) | pemasukan bulan ini dan riwayat pembayaran | Bryan (review) | Jason (tata letak angka di Figma) |
+
+**Tugas tetap per orang:**
+- **Jason:** layar baru di Figma "Final Design V5".
+- **Mario:** daftar uji per fase (alur senang, galat jaringan, layar kecil, mode gelap).
+- **Hanzelius:** harga (sementara Rp99.000/bulan untuk toko, Rp150.000/lomba), isi konten, dan SQL admin.
+
+**Catatan App Store:** Apple meminta pembelian promosi di dalam app iOS memakai In-App Purchase. Untuk tugas kuliah dengan Sandbox ini aman; untuk rilis sungguhan, pembayaran dipindah ke situs web.
+
+## Pembaruan 1 Desember 2026
 
 - Dialog, sakelar, tombol "Lihat", nominal rupiah, tombol Google, dan bilah Detail PB diseragamkan (lihat `docs/DESIGN.md`).
 - **Daftarkan PB:** tombol "Buat sekarang" di langkah pertama membuat PB dengan nilai awal (semua level, iuran 0, tanpa jadwal); sisanya dilengkapi nanti dari Kelola PB. Galat isian hilang sendiri saat diperbaiki.
