@@ -4,11 +4,22 @@ import 'package:go_router/go_router.dart';
 import '../features/account/account_page.dart';
 import '../features/account/activity_pages.dart';
 import '../features/account/help_page.dart';
+import '../features/admin/pages/admin_competitions_page.dart';
+import '../features/admin/pages/admin_content_page.dart';
+import '../features/admin/pages/admin_shops_page.dart';
+import '../features/admin/pages/admin_summary.dart';
+import '../features/admin/pages/admin_shell.dart';
+import '../features/admin/pages/article_form_page.dart';
+import '../features/admin/state/admin_providers.dart';
 import '../features/auth/login_page.dart';
 import '../features/auth/state/auth_providers.dart'
     show signInLandingProvider, pendingPreferencesProvider;
 import '../features/auth/preferences_page.dart';
 import '../features/club/pages/club_pages.dart';
+import '../features/competition/pages/competition_form_page.dart';
+import '../features/competition/pages/competition_pages.dart';
+import '../features/content/data/content_models.dart';
+import '../features/content/pages/article_pages.dart';
 import '../features/gear/pages/advisor_page.dart';
 import '../features/gear/pages/gear_feed_page.dart';
 import '../features/gear/pages/product_detail_page.dart';
@@ -66,6 +77,13 @@ final routerProvider = Provider<GoRouter>((ref) {
       final hasShop = ref.read(ownShopProvider).hasShop;
       if (!hasShop && location.startsWith(_shopPrefix)) return '/daftar-toko';
       if (hasShop && location == '/daftar-toko') return '/toko-saya/produk';
+
+      // Mode Admin hanya untuk akun yang ditandai admin di server (atau di
+      // ADMIN_EMAILS pada mode lokal).
+      if (location.startsWith('/admin') &&
+          ref.read(isAdminProvider).value != true) {
+        return '/beranda';
+      }
       return null;
     },
     routes: [
@@ -158,6 +176,111 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/toko/:id',
         builder: (_, state) =>
             ShopDetailPage(shopId: state.pathParameters['id']!),
+      ),
+
+      // Tips dan Edukasi, dilihat pemain.
+      GoRoute(
+        path: '/artikel',
+        builder: (_, state) => ArticleListPage(
+          kind:
+              ArticleKind.values
+                  .asNameMap()[state.uri.queryParameters['jenis']] ??
+              ArticleKind.tips,
+        ),
+        routes: [
+          GoRoute(
+            path: ':id',
+            builder: (_, state) =>
+                ArticleDetailPage(articleId: state.pathParameters['id']!),
+          ),
+        ],
+      ),
+
+      // Info Lomba.
+      GoRoute(
+        path: '/info-lomba',
+        builder: (_, _) => const CompetitionListPage(),
+        routes: [
+          GoRoute(
+            path: 'promosi',
+            builder: (_, _) => const CompetitionFormPage(),
+          ),
+          GoRoute(
+            path: ':id',
+            builder: (_, state) => CompetitionDetailPage(
+              competitionId: state.pathParameters['id']!,
+            ),
+          ),
+        ],
+      ),
+      GoRoute(path: '/lombaku', builder: (_, _) => const MyCompetitionsPage()),
+
+      // Admin.
+      GoRoute(
+        path: '/admin/pembayaran',
+        builder: (_, _) => const PaymentHistoryPage(),
+      ),
+      GoRoute(
+        path: '/admin/lomba/baru',
+        builder: (_, _) => const CompetitionFormPage(admin: true),
+      ),
+      GoRoute(
+        path: '/admin/lomba/:id',
+        builder: (_, state) => CompetitionFormPage(
+          competitionId: state.pathParameters['id'],
+          admin: true,
+        ),
+      ),
+      GoRoute(
+        path: '/admin/konten/baru',
+        builder: (_, state) => ArticleFormPage(
+          kind:
+              ArticleKind.values
+                  .asNameMap()[state.uri.queryParameters['jenis']] ??
+              ArticleKind.tips,
+        ),
+      ),
+      GoRoute(
+        path: '/admin/konten/:id',
+        builder: (_, state) =>
+            ArticleFormPage(articleId: state.pathParameters['id']),
+      ),
+      StatefulShellRoute.indexedStack(
+        builder: (_, _, shell) => AdminShell(shell: shell),
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/admin/konten',
+                builder: (_, _) => const AdminContentPage(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/admin/lomba',
+                builder: (_, _) => const AdminCompetitionsPage(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/admin/toko',
+                builder: (_, _) => const AdminShopsPage(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/admin/akun',
+                builder: (_, _) => const AccountPage(mode: AccountMode.admin),
+              ),
+            ],
+          ),
+        ],
       ),
 
       // Toko partner.
@@ -308,6 +431,7 @@ final routerProvider = Provider<GoRouter>((ref) {
   // Masuk atau keluar memicu pengecekan ulang redirect.
   ref.listen(sessionProvider, (_, _) => router.refresh());
   ref.listen(pendingPreferencesProvider, (_, _) => router.refresh());
+  ref.listen(isAdminProvider, (_, _) => router.refresh());
   // Menyalakan pendengar masuk (termasuk tautan balik Google dan verifikasi).
   ref.read(signInLandingProvider);
   ref.onDispose(router.dispose);

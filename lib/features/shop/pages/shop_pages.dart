@@ -8,9 +8,10 @@ import '../../gear/data/gear_models.dart';
 import '../../gear/pages/gear_feed_page.dart' show stockTag;
 import '../../gear/state/gear_providers.dart';
 import '../../manage/pages/manage_widgets.dart';
+import '../../manage/state/manage_providers.dart' show SyncStatus;
 import 'shop_form.dart';
+import 'subscription_card.dart';
 import '../../../core/widgets/covers.dart';
-import '../../gear/pages/product_art.dart';
 import '../../../core/widgets/photo.dart';
 
 /// Kerangka dua tab toko: Profil dan Produk.
@@ -137,6 +138,9 @@ class _ShopProductsPageState extends ConsumerState<ShopProductsPage> {
               label: const Text('Tambah'),
             ),
           ),
+          const SizedBox(height: 16),
+          const ShopSubscriptionCard(),
+          const _ShopSyncLine(),
           const SizedBox(height: 16),
           if (all.isEmpty)
             YbEmptyState(
@@ -299,7 +303,7 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
   late RacketFlex? _flex = _original?.racket?.flex;
   late final Set<int> _sizes = {...?_original?.shoeSizes};
   late StringType? _stringType = _original?.stringType;
-  late String? _photoPath = _original?.photoPath;
+  late List<String> _photos = _original?.photoPaths ?? const [];
   String? _specError;
 
   @override
@@ -341,7 +345,7 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
                 : null,
             shoeSizes: _category == GearCategory.sepatu ? sizes : const [],
             stringType: _category == GearCategory.senar ? _stringType : null,
-            photoPath: _photoPath,
+            photoPaths: _photos,
           ),
         );
     context.pop();
@@ -414,56 +418,19 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
                       const SizedBox(height: 20),
                       LabeledField(
                         label: 'Foto produk',
-                        helper: 'Opsional. Tanpa foto, gambar contoh sesuai kategori yang dipakai.',
-                        child: Semantics(
-                          button: true,
-                          label: _photoPath == null
-                              ? 'Tambah foto produk'
-                              : 'Ubah foto produk',
-                          excludeSemantics: true,
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(YbRadius.md),
-                            onTap: () async {
-                              final change = await changePhoto(
-                                context,
-                                ref,
-                                title: 'Foto produk',
-                                hasPhoto: _photoPath != null,
-                              );
-                              if (change != null) {
-                                setState(() => _photoPath = change.path);
-                              }
-                            },
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(YbRadius.md),
-                              child: SizedBox(
-                                height: 160,
-                                child: Stack(
-                                  fit: StackFit.expand,
-                                  children: [
-                                    YbPhoto(
-                                      path: _photoPath,
-                                      fallback: ProductArt(
-                                        category: _category,
-                                        seed: _name.text.length,
-                                      ),
-                                    ),
-                                    Positioned(
-                                      right: 10,
-                                      bottom: 10,
-                                      child: YbTag(
-                                        _photoPath == null
-                                            ? 'Tambah foto'
-                                            : 'Ubah foto',
-                                        tone: YbTagTone.neutral,
-                                        icon: Icons.photo_camera_outlined,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
+                        helper:
+                            'Opsional, maksimal ${Product.maxPhotos} foto. Foto '
+                            'pertama jadi foto utama di Perlengkapan; ketuk foto '
+                            'lain untuk menjadikannya utama. Tanpa foto, gambar '
+                            'contoh sesuai kategori yang dipakai.',
+                        child: PhotoStrip(
+                          paths: _photos,
+                          max: Product.maxPhotos,
+                          addTitle: 'Tambah foto produk',
+                          removeMessage:
+                              'Foto tidak lagi tampil di halaman produk.',
+                          coverLabel: 'Utama',
+                          onChanged: (paths) => setState(() => _photos = paths),
                         ),
                       ),
                       LabeledField(
@@ -628,6 +595,40 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Status kirim ke server (mode Supabase): hanya tampil kalau sedang
+/// mengirim atau tertunda.
+class _ShopSyncLine extends ConsumerWidget {
+  const _ShopSyncLine();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final status = ref.watch(shopSyncStatusProvider);
+    if (status == SyncStatus.tersimpan) return const SizedBox.shrink();
+    final waiting = status == SyncStatus.mengirim;
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Row(
+        children: [
+          Icon(
+            waiting ? Icons.cloud_upload_outlined : Icons.cloud_off_outlined,
+            size: 16,
+            color: YbColors.muted,
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              waiting
+                  ? 'Mengirim perubahan dan foto…'
+                  : 'Perubahan tertunda. Dikirim lagi saat ada koneksi.',
+              style: YbText.body(size: 13, color: YbColors.muted),
+            ),
+          ),
+        ],
       ),
     );
   }

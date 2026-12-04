@@ -10,6 +10,8 @@ import '../../gear/data/gear_models.dart';
 import '../../gear/state/gear_providers.dart';
 import '../../manage/data/manage_models.dart';
 import '../../manage/pages/manage_widgets.dart';
+import '../data/partner_invite.dart';
+import '../data/shop_backend.dart' show ShopBackendException;
 
 /// Kolom-kolom profil toko, dipakai bersama oleh T1 (daftar) dan T2 (profil).
 class ShopFields extends ConsumerStatefulWidget {
@@ -221,12 +223,35 @@ class _RegisterShopPageState extends ConsumerState<RegisterShopPage> {
   final _form = GlobalKey<FormState>();
   final _fields = GlobalKey<ShopFieldsState>();
 
-  void _submit() {
+  bool _busy = false;
+  String? _error;
+
+  Future<void> _submit() async {
     if (!_form.currentState!.validate()) return;
-    ref
-        .read(ownShopProvider.notifier)
-        .register(_fields.currentState!.read('toko-milikku'));
-    context.go('/toko-saya/produk');
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await ref
+          .read(ownShopProvider.notifier)
+          .register(
+            _fields.currentState!.read('toko-milikku'),
+            code: ref.read(pendingPartnerCodeProvider),
+          );
+      if (mounted) context.go('/toko-saya/produk');
+    } on ShopBackendException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } on Exception {
+      if (mounted) {
+        setState(
+          () => _error =
+              'Toko gagal didaftarkan. Periksa koneksi, lalu coba lagi.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   @override
@@ -251,6 +276,7 @@ class _RegisterShopPageState extends ConsumerState<RegisterShopPage> {
                   ),
                   const SizedBox(height: 20),
                   ShopFields(key: _fields, formKey: _form),
+                  if (_error != null) FieldError(_error!),
                 ],
               ),
             ),
@@ -258,7 +284,7 @@ class _RegisterShopPageState extends ConsumerState<RegisterShopPage> {
               children: [
                 Expanded(
                   child: FilledButton(
-                    onPressed: _submit,
+                    onPressed: _busy ? null : _submit,
                     child: const Text('Daftarkan toko'),
                   ),
                 ),

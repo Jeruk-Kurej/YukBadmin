@@ -9,6 +9,7 @@ import '../../manage/pages/manage_widgets.dart';
 import '../data/gear_models.dart';
 import '../state/gear_providers.dart';
 import '../../../core/widgets/covers.dart';
+import '../../../core/widgets/photo.dart' show PhotoCarousel;
 
 /// Tampilan saat produk atau toko yang dibuka sudah tidak ada.
 class MissingGear extends StatelessWidget {
@@ -107,11 +108,17 @@ class ProductDetailPage extends ConsumerWidget {
             height: 300 + top,
             child: Stack(
               children: [
+                // Beberapa foto: digeser sendiri ke samping, penanda "2/5",
+                // ketuk untuk layar penuh.
                 Positioned.fill(
-                  child: Semantics(
-                    label: 'Foto ${product.name}',
-                    image: true,
-                    child: ProductImage(product: product),
+                  child: PhotoCarousel(
+                    paths: product.photoPaths,
+                    semanticLabel: 'Foto ${product.name}',
+                    fallback: Semantics(
+                      label: 'Foto ${product.name}',
+                      image: true,
+                      child: ProductImage(product: product),
+                    ),
                   ),
                 ),
                 Positioned(left: 16, top: top + 8, child: const YbBackButton()),

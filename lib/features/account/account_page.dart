@@ -7,7 +7,12 @@ import '../../app/theme_mode.dart';
 import '../../app/tours.dart';
 import '../../core/widgets/yb_brand.dart';
 import '../../core/widgets/yb_widgets.dart';
+import '../../core/widgets/photo.dart' show YbPhoto, changePhoto;
+import '../admin/pages/admin_summary.dart';
+import '../admin/state/admin_providers.dart';
+import 'state/avatar.dart';
 import '../shop/data/partner_invite.dart';
+import '../shop/data/shop_backend.dart' show shopBackendProvider;
 import '../club/state/club_providers.dart';
 import '../gear/state/gear_providers.dart';
 import '../manage/data/manage_models.dart' show DuesSystemLabel;
@@ -20,7 +25,7 @@ import '../pb/state/providers.dart';
 
 /// Mode akun yang sedang dipakai. Halaman Akun sama untuk ketiganya, hanya
 /// bagian atas dan menunya yang berbeda (P14, K25, T5 di Final Design v4).
-enum AccountMode { player, manager, shop }
+enum AccountMode { player, manager, shop, admin }
 
 /// P14 Akun pemain, K25 Akun pengurus, T5 Akun toko.
 class AccountPage extends ConsumerWidget {
@@ -38,6 +43,7 @@ class AccountPage extends ConsumerWidget {
     final shop = ref.watch(ownShopProvider);
     final themeMode = ref.watch(themeModeProvider);
     final profilePublic = ref.watch(profilePublicProvider);
+    final isAdmin = ref.watch(isAdminProvider).value ?? false;
 
     final days = prefs.weekdays.toList()..sort();
     final dayText = days.isEmpty
@@ -51,6 +57,7 @@ class AccountPage extends ConsumerWidget {
       AccountMode.player => 'Mode pemain · $levelText',
       AccountMode.manager => 'Mode pengurus · ${manage.pb?.name ?? '-'}',
       AccountMode.shop => 'Mode toko · ${shop.shop?.name ?? '-'}',
+      AccountMode.admin => 'Mode admin · YukBadmin',
     };
 
     void switchTo(AccountMode target) => switch (target) {
@@ -63,6 +70,7 @@ class AccountPage extends ConsumerWidget {
         shop.hasShop
             ? context.go('/toko-saya/produk')
             : context.push('/daftar-toko'),
+      AccountMode.admin => context.go('/admin/konten'),
     };
 
     Widget role({
@@ -113,15 +121,20 @@ class AccountPage extends ConsumerWidget {
       );
     }
 
-    final modeOptions = <(AccountMode, String)>[
-      (AccountMode.player, 'Pemain'),
-      (AccountMode.manager, 'Pengurus'),
-      if (shop.hasShop) (AccountMode.shop, 'Toko'),
-    ];
+    // Admin tidak masuk panel mode (sempit di layar kecil); dibuka dari
+    // "Peran lain". Di mode Admin, panel hanya Pemain dan Admin.
+    final modeOptions = mode == AccountMode.admin
+        ? const [(AccountMode.player, 'Pemain'), (AccountMode.admin, 'Admin')]
+        : <(AccountMode, String)>[
+            (AccountMode.player, 'Pemain'),
+            (AccountMode.manager, 'Pengurus'),
+            if (shop.hasShop) (AccountMode.shop, 'Toko'),
+          ];
     final (panelLabel, panelValue) = switch (mode) {
       AccountMode.player => ('Level pemain', prefs.level?.label ?? '–'),
       AccountMode.manager => ('PB-mu', manage.pb?.name ?? '-'),
       AccountMode.shop => ('Tokomu', shop.shop?.name ?? '-'),
+      AccountMode.admin => ('Peran', 'Admin'),
     };
 
     // Bukan ListView, supaya semua bagian sudah dibangun dan bisa disorot tur.
@@ -162,27 +175,7 @@ class AccountPage extends ConsumerWidget {
                   const SizedBox(height: 16),
                   Row(
                     children: [
-                      Container(
-                        width: 60,
-                        height: 60,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: YbBrand.nightRaised,
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: YbColors.onNight.withValues(alpha: 0.55),
-                            width: 2,
-                          ),
-                        ),
-                        child: Text(
-                          user?.initials ?? '?',
-                          style: YbText.body(
-                            size: 20,
-                            weight: FontWeight.w800,
-                            color: YbColors.onNight,
-                          ),
-                        ),
-                      ),
+                      _AvatarButton(initials: user?.initials ?? '?'),
                       const SizedBox(width: 14),
                       Expanded(
                         child: Column(
@@ -280,6 +273,12 @@ class AccountPage extends ConsumerWidget {
                             onTap: () => context.push('/riwayat'),
                           ),
                           YbListRow(
+                            icon: Icons.campaign_outlined,
+                            title: 'Lombaku',
+                            subtitle: 'Promosikan lomba dan lihat statusnya',
+                            onTap: () => context.push('/lombaku'),
+                          ),
+                          YbListRow(
                             icon: Icons.notifications_none_rounded,
                             title: 'Notifikasi',
                             subtitle: 'Pengingat sesi dan status iuran',
@@ -366,6 +365,47 @@ class AccountPage extends ConsumerWidget {
                         ],
                       ),
                     ],
+                    AccountMode.admin => [
+                      const AdminSummaryCard(),
+                      const SizedBox(height: 24),
+                      YbSectionTitle('Admin YukBadmin'),
+                      const SizedBox(height: 10),
+                      YbGroup(
+                        children: [
+                          YbListRow(
+                            icon: Icons.receipt_long_outlined,
+                            title: 'Riwayat pembayaran',
+                            subtitle: 'Promosi lomba dan langganan toko',
+                            onTap: () => context.push('/admin/pembayaran'),
+                          ),
+                          YbListRow(
+                            icon: Icons.article_outlined,
+                            title: 'Konten',
+                            subtitle: 'Tips dan edukasi di Beranda',
+                            onTap: () => context.go('/admin/konten'),
+                          ),
+                          YbListRow(
+                            icon: Icons.emoji_events_outlined,
+                            title: 'Lomba',
+                            subtitle:
+                                'Info lomba yang tayang dan menunggu bayar',
+                            onTap: () => context.go('/admin/lomba'),
+                          ),
+                          YbListRow(
+                            icon: Icons.storefront_outlined,
+                            title: 'Toko',
+                            subtitle: 'Langganan toko partner',
+                            onTap: () => context.go('/admin/toko'),
+                          ),
+                          YbListRow(
+                            icon: Icons.chat_bubble_outline,
+                            title: 'Bantuan',
+                            subtitle: 'Pertanyaan umum dan kontak',
+                            onTap: () => context.push('/bantuan'),
+                          ),
+                        ],
+                      ),
+                    ],
                     AccountMode.shop => [
                       YbSectionTitle(shop.shop?.name ?? 'Tokomu'),
                       const SizedBox(height: 10),
@@ -414,6 +454,15 @@ class AccountPage extends ConsumerWidget {
                           target: AccountMode.shop,
                           title: 'Toko partner',
                           subtitle: 'Tampilkan produk tokomu',
+                          registered: true,
+                          registerLabel: 'Beralih',
+                        ),
+                      // Hanya untuk akun yang ditandai admin.
+                      if (isAdmin)
+                        role(
+                          target: AccountMode.admin,
+                          title: 'Admin',
+                          subtitle: 'Kelola konten, lomba, dan toko',
                           registered: true,
                           registerLabel: 'Beralih',
                         ),
@@ -701,14 +750,15 @@ Future<void> showPartnerInviteSheet(BuildContext context) =>
       builder: (_) => const _PartnerInviteSheet(),
     );
 
-class _PartnerInviteSheet extends StatefulWidget {
+class _PartnerInviteSheet extends ConsumerStatefulWidget {
   const _PartnerInviteSheet();
 
   @override
-  State<_PartnerInviteSheet> createState() => _PartnerInviteSheetState();
+  ConsumerState<_PartnerInviteSheet> createState() =>
+      _PartnerInviteSheetState();
 }
 
-class _PartnerInviteSheetState extends State<_PartnerInviteSheet> {
+class _PartnerInviteSheetState extends ConsumerState<_PartnerInviteSheet> {
   final _code = TextEditingController();
   String? _error;
 
@@ -723,12 +773,15 @@ class _PartnerInviteSheetState extends State<_PartnerInviteSheet> {
       setState(() => _error = 'Isi kode undangan dari tim YukBadmin.');
       return;
     }
-    if (!isValidPartnerCode(_code.text)) {
+    // Dengan Supabase, kode diperiksa server saat toko didaftarkan.
+    final local = ref.read(shopBackendProvider) == null;
+    if (local && !isValidPartnerCode(_code.text)) {
       setState(
         () => _error = 'Kode tidak dikenal. Cek lagi huruf dan tandanya, atau minta kode baru ke tim.',
       );
       return;
     }
+    ref.read(pendingPartnerCodeProvider.notifier).set(_code.text);
     final router = GoRouter.of(context);
     Navigator.of(context).pop();
     router.push('/daftar-toko');
@@ -783,6 +836,105 @@ class _PartnerInviteSheetState extends State<_PartnerInviteSheet> {
               style: YbText.body(size: 13, color: YbColors.muted),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Foto profil di hero Akun. Diketuk untuk mengambil, memilih, atau
+/// menghapus foto; tanpa foto tampil inisial.
+class _AvatarButton extends ConsumerWidget {
+  const _AvatarButton({required this.initials});
+
+  final String initials;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final avatar = ref.watch(avatarProvider);
+    final initialsView = Container(
+      alignment: Alignment.center,
+      color: YbBrand.nightRaised,
+      child: Text(
+        initials,
+        style: YbText.body(
+          size: 20,
+          weight: FontWeight.w800,
+          color: YbColors.onNight,
+        ),
+      ),
+    );
+
+    Future<void> edit() async {
+      final change = await changePhoto(
+        context,
+        ref,
+        title: 'Foto profil',
+        hasPhoto: avatar != null,
+      );
+      if (change == null || !context.mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
+      try {
+        await ref.read(avatarProvider.notifier).change(change.path);
+      } on Object {
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Foto profil belum terkirim. Periksa koneksi, lalu coba lagi.',
+            ),
+          ),
+        );
+      }
+    }
+
+    return Semantics(
+      button: true,
+      label: avatar == null ? 'Tambah foto profil' : 'Ubah foto profil',
+      excludeSemantics: true,
+      child: GestureDetector(
+        onTap: edit,
+        child: SizedBox(
+          width: 64,
+          height: 64,
+          child: Stack(
+            children: [
+              Container(
+                width: 60,
+                height: 60,
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: YbColors.onNight.withValues(alpha: 0.55),
+                    width: 2,
+                  ),
+                ),
+                child: ClipOval(
+                  child: avatar == null
+                      ? initialsView
+                      : YbPhoto(path: avatar, fallback: initialsView),
+                ),
+              ),
+              Positioned(
+                right: 0,
+                bottom: 0,
+                child: Container(
+                  width: 24,
+                  height: 24,
+                  decoration: BoxDecoration(
+                    color: YbColors.surface,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: YbColors.night, width: 2),
+                  ),
+                  child: Icon(
+                    Icons.photo_camera_outlined,
+                    size: 13,
+                    color: YbColors.ink,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

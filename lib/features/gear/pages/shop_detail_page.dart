@@ -52,7 +52,7 @@ class _ShopDetailPageState extends ConsumerState<ShopDetailPage> {
           ? const Scaffold(body: Center(child: YbLoading()))
           : const MissingGear(title: 'Toko');
     }
-    final all = (ref.watch(productsProvider).value ?? const <Product>[])
+    final all = (ref.watch(allProductsProvider).value ?? const <Product>[])
         .where((p) => p.shopId == shop.id)
         .toList();
     final categories = GearCategory.values

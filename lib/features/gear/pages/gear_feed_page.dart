@@ -9,6 +9,7 @@ import '../../../core/widgets/yb_widgets.dart';
 import '../data/gear_models.dart';
 import '../state/gear_providers.dart';
 import '../../../core/widgets/covers.dart';
+import '../../../core/widgets/photo.dart' show PhotoCounter;
 
 YbTag stockTag(bool inStock) => inStock
     ? const YbTag('Tersedia', tone: YbTagTone.success)
@@ -29,7 +30,25 @@ class ProductCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          AspectRatio(aspectRatio: 1.3, child: ProductImage(product: product)),
+          AspectRatio(
+            aspectRatio: 1.3,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                ProductImage(product: product),
+                // Tidak bergeser otomatis: cukup penanda ada foto lain.
+                if (product.photoPaths.length > 1)
+                  Positioned(
+                    right: 8,
+                    top: 8,
+                    child: PhotoCounter(
+                      index: 0,
+                      count: product.photoPaths.length,
+                    ),
+                  ),
+              ],
+            ),
+          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 12, 12, 14),
             child: Column(
