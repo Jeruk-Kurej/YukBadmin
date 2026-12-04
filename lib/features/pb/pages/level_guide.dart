@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../app/theme.dart';
+import '../../../core/widgets/half_sheet.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../data/pb_models.dart';
 
@@ -44,96 +45,103 @@ class LevelHelpButton extends StatelessWidget {
   }
 }
 
+/// Judul "Level" dengan ikon tanda tanya tepat di sampingnya. Ketuk ikon
+/// untuk membuka penjelasan level dalam lembar setengah layar.
+class LevelHeading extends StatelessWidget {
+  const LevelHeading({super.key, this.color, this.iconColor});
+
+  final Color? color;
+  final Color? iconColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Semantics(
+          header: true,
+          child: Text(
+            'Level',
+            style: YbText.body(size: 13, color: color ?? YbColors.muted),
+          ),
+        ),
+        IconButton(
+          tooltip: 'Apa arti level?',
+          onPressed: () => showLevelGuide(context),
+          visualDensity: VisualDensity.compact,
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+          icon: Icon(
+            Icons.help_outline_rounded,
+            size: 18,
+            color: iconColor ?? YbColors.primary,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 Future<void> showLevelGuide(
   BuildContext context, {
   Level? highlight,
-}) => showModalBottomSheet<void>(
-  context: context,
-  isScrollControlled: true,
-  useRootNavigator: true,
-  showDragHandle: true,
-  builder: (context) => SafeArea(
-    child: ConstrainedBox(
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(context).height * 0.85,
+}) => showYbHalfSheet<void>(
+  context,
+  builder: (context, controller) => ListView(
+    controller: controller,
+    padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+    children: [
+      Semantics(
+        header: true,
+        child: Text('Arti level F sampai S', style: YbText.display(size: 21)),
       ),
-      child: ListView(
-        shrinkWrap: true,
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-        children: [
-          Row(
+      const SizedBox(height: 4),
+      Text(
+        'PB menulis rentang level yang biasa main di sana. "D–B" berarti '
+        'pemainnya kebanyakan level D sampai B. Kalau ragu, pilih PB '
+        'yang rentangnya dimulai dari F atau E.',
+        style: YbText.body(color: YbColors.muted),
+      ),
+      const SizedBox(height: 14),
+      for (final level in Level.values) ...[
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: level == highlight ? YbColors.primarySoft : YbColors.surface,
+            borderRadius: BorderRadius.circular(YbRadius.md),
+            border: Border.all(
+              color: level == highlight ? YbColors.primary : YbColors.line,
+            ),
+          ),
+          child: Row(
             children: [
-              Expanded(
+              Container(
+                width: 36,
+                height: 36,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: YbColors.primary,
+                  shape: BoxShape.circle,
+                ),
                 child: Text(
-                  'Arti level F sampai S',
-                  style: YbText.display(size: 21),
+                  level.label,
+                  style: YbText.display(size: 16, color: YbColors.onPrimary),
                 ),
               ),
-              IconButton(
-                tooltip: 'Tutup',
-                onPressed: () => Navigator.of(context).pop(),
-                icon: const Icon(Icons.close),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(levelDescriptions[level]!, style: YbText.body()),
               ),
             ],
           ),
-          const SizedBox(height: 4),
-          Text(
-            'PB menulis rentang level yang biasa main di sana. "D–B" berarti '
-            'pemainnya kebanyakan level D sampai B. Kalau ragu, pilih PB '
-            'yang rentangnya dimulai dari F atau E.',
-            style: YbText.body(color: YbColors.muted),
-          ),
-          const SizedBox(height: 14),
-          for (final level in Level.values) ...[
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: level == highlight
-                    ? YbColors.primarySoft
-                    : YbColors.surface,
-                borderRadius: BorderRadius.circular(YbRadius.md),
-                border: Border.all(
-                  color: level == highlight ? YbColors.primary : YbColors.line,
-                ),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 36,
-                    height: 36,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: YbColors.primary,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Text(
-                      level.label,
-                      style: YbText.display(
-                        size: 16,
-                        color: YbColors.onPrimary,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      levelDescriptions[level]!,
-                      style: YbText.body(),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 8),
-          ],
-          const SizedBox(height: 4),
-          const YbTag(
-            'Level diisi sendiri oleh pengurus PB',
-            tone: YbTagTone.neutral,
-            icon: Icons.info_outline,
-          ),
-        ],
+        ),
+        const SizedBox(height: 8),
+      ],
+      const SizedBox(height: 4),
+      const YbTag(
+        'Level diisi sendiri oleh pengurus PB',
+        tone: YbTagTone.neutral,
+        icon: Icons.info_outline,
       ),
-    ),
+    ],
   ),
 );

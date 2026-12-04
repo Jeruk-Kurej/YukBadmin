@@ -68,6 +68,11 @@ abstract final class CacheKeys {
   static const profilePublic = 'v1.profilePublic';
   static const contacted = 'v1.contacted';
   static const accounts = 'v1.accounts';
+  static const articles = 'v1.articles';
+  static const competitions = 'v1.competitions';
+  static const hiddenShops = 'v1.hiddenShops';
+  static const payments = 'v1.payments';
+  static const avatar = 'v1.avatar';
 }
 
 /// Membaca nilai JSON dari cache. Data rusak atau versi lama diabaikan

@@ -59,7 +59,7 @@ void startPlayerTour(BuildContext context, WidgetRef ref) {
         location: '/beranda',
         targets: [TourKeys.homeSearch],
         title: 'Cari PB',
-        body: 'Mulai dari PB di areamu. Semua PB bisa dicari di tab Cari.',
+        body: 'Semua PB ada di tab Cari PB. Mulai dari tombol ini.',
       ),
       TourStep(
         location: '/cari',

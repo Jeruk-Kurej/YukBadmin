@@ -110,7 +110,7 @@ class _PbMapViewState extends ConsumerState<PbMapView> {
     });
 
     return results.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
+      loading: () => const Center(child: YbLoading()),
       error: (_, _) => _Message(
         child: YbEmptyState(
           icon: Icons.cloud_off_outlined,

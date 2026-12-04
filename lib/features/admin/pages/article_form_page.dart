@@ -1,0 +1,350 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../app/theme.dart';
+import '../../../core/widgets/pull_down.dart';
+import '../../../core/widgets/yb_brand.dart';
+import '../../../core/widgets/yb_widgets.dart';
+import '../../content/data/content_models.dart';
+import '../../content/state/content_providers.dart';
+import '../../manage/pages/manage_widgets.dart';
+import '../../manage/state/manage_providers.dart' show nowProvider;
+
+/// Menulis atau mengubah Tips/Edukasi. Tanpa [articleId] berarti artikel
+/// baru dengan jenis [kind].
+class ArticleFormPage extends ConsumerStatefulWidget {
+  const ArticleFormPage({
+    super.key,
+    this.articleId,
+    this.kind = ArticleKind.tips,
+  });
+
+  final String? articleId;
+  final ArticleKind kind;
+
+  @override
+  ConsumerState<ArticleFormPage> createState() => _ArticleFormPageState();
+}
+
+class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
+  final _form = GlobalKey<FormState>();
+  late final Article? _original = widget.articleId == null
+      ? null
+      : ref.read(articleByIdProvider(widget.articleId!)).value;
+  late ArticleKind _kind = _original?.kind ?? widget.kind;
+  late ArticleTopic? _topic = _original?.topic;
+  late final _title = TextEditingController(text: _original?.title ?? '');
+  late final _summary = TextEditingController(text: _original?.summary ?? '');
+  late final _body = TextEditingController(text: _original?.body ?? '');
+  late final _sourceName = TextEditingController(
+    text: _original?.sourceName ?? '',
+  );
+  late final _sourceUrl = TextEditingController(
+    text: _original?.sourceUrl ?? '',
+  );
+  bool _topicMissing = false;
+  bool _busy = false;
+
+  bool get _editing => widget.articleId != null;
+
+  @override
+  void dispose() {
+    for (final c in [_title, _summary, _body, _sourceName, _sourceUrl]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  String? _required(String? v, String message) =>
+      (v ?? '').trim().isEmpty ? message : null;
+
+  String? _sourceError(bool forName) {
+    final error = articleSourceError(_sourceName.text, _sourceUrl.text);
+    if (error == null) return null;
+    return error.startsWith('Isi nama') == forName ? error : null;
+  }
+
+  /// Menjalankan [action]; [done] ditampilkan kalau berhasil (null: tidak
+  /// perlu pesan, misalnya karena status sudah terlihat di layar).
+  Future<void> _run(Future<void> Function() action, String? done) async {
+    setState(() => _busy = true);
+    try {
+      await action();
+      if (!mounted || done == null) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(done)));
+    } on Exception {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Gagal menyimpan. Periksa koneksi, lalu coba lagi.'),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _save() async {
+    setState(() => _topicMissing = _topic == null);
+    final valid = _form.currentState!.validate();
+    if (!valid || _topic == null) return;
+    String? opt(TextEditingController c) =>
+        c.text.trim().isEmpty ? null : c.text.trim();
+    final article = Article(
+      id: _original?.id ?? '',
+      topic: _topic!,
+      title: _title.text.trim(),
+      summary: _summary.text.trim(),
+      body: _body.text.trim(),
+      publishedAt: _original?.publishedAt ?? ref.read(nowProvider)(),
+      sourceName: opt(_sourceName),
+      sourceUrl: opt(_sourceUrl),
+      author: _original?.author ?? Article.defaultAuthor,
+      hidden: _original?.hidden ?? false,
+    );
+    await _run(() async {
+      await ref.read(articlesProvider.notifier).save(article);
+      if (mounted) context.pop();
+      // Hasilnya terlihat di daftar Konten; pesan mengambang malah
+      // menutupi tombol bawah halaman berikutnya.
+    }, null);
+  }
+
+  Future<void> _toggleHidden(Article current) async {
+    if (!current.hidden) {
+      final ok = await confirmDestructive(
+        context,
+        title: 'Turunkan artikel?',
+        message: 'Pemain tidak akan melihatnya lagi. Kamu bisa menayangkannya lagi kapan saja.',
+        confirmLabel: 'Turunkan',
+      );
+      if (!ok || !mounted) return;
+    }
+    await _run(
+      () => ref
+          .read(articlesProvider.notifier)
+          .setHidden(current.id, !current.hidden),
+      // Kartu "Sedang diturunkan" dan label tombol sudah menunjukkan
+      // statusnya; pesan mengambang malah menutupi tombol.
+      null,
+    );
+  }
+
+  Future<void> _delete(Article current) async {
+    final ok = await confirmDestructive(
+      context,
+      title: 'Hapus artikel?',
+      message: 'Artikel ini hilang permanen. Kalau hanya ingin menyembunyikannya, pilih Turunkan.',
+      confirmLabel: 'Hapus',
+    );
+    if (!ok || !mounted) return;
+    await _run(() async {
+      await ref.read(articlesProvider.notifier).remove(current.id);
+      if (mounted) context.pop();
+    }, null);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Status terbaru (misalnya setelah diturunkan) dari provider.
+    final current = _editing
+        ? ref.watch(articleByIdProvider(widget.articleId!)).value
+        : null;
+
+    if (_editing && _original == null) {
+      return Scaffold(
+        body: YbNightLayout(
+          header: const YbNightHeader(title: 'Ubah artikel'),
+          body: const Padding(
+            padding: EdgeInsets.all(16),
+            child: YbEmptyState(
+              icon: Icons.article_outlined,
+              title: 'Artikel tidak ditemukan',
+              message: 'Mungkin sudah dihapus. Kembali ke daftar Konten.',
+            ),
+          ),
+        ),
+      );
+    }
+
+    final fields = Form(
+      key: _form,
+      autovalidateMode: AutovalidateMode.onUserInteraction,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (!_editing) ...[
+              PageHeader(title: 'Tulis ${_kind.label.toLowerCase()}'),
+              const SizedBox(height: 16),
+              YbSegmented<ArticleKind>(
+                options: [
+                  for (final k in ArticleKind.values) (k, k.label, null),
+                ],
+                selected: _kind,
+                onChanged: (k) => setState(() {
+                  _kind = k;
+                  if (_topic?.kind != k) _topic = null;
+                }),
+              ),
+              const SizedBox(height: 16),
+            ],
+            if (current != null && current.hidden) ...[
+              YbCard(
+                child: Row(
+                  children: [
+                    Icon(Icons.visibility_off_outlined, color: YbColors.muted),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'Sedang diturunkan. Pemain tidak melihat artikel ini.',
+                        style: YbText.body(size: 14),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+            ],
+            LabeledField(
+              label: 'Topik',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  YbPullDown<ArticleTopic>(
+                    value: _topic,
+                    placeholder: 'Pilih topik',
+                    semanticLabel: 'Topik',
+                    options: [
+                      for (final t in ArticleTopic.of(_kind)) (t, t.label),
+                    ],
+                    onChanged: (t) => setState(() {
+                      _topic = t;
+                      _topicMissing = false;
+                    }),
+                  ),
+                  if (_topicMissing)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6, left: 12),
+                      child: Text(
+                        'Pilih topiknya.',
+                        style: YbText.body(size: 12, color: YbColors.error),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            LabeledField(
+              label: 'Judul',
+              child: TextFormField(
+                controller: _title,
+                maxLength: 80,
+                textCapitalization: TextCapitalization.sentences,
+                textInputAction: TextInputAction.next,
+                validator: (v) => _required(v, 'Isi judulnya.'),
+              ),
+            ),
+            LabeledField(
+              label: 'Ringkasan',
+              helper: 'Satu dua kalimat yang tampil di kartu Beranda.',
+              child: TextFormField(
+                controller: _summary,
+                maxLength: 160,
+                minLines: 2,
+                maxLines: 3,
+                textCapitalization: TextCapitalization.sentences,
+                validator: (v) =>
+                    _required(v, 'Isi ringkasan singkat untuk kartu.'),
+              ),
+            ),
+            LabeledField(
+              label: 'Isi',
+              helper:
+                  'Tulis dengan kata sendiri. Jangan menyalin artikel berita.',
+              child: TextFormField(
+                controller: _body,
+                maxLength: 4000,
+                minLines: 6,
+                maxLines: 14,
+                keyboardType: TextInputType.multiline,
+                textCapitalization: TextCapitalization.sentences,
+                validator: (v) => _required(v, 'Isi artikelnya.'),
+              ),
+            ),
+            LabeledField(
+              label: 'Nama sumber (opsional)',
+              helper: 'Wajib kalau mengutip atlet, pelatih, atau berita.',
+              child: TextFormField(
+                controller: _sourceName,
+                maxLength: 80,
+                textInputAction: TextInputAction.next,
+                onChanged: (_) => _form.currentState?.validate(),
+                validator: (_) => _sourceError(true),
+              ),
+            ),
+            LabeledField(
+              label: 'Tautan sumber (opsional)',
+              child: TextFormField(
+                controller: _sourceUrl,
+                keyboardType: TextInputType.url,
+                autocorrect: false,
+                onChanged: (_) => _form.currentState?.validate(),
+                validator: (_) => _sourceError(false),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    final bar = BottomActionBar(
+      children: [
+        if (current != null) ...[
+          Expanded(
+            child: OutlinedButton(
+              onPressed: _busy ? null : () => _toggleHidden(current),
+              child: Text(current.hidden ? 'Tayangkan lagi' : 'Turunkan'),
+            ),
+          ),
+          const SizedBox(width: 12),
+        ],
+        Expanded(
+          child: FilledButton(
+            onPressed: _busy ? null : _save,
+            child: Text(_editing ? 'Simpan' : 'Terbitkan'),
+          ),
+        ),
+      ],
+    );
+
+    final content = SafeArea(
+      bottom: false,
+      child: Column(
+        children: [
+          Expanded(child: fields),
+          bar,
+        ],
+      ),
+    );
+
+    return Scaffold(
+      body: _editing
+          ? YbNightLayout(
+              header: YbNightHeader(
+                title: 'Ubah ${_kind.label.toLowerCase()}',
+                trailing: current == null
+                    ? null
+                    : YbNightIconButton(
+                        icon: Icons.delete_outline,
+                        tooltip: 'Hapus artikel',
+                        onPressed: () => _delete(current),
+                      ),
+              ),
+              body: content,
+            )
+          : content,
+    );
+  }
+}

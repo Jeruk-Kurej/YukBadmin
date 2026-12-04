@@ -10,49 +10,8 @@ import '../manage/data/manage_models.dart';
 import '../manage/state/manage_providers.dart' show nowProvider;
 import '../pb/data/pb_models.dart' show Pb;
 import 'data/activity_feed.dart';
-import '../pb/state/join_status.dart';
+import '../pb/state/my_joins.dart';
 import '../pb/state/providers.dart';
-
-/// Kepala halaman biru malam dengan tombol kembali dan judul (Final Design V5).
-class _NightPageHeader extends StatelessWidget {
-  const _NightPageHeader({required this.title, this.bottom});
-
-  final String title;
-  final Widget? bottom;
-
-  @override
-  Widget build(BuildContext context) {
-    return YbSheetHeader(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              YbNightIconButton(
-                icon: Icons.arrow_back,
-                tooltip: 'Kembali',
-                onPressed: () => context.pop(),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Semantics(
-                  header: true,
-                  child: Text(
-                    title,
-                    style: YbText.display(size: 22, color: YbColors.onNight),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          if (bottom != null) ...[const SizedBox(height: 16), bottom!],
-        ],
-      ),
-    );
-  }
-}
 
 /// Riwayat transaksi pemain: iuran per sesi dari semua PB-ku.
 class TransactionsPage extends ConsumerStatefulWidget {
@@ -106,7 +65,7 @@ class _TransactionsPageState extends ConsumerState<TransactionsPage> {
             bottom: 24 + MediaQuery.paddingOf(context).bottom,
           ),
           children: [
-            _NightPageHeader(
+            YbNightHeader(
               title: 'Riwayat transaksi',
               bottom: _NightSegmented<_TxFilter>(
                 options: const [
@@ -447,16 +406,15 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
         pb.id: pb.name,
     };
     final now = ref.watch(nowProvider)();
-    final records = ref.watch(joinStatusProvider);
     final all = playerNotices(
       ref.watch(membershipProvider),
       now,
       names,
+      // Hanya PB yang dihubungi lewat WhatsApp; permintaan di app dijawab
+      // pengurus langsung di app.
       followUps: [
-        for (final (pb, at) in ref.watch(contactedPbProvider))
-          if (joinRecordFor(records, pb.id, at) case final r
-              when r.needsFollowUp(now))
-            (pb.id, r.updatedAt),
+        for (final j in ref.watch(myJoinsProvider))
+          if (j.followUp) (j.pb.id, j.at),
       ],
     );
     final shown = _actionOnly ? all.where((n) => n.needsAction).toList() : all;
@@ -472,7 +430,7 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
             bottom: 24 + MediaQuery.paddingOf(context).bottom,
           ),
           children: [
-            _NightPageHeader(
+            YbNightHeader(
               title: 'Notifikasi',
               bottom: _NightSegmented<bool>(
                 options: const [(false, 'Semua'), (true, 'Perlu tindakan')],

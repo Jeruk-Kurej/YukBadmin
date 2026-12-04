@@ -49,7 +49,7 @@ class _ShopDetailPageState extends ConsumerState<ShopDetailPage> {
     final shop = ref.watch(shopByIdProvider(widget.shopId)).value;
     if (shop == null) {
       return ref.watch(shopsProvider).isLoading
-          ? const Scaffold(body: Center(child: CircularProgressIndicator()))
+          ? const Scaffold(body: Center(child: YbLoading()))
           : const MissingGear(title: 'Toko');
     }
     final all = (ref.watch(productsProvider).value ?? const <Product>[])

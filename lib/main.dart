@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'app/realtime_sync.dart';
 import 'app/router.dart';
 import 'app/theme.dart';
 import 'app/theme_mode.dart';
@@ -21,6 +22,12 @@ Future<void> main() async {
       url: SupabaseConfig.url,
       publishableKey: SupabaseConfig.anonKey,
     );
+    signedPhotoUrl = (bucketPath) async {
+      final i = bucketPath.indexOf('/');
+      return Supabase.instance.client.storage
+          .from(bucketPath.substring(0, i))
+          .createSignedUrl(bucketPath.substring(i + 1), 3600);
+    };
   }
   runApp(
     ProviderScope(
@@ -81,6 +88,9 @@ class _YukBadminAppState extends ConsumerState<YukBadminApp>
   @override
   Widget build(BuildContext context) {
     ref.listen(themeModeProvider, (_, _) => _apply());
+    // Perubahan di server (mode Supabase) langsung terlihat tanpa membuka
+    // ulang halaman.
+    ref.watch(realtimeSyncProvider);
     if (_applied == null) {
       _applied = _wanted;
       YbColors.use(_applied!);

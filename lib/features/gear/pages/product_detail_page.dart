@@ -92,7 +92,7 @@ class ProductDetailPage extends ConsumerWidget {
     final loading = ref.watch(productsProvider).isLoading;
     if (product == null) {
       return loading
-          ? const Scaffold(body: Center(child: CircularProgressIndicator()))
+          ? const Scaffold(body: Center(child: YbLoading()))
           : const MissingGear(title: 'Produk');
     }
     final shop = ref.watch(shopByIdProvider(product.shopId)).value;

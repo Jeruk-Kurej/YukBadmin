@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -288,7 +287,7 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
             .firstOrNull;
   late final _name = TextEditingController(text: _original?.name ?? '');
   late final _price = TextEditingController(
-    text: _original == null ? '' : '${_original.price}',
+    text: _original == null ? '' : groupRupiah(_original.price),
   );
   late final _description = TextEditingController(
     text: _original?.description ?? '',
@@ -485,9 +484,7 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
                         child: TextFormField(
                           controller: _price,
                           keyboardType: TextInputType.number,
-                          inputFormatters: [
-                            FilteringTextInputFormatter.digitsOnly,
-                          ],
+                          inputFormatters: [RupiahInputFormatter()],
                           decoration: const InputDecoration(
                             prefixText: 'Rp ',
                             hintText: '1250000',

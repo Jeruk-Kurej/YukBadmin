@@ -1,6 +1,9 @@
 import 'dart:ui' show ImageFilter;
 
+import 'package:flutter/cupertino.dart'
+    show CupertinoActivityIndicator, CupertinoSwitch;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:intl/intl.dart';
 
 import '../../app/theme.dart';
@@ -128,10 +131,9 @@ class YbChoiceChip extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  if (selected) ...[
-                    Icon(Icons.check_rounded, size: 18, color: fg),
-                    const SizedBox(width: 6),
-                  ] else if (icon != null) ...[
+                  // Pilihan aktif cukup ditandai isi dan garis tepi, tanpa
+                  // centang, seperti kontrol pilihan di iOS.
+                  if (icon != null) ...[
                     Icon(icon, size: 18, color: fg),
                     const SizedBox(width: 6),
                   ],
@@ -510,6 +512,73 @@ class YbSegmented<T> extends StatelessWidget {
   }
 }
 
+/// Baris dengan sakelar iOS asli (`CupertinoSwitch`) di semua platform:
+/// kenop putih yang ukurannya tetap, jalur hijau saat menyala dan abu-abu saat
+/// mati. Mengetuk seluruh baris juga mengubah nilainya.
+class YbSwitchTile extends StatelessWidget {
+  const YbSwitchTile({
+    super.key,
+    required this.title,
+    this.subtitle,
+    required this.value,
+    required this.onChanged,
+    this.contentPadding = EdgeInsets.zero,
+  });
+
+  final Widget title;
+  final Widget? subtitle;
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+  final EdgeInsetsGeometry contentPadding;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onChanged != null;
+    return MergeSemantics(
+      child: InkWell(
+        onTap: enabled ? () => onChanged!(!value) : null,
+        child: Padding(
+          padding: contentPadding,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 52),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [title, ?subtitle],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                CupertinoSwitch(
+                  value: value,
+                  activeTrackColor: YbColors.success,
+                  inactiveTrackColor: YbColors.ink.withValues(alpha: 0.16),
+                  thumbColor: Colors.white,
+                  onChanged: onChanged,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Indikator memuat gaya iOS.
+class YbLoading extends StatelessWidget {
+  const YbLoading({super.key, this.color, this.radius = 12});
+
+  final Color? color;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) =>
+      CupertinoActivityIndicator(color: color, radius: radius);
+}
+
 /// Tab bar mengambang dengan latar buram, dipakai pemain, pengurus, dan toko.
 class YbTabBar extends StatelessWidget {
   const YbTabBar({
@@ -530,7 +599,7 @@ class YbTabBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ColoredBox(
-      color: YbColors.bg,
+      color: Colors.transparent,
       child: SafeArea(
         top: false,
         minimum: const EdgeInsets.only(bottom: 8),
@@ -543,22 +612,62 @@ class YbTabBar extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.all(4),
                 decoration: BoxDecoration(
-                  color: YbColors.surface.withValues(alpha: 0.92),
+                  // Kaca buram mengambang seperti tab bar iOS 26.
+                  color: YbColors.surface.withValues(alpha: 0.78),
                   borderRadius: BorderRadius.circular(YbRadius.pill),
-                  border: Border.all(color: YbColors.line),
+                  border: Border.all(
+                    color: YbColors.ink.withValues(alpha: 0.08),
+                  ),
                 ),
-                child: Row(
+                child: Stack(
                   children: [
-                    for (final (i, (icon, activeIcon, label)) in tabs.indexed)
-                      Expanded(
-                        child: _TabItem(
-                          key: itemKeys[i],
-                          icon: i == currentIndex ? activeIcon : icon,
-                          label: label,
-                          selected: i == currentIndex,
-                          onTap: () => onTap(i),
+                    // Satu kapsul yang bergeser ke tab aktif, seperti tab bar
+                    // iOS 26, bukan kapsul yang muncul-hilang per tab.
+                    Positioned.fill(
+                      child: AnimatedAlign(
+                        duration: const Duration(milliseconds: 320),
+                        curve: Curves.easeOutCubic,
+                        alignment: Alignment(
+                          tabs.length == 1
+                              ? 0
+                              : -1 + 2 * currentIndex / (tabs.length - 1),
+                          0,
+                        ),
+                        child: FractionallySizedBox(
+                          widthFactor: 1 / tabs.length,
+                          heightFactor: 1,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              // Kapsul kaca abu-abu yang bergeser.
+                              color: YbColors.ink.withValues(alpha: 0.08),
+                              borderRadius: BorderRadius.circular(
+                                YbRadius.pill,
+                              ),
+                            ),
+                          ),
                         ),
                       ),
+                    ),
+                    Row(
+                      children: [
+                        for (final (i, (icon, activeIcon, label))
+                            in tabs.indexed)
+                          Expanded(
+                            child: _TabItem(
+                              key: itemKeys[i],
+                              icon: i == currentIndex ? activeIcon : icon,
+                              label: label,
+                              selected: i == currentIndex,
+                              onTap: () {
+                                if (i != currentIndex) {
+                                  HapticFeedback.selectionClick();
+                                }
+                                onTap(i);
+                              },
+                            ),
+                          ),
+                      ],
+                    ),
                   ],
                 ),
               ),
@@ -586,6 +695,8 @@ class _TabItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Tab aktif hanya diberi warna aksen, seperti tab bar iOS.
+    final color = selected ? YbColors.primary : YbColors.muted;
     return Semantics(
       button: true,
       selected: selected,
@@ -594,38 +705,32 @@ class _TabItem extends StatelessWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
+        child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 52),
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          decoration: BoxDecoration(
-            // Tab aktif: kapsul limau dengan ikon dan teks biru malam
-            // (Final Design V5); tab lain tetap netral.
-            color: selected ? YbColors.accent : Colors.transparent,
-            borderRadius: BorderRadius.circular(YbRadius.pill),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                icon,
-                color: selected ? YbColors.onAccent : YbColors.ink,
-                size: 22,
-              ),
-              const SizedBox(height: 2),
-              Text(
-                label,
-                style: YbText.body(
-                  size: 11,
-                  color: selected ? YbColors.onAccent : YbColors.ink,
-                  weight: selected ? FontWeight.w700 : FontWeight.w500,
-                  height: 1.2,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, color: color, size: 22),
+                const SizedBox(height: 2),
+                AnimatedDefaultTextStyle(
+                  duration: const Duration(milliseconds: 200),
+                  style: YbText.body(
+                    size: 11,
+                    color: color,
+                    weight: selected ? FontWeight.w700 : FontWeight.w500,
+                    height: 1.2,
+                  ),
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

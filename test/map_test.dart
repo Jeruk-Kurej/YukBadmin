@@ -105,13 +105,28 @@ void main() {
 
       await tester.tap(find.text('PB Rajawali').last);
       await tester.pumpAndSettle();
-      expect(find.text('Tanya pengurus'), findsOneWidget);
+      expect(find.text('Gabung'), findsOneWidget);
     });
 
-    testWidgets('kembali ke daftar lewat tombol Daftar', (tester) async {
+    testWidgets('peta adalah subhalaman: kembali lewat tombol kiri atas', (
+      tester,
+    ) async {
       await openMap(tester);
-      await tester.tap(find.byTooltip('Tampilkan daftar'));
+      expect(find.text('Peta PB'), findsOneWidget);
+      expect(find.byTooltip('Tampilkan daftar'), findsNothing);
+      await tester.tap(find.byTooltip('Kembali'));
       await tester.pumpAndSettle();
+      expect(find.text('Peta PB'), findsNothing);
+      expect(find.textContaining('PB terdaftar'), findsOneWidget);
+    });
+
+    testWidgets('mengetuk tab Cari PB dari peta kembali ke daftar', (
+      tester,
+    ) async {
+      await openMap(tester);
+      await tester.tap(cariPbTab);
+      await tester.pumpAndSettle();
+      expect(find.text('Peta PB'), findsNothing);
       expect(find.textContaining('PB terdaftar'), findsOneWidget);
     });
 

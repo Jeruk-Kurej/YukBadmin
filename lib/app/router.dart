@@ -5,6 +5,8 @@ import '../features/account/account_page.dart';
 import '../features/account/activity_pages.dart';
 import '../features/account/help_page.dart';
 import '../features/auth/login_page.dart';
+import '../features/auth/state/auth_providers.dart'
+    show signInLandingProvider, pendingPreferencesProvider;
 import '../features/auth/preferences_page.dart';
 import '../features/club/pages/club_pages.dart';
 import '../features/gear/pages/advisor_page.dart';
@@ -47,6 +49,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       final signedIn = ref.read(sessionProvider) != null;
       final atLogin = location.startsWith('/masuk');
       if (!signedIn) return atLogin ? null : '/masuk';
+      // Baru masuk (misalnya lewat Google) dan belum pernah mengisi
+      // preferensi: tampilkan halaman preferensi sekali.
+      if (ref.read(pendingPreferencesProvider) &&
+          !location.startsWith('/preferensi')) {
+        return '/preferensi';
+      }
       if (atLogin) return '/beranda';
 
       final hasPb = ref.read(manageProvider).hasPb;
@@ -110,7 +118,17 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           StatefulShellBranch(
             routes: [
-              GoRoute(path: '/cari', builder: (_, _) => const SearchPage()),
+              GoRoute(
+                path: '/cari',
+                builder: (_, _) => const SearchPage(),
+                routes: [
+                  // Subhalaman: tab bar tetap ada, kembali di kiri atas.
+                  GoRoute(
+                    path: 'peta',
+                    builder: (_, _) => const SearchPage(mapView: true),
+                  ),
+                ],
+              ),
             ],
           ),
           StatefulShellBranch(
@@ -289,6 +307,9 @@ final routerProvider = Provider<GoRouter>((ref) {
 
   // Masuk atau keluar memicu pengecekan ulang redirect.
   ref.listen(sessionProvider, (_, _) => router.refresh());
+  ref.listen(pendingPreferencesProvider, (_, _) => router.refresh());
+  // Menyalakan pendengar masuk (termasuk tautan balik Google dan verifikasi).
+  ref.read(signInLandingProvider);
   ref.onDispose(router.dispose);
   return router;
 });

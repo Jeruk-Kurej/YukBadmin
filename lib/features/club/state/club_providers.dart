@@ -1,6 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/local_store.dart';
+import '../../../core/data/supabase_config.dart';
+import '../data/supabase_membership.dart';
 import '../../manage/data/manage_models.dart';
 import '../../manage/state/manage_providers.dart';
 import '../../pb/state/providers.dart';
@@ -32,10 +36,49 @@ class MembershipNotifier extends Notifier<List<Membership>> {
       if (m['email'] != user.email) return null;
       return [for (final x in m['items']! as List) membershipFromJson(x)];
     }, null);
+    final client = ref.watch(supabaseClientProvider);
+    if (client != null) {
+      // Mode Supabase: PB-ku dari catatan member yang tertaut ke akun ini.
+      Future.microtask(reload);
+      return cached ?? const [];
+    }
     return cached ??
         ref
             .read(membershipRepositoryProvider)
             .forUser(user.email, ref.read(nowProvider)());
+  }
+
+  SupabaseMembership? get _remote {
+    final client = ref.read(supabaseClientProvider);
+    return client == null ? null : SupabaseMembership(client);
+  }
+
+  /// Mengambil ulang PB-ku dari server (mode Supabase).
+  Future<void> reload() async {
+    final remote = _remote;
+    if (remote == null) return;
+    try {
+      final list = await remote.fetch();
+      if (ref.mounted) state = list;
+    } on Exception {
+      // Tetap memakai data terakhir.
+    }
+  }
+
+  /// Di mode Supabase perubahan dikirim lewat fungsi server, lalu data diambil
+  /// ulang. Mengembalikan true kalau sudah ditangani.
+  bool _sendRemote(Future<void> Function(SupabaseMembership r) send) {
+    final remote = _remote;
+    if (remote == null) return false;
+    unawaited(() async {
+      try {
+        await send(remote);
+      } on Object {
+        // Galat ditampilkan sebagai data lama; layar bisa dicoba lagi.
+      }
+      await reload();
+    }());
+    return true;
   }
 
   void _updateEvent(
@@ -59,6 +102,7 @@ class MembershipNotifier extends Notifier<List<Membership>> {
   /// Menjawab ikut atau batal, mengikuti aturan iuran PB-nya. Null
   /// menghapus jawaban.
   void setRsvp(String pbId, String eventId, Rsvp? rsvp) {
+    if (rsvp != null && _sendRemote((r) => r.setRsvp(eventId, rsvp))) return;
     final m = state.where((x) => x.pbId == pbId).firstOrNull;
     if (m == null) return;
     final now = ref.read(nowProvider)();
@@ -74,11 +118,14 @@ class MembershipNotifier extends Notifier<List<Membership>> {
   }
 
   /// Batal mendadak: mengajukan pengembalian ke pengurus dengan alasan.
-  void requestRefund(String pbId, String eventId, String reason) =>
-      _updateEvent(pbId, eventId, (e, me) => e.requestRefund(me, reason));
+  void requestRefund(String pbId, String eventId, String reason) {
+    if (_sendRemote((r) => r.requestRefund(eventId, reason))) return;
+    _updateEvent(pbId, eventId, (e, me) => e.requestRefund(me, reason));
+  }
 
   /// Mengirim bukti transfer untuk iuran yang belum lunas.
   void submitProof(String pbId, String eventId, String path) {
+    if (_sendRemote((r) => r.submitProof(pbId, eventId, path))) return;
     final now = ref.read(nowProvider)();
     _updateEvent(pbId, eventId, (e, me) {
       final due = e.dues[me];

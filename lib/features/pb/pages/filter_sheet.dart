@@ -75,12 +75,10 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                     ],
                   ),
                   const SizedBox(height: 12),
-                  Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [_label('Level'), const LevelHelpButton()],
+                  const Align(
+                    alignment: Alignment.centerLeft,
+                    child: LevelHeading(),
                   ),
-                  const SizedBox(height: 6),
                   // Tujuh kotak level sama lebar dalam satu baris.
                   Row(
                     children: [

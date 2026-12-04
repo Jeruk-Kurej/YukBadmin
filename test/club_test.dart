@@ -273,14 +273,17 @@ void main() {
       tester,
     ) async {
       final c = await start(tester);
-      // Jadwalmu menampilkan semua sesi mendatang, bukan hanya yang pertama.
-      final upcoming = c
-          .read(membershipProvider)
-          .single
-          .upcoming(c.read(nowProvider)())
-          .length;
-      expect(upcoming, greaterThan(1));
-      expect(find.byType(SessionTicket), findsNWidgets(upcoming));
+      // Jadwalmu: kalender mini memilih hari terdekat yang ada sesinya dan
+      // hanya menampilkan tiket hari itu.
+      final tickets = c.read(upcomingTicketsProvider);
+      final first = tickets.first.event.start;
+      final sameDay = tickets.where(
+        (t) =>
+            t.event.start.year == first.year &&
+            t.event.start.month == first.month &&
+            t.event.start.day == first.day,
+      );
+      expect(find.byType(SessionTicket), findsNWidgets(sameDay.length));
       // Tiket Beranda tanpa tombol: seluruh tiket membuka PB-ku untuk
       // menjawab ikut, lalu tiket menampilkan status tagihannya.
       expect(find.text('8 ikut'), findsOneWidget);

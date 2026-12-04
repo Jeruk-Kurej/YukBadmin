@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -417,7 +418,7 @@ class YbNightHeader extends StatelessWidget {
             children: [
               if (back) ...[
                 YbNightIconButton(
-                  icon: Icons.arrow_back,
+                  icon: Icons.chevron_left_rounded,
                   tooltip: 'Kembali',
                   onPressed: onBack ?? () => context.pop(),
                 ),
@@ -532,12 +533,123 @@ class YbNightTextButton extends StatelessWidget {
   final VoidCallback onPressed;
 
   @override
+  // Tombol kapsul kaca seperti tombol bilah navigasi iOS ("Edit"): latar
+  // tembus pandang dengan garis tipis, jadi selalu terlihat di atas latar
+  // biru malam.
   Widget build(BuildContext context) => TextButton(
     onPressed: onPressed,
     style: TextButton.styleFrom(
-      foregroundColor: YbColors.accent,
-      minimumSize: const Size(44, 44),
+      foregroundColor: YbColors.onNight,
+      backgroundColor: Colors.white.withValues(alpha: 0.16),
+      minimumSize: const Size(64, 40),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      shape: StadiumBorder(
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.24)),
+      ),
     ),
-    child: Text(label, style: YbText.body(size: 16, weight: FontWeight.w700)),
+    child: Text(label, style: YbText.body(size: 16, weight: FontWeight.w600)),
   );
+}
+
+/// Judul besar gaya iOS: judul besar ikut tergulir bersama isi, lalu bilah
+/// judul ringkas di atas muncul pelan-pelan setelah judul besar lewat.
+/// [child] adalah isi halaman yang bisa digulir (gulirannya dibaca lewat
+/// notifikasi, jadi tidak perlu ScrollController).
+class YbCollapsingTitle extends StatefulWidget {
+  const YbCollapsingTitle({
+    super.key,
+    required this.title,
+    required this.child,
+    this.threshold = 56,
+  });
+
+  final String title;
+  final Widget child;
+
+  /// Jarak gulir sampai bilah ringkas mulai tampil.
+  final double threshold;
+
+  @override
+  State<YbCollapsingTitle> createState() => _YbCollapsingTitleState();
+}
+
+class _YbCollapsingTitleState extends State<YbCollapsingTitle> {
+  bool _compact = false;
+
+  bool _onScroll(ScrollNotification n) {
+    if (n.depth != 0 || n.metrics.axis != Axis.vertical) return false;
+    final compact = n.metrics.pixels > widget.threshold;
+    if (compact != _compact) setState(() => _compact = compact);
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final top = MediaQuery.paddingOf(context).top;
+    // Ikon status bar gelap saat bilah terang tampil.
+    final style = !_compact || YbColors.isDark
+        ? SystemUiOverlayStyle.light
+        : SystemUiOverlayStyle.dark;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: style,
+      child: Stack(
+        children: [
+          NotificationListener<ScrollNotification>(
+            onNotification: _onScroll,
+            child: widget.child,
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            // Bilah hanya berisi judul, jadi ketukan diteruskan ke isi di
+            // bawahnya.
+            child: IgnorePointer(
+              child: AnimatedOpacity(
+                opacity: _compact ? 1 : 0,
+                duration: const Duration(milliseconds: 180),
+                child: ExcludeSemantics(
+                  excluding: !_compact,
+                  child: ClipRect(
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+                      child: Container(
+                        height: top + 44,
+                        padding: EdgeInsets.only(top: top, left: 56, right: 56),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          // Tembus pandang seperti bilah navigasi iOS: isi di
+                          // bawahnya samar terlihat.
+                          color: YbColors.bg.withValues(alpha: 0.72),
+                          border: Border(
+                            bottom: BorderSide(
+                              color: YbColors.line.withValues(alpha: 0.6),
+                              width: 0.5,
+                            ),
+                          ),
+                        ),
+                        // Teks hanya dibangun saat bilah tampil, supaya judul
+                        // tidak terbaca dua kali.
+                        child: !_compact
+                            ? null
+                            : Text(
+                                widget.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: YbText.body(
+                                  size: 17,
+                                  weight: FontWeight.w600,
+                                ),
+                              ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

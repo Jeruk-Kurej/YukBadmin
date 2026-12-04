@@ -1,6 +1,44 @@
 # YukBadmin: status dan konteks project
 
-Terakhir diperbarui: 27 November 2026, oleh Hanzelius (dibantu Claude Code). Sebelumnya oleh Bryan.
+Terakhir diperbarui: 30 November 2026, oleh Hanzelius. Sebelumnya oleh Bryan.
+
+## Pembaruan 1 Desember 2026 (belum di-commit)
+
+- Dialog, sakelar, tombol "Lihat", nominal rupiah, tombol Google, dan bilah Detail PB diseragamkan (lihat `docs/DESIGN.md`).
+- **Daftarkan PB:** tombol "Buat sekarang" di langkah pertama membuat PB dengan nilai awal (semua level, iuran 0, tanpa jadwal); sisanya dilengkapi nanti dari Kelola PB. Galat isian hilang sendiri saat diperbaiki.
+- **Penting untuk tim:** app yang dijalankan tanpa `--dart-define-from-file=env/dev.json` memakai mode lokal. Akun, PB, dan data tersimpan di HP saja (hilang saat app dihapus), login Google hanya menampilkan pesan, dan tab Foto tertulis "segera". Selalu jalankan dengan `env/dev.json`.
+- Hasil: `flutter analyze` bersih, 206 tes lolos.
+
+## Pembaruan 30 November 2026, bagian 2 (rasa iOS, belum di-commit)
+
+- **Pop up sebelum mode pengurus:** mengetuk "Pengurus" di Akun tanpa PB menampilkan alert "Belum punya PB" (Batal atau Daftarkan PB), bukan langsung membuka formulir.
+- **Paket 1 rasa iOS:** transisi halaman Cupertino dan geser kembali di semua platform, kapsul tab bar yang bergeser, riak tinta dihapus (termasuk kotak abu-abu di kategori Perlengkapan), indikator memuat iOS, pesan singkat berupa kapsul mengambang.
+- **Paket 2 Perlengkapan:** subjudul dihapus, banner saran jadi satu baris berikon, lima ubin kategori jadi chip berikon yang bisa digeser; produk pertama terlihat tanpa menggulir.
+- **Paket 3 judul iOS:** semua judul dan angka besar tegak (tidak lagi miring), dan bilah judul ringkas muncul saat layar tab digulir.
+- **Paket 4 satu jalur gabung:** `myJoinsProvider` menyatukan permintaan di app dan PB yang dihubungi lewat WhatsApp. Permintaan di app jadi sumber utama (statusnya dari pengurus, tidak ditandai sendiri) dan menggantikan status WhatsApp untuk PB yang sama. PB tersimpan, Beranda, dan Notifikasi memakai daftar yang sama ("Status gabung"). Detail PB menampilkan "Gabung" sebagai tombol utama dengan "Tanya" di sebelahnya.
+- **Belum:** lupa kata sandi masih tombol mati; PB tersimpan dan riwayat dihubungi masih di HP; 76 SnackBar belum diganti alert atau status di layar.
+- Hasil: `flutter analyze` bersih, 200 tes lolos.
+
+## Pembaruan 30 November 2026 (masukan Apple HIG)
+
+- **Dropdown jadi pull-down menu iOS** (`YbPullDown`) di Preferensi dan Daftarkan PB (area dan hari), bukan sheet dari bawah.
+- **"Arti level" jadi half sheet** yang ditarik ke atas, tanpa tombol X. Label "Level" diberi ikon "?" persis di sebelahnya (`LevelHeading`) di Cari PB dan filter.
+- **Chip terpilih tanpa centang**, cukup isi dan garis tepi.
+- **Peta PB jadi subhalaman** (`/cari/peta`) dengan tombol kembali di kiri atas; tab Cari PB kembali ke daftar. Tombol kembali di kepala biru malam memakai chevron.
+- **Beranda baru** (opsi A, tanpa tabel baru): keadaan hari ini, kalender mini satu minggu, pintasan PB-ku, Iuranku; yang belum punya PB melihat langkah memulai, status permintaan gabung, dan PB tersimpan; pengurus melihat Kas PB-mu. Area, pintasan filter, dan "PB dekat kamu" dihapus dari Beranda karena sudah ada di Cari PB.
+- Hasil: `flutter analyze` bersih, 191 tes lolos (tambahan `test/home_test.dart`).
+
+## Pembaruan 29 November 2026 (MVP akhir)
+
+- **Data pengurus tersinkron ke Supabase.** Perubahan di Kelola PB dikirim per langkah (`manage_sync.dart`), dengan status "Mengirim", "Tersimpan", atau "Tertunda" kalau sedang offline. Data diambil ulang saat app dibuka.
+- **PB-ku dari server.** `SupabaseMembership` menggantikan data contoh di mode Supabase: jadwal, konfirmasi ikut, pengembalian dana, dan bukti transfer.
+- **Permintaan gabung di dalam app.** Pemain mengirim permintaan dari Detail PB, pengurus menekan Terima atau Tolak di dashboard. Yang diterima otomatis tercatat sebagai member. Migrasi `20261129090000_permintaan_gabung.sql` sudah diterapkan.
+- **Daftar member opt-in (P8c, P8d) sudah di app.** Detail PB menampilkan member yang menyalakan "Tampilkan profilku". Migrasi `20261129100000_member_publik.sql` sudah diterapkan.
+- **Titik lokasi PB** bisa dipilih di pendaftaran dan profil PB, jadi PB baru muncul di peta.
+- **Layar pengurus bergaya V5.**
+- **Impor catatan dari foto dengan AI** (29 November 2026): tab Foto di Impor catatan mengirim foto ke Edge Function `baca-catatan` (Gemini gratis dari Google AI Studio), hasilnya diperiksa pengurus sebelum disimpan. Cara memasang kunci dan deploy ada di `docs/SUPABASE.md`. Tanpa Supabase, tab Foto tetap "segera hadir".
+- **Belum:** login Google (butuh OAuth client), deploy Edge Function `baca-catatan` beserta secret `GEMINI_API_KEY`, dan aktifkan billing Gemini sebelum dipakai pengguna sungguhan (di tingkat gratis Google memakai isi foto untuk meningkatkan produknya), Site URL Supabase masih localhost, akun uji untuk tim.
+- Hasil terakhir: `flutter analyze` bersih, 171 tes lolos.
 
 Dokumen ini untuk anggota tim atau sesi Claude Code berikutnya yang melanjutkan pekerjaan. Isinya keputusan yang sudah diambil, apa yang sudah jadi, dan apa yang belum.
 
@@ -20,14 +58,14 @@ Tim OHEB: Hanzelius (PM), Bryan Carlie L. S. (Software Engineer), Mario Ruby A. 
 
 - **Tidak ada role admin.** PB hanya komunitas; konten bermasalah dibereskan lewat dashboard database.
 - **Satu akun untuk pemain dan pengurus.** Semua masuk sebagai pemain; menu Kelola PB muncul setelah mendaftarkan PB. Toko masuk lewat pintu terpisah di Akun.
-- **Gabung PB = menghubungi pengurus lewat WhatsApp.** Tidak ada permintaan gabung di dalam app.
-- **Daftar member PB bersifat opt-in** (diubah Hanzelius, 26 November 2026; sebelumnya nama member tidak pernah ditampilkan). Detail PB tetap menampilkan jumlah dan rentang level. Pemain yang menyalakan "Tampilkan profilku ke sesama member" di Akun muncul di daftar member PB beserta profilnya: nama, level, area, hari main, dan gaya main. Jenis member (tetap atau insidental) dan kontak tidak pernah ditampilkan. Pemain yang tidak menyalakannya hanya dihitung ("12 member lain memilih tidak menampilkan profilnya"). Desainnya ada di Figma, halaman "Final Design v2", layar P8c dan P8d. Kode di app belum mengikuti keputusan ini.
+- **Gabung PB = menghubungi pengurus lewat WhatsApp, atau mengirim permintaan gabung di app** (ditambahkan 29 November 2026). Pengurus menerima atau menolak di dashboard.
+- **Daftar member PB bersifat opt-in** (diubah Hanzelius, 26 November 2026; sebelumnya nama member tidak pernah ditampilkan). Detail PB tetap menampilkan jumlah dan rentang level. Pemain yang menyalakan "Tampilkan profilku ke sesama member" di Akun muncul di daftar member PB beserta profilnya: nama, level, area, hari main, dan gaya main. Jenis member (tetap atau insidental) dan kontak tidak pernah ditampilkan. Pemain yang tidak menyalakannya hanya dihitung ("12 member lain memilih tidak menampilkan profilnya"). Desainnya ada di Figma, halaman "Final Design v2", layar P8c dan P8d. Sudah diterapkan di app per 29 November 2026.
 - **Level pemain F sampai S** (F baru mulai, S paling mahir).
 - **Jenis member: tetap dan insidental.**
 - **Iuran dicatat per sesi per orang**, nominal diisi pengurus. App hanya mencatat status bayar dan membantu mengirim pengingat; **tidak ada pembayaran di dalam app.** Sewa lapangan dan shuttlecock di luar app. **Booking lapangan bukan fokus.**
 - **Impor catatan** untuk pengurus: teks dari chat atau Sheets diubah jadi daftar member, pengurus memeriksa dulu sebelum disimpan.
 - **Saran perlengkapan memakai aturan, bukan AI.** Alasan tiap saran ditampilkan ke pemain (hasil UAT: pemain baru percaya kalau alasannya jelas). Logikanya ada di `lib/features/gear/data/advisor.dart` dan bisa diganti AI nanti tanpa mengubah layar.
-- **Stack yang direncanakan:** Flutter + Supabase. Penyedia AI belum dipilih.
+- **Stack:** Flutter + Supabase. AI untuk membaca foto catatan: Gemini (`gemini-3.5-flash-lite`, tingkat gratis) lewat Edge Function (dipilih 29 November 2026).
 - **Cara masuk: Google atau email + kata sandi** (diputuskan Hanzelius, 21 November 2026; sebelumnya hanya Google). Tidak ada Apple atau nomor WhatsApp. Verifikasi email **tidak menahan** pengguna: setelah daftar langsung bisa memakai app, pengingat "Email belum diverifikasi" ada di Akun. Login Google memakai OAuth client dari Google Cloud Console yang disambungkan ke Supabase Auth.
   - Catatan kalau app dirilis ke App Store: aturan 4.8 Apple meminta pilihan masuk yang setara privasinya kalau app memakai login pihak ketiga seperti Google. Untuk tugas kuliah ini tidak masalah; untuk rilis publik, cek lagi apakah perlu "Sign in with Apple".
 
@@ -91,6 +129,17 @@ Kode layar Figma ditulis di komentar tiap kelas halaman (misalnya `/// K9 Iuran 
 Rute pengurus dan toko dilindungi di `router.dart`: kalau belum punya PB atau toko, pengguna diarahkan ke halaman pendaftarannya.
 
 Semua layar dari Figma sudah dibangun.
+
+### V5 untuk Detail PB dan layar pengurus (28 November 2026, belum di-commit)
+
+Rancangan: `docs/superpowers/specs/2026-11-28-v5-detail-pb-pengurus-design.md`, rencana: `docs/superpowers/plans/2026-11-28-v5-detail-pb-pengurus.md`.
+
+- Komponen baru di `yb_brand.dart`: `YbNightHeader`, `YbNightLayout`, `YbNightPill`, `YbNightTextButton`. Kepala Riwayat transaksi dan Notifikasi ikut memakai `YbNightHeader`.
+- Detail PB mengikuti Figma P8/P9 (lihat DESIGN.md §5). Tombol bagikan dari Figma belum dibuat karena belum ada paket berbagi.
+- Beranda pengurus memakai hero berbusur; tab Member, Jadwal, Iuran dan semua layar tujuan pengurus memakai kepala biru malam. Form tetap terang.
+- Bug lama yang ikut diperbaiki: menutup Kirim pengingat saat semua iuran lunas memicu galat `ref` setelah unmount; tombol "Isi dengan contoh" di Impor meluber 65 px di layar 320 dengan teks 1,3.
+- Halaman PB-ku sisi member masih memakai `PageHeader` terang (di luar cakupan).
+- Tes: 159 lolos (`night_header_test.dart` dan `manage_v5_test.dart` baru). Dicek di simulator iPhone 17 mode terang: Detail PB (atas dan tergulir), dashboard, Member, Jadwal, Kehadiran. Mode gelap belum dicek di simulator.
 
 ### Supabase tahap 1 (27 November 2026)
 
@@ -258,7 +307,7 @@ Tampilan lama dinilai terlalu polos. Arah baru ("sporty energik, tetap hangat") 
 2. **Masuk dengan Google dan email** lewat Supabase Auth, menggantikan `signInDemo()`. Google: buat OAuth client di Google Cloud Console (Android, iOS, dan web client untuk Supabase), lalu isi di Supabase. Email: aktifkan provider email, matikan "Confirm email" supaya pengguna langsung masuk, dan siapkan tautan atur ulang kata sandi (deep link ke layar "Buat kata sandi baru"). Layar masuk dan daftar dengan email sudah ada di app (`/masuk/email`, tanpa server); verifikasi email dan atur ulang kata sandi belum.
 3. **Pindahkan foto** dari folder app ke Supabase Storage. Ganti `DevicePhotoPicker` (`core/widgets/photo.dart`) supaya mengunggah dan mengembalikan URL; `YbPhoto` perlu bisa menampilkan URL.
 4. **Sambungkan fitur member ke server.** Hubungkan member ke akun (lewat nomor WhatsApp atau undangan), ganti `SeedMembershipRepository` dengan data Supabase, simpan foto bukti transfer di Storage, dan aktifkan undangan pengurus (status "Aktif" saat diterima). Layar PB-ku, Pengurus PB, dan Cek bukti tidak perlu diubah.
-5. **Penyedia AI** untuk impor foto catatan dan poster (layar sudah ada, tinggal ganti `NoteParser`).
+5. ~~Penyedia AI untuk impor foto catatan~~ (sudah, Gemini lewat Edge Function `baca-catatan`; tinggal deploy dan isi secret).
 6. **Lokasi PB** untuk peta: tambahkan isian titik lokasi di pendaftaran dan profil PB, supaya PB baru muncul di peta.
 
 ## 7. Cara kerja tim di GitHub

@@ -12,8 +12,9 @@ import '../state/join_request_providers.dart';
 import '../state/providers.dart';
 import 'contact_sheet.dart';
 
-/// Bar bawah Detail PB: "Gabung" untuk PB yang punya pengurus di app, atau
-/// "Tanya pengurus" untuk PB yang belum punya.
+/// Bar bawah Detail PB. PB yang punya pengurus di app: "Gabung" sebagai jalur
+/// utama dan "Tanya" lewat WhatsApp di sebelahnya. PB yang belum punya
+/// pengurus di app: hanya "Tanya pengurus".
 class JoinBar extends ConsumerWidget {
   const JoinBar({super.key, required this.pb});
 
@@ -58,10 +59,33 @@ class JoinBar extends ConsumerWidget {
             ),
             const SizedBox(height: 8),
           ],
-          FilledButton.icon(
-            onPressed: () => showJoinSheet(context, pb),
-            icon: const Icon(Icons.group_add_outlined, size: 20),
-            label: const Text('Gabung'),
+          // Jalur utama: Gabung di app. Bertanya lewat WhatsApp tetap ada
+          // sebagai tombol kedua.
+          Row(
+            children: [
+              // Tombol ikon bulat supaya teks tidak terpotong di layar sempit.
+              Tooltip(
+                message: 'Tanya pengurus',
+                child: OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(52, 52),
+                    fixedSize: const Size(52, 52),
+                    padding: EdgeInsets.zero,
+                    shape: const CircleBorder(),
+                  ),
+                  onPressed: () => showContactSheet(context, pb),
+                  child: const Icon(Icons.chat_bubble_outline, size: 22),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: () => showJoinSheet(context, pb),
+                  icon: const Icon(Icons.group_add_outlined, size: 20),
+                  label: const Text('Gabung'),
+                ),
+              ),
+            ],
           ),
         ],
       ),

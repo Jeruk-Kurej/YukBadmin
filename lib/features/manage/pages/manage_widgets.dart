@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../app/theme.dart';
@@ -8,6 +9,34 @@ import '../../../core/widgets/yb_widgets.dart';
 int? parseRupiah(String input) {
   final digits = input.replaceAll(RegExp(r'[^0-9]'), '');
   return digits.isEmpty ? null : int.tryParse(digits);
+}
+
+/// Menulis nominal dengan titik ribuan saat diketik: "12000" jadi "12.000".
+class RupiahInputFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final digits = newValue.text.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.isEmpty) return const TextEditingValue();
+    final text = groupRupiah(int.parse(digits));
+    return TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+  }
+}
+
+/// 12000 jadi "12.000" (tanpa "Rp").
+String groupRupiah(int amount) {
+  final s = amount.toString();
+  final out = StringBuffer();
+  for (var i = 0; i < s.length; i++) {
+    if (i > 0 && (s.length - i) % 3 == 0) out.write('.');
+    out.write(s[i]);
+  }
+  return out.toString();
 }
 
 /// "19.00"
@@ -203,34 +232,139 @@ class StatTile extends StatelessWidget {
   }
 }
 
-/// Tanya ulang sebelum tindakan yang tidak bisa dibatalkan.
-Future<bool> confirmDestructive(
+/// Kartu alert gaya iOS 26, dipakai semua dialog di app: sudut membulat 32,
+/// judul dan isi rata kiri, tombol pil berdampingan. Parameternya sama
+/// dengan `AlertDialog`, jadi tombol di [actions] cukup `TextButton` biasa.
+class YbAlertCard extends StatelessWidget {
+  const YbAlertCard({
+    super.key,
+    required this.title,
+    this.content,
+    this.actions = const [],
+  });
+
+  final Widget title;
+  final Widget? content;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      backgroundColor: YbColors.surface,
+      surfaceTintColor: Colors.transparent,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 36, vertical: 24),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(32)),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(22, 22, 22, 18),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Semantics(
+              header: true,
+              child: DefaultTextStyle(
+                style: YbText.body(size: 18, weight: FontWeight.w700),
+                child: title,
+              ),
+            ),
+            if (content != null) ...[
+              const SizedBox(height: 6),
+              Flexible(
+                child: SingleChildScrollView(
+                  child: DefaultTextStyle(
+                    style: YbText.body(size: 15, color: YbColors.muted),
+                    child: content!,
+                  ),
+                ),
+              ),
+            ],
+            if (actions.isNotEmpty) ...[
+              const SizedBox(height: 20),
+              TextButtonTheme(
+                data: TextButtonThemeData(
+                  style: TextButton.styleFrom(
+                    backgroundColor: YbColors.ink.withValues(alpha: 0.08),
+                    foregroundColor: YbColors.primary,
+                    minimumSize: const Size.fromHeight(48),
+                    shape: const StadiumBorder(),
+                    textStyle: YbText.body(size: 16, weight: FontWeight.w600),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    for (final (i, a) in actions.indexed) ...[
+                      if (i > 0) const SizedBox(width: 10),
+                      Expanded(child: a),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+Future<bool> _ybAlert(
   BuildContext context, {
   required String title,
   required String message,
   required String confirmLabel,
+  bool destructive = false,
 }) async {
   final result = await showDialog<bool>(
     context: context,
-    builder: (context) => AlertDialog(
+    barrierColor: Colors.black.withValues(alpha: 0.4),
+    builder: (context) => YbAlertCard(
       title: Text(title),
       content: Text(message),
       actions: [
         TextButton(
-          style: TextButton.styleFrom(foregroundColor: YbColors.ink),
           onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('Batal'),
+          child: const Text('Batal', textAlign: TextAlign.center),
         ),
         TextButton(
-          style: TextButton.styleFrom(foregroundColor: YbColors.error),
+          style: destructive
+              ? TextButton.styleFrom(foregroundColor: YbColors.error)
+              : null,
           onPressed: () => Navigator.of(context).pop(true),
-          child: Text(confirmLabel),
+          child: Text(confirmLabel, textAlign: TextAlign.center),
         ),
       ],
     ),
   );
   return result ?? false;
 }
+
+/// Tanya ulang sebelum tindakan yang tidak bisa dibatalkan.
+Future<bool> confirmDestructive(
+  BuildContext context, {
+  required String title,
+  required String message,
+  required String confirmLabel,
+}) => _ybAlert(
+  context,
+  title: title,
+  message: message,
+  confirmLabel: confirmLabel,
+  destructive: true,
+);
+
+/// Tanya dulu sebelum membuka alur besar (misalnya mendaftarkan PB).
+/// Mengembalikan true kalau pengguna memilih lanjut.
+Future<bool> confirmProceed(
+  BuildContext context, {
+  required String title,
+  required String message,
+  required String confirmLabel,
+}) => _ybAlert(
+  context,
+  title: title,
+  message: message,
+  confirmLabel: confirmLabel,
+);
 
 /// Memeriksa isian tahun berdiri. Kosong boleh; kalau diisi harus tahun
 /// yang masuk akal dan tidak melewati [thisYear].
