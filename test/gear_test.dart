@@ -288,6 +288,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Habis'), findsOneWidget);
 
+      // Toko baru belum tampil ke pemain sampai berlangganan (demo).
+      expect(find.text('Belum berlangganan'), findsOneWidget);
+      await tapVisible(tester, find.text('Berlangganan Rp99.000/bulan'));
+      expect(find.text('Langganan aktif'), findsOneWidget);
+
       // Kembali ke mode pemain dari Akun.
       await tester.tap(find.text('Akun'));
       await tester.pumpAndSettle();
