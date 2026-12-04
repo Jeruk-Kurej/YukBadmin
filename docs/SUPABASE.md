@@ -107,3 +107,18 @@ Setup sekali di dashboard (butuh akun yang punya akses):
 
 Tidak perlu SHA-1 Android atau OAuth client iOS terpisah, karena login berjalan di browser lewat Supabase.
 
+
+## Pembayaran Midtrans Sandbox (Info Lomba, 2 Desember 2026)
+
+Promosi lomba dibayar lewat Midtrans Snap. App tidak pernah memegang server key dan tidak mengirim nominal; harga ditentukan Edge Function `buat-pembayaran`.
+
+1. Terapkan migrasi berurutan: `20261202090000_admin_dan_artikel.sql`, `20261202100000_lomba_dan_pembayaran.sql`, lalu `20261202110000_langganan_toko.sql`. Migrasi kedua memakai `is_admin()` dari yang pertama. Migrasi ketiga memberi toko yang sudah ada masa aktif 30 hari.
+2. Buat akun Midtrans dan pakai mode **Sandbox**. Ambil **Server Key** dari Dashboard Sandbox → Settings → Access Keys. Jangan kirim kunci ini lewat chat atau repo.
+3. Simpan sebagai secret: Dashboard Supabase → Edge Functions → Secrets → `MIDTRANS_SERVER_KEY`. Jangan isi `MIDTRANS_IS_PRODUCTION` selama memakai Sandbox.
+4. Deploy dua fungsi:
+   - `supabase functions deploy buat-pembayaran`
+   - `supabase functions deploy notifikasi-midtrans --no-verify-jwt`. Fungsi ini dipanggil server Midtrans, bukan app; keamanannya dari tanda tangan SHA-512 dan cek ulang status ke API Midtrans.
+5. Di Dashboard Midtrans Sandbox → Settings → Payment → Notification URL, isi `https://nbmssaxkvrobuuvttjlf.supabase.co/functions/v1/notifikasi-midtrans`.
+6. Uji: promosikan lomba dari app (mode Supabase), bayar memakai metode uji Sandbox (misalnya simulator di https://simulator.sandbox.midtrans.com), lalu ketuk "Cek status". Lomba harus berubah jadi Tayang dengan label Promosi.
+
+Tanpa Supabase (mode lokal), pembayaran disimulasikan dan lomba langsung tayang ("Mode demo").
