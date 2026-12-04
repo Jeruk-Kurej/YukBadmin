@@ -13,6 +13,8 @@ Map<String, Object?> shopToJson(Shop s) => {
   'mapsUrl': s.mapsUrl,
   'logoPath': s.logoPath,
   'coverPath': s.coverPath,
+  'subscribedUntil': s.subscribedUntil?.toIso8601String(),
+  'hidden': s.hidden,
 };
 
 Shop shopFromJson(Object? json) {
@@ -28,6 +30,10 @@ Shop shopFromJson(Object? json) {
     mapsUrl: m['mapsUrl'] as String?,
     logoPath: m['logoPath'] as String?,
     coverPath: m['coverPath'] as String?,
+    subscribedUntil: m['subscribedUntil'] == null
+        ? null
+        : DateTime.parse(m['subscribedUntil']! as String),
+    hidden: (m['hidden'] as bool?) ?? false,
   );
 }
 
@@ -48,7 +54,7 @@ Map<String, Object?> productToJson(Product p) => {
         },
   'shoeSizes': p.shoeSizes,
   'stringType': p.stringType?.name,
-  'photoPath': p.photoPath,
+  'photoPaths': p.photoPaths,
 };
 
 Product productFromJson(Object? json) {
@@ -74,6 +80,12 @@ Product productFromJson(Object? json) {
     stringType: stringType == null
         ? null
         : StringType.values.byName(stringType),
-    photoPath: m['photoPath'] as String?,
+    // Versi lama menyimpan satu foto di 'photoPath'.
+    photoPaths: [
+      for (final x
+          in (m['photoPaths'] as List?) ??
+              [if (m['photoPath'] != null) m['photoPath']])
+        x as String,
+    ],
   );
 }

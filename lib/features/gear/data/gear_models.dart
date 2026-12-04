@@ -73,8 +73,11 @@ class Product {
     this.racket,
     this.shoeSizes = const [],
     this.stringType,
-    this.photoPath,
+    this.photoPaths = const [],
   });
+
+  /// Batas foto per produk.
+  static const maxPhotos = 5;
 
   final String id;
   final String shopId;
@@ -93,8 +96,28 @@ class Product {
   /// Hanya untuk senar.
   final StringType? stringType;
 
-  /// Path foto produk di perangkat. Tanpa foto, ilustrasi bawaan dipakai.
-  final String? photoPath;
+  /// Foto produk, yang pertama foto utama. Berupa alamat web (Supabase
+  /// Storage) atau berkas di perangkat yang belum terunggah. Tanpa foto,
+  /// ilustrasi bawaan dipakai.
+  final List<String> photoPaths;
+
+  String? get photoPath => photoPaths.firstOrNull;
+
+  /// Produk yang sama di toko lain (misalnya setelah toko mendapat id dari
+  /// server).
+  Product withShop(String shopId) => Product(
+    id: id,
+    shopId: shopId,
+    name: name,
+    category: category,
+    price: price,
+    inStock: inStock,
+    description: description,
+    racket: racket,
+    shoeSizes: shoeSizes,
+    stringType: stringType,
+    photoPaths: photoPaths,
+  );
 
   String get sizeRange => shoeSizes.isEmpty
       ? ''
@@ -113,10 +136,10 @@ class Product {
     List<int>? shoeSizes,
     StringType? stringType,
     bool clearStringType = false,
-    String? photoPath,
-    bool clearPhoto = false,
+    List<String>? photoPaths,
+    String? id,
   }) => Product(
-    id: id,
+    id: id ?? this.id,
     shopId: shopId,
     name: name ?? this.name,
     category: category ?? this.category,
@@ -126,7 +149,7 @@ class Product {
     racket: clearRacket ? null : (racket ?? this.racket),
     shoeSizes: shoeSizes ?? this.shoeSizes,
     stringType: clearStringType ? null : (stringType ?? this.stringType),
-    photoPath: clearPhoto ? null : (photoPath ?? this.photoPath),
+    photoPaths: photoPaths ?? this.photoPaths,
   );
 }
 
@@ -142,10 +165,27 @@ class Shop {
     this.mapsUrl,
     this.logoPath,
     this.coverPath,
+    this.subscribedUntil,
+    this.hidden = false,
   });
 
   final String id;
   final String name;
+
+  /// Langganan bulanan aktif sampai kapan. Null berarti belum pernah
+  /// berlangganan. Tidak ditampilkan sebagai tanggal ke toko; toko hanya
+  /// melihat aktif atau berakhir.
+  final DateTime? subscribedUntil;
+
+  /// Diturunkan admin: produknya tidak tampil walau langganan aktif.
+  final bool hidden;
+
+  /// Produk toko tampil ke pemain hanya kalau langganan aktif dan tidak
+  /// diturunkan.
+  bool isListed(DateTime now) => !hidden && isSubscribed(now);
+
+  bool isSubscribed(DateTime now) =>
+      subscribedUntil != null && subscribedUntil!.isAfter(now);
 
   /// Alamat lengkap: jalan, nomor, kota. Hasil UAT minta alamat diperjelas.
   final String address;
@@ -177,6 +217,7 @@ class Shop {
   }
 
   Shop copyWith({
+    String? id,
     String? name,
     String? address,
     String? district,
@@ -188,8 +229,10 @@ class Shop {
     bool clearLogo = false,
     String? coverPath,
     bool clearCover = false,
+    DateTime? subscribedUntil,
+    bool? hidden,
   }) => Shop(
-    id: id,
+    id: id ?? this.id,
     name: name ?? this.name,
     address: address ?? this.address,
     district: district ?? this.district,
@@ -199,5 +242,7 @@ class Shop {
     mapsUrl: mapsUrl ?? this.mapsUrl,
     logoPath: clearLogo ? null : (logoPath ?? this.logoPath),
     coverPath: clearCover ? null : (coverPath ?? this.coverPath),
+    subscribedUntil: subscribedUntil ?? this.subscribedUntil,
+    hidden: hidden ?? this.hidden,
   );
 }

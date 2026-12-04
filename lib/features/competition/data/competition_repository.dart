@@ -1,0 +1,164 @@
+import '../../../core/data/local_store.dart';
+import 'competition_models.dart';
+
+/// Sumber Info Lomba. Mode lokal menyimpan di perangkat; dengan Supabase
+/// memakai tabel `competitions` (RLS menentukan baris yang terlihat).
+abstract interface class CompetitionRepository {
+  Future<List<Competition>> fetchAll();
+
+  /// Menyimpan lomba baru (id kosong) atau perubahan.
+  Future<Competition> save(Competition competition);
+
+  /// Dipanggil setelah pembayaran berhasil. Mode lokal (demo) menayangkan
+  /// lomba sendiri; Supabase hanya membaca ulang karena server yang
+  /// menayangkannya setelah notifikasi Midtrans.
+  Future<Competition?> confirmPaid(String id);
+}
+
+class LocalCompetitionRepository implements CompetitionRepository {
+  LocalCompetitionRepository(this.store, this.now);
+
+  final LocalStore store;
+  final DateTime Function() now;
+
+  List<Competition> _read() {
+    final raw = store.read(CacheKeys.competitions);
+    if (raw == null) {
+      final seed = seedCompetitions(now());
+      _write(seed);
+      return seed;
+    }
+    return readCached<List<Competition>>(
+      store,
+      CacheKeys.competitions,
+      (json) => [for (final c in json! as List) competitionFromJson(c)],
+      seedCompetitions(now()),
+    );
+  }
+
+  void _write(List<Competition> list) => writeCached(
+    store,
+    CacheKeys.competitions,
+    [for (final c in list) competitionToJson(c)],
+  );
+
+  @override
+  Future<List<Competition>> fetchAll() async => _read();
+
+  @override
+  Future<Competition> save(Competition c) async {
+    final list = _read();
+    final saved = c.id.isEmpty
+        ? Competition(
+            id: 'l-${maxIdSeq(list.map((x) => x.id)) + 1}',
+            title: c.title,
+            organizer: c.organizer,
+            city: c.city,
+            venue: c.venue,
+            startDate: c.startDate,
+            endDate: c.endDate,
+            registrationDeadline: c.registrationDeadline,
+            categories: c.categories,
+            entryFee: c.entryFee,
+            contactWhatsapp: c.contactWhatsapp,
+            registrationUrl: c.registrationUrl,
+            status: c.status,
+            promoted: c.promoted,
+            createdBy: c.createdBy,
+            createdAt: c.createdAt,
+          )
+        : c;
+    final exists = list.any((x) => x.id == saved.id);
+    _write(
+      exists
+          ? [for (final x in list) x.id == saved.id ? saved : x]
+          : [saved, ...list],
+    );
+    return saved;
+  }
+
+  @override
+  Future<Competition?> confirmPaid(String id) async {
+    final list = _read();
+    final found = list.where((c) => c.id == id).firstOrNull;
+    if (found == null) return null;
+    return save(
+      found.copyWith(status: CompetitionStatus.tayang, promoted: true),
+    );
+  }
+}
+
+/// Lomba contoh untuk mode lokal. Nama lomba, penyelenggara, GOR, dan nomor
+/// di sini fiktif. Tanggal dihitung dari [now] supaya tetap akan datang.
+List<Competition> seedCompetitions(DateTime now) {
+  final today = DateTime(now.year, now.month, now.day);
+  DateTime d(int days) => today.add(Duration(days: days));
+  return [
+    Competition(
+      id: 'l-1',
+      title: 'Gesit Open Antar-PB',
+      organizer: 'Panitia Gesit Open',
+      city: 'Surabaya',
+      venue: 'GOR Gesit Arena, Sukolilo',
+      startDate: d(18),
+      endDate: d(19),
+      registrationDeadline: d(11),
+      categories: 'Ganda putra umum, ganda campuran umum, tunggal putra U-17',
+      entryFee: 150000,
+      contactWhatsapp: '6282155550303',
+      status: CompetitionStatus.tayang,
+      promoted: true,
+      createdBy: 'contoh',
+      createdAt: d(-6),
+    ),
+    Competition(
+      id: 'l-2',
+      title: 'Kejuaraan Pelajar Rungkut',
+      organizer: 'Komunitas Rungkut Smash',
+      city: 'Surabaya',
+      venue: 'GOR Rungkut Sejahtera',
+      startDate: d(32),
+      endDate: d(33),
+      registrationDeadline: d(25),
+      categories: 'Tunggal putra dan putri SMP, tunggal putra dan putri SMA',
+      entryFee: 75000,
+      contactWhatsapp: '6282155550404',
+      status: CompetitionStatus.tayang,
+      createdBy: 'contoh',
+      createdAt: d(-4),
+    ),
+    Competition(
+      id: 'l-3',
+      title: 'Fun Match Ganda Veteran 40+',
+      organizer: 'PB Kenari Muda',
+      city: 'Sidoarjo',
+      venue: 'GOR Kenari, Waru',
+      startDate: d(45),
+      endDate: d(45),
+      registrationDeadline: d(38),
+      categories: 'Ganda putra 40+, ganda campuran 40+ (biaya per pasangan)',
+      entryFee: 100000,
+      contactWhatsapp: '6282155550505',
+      status: CompetitionStatus.tayang,
+      promoted: true,
+      createdBy: 'contoh',
+      createdAt: d(-2),
+    ),
+    Competition(
+      id: 'l-4',
+      title: 'Turnamen Akhir Pekan Mulyorejo',
+      organizer: 'Panitia Mulyorejo Cup',
+      city: 'Surabaya',
+      venue: 'GOR Mulyorejo Indah',
+      startDate: d(-20),
+      endDate: d(-19),
+      registrationDeadline: d(-27),
+      categories: 'Ganda putra umum',
+      entryFee: 120000,
+      contactWhatsapp: '6282155550606',
+      status: CompetitionStatus.tayang,
+      createdBy: 'contoh',
+      createdAt: d(-40),
+    ),
+  ];
+}

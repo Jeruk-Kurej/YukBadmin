@@ -8,11 +8,17 @@ abstract interface class GearRepository {
 }
 
 /// Data contoh. Nama toko, alamat, nomor, dan produk di sini fiktif.
+/// Toko contoh selalu berlangganan aktif (sampai 20 hari dari [now]).
 class SeedGearRepository implements GearRepository {
-  const SeedGearRepository();
+  const SeedGearRepository({this.now = DateTime.now});
+
+  final DateTime Function() now;
 
   @override
-  Future<List<Shop>> fetchShops() async => _shops;
+  Future<List<Shop>> fetchShops() async {
+    final until = now().add(const Duration(days: 20));
+    return [for (final s in _shops) s.copyWith(subscribedUntil: until)];
+  }
 
   @override
   Future<List<Product>> fetchProducts() async => _products;
