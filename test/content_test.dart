@@ -1,0 +1,245 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:yukbadmin/app/router.dart';
+import 'package:yukbadmin/core/data/local_store.dart';
+import 'package:yukbadmin/core/widgets/yb_widgets.dart';
+import 'package:yukbadmin/features/content/data/content_models.dart';
+import 'package:yukbadmin/features/content/state/content_providers.dart';
+import 'package:yukbadmin/features/content/widgets/article_card.dart';
+import 'package:yukbadmin/features/pb/state/providers.dart';
+import 'package:yukbadmin/main.dart';
+
+void main() {
+  group('sumber artikel', () {
+    test('kosong boleh, setengah terisi ditolak, harus https', () {
+      expect(articleSourceError('', ''), isNull);
+      expect(
+        articleSourceError('Tempo', ''),
+        startsWith('Isi tautan sumbernya'),
+      );
+      expect(
+        articleSourceError('', 'https://a.id'),
+        startsWith('Isi nama sumbernya'),
+      );
+      expect(
+        articleSourceError('Tempo', 'tempo.co'),
+        startsWith('Tautan harus diawali https://'),
+      );
+      expect(articleSourceError('Tempo', 'https://tempo.co/x'), isNull);
+    });
+  });
+
+  group('artikel lokal', () {
+    ProviderContainer make(LocalStore store) {
+      final c = ProviderContainer(
+        overrides: [localStoreProvider.overrideWithValue(store)],
+      );
+      addTearDown(c.dispose);
+      return c;
+    }
+
+    Article draft() => Article(
+      id: '',
+      topic: ArticleTopic.mental,
+      title: 'Fokus satu poin',
+      summary: 'Ringkasan',
+      body: 'Isi',
+      publishedAt: DateTime(2026, 12, 2),
+    );
+
+    test('isi contoh punya tips dan edukasi', () async {
+      final c = make(MemoryLocalStore());
+      await c.read(articlesProvider.future);
+      expect(
+        c.read(visibleArticlesProvider(ArticleKind.tips)).value!.length,
+        greaterThanOrEqualTo(3),
+      );
+      expect(
+        c.read(visibleArticlesProvider(ArticleKind.edukasi)).value!.length,
+        greaterThanOrEqualTo(3),
+      );
+    });
+
+    test('artikel baru tersimpan di perangkat', () async {
+      final store = MemoryLocalStore();
+      final c = make(store);
+      await c.read(articlesProvider.future);
+      final saved = await c.read(articlesProvider.notifier).save(draft());
+      expect(saved.id, isNotEmpty);
+
+      final again = make(store);
+      final list = await again.read(articlesProvider.future);
+      expect(list.where((a) => a.title == 'Fokus satu poin'), hasLength(1));
+      // Terbaru tampil paling atas.
+      expect(
+        again.read(visibleArticlesProvider(ArticleKind.tips)).value!.first.id,
+        saved.id,
+      );
+    });
+
+    test('diturunkan tidak tampil, tayangkan lagi kembali', () async {
+      final c = make(MemoryLocalStore());
+      final first = (await c.read(articlesProvider.future)).first;
+      await c.read(articlesProvider.notifier).setHidden(first.id, true);
+      expect(
+        c.read(visibleArticlesProvider(first.kind)).value!.map((a) => a.id),
+        isNot(contains(first.id)),
+      );
+      // Tetap ada untuk admin.
+      expect(c.read(articleByIdProvider(first.id)).value!.hidden, isTrue);
+      await c.read(articlesProvider.notifier).setHidden(first.id, false);
+      expect(
+        c.read(visibleArticlesProvider(first.kind)).value!.map((a) => a.id),
+        contains(first.id),
+      );
+    });
+
+    test('hapus menghilangkan artikel', () async {
+      final c = make(MemoryLocalStore());
+      final first = (await c.read(articlesProvider.future)).first;
+      await c.read(articlesProvider.notifier).remove(first.id);
+      expect(c.read(articleByIdProvider(first.id)).value, isNull);
+    });
+
+    test('cache rusak kembali ke isi contoh', () async {
+      final c = make(MemoryLocalStore({CacheKeys.articles: '{rusak'}));
+      final list = await c.read(articlesProvider.future);
+      expect(list, isNotEmpty);
+    });
+  });
+
+  group('Tips dan Edukasi untuk pemain', () {
+    Future<ProviderContainer> start(
+      WidgetTester tester, {
+      Size size = const Size(390, 844),
+    }) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(const ProviderScope(child: YukBadminApp()));
+      final c = ProviderScope.containerOf(
+        tester.element(find.byType(YukBadminApp)),
+      );
+      c.read(sessionProvider.notifier).signInDemo();
+      await tester.pumpAndSettle();
+      return c;
+    }
+
+    Finder section(String title) => find.widgetWithText(YbSectionTitle, title);
+
+    Future<void> tapVisible(WidgetTester tester, Finder finder) async {
+      await tester.ensureVisible(finder);
+      await tester.pumpAndSettle();
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('Beranda: seksi Tips dan Edukasi, Lihat semua, buka artikel', (
+      tester,
+    ) async {
+      final c = await start(tester);
+      expect(section('Tips'), findsOneWidget);
+      expect(section('Edukasi'), findsOneWidget);
+
+      await tapVisible(
+        tester,
+        find.descendant(
+          of: section('Tips'),
+          matching: find.text('Lihat semua'),
+        ),
+      );
+      // Setelah push, lokasi router tetap Beranda; cek isi layarnya.
+      expect(section('Tips'), findsNothing);
+      final tips = c.read(visibleArticlesProvider(ArticleKind.tips)).value!;
+      expect(find.text(tips.first.title), findsOneWidget);
+      expect(find.text('Semua'), findsOneWidget);
+
+      await tester.tap(find.text(tips.first.title));
+      await tester.pumpAndSettle();
+      expect(find.text(tips.first.body), findsOneWidget);
+      expect(find.byTooltip('Kembali'), findsOneWidget);
+    });
+
+    testWidgets(
+      'artikel diturunkan hilang dari Beranda dan tidak bisa dibuka',
+      (tester) async {
+        final c = await start(tester);
+        final first = c
+            .read(visibleArticlesProvider(ArticleKind.tips))
+            .value!
+            .first;
+        await c.read(articlesProvider.notifier).setHidden(first.id, true);
+        await tester.pumpAndSettle();
+        expect(find.text(first.title), findsNothing);
+
+        c.read(routerProvider).push('/artikel/${first.id}');
+        await tester.pumpAndSettle();
+        expect(find.text('Artikel ini sudah tidak tersedia'), findsOneWidget);
+      },
+    );
+
+    testWidgets('semua tips diturunkan: seksi hilang, daftar kosong', (
+      tester,
+    ) async {
+      final c = await start(tester);
+      for (final a
+          in c.read(visibleArticlesProvider(ArticleKind.tips)).value!) {
+        await c.read(articlesProvider.notifier).setHidden(a.id, true);
+      }
+      await tester.pumpAndSettle();
+      expect(section('Tips'), findsNothing);
+      expect(section('Edukasi'), findsOneWidget);
+
+      c.read(routerProvider).push('/artikel?jenis=tips');
+      await tester.pumpAndSettle();
+      expect(find.text('Belum ada tips'), findsOneWidget);
+    });
+
+    testWidgets('saring topik tanpa hasil menawarkan Lihat semua', (
+      tester,
+    ) async {
+      final c = await start(tester);
+      for (final a in c.read(articlesProvider).value!) {
+        if (a.topic == ArticleTopic.kok) {
+          await c.read(articlesProvider.notifier).remove(a.id);
+        }
+      }
+      c.read(routerProvider).push('/artikel?jenis=edukasi');
+      await tester.pumpAndSettle();
+      await tapVisible(tester, find.text('Kok'));
+      expect(find.text('Belum ada artikel kok'), findsOneWidget);
+      await tester.tap(find.text('Lihat semua'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ArticleCard), findsWidgets);
+    });
+
+    testWidgets('layar kecil dan teks besar: Beranda, daftar, dan artikel', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final c = await start(tester, size: const Size(320, 640));
+      await tester.drag(
+        find.byType(SingleChildScrollView).first,
+        const Offset(0, -3000),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      c.read(routerProvider).push('/artikel?jenis=edukasi');
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      final a = c
+          .read(visibleArticlesProvider(ArticleKind.edukasi))
+          .value!
+          .first;
+      c.read(routerProvider).push('/artikel/${a.id}');
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -3000));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+  });
+}

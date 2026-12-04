@@ -1,0 +1,116 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:yukbadmin/app/realtime_sync.dart';
+import 'package:yukbadmin/core/data/local_store.dart';
+import 'package:yukbadmin/features/competition/data/competition_models.dart';
+import 'package:yukbadmin/features/competition/state/competition_providers.dart';
+import 'package:yukbadmin/features/content/state/content_providers.dart';
+import 'package:yukbadmin/features/manage/state/manage_providers.dart';
+import 'package:yukbadmin/features/pb/state/providers.dart';
+
+final _now = DateTime(2026, 12, 4, 10);
+
+class _FakeSource implements RealtimeSource {
+  final controller = StreamController<String>.broadcast();
+  var listens = 0;
+
+  @override
+  Stream<String> changes() {
+    listens++;
+    return controller.stream;
+  }
+}
+
+void main() {
+  late MemoryLocalStore store;
+  late _FakeSource source;
+
+  ProviderContainer make({bool signIn = true}) {
+    store = MemoryLocalStore();
+    source = _FakeSource();
+    final c = ProviderContainer(
+      overrides: [
+        localStoreProvider.overrideWithValue(store),
+        nowProvider.overrideWithValue(() => _now),
+        realtimeSourceProvider.overrideWithValue(source),
+      ],
+    );
+    addTearDown(c.dispose);
+    if (signIn) c.read(sessionProvider.notifier).signInDemo();
+    c.listen(realtimeSyncProvider, (_, _) {});
+    return c;
+  }
+
+  Future<void> wait() =>
+      Future<void>.delayed(realtimeDebounce + const Duration(milliseconds: 50));
+
+  test('tanpa akun yang masuk, tidak mendengarkan server', () {
+    make(signIn: false);
+    expect(source.listens, 0);
+  });
+
+  test(
+    'lomba berubah di server: daftar ikut berubah tanpa dibuka ulang',
+    () async {
+      final c = make();
+      expect(source.listens, 1);
+      final before = await c.read(competitionsProvider.future);
+      final target = before.firstWhere((x) => x.isPublic(_now));
+
+      // Seolah admin di HP lain menurunkan lomba ini.
+      final changed = [
+        for (final x in before)
+          competitionToJson(
+            x.id == target.id
+                ? x.copyWith(status: CompetitionStatus.diturunkan)
+                : x,
+          ),
+      ];
+      await store.write(CacheKeys.competitions, jsonEncode(changed));
+      source.controller.add('competitions');
+      await wait();
+
+      expect(
+        c.read(publicCompetitionsProvider).value!.map((x) => x.id),
+        isNot(contains(target.id)),
+      );
+    },
+  );
+
+  test('artikel berubah di server: dibaca ulang', () async {
+    final c = make();
+    final before = await c.read(articlesProvider.future);
+    await store.write(CacheKeys.articles, jsonEncode(<Object>[]));
+    source.controller.add('articles');
+    await wait();
+    expect(before, isNotEmpty);
+    expect(await c.read(articlesProvider.future), isEmpty);
+  });
+
+  test('perubahan beruntun digabung jadi satu pemuatan', () async {
+    final c = make();
+    await c.read(competitionsProvider.future);
+    var loads = 0;
+    c.listen(competitionsProvider, (_, next) {
+      if (next.hasValue) loads++;
+    });
+    for (var i = 0; i < 5; i++) {
+      source.controller.add('competitions');
+    }
+    await wait();
+    expect(loads, 1);
+  });
+
+  test('tabel lain tidak memuat ulang lomba', () async {
+    final c = make();
+    await c.read(competitionsProvider.future);
+    var loads = 0;
+    c.listen(competitionsProvider, (_, _) => loads++);
+    source.controller.add('payments');
+    await wait();
+    expect(loads, 0);
+  });
+}
