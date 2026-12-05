@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme.dart';
 import '../../../core/data/supabase_config.dart';
+import '../../../core/widgets/yb_brand.dart' show YbCollapsingTitle;
 import '../../../core/widgets/yb_widgets.dart';
 import '../../competition/data/competition_models.dart';
 import '../../competition/state/competition_providers.dart';
@@ -188,65 +189,69 @@ class PaymentHistoryPage extends ConsumerWidget {
     };
 
     return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: RefreshIndicator.adaptive(
-          onRefresh: () async => ref.invalidate(paymentLogProvider),
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-            children: [
-              const PageHeader(title: 'Riwayat pembayaran'),
-              const SizedBox(height: 16),
-              if (async.isLoading && !async.hasValue)
-                const Center(child: YbLoading())
-              else if (async.hasError && !async.hasValue)
-                YbEmptyState(
-                  icon: Icons.cloud_off_outlined,
-                  title: 'Riwayat gagal dimuat',
-                  message: 'Periksa koneksi internet, lalu coba lagi.',
-                  actionLabel: 'Coba lagi',
-                  onAction: () => ref.invalidate(paymentLogProvider),
-                )
-              else if (list.isEmpty)
-                const YbEmptyState(
-                  icon: Icons.receipt_long_outlined,
-                  title: 'Belum ada pembayaran',
-                  message:
-                      'Pembayaran promosi lomba dan langganan toko muncul di '
-                      'sini.',
-                )
-              else
-                YbGroup(
-                  children: [
-                    for (final p in list)
-                      YbListRow(
-                        icon: p.kind == PaymentKind.promosiLomba
-                            ? Icons.emoji_events_outlined
-                            : Icons.storefront_outlined,
-                        title: nameOf(p),
-                        subtitle:
-                            '${p.kind.label} · '
-                            '${competitionDateRange(p.createdAt, p.createdAt)}'
-                            '${p.isDemo ? ' · demo' : ''}',
-                        trailing: Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              formatRupiah(p.amount),
-                              style: YbText.body(
-                                size: 14,
-                                weight: FontWeight.w600,
+      body: YbCollapsingTitle(
+        title: 'Riwayat pembayaran',
+        back: true,
+        child: SafeArea(
+          bottom: false,
+          child: RefreshIndicator.adaptive(
+            onRefresh: () async => ref.invalidate(paymentLogProvider),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+              children: [
+                const PageHeader(title: 'Riwayat pembayaran'),
+                const SizedBox(height: 16),
+                if (async.isLoading && !async.hasValue)
+                  const Center(child: YbLoading())
+                else if (async.hasError && !async.hasValue)
+                  YbEmptyState(
+                    icon: Icons.cloud_off_outlined,
+                    title: 'Riwayat gagal dimuat',
+                    message: 'Periksa koneksi internet, lalu coba lagi.',
+                    actionLabel: 'Coba lagi',
+                    onAction: () => ref.invalidate(paymentLogProvider),
+                  )
+                else if (list.isEmpty)
+                  const YbEmptyState(
+                    icon: Icons.receipt_long_outlined,
+                    title: 'Belum ada pembayaran',
+                    message:
+                        'Pembayaran promosi lomba dan langganan toko muncul di '
+                        'sini.',
+                  )
+                else
+                  YbGroup(
+                    children: [
+                      for (final p in list)
+                        YbListRow(
+                          icon: p.kind == PaymentKind.promosiLomba
+                              ? Icons.emoji_events_outlined
+                              : Icons.storefront_outlined,
+                          title: nameOf(p),
+                          subtitle:
+                              '${p.kind.label} · '
+                              '${competitionDateRange(p.createdAt, p.createdAt)}'
+                              '${p.isDemo ? ' · demo' : ''}',
+                          trailing: Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                formatRupiah(p.amount),
+                                style: YbText.body(
+                                  size: 14,
+                                  weight: FontWeight.w600,
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 4),
-                            YbTag(p.status.label, tone: tone(p.status)),
-                          ],
+                              const SizedBox(height: 4),
+                              YbTag(p.status.label, tone: tone(p.status)),
+                            ],
+                          ),
                         ),
-                      ),
-                  ],
-                ),
-            ],
+                    ],
+                  ),
+              ],
+            ),
           ),
         ),
       ),

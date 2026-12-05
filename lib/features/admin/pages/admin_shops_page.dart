@@ -81,7 +81,7 @@ class _AdminShopsPageState extends ConsumerState<AdminShopsPage> {
       body: SafeArea(
         bottom: false,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+          padding: EdgeInsets.fromLTRB(16, 0, 16, ybScrollBottom(context)),
           children: [
             if (async.isLoading && !async.hasValue)
               const Center(child: YbLoading())

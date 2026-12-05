@@ -47,7 +47,7 @@ class _AdminContentPageState extends ConsumerState<AdminContentPage> {
       body: SafeArea(
         bottom: false,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+          padding: EdgeInsets.fromLTRB(16, 0, 16, ybScrollBottom(context)),
           children: [
             YbSegmented<ArticleKind>(
               options: [for (final k in ArticleKind.values) (k, k.label, null)],

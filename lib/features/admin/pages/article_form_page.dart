@@ -168,133 +168,138 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
       );
     }
 
-    final fields = Form(
-      key: _form,
-      autovalidateMode: AutovalidateMode.onUserInteraction,
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (!_editing) ...[
-              PageHeader(title: 'Tulis ${_kind.label.toLowerCase()}'),
-              const SizedBox(height: 16),
-              YbSegmented<ArticleKind>(
-                options: [
-                  for (final k in ArticleKind.values) (k, k.label, null),
-                ],
-                selected: _kind,
-                onChanged: (k) => setState(() {
-                  _kind = k;
-                  if (_topic?.kind != k) _topic = null;
-                }),
-              ),
-              const SizedBox(height: 16),
-            ],
-            if (current != null && current.hidden) ...[
-              YbCard(
-                child: Row(
-                  children: [
-                    Icon(Icons.visibility_off_outlined, color: YbColors.muted),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        'Sedang diturunkan. Pemain tidak melihat artikel ini.',
-                        style: YbText.body(size: 14),
+    // Builder: jarak bawah dibaca di bawah YbGlassBottomLayout.
+    final fields = Builder(
+      builder: (context) => Form(
+        key: _form,
+        autovalidateMode: AutovalidateMode.onUserInteraction,
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(20, 12, 20, ybScrollBottom(context, 20)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (!_editing) ...[
+                PageHeader(title: 'Tulis ${_kind.label.toLowerCase()}'),
+                const SizedBox(height: 16),
+                YbSegmented<ArticleKind>(
+                  options: [
+                    for (final k in ArticleKind.values) (k, k.label, null),
+                  ],
+                  selected: _kind,
+                  onChanged: (k) => setState(() {
+                    _kind = k;
+                    if (_topic?.kind != k) _topic = null;
+                  }),
+                ),
+                const SizedBox(height: 16),
+              ],
+              if (current != null && current.hidden) ...[
+                YbCard(
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.visibility_off_outlined,
+                        color: YbColors.muted,
                       ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          'Sedang diturunkan. Pemain tidak melihat artikel ini.',
+                          style: YbText.body(size: 14),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+              ],
+              LabeledField(
+                label: 'Topik',
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    YbPullDown<ArticleTopic>(
+                      value: _topic,
+                      placeholder: 'Pilih topik',
+                      semanticLabel: 'Topik',
+                      options: [
+                        for (final t in ArticleTopic.of(_kind)) (t, t.label),
+                      ],
+                      onChanged: (t) => setState(() {
+                        _topic = t;
+                        _topicMissing = false;
+                      }),
                     ),
+                    if (_topicMissing)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6, left: 12),
+                        child: Text(
+                          'Pilih topiknya.',
+                          style: YbText.body(size: 12, color: YbColors.error),
+                        ),
+                      ),
                   ],
                 ),
               ),
-              const SizedBox(height: 16),
+              LabeledField(
+                label: 'Judul',
+                child: TextFormField(
+                  controller: _title,
+                  maxLength: 80,
+                  textCapitalization: TextCapitalization.sentences,
+                  textInputAction: TextInputAction.next,
+                  validator: (v) => _required(v, 'Isi judulnya.'),
+                ),
+              ),
+              LabeledField(
+                label: 'Ringkasan',
+                helper: 'Satu dua kalimat yang tampil di kartu Beranda.',
+                child: TextFormField(
+                  controller: _summary,
+                  maxLength: 160,
+                  minLines: 2,
+                  maxLines: 3,
+                  textCapitalization: TextCapitalization.sentences,
+                  validator: (v) =>
+                      _required(v, 'Isi ringkasan singkat untuk kartu.'),
+                ),
+              ),
+              LabeledField(
+                label: 'Isi',
+                helper: 'Tulis dengan kata sendiri. Jangan menyalin artikel berita.',
+                child: TextFormField(
+                  controller: _body,
+                  maxLength: 4000,
+                  minLines: 6,
+                  maxLines: 14,
+                  keyboardType: TextInputType.multiline,
+                  textCapitalization: TextCapitalization.sentences,
+                  validator: (v) => _required(v, 'Isi artikelnya.'),
+                ),
+              ),
+              LabeledField(
+                label: 'Nama sumber (opsional)',
+                helper: 'Wajib kalau mengutip atlet, pelatih, atau berita.',
+                child: TextFormField(
+                  controller: _sourceName,
+                  maxLength: 80,
+                  textInputAction: TextInputAction.next,
+                  onChanged: (_) => _form.currentState?.validate(),
+                  validator: (_) => _sourceError(true),
+                ),
+              ),
+              LabeledField(
+                label: 'Tautan sumber (opsional)',
+                child: TextFormField(
+                  controller: _sourceUrl,
+                  keyboardType: TextInputType.url,
+                  autocorrect: false,
+                  onChanged: (_) => _form.currentState?.validate(),
+                  validator: (_) => _sourceError(false),
+                ),
+              ),
             ],
-            LabeledField(
-              label: 'Topik',
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  YbPullDown<ArticleTopic>(
-                    value: _topic,
-                    placeholder: 'Pilih topik',
-                    semanticLabel: 'Topik',
-                    options: [
-                      for (final t in ArticleTopic.of(_kind)) (t, t.label),
-                    ],
-                    onChanged: (t) => setState(() {
-                      _topic = t;
-                      _topicMissing = false;
-                    }),
-                  ),
-                  if (_topicMissing)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 6, left: 12),
-                      child: Text(
-                        'Pilih topiknya.',
-                        style: YbText.body(size: 12, color: YbColors.error),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            LabeledField(
-              label: 'Judul',
-              child: TextFormField(
-                controller: _title,
-                maxLength: 80,
-                textCapitalization: TextCapitalization.sentences,
-                textInputAction: TextInputAction.next,
-                validator: (v) => _required(v, 'Isi judulnya.'),
-              ),
-            ),
-            LabeledField(
-              label: 'Ringkasan',
-              helper: 'Satu dua kalimat yang tampil di kartu Beranda.',
-              child: TextFormField(
-                controller: _summary,
-                maxLength: 160,
-                minLines: 2,
-                maxLines: 3,
-                textCapitalization: TextCapitalization.sentences,
-                validator: (v) =>
-                    _required(v, 'Isi ringkasan singkat untuk kartu.'),
-              ),
-            ),
-            LabeledField(
-              label: 'Isi',
-              helper:
-                  'Tulis dengan kata sendiri. Jangan menyalin artikel berita.',
-              child: TextFormField(
-                controller: _body,
-                maxLength: 4000,
-                minLines: 6,
-                maxLines: 14,
-                keyboardType: TextInputType.multiline,
-                textCapitalization: TextCapitalization.sentences,
-                validator: (v) => _required(v, 'Isi artikelnya.'),
-              ),
-            ),
-            LabeledField(
-              label: 'Nama sumber (opsional)',
-              helper: 'Wajib kalau mengutip atlet, pelatih, atau berita.',
-              child: TextFormField(
-                controller: _sourceName,
-                maxLength: 80,
-                textInputAction: TextInputAction.next,
-                onChanged: (_) => _form.currentState?.validate(),
-                validator: (_) => _sourceError(true),
-              ),
-            ),
-            LabeledField(
-              label: 'Tautan sumber (opsional)',
-              child: TextFormField(
-                controller: _sourceUrl,
-                keyboardType: TextInputType.url,
-                autocorrect: false,
-                onChanged: (_) => _form.currentState?.validate(),
-                validator: (_) => _sourceError(false),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -321,12 +326,7 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
 
     final content = SafeArea(
       bottom: false,
-      child: Column(
-        children: [
-          Expanded(child: fields),
-          bar,
-        ],
-      ),
+      child: YbGlassBottomLayout(body: fields, bar: bar),
     );
 
     return Scaffold(
@@ -344,7 +344,11 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
               ),
               body: content,
             )
-          : content,
+          : YbCollapsingTitle(
+              title: 'Tulis ${_kind.label.toLowerCase()}',
+              back: true,
+              child: content,
+            ),
     );
   }
 }
