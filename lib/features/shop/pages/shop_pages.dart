@@ -1,8 +1,10 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
+import '../../../core/widgets/yb_brand.dart' show YbCollapsingTitle;
 import '../../../core/widgets/yb_widgets.dart';
 import '../../gear/data/gear_models.dart';
 import '../../gear/pages/gear_feed_page.dart' show stockTag;
@@ -22,11 +24,18 @@ class ShopShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Ikon gaya SF Symbols: garis saat tidak aktif, isi saat aktif.
     const tabs = [
-      (Icons.inventory_2_outlined, Icons.inventory_2, 'Produk'),
-      (Icons.person_outline, Icons.person, 'Akun'),
+      (CupertinoIcons.cube_box, CupertinoIcons.cube_box_fill, 'Produk'),
+      (
+        CupertinoIcons.person_crop_circle,
+        CupertinoIcons.person_crop_circle_fill,
+        'Akun',
+      ),
     ];
     return Scaffold(
+      // Tab bar mengambang: isi tetap terlihat di balik kacanya.
+      extendBody: true,
       body: shell,
       bottomNavigationBar: YbTabBar(
         tabs: tabs,
@@ -70,22 +79,29 @@ class _ShopProfilePageState extends ConsumerState<ShopProfilePage> {
     final shop = ref.watch(ownShopProvider.select((s) => s.shop));
     if (shop == null) return const SizedBox.shrink();
     return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-          children: [
-            PageHeader(
-              title: 'Profil toko',
-              trailing: TextButton(
-                onPressed: () => context.push('/toko/${shop.id}'),
-                child: const Text('Lihat'),
+      body: YbCollapsingTitle(
+        title: 'Profil toko',
+        back: true,
+        child: SafeArea(
+          bottom: false,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+            children: [
+              PageHeader(
+                title: 'Profil toko',
+                trailing: TextButton(
+                  onPressed: () => context.push('/toko/${shop.id}'),
+                  child: const Text('Lihat'),
+                ),
               ),
-            ),
-            const SizedBox(height: 16),
-            ShopFields(key: _fields, formKey: _form, initial: shop),
-            FilledButton(onPressed: _save, child: const Text('Simpan profil')),
-          ],
+              const SizedBox(height: 16),
+              ShopFields(key: _fields, formKey: _form, initial: shop),
+              FilledButton(
+                onPressed: _save,
+                child: const Text('Simpan profil'),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -119,152 +135,155 @@ class _ShopProductsPageState extends ConsumerState<ShopProductsPage> {
         .where((p) => q.isEmpty || p.name.toLowerCase().contains(q))
         .toList();
 
-    return SafeArea(
-      bottom: false,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-        children: [
-          YbPageTitle(
-            'Produk',
-            trailing: FilledButton.icon(
-              style: FilledButton.styleFrom(
-                backgroundColor: YbColors.surface,
-                foregroundColor: YbColors.ink,
-                minimumSize: const Size(0, 44),
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-              ),
-              onPressed: () => context.push('/toko-saya/produk/baru'),
-              icon: const Icon(Icons.add_rounded, size: 20),
-              label: const Text('Tambah'),
-            ),
-          ),
-          const SizedBox(height: 16),
-          const ShopSubscriptionCard(),
-          const _ShopSyncLine(),
-          const SizedBox(height: 16),
-          if (all.isEmpty)
-            YbEmptyState(
-              icon: Icons.inventory_2_outlined,
-              title: 'Belum ada produk',
-              message: 'Tambah produk pertamamu. Isi spesifikasinya supaya bisa disarankan ke pemain yang cocok.',
-              actionLabel: 'Tambah produk',
-              onAction: () => context.push('/toko-saya/produk/baru'),
-            )
-          else ...[
-            TextField(
-              controller: _search,
-              onChanged: (_) => setState(() {}),
-              style: YbText.body(size: 15),
-              decoration: InputDecoration(
-                hintText: 'Cari produk',
-                prefixIcon: Icon(Icons.search_rounded, color: YbColors.muted),
-                filled: true,
-                fillColor: YbColors.surface,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(YbRadius.pill),
-                  borderSide: BorderSide.none,
+    return YbCollapsingTitle(
+      title: 'Produk',
+      child: SafeArea(
+        bottom: false,
+        child: ListView(
+          padding: EdgeInsets.fromLTRB(16, 12, 16, ybScrollBottom(context)),
+          children: [
+            YbPageTitle(
+              'Produk',
+              trailing: FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: YbColors.surface,
+                  foregroundColor: YbColors.ink,
+                  minimumSize: const Size(0, 44),
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
                 ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(YbRadius.pill),
-                  borderSide: BorderSide.none,
-                ),
+                onPressed: () => context.push('/toko-saya/produk/baru'),
+                icon: const Icon(Icons.add_rounded, size: 20),
+                label: const Text('Tambah'),
               ),
             ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                YbChoiceChip(
-                  label: 'Semua',
-                  selected: _category == null,
-                  onTap: () => setState(() => _category = null),
-                ),
-                for (final c in GearCategory.values)
-                  YbChoiceChip(
-                    label: c.label,
-                    selected: _category == c,
-                    onTap: () => setState(() => _category = c),
+            const SizedBox(height: 16),
+            const ShopSubscriptionCard(),
+            const _ShopSyncLine(),
+            const SizedBox(height: 16),
+            if (all.isEmpty)
+              YbEmptyState(
+                icon: Icons.inventory_2_outlined,
+                title: 'Belum ada produk',
+                message: 'Tambah produk pertamamu. Isi spesifikasinya supaya bisa disarankan ke pemain yang cocok.',
+                actionLabel: 'Tambah produk',
+                onAction: () => context.push('/toko-saya/produk/baru'),
+              )
+            else ...[
+              TextField(
+                controller: _search,
+                onChanged: (_) => setState(() {}),
+                style: YbText.body(size: 15),
+                decoration: InputDecoration(
+                  hintText: 'Cari produk',
+                  prefixIcon: Icon(Icons.search_rounded, color: YbColors.muted),
+                  filled: true,
+                  fillColor: YbColors.surface,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(YbRadius.pill),
+                    borderSide: BorderSide.none,
                   ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            if (shown.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 24),
-                child: Text(
-                  'Tidak ada produk yang cocok.',
-                  textAlign: TextAlign.center,
-                  style: YbText.body(color: YbColors.muted),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(YbRadius.pill),
+                    borderSide: BorderSide.none,
+                  ),
                 ),
               ),
-            if (shown.isNotEmpty) ...[
-              YbSectionTitle('${shown.length} produk'),
-              const SizedBox(height: 10),
-              YbGroup(
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
                 children: [
-                  for (final p in shown)
-                    YbListRow(
-                      leading: ClipRRect(
-                        borderRadius: BorderRadius.circular(YbRadius.md),
-                        child: SizedBox(
-                          width: 52,
-                          height: 52,
-                          child: ProductImage(product: p),
-                        ),
-                      ),
-                      title: p.name,
-                      subtitle: formatRupiah(p.price),
-                      onTap: () => context.push('/toko-saya/produk/${p.id}'),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          // Stok paling sering berubah, jadi bisa diganti langsung dari daftar.
-                          Semantics(
-                            button: true,
-                            label:
-                                '${p.name}: ${p.inStock ? 'Tersedia' : 'Habis'}. Ketuk untuk mengubah stok.',
-                            excludeSemantics: true,
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(
-                                YbRadius.pill,
-                              ),
-                              onTap: () {
-                                ref
-                                    .read(ownShopProvider.notifier)
-                                    .setStock(p.id, !p.inStock);
-                                ScaffoldMessenger.of(context)
-                                  ..hideCurrentSnackBar()
-                                  ..showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        '${p.name} sekarang ${p.inStock ? 'Habis' : 'Tersedia'}',
-                                      ),
-                                      duration: const Duration(seconds: 2),
-                                    ),
-                                  );
-                              },
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 10,
-                                ),
-                                child: stockTag(p.inStock),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
+                  YbChoiceChip(
+                    label: 'Semua',
+                    selected: _category == null,
+                    onTap: () => setState(() => _category = null),
+                  ),
+                  for (final c in GearCategory.values)
+                    YbChoiceChip(
+                      label: c.label,
+                      selected: _category == c,
+                      onTap: () => setState(() => _category = c),
                     ),
                 ],
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
+              if (shown.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 24),
+                  child: Text(
+                    'Tidak ada produk yang cocok.',
+                    textAlign: TextAlign.center,
+                    style: YbText.body(color: YbColors.muted),
+                  ),
+                ),
+              if (shown.isNotEmpty) ...[
+                YbSectionTitle('${shown.length} produk'),
+                const SizedBox(height: 10),
+                YbGroup(
+                  children: [
+                    for (final p in shown)
+                      YbListRow(
+                        leading: ClipRRect(
+                          borderRadius: BorderRadius.circular(YbRadius.md),
+                          child: SizedBox(
+                            width: 52,
+                            height: 52,
+                            child: ProductImage(product: p),
+                          ),
+                        ),
+                        title: p.name,
+                        subtitle: formatRupiah(p.price),
+                        onTap: () => context.push('/toko-saya/produk/${p.id}'),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            // Stok paling sering berubah, jadi bisa diganti langsung dari daftar.
+                            Semantics(
+                              button: true,
+                              label:
+                                  '${p.name}: ${p.inStock ? 'Tersedia' : 'Habis'}. Ketuk untuk mengubah stok.',
+                              excludeSemantics: true,
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(
+                                  YbRadius.pill,
+                                ),
+                                onTap: () {
+                                  ref
+                                      .read(ownShopProvider.notifier)
+                                      .setStock(p.id, !p.inStock);
+                                  ScaffoldMessenger.of(context)
+                                    ..hideCurrentSnackBar()
+                                    ..showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          '${p.name} sekarang ${p.inStock ? 'Habis' : 'Tersedia'}',
+                                        ),
+                                        duration: const Duration(seconds: 2),
+                                      ),
+                                    );
+                                },
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 10,
+                                  ),
+                                  child: stockTag(p.inStock),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+              ],
+              Text(
+                'Ketuk label Tersedia atau Habis untuk mengubah stok.',
+                style: YbText.label(),
+              ),
             ],
-            Text(
-              'Ketuk label Tersedia atau Habis untuk mengubah stok.',
-              style: YbText.label(),
-            ),
           ],
-        ],
+        ),
       ),
     );
   }
@@ -386,15 +405,23 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
   Widget build(BuildContext context) {
     final editing = _original != null;
     return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          children: [
-            Expanded(
-              child: Form(
+      body: YbCollapsingTitle(
+        title: editing ? 'Ubah produk' : 'Tambah produk',
+        back: true,
+        child: SafeArea(
+          bottom: false,
+          child: YbGlassBottomLayout(
+            // Builder: jarak bawah dibaca di bawah YbGlassBottomLayout.
+            body: Builder(
+              builder: (context) => Form(
                 key: _form,
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+                  padding: EdgeInsets.fromLTRB(
+                    16,
+                    8,
+                    16,
+                    ybScrollBottom(context, 20),
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -583,7 +610,7 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
                 ),
               ),
             ),
-            BottomActionBar(
+            bar: BottomActionBar(
               children: [
                 Expanded(
                   child: FilledButton(
@@ -593,7 +620,7 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
                 ),
               ],
             ),
-          ],
+          ),
         ),
       ),
     );
