@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -9,16 +10,23 @@ class AdminShell extends StatelessWidget {
 
   final StatefulNavigationShell shell;
 
+  // Ikon gaya SF Symbols: garis saat tidak aktif, isi saat aktif.
   static const _tabs = [
-    (Icons.article_outlined, Icons.article, 'Konten'),
-    (Icons.emoji_events_outlined, Icons.emoji_events, 'Lomba'),
-    (Icons.storefront_outlined, Icons.storefront, 'Toko'),
-    (Icons.person_outline, Icons.person, 'Akun'),
+    (CupertinoIcons.doc_text, CupertinoIcons.doc_text_fill, 'Konten'),
+    (CupertinoIcons.flag, CupertinoIcons.flag_fill, 'Lomba'),
+    (CupertinoIcons.bag, CupertinoIcons.bag_fill, 'Toko'),
+    (
+      CupertinoIcons.person_crop_circle,
+      CupertinoIcons.person_crop_circle_fill,
+      'Akun',
+    ),
   ];
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      // Tab bar mengambang: isi tetap terlihat di balik kacanya.
+      extendBody: true,
       body: shell,
       bottomNavigationBar: YbTabBar(
         tabs: _tabs,

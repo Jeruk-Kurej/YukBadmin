@@ -1,4 +1,8 @@
+import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -72,7 +76,8 @@ Uri? webUri(String input) {
 Future<bool> openWhatsApp(String number, String message) =>
     openExternal(Uri.https('wa.me', '/$number', {'text': message}));
 
-/// Bar tombol di bawah layar, putih sampai tepi bawah.
+/// Bar tombol di bawah layar, kaca buram sampai tepi bawah seperti tab bar.
+/// Pasang lewat [YbGlassBottomLayout] supaya isi lewat di baliknya.
 class BottomActionBar extends StatelessWidget {
   const BottomActionBar({super.key, required this.children});
 
@@ -80,16 +85,111 @@ class BottomActionBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: EdgeInsets.fromLTRB(
-        16,
-        12,
-        16,
-        12 + MediaQuery.viewPaddingOf(context).bottom,
+    return ClipRect(
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: YbGlass.blur, sigmaY: YbGlass.blur),
+        child: Container(
+          padding: EdgeInsets.fromLTRB(
+            16,
+            12,
+            16,
+            12 + MediaQuery.viewPaddingOf(context).bottom,
+          ),
+          decoration: BoxDecoration(
+            color: YbGlass.fill,
+            border: Border(top: BorderSide(color: YbGlass.edge, width: 0.5)),
+          ),
+          child: Row(children: children),
+        ),
       ),
-      color: YbColors.bg,
-      child: Row(children: children),
     );
+  }
+}
+
+/// Isi halaman dengan bar bawah kaca ([bar]) yang mengambang di atasnya.
+///
+/// Tinggi bar dimasukkan ke `MediaQuery.padding.bottom` untuk [body], jadi
+/// daftar di dalamnya cukup memakai `ybScrollBottom(context)` (dengan context
+/// di bawah layout ini, misalnya lewat `Builder`) supaya item terakhir bisa
+/// digulir sampai di atas bar. [bar] boleh null; susunan pohon tetap sama
+/// supaya isian tidak hilang saat bar muncul atau hilang.
+class YbGlassBottomLayout extends StatefulWidget {
+  const YbGlassBottomLayout({super.key, required this.body, this.bar});
+
+  final Widget body;
+  final Widget? bar;
+
+  @override
+  State<YbGlassBottomLayout> createState() => _YbGlassBottomLayoutState();
+}
+
+class _YbGlassBottomLayoutState extends State<YbGlassBottomLayout> {
+  double _barHeight = 0;
+
+  void _onBarSize(Size size) {
+    if (mounted && size.height != _barHeight) {
+      setState(() => _barHeight = size.height);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final mq = MediaQuery.of(context);
+    final height = widget.bar == null ? 0.0 : _barHeight;
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: MediaQuery(
+            data: mq.copyWith(
+              padding: mq.padding.copyWith(
+                bottom: math.max(mq.padding.bottom, height),
+              ),
+            ),
+            child: widget.body,
+          ),
+        ),
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: _SizeReporter(
+            onSize: _onBarSize,
+            child: widget.bar ?? const SizedBox.shrink(),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Melaporkan ukuran anaknya setelah tata letak (sekali per perubahan).
+class _SizeReporter extends SingleChildRenderObjectWidget {
+  const _SizeReporter({required this.onSize, super.child});
+
+  final ValueChanged<Size> onSize;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderSizeReporter(onSize);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderSizeReporter r) =>
+      r.onSize = onSize;
+}
+
+class _RenderSizeReporter extends RenderProxyBox {
+  _RenderSizeReporter(this.onSize);
+
+  ValueChanged<Size> onSize;
+  Size? _last;
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    if (size == _last) return;
+    _last = size;
+    final s = size;
+    WidgetsBinding.instance.addPostFrameCallback((_) => onSize(s));
   }
 }
 
