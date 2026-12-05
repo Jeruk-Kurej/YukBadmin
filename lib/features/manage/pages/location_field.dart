@@ -96,7 +96,7 @@ class _LocationFieldState extends ConsumerState<LocationField> {
         if (!mounted) return;
         if (place == null) {
           setState(
-            () => _error = 'Link ini tidak berisi lokasi. Buka tempatnya di Google Maps, ketuk Bagikan, lalu salin linknya.',
+            () => _error = 'Lokasi dari link ini belum ketemu. Ketik nama jalan dan kecamatannya, misalnya "Jl. Kolonel Sukardi, Bulak".',
           );
         } else {
           widget.onChanged(PbLocation.of(place));

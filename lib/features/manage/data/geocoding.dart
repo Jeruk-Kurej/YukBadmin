@@ -180,11 +180,43 @@ List<String> mapsAddressParts(String place) => [
   return null;
 }
 
+/// Singkatan gelar di nama jalan. Google menulisnya disingkat ("Jl. Kol.
+/// Sukardi"), OpenStreetMap biasanya lengkap ("Jalan Kolonel Sukardi").
+const _streetAbbreviations = {
+  'kol': 'Kolonel',
+  'jend': 'Jenderal',
+  'jen': 'Jenderal',
+  'letjen': 'Letnan Jenderal',
+  'mayjen': 'Mayor Jenderal',
+  'mayjend': 'Mayor Jenderal',
+  'brigjen': 'Brigadir Jenderal',
+  'laksda': 'Laksamana Muda',
+  'let': 'Letnan',
+  'kapt': 'Kapten',
+  'serma': 'Sersan Mayor',
+  'dr': 'Dokter',
+  'prof': 'Profesor',
+  'ir': 'Insinyur',
+  'kh': 'Kyai Haji',
+  'h': 'Haji',
+  'hr': 'Haji Raden',
+};
+
+String _expandAbbreviations(String street) => street
+    .replaceAllMapped(RegExp(r'\b([A-Za-z]+)\.(\s*)'), (m) {
+      final full = _streetAbbreviations[m[1]!.toLowerCase()];
+      return full == null ? m[0]! : '$full ';
+    })
+    .replaceAll(RegExp(r'\s+'), ' ')
+    .trim();
+
 /// Urutan pencarian untuk nama tempat dari link Google Maps tanpa
 /// koordinat. Penulisan Google sering berbeda dengan OpenStreetMap, jadi
 /// dicoba dari yang paling tepat (nama lengkap, nama jalan) sampai yang
-/// paling umum (kelurahan dan kecamatan), paling banyak [max].
-List<String> mapsSearchQueries(String place, {int max = 4}) {
+/// paling umum (kelurahan). Kecamatan Surabaya, kalau disebut, selalu
+/// menjadi percobaan terakhir supaya alamat paling tidak ketemu di tingkat
+/// kecamatan. Paling banyak [max] percobaan.
+List<String> mapsSearchQueries(String place, {int max = 6}) {
   final parts = mapsAddressParts(place);
   if (parts.isEmpty) return const [];
   final city =
@@ -197,6 +229,7 @@ List<String> mapsSearchQueries(String place, {int max = 4}) {
   final queries = <String>[parts.join(', '), withCity(parts.first)];
 
   // Nama jalan tanpa nomor rumah, misalnya "Jalan Raya Darmo Permai II".
+  // Versi dengan singkatan dilengkapi dicoba lebih dulu.
   for (final p in parts) {
     final m = RegExp(
       r'\b(Jl\.?|Jln\.?|Jalan)\s+(.+)$',
@@ -212,24 +245,36 @@ List<String> mapsSearchQueries(String place, {int max = 4}) {
           '',
         )
         .trim();
-    if (street.isNotEmpty) queries.add(withCity('Jalan $street'));
+    if (street.isNotEmpty) {
+      queries.add(withCity('Jalan ${_expandAbbreviations(street)}'));
+      queries.add(withCity('Jalan $street'));
+    }
     break;
   }
 
-  // Kelurahan dan kecamatan: bagian tanpa angka, selain kota dan provinsi.
+  // Kelurahan atau kawasan: bagian tanpa angka, selain kota, provinsi, dan
+  // kecamatan (kecamatan disimpan untuk percobaan terakhir).
+  final district = districtFromAddress(place);
   for (final p in parts.skip(1)) {
     if (p == city || RegExp(r'\d').hasMatch(p)) continue;
     if (RegExp(r'java|jawa|indonesia', caseSensitive: false).hasMatch(p)) {
       continue;
     }
-    queries.add(withCity(surabayaDistrict(p)?.$1 ?? p));
+    if (surabayaDistrict(p) != null) continue;
+    queries.add(withCity(p));
   }
 
   final seen = <String>{};
-  return [
+  final unique = [
     for (final q in queries)
       if (seen.add(q.toLowerCase())) q,
-  ].take(max).toList();
+  ];
+  if (district == null) return unique.take(max).toList();
+  final last = withCity(district.$1);
+  return [
+    ...unique.where((q) => q.toLowerCase() != last.toLowerCase()).take(max - 1),
+    last,
+  ];
 }
 
 bool looksLikeUrl(String s) {

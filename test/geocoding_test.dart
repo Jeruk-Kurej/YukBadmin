@@ -94,11 +94,28 @@ void main() {
         'Badminton Corner Darmo Permai, Surabaya',
         'Jalan Raya Darmo Permai II, Surabaya',
         'Pradahkalikendal, Surabaya',
+        // Kecamatan selalu jadi percobaan terakhir.
+        'Dukuh Pakis, Surabaya',
       ]);
-      expect(
-        mapsSearchQueries(place, max: 10),
-        contains('Dukuh Pakis, Surabaya'),
-      );
+      expect(mapsSearchQueries(place, max: 2), [
+        mapsAddressParts(place).join(', '),
+        'Dukuh Pakis, Surabaya',
+      ]);
+    });
+
+    test('singkatan gelar di nama jalan dilengkapi', () {
+      const gor =
+          'GOR AMERTA, Jl. Kol. Sukardi III No.3, Kompleks Kenjeran, Bulak, '
+          'Surabaya, East Java 60121';
+      expect(mapsSearchQueries(gor), [
+        mapsAddressParts(gor).join(', '),
+        'GOR AMERTA, Surabaya',
+        'Jalan Kolonel Sukardi III, Surabaya',
+        'Jalan Kol. Sukardi III, Surabaya',
+        'Kompleks Kenjeran, Surabaya',
+        'Bulak, Surabaya',
+      ]);
+      expect(districtFromAddress(gor), ('Bulak', 'Surabaya Utara'));
     });
 
     test('memakai hasil pencarian pertama yang ketemu', () async {
