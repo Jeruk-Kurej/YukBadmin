@@ -72,4 +72,61 @@ void main() {
       );
     });
   });
+
+  group('link pendek Google tanpa koordinat', () {
+    const place =
+        'Badminton Corner Darmo Permai, Ruko No. 9Jl. Raya Darmo Permai II '
+        'No.56Pradahkalikendal, Pradahkalikendal, Dukuhpakis, Surabaya, '
+        'East Java 60226';
+
+    test('alamat dirapikan dan kecamatan dikenali tanpa spasi', () {
+      expect(
+        mapsAddressParts(place)[1],
+        'Ruko No. 9 Jl. Raya Darmo Permai II No.56 Pradahkalikendal',
+      );
+      expect(districtFromAddress(place), ('Dukuh Pakis', 'Surabaya Selatan'));
+      expect(surabayaAreaFor('Dukuhpakis'), 'Surabaya Selatan');
+    });
+
+    test('urutan pencarian dari paling tepat ke paling umum', () {
+      expect(mapsSearchQueries(place), [
+        mapsAddressParts(place).join(', '),
+        'Badminton Corner Darmo Permai, Surabaya',
+        'Jalan Raya Darmo Permai II, Surabaya',
+        'Pradahkalikendal, Surabaya',
+      ]);
+      expect(
+        mapsSearchQueries(place, max: 10),
+        contains('Dukuh Pakis, Surabaya'),
+      );
+    });
+
+    test('memakai hasil pencarian pertama yang ketemu', () async {
+      final asked = <String>[];
+      final found = await placeFromAddress(place, (q) async {
+        asked.add(q);
+        return q.startsWith('Jalan')
+            ? const [
+                GeoPlace(
+                  latitude: -7.276,
+                  longitude: 112.690,
+                  label: 'Jalan Raya Darmo Permai II, Sukomanunggal',
+                  district: 'Sukomanunggal',
+                  area: 'Surabaya Barat',
+                ),
+              ]
+            : const [];
+      });
+      expect(asked, hasLength(3));
+      expect(found!.latitude, -7.276);
+      // Kecamatan dari teks Google lebih diutamakan.
+      expect(found.district, 'Dukuh Pakis');
+      expect(found.area, 'Surabaya Selatan');
+      expect(found.label, startsWith('Badminton Corner Darmo Permai, Ruko'));
+    });
+
+    test('tidak ketemu sama sekali', () async {
+      expect(await placeFromAddress(place, (_) async => const []), isNull);
+    });
+  });
 }

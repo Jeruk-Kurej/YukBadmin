@@ -70,15 +70,24 @@ String _clean(String s) => s
     .replaceFirst(RegExp(r'^(Kota|Kabupaten)\s+', caseSensitive: false), '')
     .trim();
 
-/// Wilayah Surabaya untuk kecamatan, atau null kalau bukan kecamatan
-/// Surabaya.
-String? surabayaAreaFor(String district) {
-  final d = _clean(district).toLowerCase();
+String _key(String s) => _clean(s).toLowerCase().replaceAll(RegExp(r'\s+'), '');
+
+/// Nama baku kecamatan Surabaya dan wilayahnya, atau null kalau bukan
+/// kecamatan Surabaya. Spasi diabaikan, jadi "Dukuhpakis" dikenali sebagai
+/// "Dukuh Pakis".
+(String district, String area)? surabayaDistrict(String text) {
+  final d = _key(text);
   for (final e in surabayaAreas.entries) {
-    if (e.value.any((k) => k.toLowerCase() == d)) return e.key;
+    for (final k in e.value) {
+      if (_key(k) == d) return (k, e.key);
+    }
   }
   return null;
 }
+
+/// Wilayah Surabaya untuk kecamatan, atau null kalau bukan kecamatan
+/// Surabaya.
+String? surabayaAreaFor(String district) => surabayaDistrict(district)?.$2;
 
 /// Kecamatan dan wilayah dari `address` hasil Nominatim.
 (String district, String area) districtAndArea(Map<String, dynamic> address) {
@@ -146,6 +155,81 @@ String? placeFromMapsUrl(String url) {
   }
   final q = uri.queryParameters['q'] ?? uri.queryParameters['query'];
   return q?.replaceAll('+', ' ');
+}
+
+/// Teks alamat dari Google kadang menempel ("No. 9Jl. Raya", "No.56Pradah");
+/// beri spasi sebelum huruf besar yang menempel.
+String _spaced(String s) => s
+    .replaceAllMapped(RegExp(r'([a-z0-9.])([A-Z])'), (m) => '${m[1]} ${m[2]}')
+    .replaceAll(RegExp(r'\s+'), ' ')
+    .trim();
+
+/// Bagian alamat dari nama tempat di link Google Maps, dengan spasi yang
+/// sudah dirapikan.
+List<String> mapsAddressParts(String place) => [
+  for (final p in _spaced(place).split(','))
+    if (p.trim().isNotEmpty) p.trim(),
+];
+
+/// Kecamatan Surabaya yang disebut di alamat Google, kalau ada.
+(String district, String area)? districtFromAddress(String place) {
+  for (final p in mapsAddressParts(place)) {
+    final hit = surabayaDistrict(p);
+    if (hit != null) return hit;
+  }
+  return null;
+}
+
+/// Urutan pencarian untuk nama tempat dari link Google Maps tanpa
+/// koordinat. Penulisan Google sering berbeda dengan OpenStreetMap, jadi
+/// dicoba dari yang paling tepat (nama lengkap, nama jalan) sampai yang
+/// paling umum (kelurahan dan kecamatan), paling banyak [max].
+List<String> mapsSearchQueries(String place, {int max = 4}) {
+  final parts = mapsAddressParts(place);
+  if (parts.isEmpty) return const [];
+  final city =
+      parts
+          .where((p) => RegExp(r'surabaya', caseSensitive: false).hasMatch(p))
+          .firstOrNull ??
+      (parts.length > 2 ? parts[parts.length - 2] : null);
+  String withCity(String q) =>
+      city == null || q.contains(city) ? q : '$q, $city';
+  final queries = <String>[parts.join(', '), withCity(parts.first)];
+
+  // Nama jalan tanpa nomor rumah, misalnya "Jalan Raya Darmo Permai II".
+  for (final p in parts) {
+    final m = RegExp(
+      r'\b(Jl\.?|Jln\.?|Jalan)\s+(.+)$',
+      caseSensitive: false,
+    ).firstMatch(p);
+    if (m == null) continue;
+    final street = m[2]!
+        .replaceFirst(
+          RegExp(
+            r'\s+(No\.?|Nomor|Blok|Kav\.?|RT|RW)\b.*$',
+            caseSensitive: false,
+          ),
+          '',
+        )
+        .trim();
+    if (street.isNotEmpty) queries.add(withCity('Jalan $street'));
+    break;
+  }
+
+  // Kelurahan dan kecamatan: bagian tanpa angka, selain kota dan provinsi.
+  for (final p in parts.skip(1)) {
+    if (p == city || RegExp(r'\d').hasMatch(p)) continue;
+    if (RegExp(r'java|jawa|indonesia', caseSensitive: false).hasMatch(p)) {
+      continue;
+    }
+    queries.add(withCity(surabayaDistrict(p)?.$1 ?? p));
+  }
+
+  final seen = <String>{};
+  return [
+    for (final q in queries)
+      if (seen.add(q.toLowerCase())) q,
+  ].take(max).toList();
 }
 
 bool looksLikeUrl(String s) {
@@ -238,6 +322,12 @@ class NominatimGeocoding implements GeocodingService {
     if (!current.startsWith('http')) current = 'https://$current';
     for (var i = 0; i < 4; i++) {
       if (coordsFromMapsUrl(current) != null) return current;
+      // Halaman tempat Google sudah memuat nama dan alamatnya; tidak perlu
+      // mengunduh halamannya.
+      final host = Uri.tryParse(current)?.host ?? '';
+      if (host.contains('google.') && placeFromMapsUrl(current) != null) {
+        return current;
+      }
       final req = await _http.getUrl(Uri.parse(current));
       req.followRedirects = false;
       final res = await req.close().timeout(const Duration(seconds: 10));
@@ -256,7 +346,35 @@ class NominatimGeocoding implements GeocodingService {
     if (coords != null) return reverse(coords.$1, coords.$2);
     final name = placeFromMapsUrl(full);
     if (name == null || name.isEmpty) return null;
-    final found = await search(name);
-    return found.firstOrNull;
+    return placeFromAddress(name, search, pause: _pause);
   }
+
+  /// Nominatim meminta paling banyak satu permintaan per detik.
+  static const _pause = Duration(milliseconds: 1100);
+}
+
+/// Mencari lokasi dari alamat teks link Google Maps (tanpa koordinat) dengan
+/// beberapa percobaan [mapsSearchQueries]. Alamat yang ditampilkan memakai
+/// teks Google, dan kecamatan dari teks itu lebih diutamakan daripada hasil
+/// pencarian (titik jalan bisa jatuh di kecamatan sebelah).
+Future<GeoPlace?> placeFromAddress(
+  String place,
+  Future<List<GeoPlace>> Function(String query) search, {
+  Duration pause = Duration.zero,
+}) async {
+  final queries = mapsSearchQueries(place);
+  for (final (i, q) in queries.indexed) {
+    if (i > 0 && pause > Duration.zero) await Future<void>.delayed(pause);
+    final hit = (await search(q)).firstOrNull;
+    if (hit == null) continue;
+    final known = districtFromAddress(place);
+    return GeoPlace(
+      latitude: hit.latitude,
+      longitude: hit.longitude,
+      label: mapsAddressParts(place).join(', '),
+      district: known?.$1 ?? hit.district,
+      area: known?.$2 ?? hit.area,
+    );
+  }
+  return null;
 }
