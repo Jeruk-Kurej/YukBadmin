@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yukbadmin/app/router.dart';
 import 'package:yukbadmin/core/widgets/court_art.dart';
+import 'package:yukbadmin/features/pb/data/pb_models.dart' show Level;
 import 'package:yukbadmin/features/pb/state/providers.dart';
 import 'package:yukbadmin/core/widgets/yb_brand.dart';
 import 'package:yukbadmin/main.dart';
@@ -76,7 +77,14 @@ void main() {
     await signIn(tester);
 
     expect(find.text('Atur preferensi mainmu'), findsOneWidget);
-    await tester.ensureVisible(find.text('Sab'));
+    // Tidak ada "Belum tahu": yang belum tahu levelnya masuk Baru mulai (F).
+    expect(find.text('Belum tahu'), findsNothing);
+    // Pilihan level per huruf membuat halaman lebih panjang: gulir dulu.
+    await tester.scrollUntilVisible(
+      find.text('Sab'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Sab'));
     await tester.tap(find.text('Lanjut'));
@@ -86,9 +94,34 @@ void main() {
       tester.element(find.byType(YukBadminApp)),
     );
     expect(c.read(preferencesProvider).weekdays, contains(DateTime.saturday));
+    expect(c.read(preferencesProvider).level, Level.f);
 
     expect(find.text('Halo, Bryan'), findsOneWidget);
     expect(find.text('Jadwalmu'), findsOneWidget);
+  });
+
+  testWidgets('level dipilih per huruf dalam kelompoknya', (tester) async {
+    await pumpApp(tester);
+    await signIn(tester);
+
+    // Kelompok menunjukkan rentangnya; bawaan F dengan artinya.
+    for (final group in ['Baru mulai', 'Menengah', 'Mahir']) {
+      expect(find.text(group), findsOneWidget);
+    }
+    expect(find.textContaining('Level F:'), findsOneWidget);
+
+    await tester.tap(find.text('C'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Level C:'), findsOneWidget);
+    await tester.ensureVisible(find.text('Lanjut'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Lanjut'));
+    await tester.pumpAndSettle();
+
+    final c = ProviderScope.containerOf(
+      tester.element(find.byType(YukBadminApp)),
+    );
+    expect(c.read(preferencesProvider).level, Level.c);
   });
 
   testWidgets('cari, filter, buka detail, simpan, dan hubungi pengurus', (

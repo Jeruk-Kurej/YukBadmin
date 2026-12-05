@@ -18,12 +18,13 @@ const areaOptions = [
   'Surabaya Utara',
 ];
 
-/// Pilihan level untuk pemain baru, dipetakan ke tier F–S.
-const _levelChoices = <(String, Level?)>[
-  ('Baru mulai · F–E', Level.f),
-  ('Menengah · D–C', Level.d),
-  ('Mahir · B–S', Level.b),
-  ('Belum tahu', null),
+/// Level dikelompokkan supaya pemain tahu rentangnya, tapi yang dipilih
+/// tetap satu huruf. Tidak ada pilihan "Belum tahu": pemain yang belum tahu
+/// levelnya atau benar-benar baru dimasukkan ke F.
+const levelGroups = <(String, List<Level>)>[
+  ('Baru mulai', [Level.f, Level.e]),
+  ('Menengah', [Level.d, Level.c]),
+  ('Mahir', [Level.b, Level.a, Level.s]),
 ];
 
 /// P2 Preferensi. Dipakai saat pertama masuk dan saat mengubah dari Akun.
@@ -39,22 +40,12 @@ class PreferencesPage extends ConsumerStatefulWidget {
 
 class _PreferencesPageState extends ConsumerState<PreferencesPage> {
   late PlayerPreferences _draft = ref.read(preferencesProvider);
-  late int _levelIndex = _draft.level == null
-      ? (widget.editing ? 3 : 0)
-      : _levelChoices.indexWhere((c) => c.$2 == _closest(_draft.level!));
-
-  static Level _closest(Level level) => level.index <= Level.e.index
-      ? Level.f
-      : level.index <= Level.c.index
-      ? Level.d
-      : Level.b;
+  // Level kosong (dulu "Belum tahu" atau dilewati) dibuka sebagai F.
+  late Level _level = _draft.playLevel;
 
   void _finish({required bool save}) {
     final prefs = ref.read(preferencesProvider.notifier);
-    if (save) {
-      final level = _levelChoices[_levelIndex].$2;
-      prefs.save(_draft.copyWith(level: level, clearLevel: level == null));
-    }
+    if (save) prefs.save(_draft.copyWith(level: _level));
     // Disimpan ke akun (Supabase: tabel profiles) supaya halaman ini hanya
     // muncul sekali, juga di HP lain. Kegagalan jaringan tidak menahan
     // pengguna; preferensi tetap tersimpan di HP.
@@ -115,17 +106,51 @@ class _PreferencesPageState extends ConsumerState<PreferencesPage> {
                   ),
                   const SizedBox(height: 24),
                   const _Section('Level mainmu'),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final (i, choice) in _levelChoices.indexed)
-                        YbChoiceChip(
-                          label: choice.$1,
-                          selected: _levelIndex == i,
-                          onTap: () => setState(() => _levelIndex = i),
+                  for (final (i, (group, levels)) in levelGroups.indexed) ...[
+                    if (i > 0) const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        SizedBox(
+                          width: 104,
+                          child: Text(
+                            group,
+                            style: YbText.body(
+                              size: 14,
+                              weight: FontWeight.w600,
+                              color: YbColors.muted,
+                            ),
+                          ),
                         ),
-                    ],
+                        Expanded(
+                          child: Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              for (final level in levels)
+                                YbChoiceChip(
+                                  round: true,
+                                  label: level.label,
+                                  selected: _level == level,
+                                  onTap: () => setState(() => _level = level),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  // Arti level yang sedang dipilih, supaya tidak menebak.
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: YbColors.primarySoft,
+                      borderRadius: BorderRadius.circular(YbRadius.md),
+                    ),
+                    child: Text(
+                      'Level ${_level.label}: ${levelDescriptions[_level]}',
+                      style: YbText.body(size: 14, color: YbColors.primaryDark),
+                    ),
                   ),
                   const SizedBox(height: 6),
                   Wrap(
@@ -138,7 +163,7 @@ class _PreferencesPageState extends ConsumerState<PreferencesPage> {
                       ),
                       const SizedBox(width: 6),
                       Text(
-                        'F baru mulai, S paling mahir.',
+                        'Belum tahu levelmu? Pilih F.',
                         style: YbText.body(size: 13, color: YbColors.muted),
                       ),
                       const LevelHelpButton(),
