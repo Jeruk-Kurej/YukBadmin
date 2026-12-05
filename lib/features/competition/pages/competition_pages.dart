@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../app/theme.dart';
+import '../../../core/widgets/yb_brand.dart' show YbCollapsingTitle;
 import '../../../core/widgets/yb_widgets.dart';
 import '../../admin/state/admin_providers.dart';
 import '../../manage/pages/manage_widgets.dart' show PageHeader, openWhatsApp;
@@ -52,48 +53,52 @@ class CompetitionListPage extends ConsumerWidget {
     final async = ref.watch(publicCompetitionsProvider);
     final list = async.value ?? const <Competition>[];
     return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-          children: [
-            const PageHeader(title: 'Info lomba'),
-            const SizedBox(height: 16),
-            if (async.isLoading && !async.hasValue)
-              const Center(child: YbLoading())
-            else if (async.hasError && !async.hasValue)
-              YbEmptyState(
-                icon: Icons.cloud_off_outlined,
-                title: 'Info lomba gagal dimuat',
-                message: 'Periksa koneksi internet, lalu coba lagi.',
-                actionLabel: 'Coba lagi',
-                onAction: () => ref.invalidate(competitionsProvider),
-              )
-            else if (list.isEmpty)
-              const YbEmptyState(
-                icon: Icons.emoji_events_outlined,
-                title: 'Belum ada lomba',
-                message: 'Lomba yang akan datang muncul di sini.',
-              )
-            else
-              for (final (i, c) in list.indexed) ...[
-                if (i > 0) const SizedBox(height: 12),
-                CompetitionCard(competition: c),
-              ],
-            const SizedBox(height: 24),
-            YbGroup(
-              children: [
-                YbListRow(
-                  icon: Icons.campaign_outlined,
-                  title: 'Promosikan lombamu',
-                  subtitle:
-                      'Tampil di Beranda pemain, '
-                      '${formatRupiah(Pricing.competitionPromo)} sekali bayar',
-                  onTap: () => context.push('/info-lomba/promosi'),
-                ),
-              ],
-            ),
-          ],
+      body: YbCollapsingTitle(
+        title: 'Info lomba',
+        back: true,
+        child: SafeArea(
+          bottom: false,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+            children: [
+              const PageHeader(title: 'Info lomba'),
+              const SizedBox(height: 16),
+              if (async.isLoading && !async.hasValue)
+                const Center(child: YbLoading())
+              else if (async.hasError && !async.hasValue)
+                YbEmptyState(
+                  icon: Icons.cloud_off_outlined,
+                  title: 'Info lomba gagal dimuat',
+                  message: 'Periksa koneksi internet, lalu coba lagi.',
+                  actionLabel: 'Coba lagi',
+                  onAction: () => ref.invalidate(competitionsProvider),
+                )
+              else if (list.isEmpty)
+                const YbEmptyState(
+                  icon: Icons.emoji_events_outlined,
+                  title: 'Belum ada lomba',
+                  message: 'Lomba yang akan datang muncul di sini.',
+                )
+              else
+                for (final (i, c) in list.indexed) ...[
+                  if (i > 0) const SizedBox(height: 12),
+                  CompetitionCard(competition: c),
+                ],
+              const SizedBox(height: 24),
+              YbGroup(
+                children: [
+                  YbListRow(
+                    icon: Icons.campaign_outlined,
+                    title: 'Promosikan lombamu',
+                    subtitle:
+                        'Tampil di Beranda pemain, '
+                        '${formatRupiah(Pricing.competitionPromo)} sekali bayar',
+                    onTap: () => context.push('/info-lomba/promosi'),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -283,15 +288,19 @@ class CompetitionDetailPage extends ConsumerWidget {
     }
 
     return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-          children: [
-            const PageHeader(title: 'Info lomba'),
-            const SizedBox(height: 16),
-            body,
-          ],
+      body: YbCollapsingTitle(
+        title: 'Info lomba',
+        back: true,
+        child: SafeArea(
+          bottom: false,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+            children: [
+              const PageHeader(title: 'Info lomba'),
+              const SizedBox(height: 16),
+              body,
+            ],
+          ),
         ),
       ),
     );
@@ -417,55 +426,59 @@ class MyCompetitionsPage extends ConsumerWidget {
     final async = ref.watch(myCompetitionsProvider);
     final list = async.value ?? const <Competition>[];
     return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-          children: [
-            const PageHeader(title: 'Lombaku'),
-            const SizedBox(height: 16),
-            if (async.isLoading && !async.hasValue)
-              const Center(child: YbLoading())
-            else if (async.hasError && !async.hasValue)
-              YbEmptyState(
-                icon: Icons.cloud_off_outlined,
-                title: 'Lombaku gagal dimuat',
-                message: 'Periksa koneksi internet, lalu coba lagi.',
-                actionLabel: 'Coba lagi',
-                onAction: () => ref.invalidate(competitionsProvider),
-              )
-            else if (list.isEmpty)
-              YbEmptyState(
-                icon: Icons.campaign_outlined,
-                title: 'Belum ada lomba yang kamu promosikan',
-                message:
-                    'Isi detail lombamu, bayar sekali, lalu lomba tampil di '
-                    'Beranda pemain.',
-                actionLabel: 'Promosikan lomba',
-                onAction: () => context.push('/info-lomba/promosi'),
-              )
-            else ...[
-              YbGroup(
-                children: [
-                  for (final c in list)
-                    YbListRow(
-                      icon: Icons.emoji_events_outlined,
-                      title: c.title,
-                      subtitle: competitionDateRange(c.startDate, c.endDate),
-                      trailing: CompetitionStatusTag(competition: c),
-                      chevron: true,
-                      onTap: () => context.push('/info-lomba/${c.id}'),
-                    ),
-                ],
-              ),
+      body: YbCollapsingTitle(
+        title: 'Lombaku',
+        back: true,
+        child: SafeArea(
+          bottom: false,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+            children: [
+              const PageHeader(title: 'Lombaku'),
               const SizedBox(height: 16),
-              OutlinedButton.icon(
-                onPressed: () => context.push('/info-lomba/promosi'),
-                icon: const Icon(Icons.add_rounded),
-                label: const Text('Promosikan lomba lain'),
-              ),
+              if (async.isLoading && !async.hasValue)
+                const Center(child: YbLoading())
+              else if (async.hasError && !async.hasValue)
+                YbEmptyState(
+                  icon: Icons.cloud_off_outlined,
+                  title: 'Lombaku gagal dimuat',
+                  message: 'Periksa koneksi internet, lalu coba lagi.',
+                  actionLabel: 'Coba lagi',
+                  onAction: () => ref.invalidate(competitionsProvider),
+                )
+              else if (list.isEmpty)
+                YbEmptyState(
+                  icon: Icons.campaign_outlined,
+                  title: 'Belum ada lomba yang kamu promosikan',
+                  message:
+                      'Isi detail lombamu, bayar sekali, lalu lomba tampil di '
+                      'Beranda pemain.',
+                  actionLabel: 'Promosikan lomba',
+                  onAction: () => context.push('/info-lomba/promosi'),
+                )
+              else ...[
+                YbGroup(
+                  children: [
+                    for (final c in list)
+                      YbListRow(
+                        icon: Icons.emoji_events_outlined,
+                        title: c.title,
+                        subtitle: competitionDateRange(c.startDate, c.endDate),
+                        trailing: CompetitionStatusTag(competition: c),
+                        chevron: true,
+                        onTap: () => context.push('/info-lomba/${c.id}'),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                OutlinedButton.icon(
+                  onPressed: () => context.push('/info-lomba/promosi'),
+                  icon: const Icon(Icons.add_rounded),
+                  label: const Text('Promosikan lomba lain'),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );

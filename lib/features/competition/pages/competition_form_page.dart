@@ -268,162 +268,165 @@ class _CompetitionFormPageState extends ConsumerState<CompetitionFormPage> {
     }
 
     final title = widget.admin ? 'Tambah lomba' : 'Promosikan lomba';
-    final fields = Form(
-      key: _form,
-      autovalidateMode: AutovalidateMode.onUserInteraction,
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (!_editing) ...[
-              PageHeader(title: title),
-              const SizedBox(height: 8),
-              Text(
-                widget.admin
-                    ? 'Lomba dari admin langsung tayang tanpa bayar. Isi '
-                          'penyelenggara sesuai sumber aslinya.'
-                    : 'Lombamu tampil di Info lomba dan Beranda pemain '
-                          'setelah biaya promosi '
-                          '${formatRupiah(Pricing.competitionPromo)} dibayar.',
-                style: YbText.body(size: 14, color: YbColors.muted),
+    // Builder: jarak bawah dibaca di bawah YbGlassBottomLayout.
+    final fields = Builder(
+      builder: (context) => Form(
+        key: _form,
+        autovalidateMode: AutovalidateMode.onUserInteraction,
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(20, 12, 20, ybScrollBottom(context, 20)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (!_editing) ...[
+                PageHeader(title: title),
+                const SizedBox(height: 8),
+                Text(
+                  widget.admin
+                      ? 'Lomba dari admin langsung tayang tanpa bayar. Isi '
+                            'penyelenggara sesuai sumber aslinya.'
+                      : 'Lombamu tampil di Info lomba dan Beranda pemain '
+                            'setelah biaya promosi '
+                            '${formatRupiah(Pricing.competitionPromo)} dibayar.',
+                  style: YbText.body(size: 14, color: YbColors.muted),
+                ),
+                const SizedBox(height: 20),
+              ],
+              if (current != null) ...[
+                // Wrap: tag bisa turun ke baris berikut di layar sempit.
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text('Status', style: YbText.label()),
+                    YbTag(
+                      current.status.label,
+                      tone: current.status == CompetitionStatus.tayang
+                          ? YbTagTone.success
+                          : YbTagTone.neutral,
+                    ),
+                    if (current.promoted) const YbTag('Promosi berbayar'),
+                  ],
+                ),
+                const SizedBox(height: 16),
+              ],
+              LabeledField(
+                label: 'Nama lomba',
+                child: TextFormField(
+                  controller: _title,
+                  maxLength: 80,
+                  textCapitalization: TextCapitalization.words,
+                  textInputAction: TextInputAction.next,
+                  validator: (v) => _required(v, 'Isi nama lombanya.'),
+                ),
               ),
-              const SizedBox(height: 20),
+              LabeledField(
+                label: 'Penyelenggara',
+                child: TextFormField(
+                  controller: _organizer,
+                  maxLength: 80,
+                  textCapitalization: TextCapitalization.words,
+                  textInputAction: TextInputAction.next,
+                  validator: (v) =>
+                      _required(v, 'Isi nama penyelenggara atau panitia.'),
+                ),
+              ),
+              LabeledField(
+                label: 'Kota',
+                child: TextFormField(
+                  controller: _city,
+                  maxLength: 40,
+                  textCapitalization: TextCapitalization.words,
+                  textInputAction: TextInputAction.next,
+                  validator: (v) => _required(v, 'Isi kotanya.'),
+                ),
+              ),
+              LabeledField(
+                label: 'Tempat',
+                helper: 'Nama GOR dan daerahnya.',
+                child: TextFormField(
+                  controller: _venue,
+                  maxLength: 100,
+                  textCapitalization: TextCapitalization.words,
+                  textInputAction: TextInputAction.next,
+                  validator: (v) => _required(v, 'Isi tempat lombanya.'),
+                ),
+              ),
+              _dateField(
+                'Tanggal mulai',
+                _start,
+                'Tanggal mulai',
+                (d) => _start = d,
+              ),
+              _dateField(
+                'Tanggal selesai',
+                _end,
+                'Tanggal selesai',
+                (d) => _end = d,
+              ),
+              _dateField(
+                'Batas pendaftaran',
+                _deadline,
+                'Batas pendaftaran',
+                (d) => _deadline = d,
+              ),
+              if (_dateError != null) ...[
+                FieldError(_dateError!),
+                const SizedBox(height: 16),
+              ],
+              LabeledField(
+                label: 'Kategori',
+                helper: 'Misalnya: ganda putra umum, tunggal putri U-15.',
+                child: TextFormField(
+                  controller: _categories,
+                  maxLength: 300,
+                  minLines: 2,
+                  maxLines: 4,
+                  textCapitalization: TextCapitalization.sentences,
+                  validator: (v) =>
+                      _required(v, 'Isi kategori yang dipertandingkan.'),
+                ),
+              ),
+              LabeledField(
+                label: 'Biaya pendaftaran',
+                helper: 'Kosongkan kalau gratis.',
+                child: TextFormField(
+                  controller: _fee,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [RupiahInputFormatter()],
+                  decoration: const InputDecoration(prefixText: 'Rp '),
+                ),
+              ),
+              LabeledField(
+                label: 'WhatsApp penyelenggara',
+                helper: 'Pemain menghubungi nomor ini untuk mendaftar.',
+                child: TextFormField(
+                  controller: _whatsapp,
+                  keyboardType: TextInputType.phone,
+                  autofillHints: const [AutofillHints.telephoneNumber],
+                  validator: (v) => normalizeWhatsapp(v ?? '') == null
+                      ? 'Isi nomor WhatsApp yang aktif, misalnya 0812 3456 7890.'
+                      : null,
+                ),
+              ),
+              LabeledField(
+                label: 'Tautan pendaftaran (opsional)',
+                child: TextFormField(
+                  controller: _url,
+                  keyboardType: TextInputType.url,
+                  autocorrect: false,
+                  validator: (v) {
+                    final text = (v ?? '').trim();
+                    if (text.isEmpty) return null;
+                    return webUri(text) == null
+                        ? 'Tautan tidak sah. Salin alamat lengkap dari peramban.'
+                        : null;
+                  },
+                ),
+              ),
             ],
-            if (current != null) ...[
-              // Wrap: tag bisa turun ke baris berikut di layar sempit.
-              Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Text('Status', style: YbText.label()),
-                  YbTag(
-                    current.status.label,
-                    tone: current.status == CompetitionStatus.tayang
-                        ? YbTagTone.success
-                        : YbTagTone.neutral,
-                  ),
-                  if (current.promoted) const YbTag('Promosi berbayar'),
-                ],
-              ),
-              const SizedBox(height: 16),
-            ],
-            LabeledField(
-              label: 'Nama lomba',
-              child: TextFormField(
-                controller: _title,
-                maxLength: 80,
-                textCapitalization: TextCapitalization.words,
-                textInputAction: TextInputAction.next,
-                validator: (v) => _required(v, 'Isi nama lombanya.'),
-              ),
-            ),
-            LabeledField(
-              label: 'Penyelenggara',
-              child: TextFormField(
-                controller: _organizer,
-                maxLength: 80,
-                textCapitalization: TextCapitalization.words,
-                textInputAction: TextInputAction.next,
-                validator: (v) =>
-                    _required(v, 'Isi nama penyelenggara atau panitia.'),
-              ),
-            ),
-            LabeledField(
-              label: 'Kota',
-              child: TextFormField(
-                controller: _city,
-                maxLength: 40,
-                textCapitalization: TextCapitalization.words,
-                textInputAction: TextInputAction.next,
-                validator: (v) => _required(v, 'Isi kotanya.'),
-              ),
-            ),
-            LabeledField(
-              label: 'Tempat',
-              helper: 'Nama GOR dan daerahnya.',
-              child: TextFormField(
-                controller: _venue,
-                maxLength: 100,
-                textCapitalization: TextCapitalization.words,
-                textInputAction: TextInputAction.next,
-                validator: (v) => _required(v, 'Isi tempat lombanya.'),
-              ),
-            ),
-            _dateField(
-              'Tanggal mulai',
-              _start,
-              'Tanggal mulai',
-              (d) => _start = d,
-            ),
-            _dateField(
-              'Tanggal selesai',
-              _end,
-              'Tanggal selesai',
-              (d) => _end = d,
-            ),
-            _dateField(
-              'Batas pendaftaran',
-              _deadline,
-              'Batas pendaftaran',
-              (d) => _deadline = d,
-            ),
-            if (_dateError != null) ...[
-              FieldError(_dateError!),
-              const SizedBox(height: 16),
-            ],
-            LabeledField(
-              label: 'Kategori',
-              helper: 'Misalnya: ganda putra umum, tunggal putri U-15.',
-              child: TextFormField(
-                controller: _categories,
-                maxLength: 300,
-                minLines: 2,
-                maxLines: 4,
-                textCapitalization: TextCapitalization.sentences,
-                validator: (v) =>
-                    _required(v, 'Isi kategori yang dipertandingkan.'),
-              ),
-            ),
-            LabeledField(
-              label: 'Biaya pendaftaran',
-              helper: 'Kosongkan kalau gratis.',
-              child: TextFormField(
-                controller: _fee,
-                keyboardType: TextInputType.number,
-                inputFormatters: [RupiahInputFormatter()],
-                decoration: const InputDecoration(prefixText: 'Rp '),
-              ),
-            ),
-            LabeledField(
-              label: 'WhatsApp penyelenggara',
-              helper: 'Pemain menghubungi nomor ini untuk mendaftar.',
-              child: TextFormField(
-                controller: _whatsapp,
-                keyboardType: TextInputType.phone,
-                autofillHints: const [AutofillHints.telephoneNumber],
-                validator: (v) => normalizeWhatsapp(v ?? '') == null
-                    ? 'Isi nomor WhatsApp yang aktif, misalnya 0812 3456 7890.'
-                    : null,
-              ),
-            ),
-            LabeledField(
-              label: 'Tautan pendaftaran (opsional)',
-              child: TextFormField(
-                controller: _url,
-                keyboardType: TextInputType.url,
-                autocorrect: false,
-                validator: (v) {
-                  final text = (v ?? '').trim();
-                  if (text.isEmpty) return null;
-                  return webUri(text) == null
-                      ? 'Tautan tidak sah. Salin alamat lengkap dari peramban.'
-                      : null;
-                },
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -464,12 +467,7 @@ class _CompetitionFormPageState extends ConsumerState<CompetitionFormPage> {
 
     final content = SafeArea(
       bottom: false,
-      child: Column(
-        children: [
-          Expanded(child: fields),
-          bar,
-        ],
-      ),
+      child: YbGlassBottomLayout(body: fields, bar: bar),
     );
 
     return Scaffold(
@@ -478,7 +476,7 @@ class _CompetitionFormPageState extends ConsumerState<CompetitionFormPage> {
               header: const YbNightHeader(title: 'Ubah lomba'),
               body: content,
             )
-          : content,
+          : YbCollapsingTitle(title: title, back: true, child: content),
     );
   }
 }
