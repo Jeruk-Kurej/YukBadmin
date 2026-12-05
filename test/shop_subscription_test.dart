@@ -214,6 +214,64 @@ void main() {
       return c;
     }
 
+    testWidgets('mode di Akun toko dipilih lewat dropdown di layar kecil', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final c = await start(tester, size: const Size(320, 640));
+      await c.read(ownShopProvider.notifier).register(_shop());
+      c.read(routerProvider).go('/toko-saya/akun');
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.bySemanticsLabel('Ganti mode, sekarang Toko'));
+      await tester.pumpAndSettle();
+      expect(find.text('Ganti mode'), findsOneWidget);
+      for (final title in ['Pemain', 'Pengurus PB', 'Toko']) {
+        expect(
+          find.descendant(
+            of: find.byType(BottomSheet),
+            matching: find.text(title),
+          ),
+          findsOneWidget,
+        );
+      }
+      expect(find.text('Admin'), findsNothing);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.text('Pemain'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        c.read(routerProvider).routeInformationProvider.value.uri.path,
+        '/beranda',
+      );
+    });
+
+    testWidgets('admin melihat mode Admin di dropdown', (tester) async {
+      final c = await start(tester, admin: true, size: const Size(320, 640));
+      await c.read(ownShopProvider.notifier).register(_shop());
+      c.read(routerProvider).go('/toko-saya/akun');
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('Ganti mode, sekarang Toko'));
+      await tester.pumpAndSettle();
+      for (final title in ['Pemain', 'Pengurus PB', 'Toko', 'Admin']) {
+        expect(
+          find.descendant(
+            of: find.byType(BottomSheet),
+            matching: find.text(title),
+          ),
+          findsOneWidget,
+        );
+      }
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('toko melihat penawaran, membayar, lalu produknya tampil', (
       tester,
     ) async {

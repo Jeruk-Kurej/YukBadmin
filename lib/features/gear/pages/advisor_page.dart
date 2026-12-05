@@ -779,7 +779,10 @@ class _StringTipCard extends StatelessWidget {
                       ],
                     ),
                   ),
-                  stockTag(product.inStock),
+                  stockTag(
+                    product.inStock,
+                    service: product.category.isService,
+                  ),
                 ],
               ),
             ),

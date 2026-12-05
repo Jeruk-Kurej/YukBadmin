@@ -401,7 +401,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Jadikan utama?'), findsOneWidget);
-      await tester.tap(find.text('Jadikan utama'));
+      await tester.tap(find.text('Ya'));
       await tester.pumpAndSettle();
 
       Finder field(String hint) => find.widgetWithText(TextFormField, hint);

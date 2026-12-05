@@ -131,19 +131,10 @@ void main() {
       home: Scaffold(body: child),
     );
 
-    testWidgets('judul seksi punya penanda primary', (tester) async {
+    testWidgets('judul seksi tanpa batang hiasan (gaya HIG)', (tester) async {
       await tester.pumpWidget(wrap(const YbSectionTitle('Tips')));
-      final marker = find.byKey(const Key('yb-section-marker'));
-      final deco = tester.widget<Container>(marker).decoration as BoxDecoration;
-      expect(deco.color, YbColors.primary);
-      expect(tester.getSize(marker), const Size(4, 18));
-    });
-
-    testWidgets('penanda bisa dimatikan', (tester) async {
-      await tester.pumpWidget(
-        wrap(const YbSectionTitle('Tips', marker: false)),
-      );
       expect(find.byKey(const Key('yb-section-marker')), findsNothing);
+      expect(find.bySemanticsLabel('Tips'), findsOneWidget);
     });
 
     testWidgets('layar kecil dan teks besar: judul seksi panjang tidak '
@@ -161,7 +152,6 @@ void main() {
           ),
         ),
       );
-      expect(find.byKey(const Key('yb-section-marker')), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 

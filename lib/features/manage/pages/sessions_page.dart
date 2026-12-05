@@ -151,7 +151,7 @@ class _SessionCard extends ConsumerWidget {
                     message: event.attendanceSaved || event.dues.isNotEmpty
                         ? 'Catatan kehadiran dan iuran sesi ini, termasuk yang sudah dibayar, ikut terhapus dan tidak bisa dikembalikan.'
                         : 'Sesi ${event.title} akan dihapus dari jadwal.',
-                    confirmLabel: 'Hapus sesi',
+                    confirmLabel: 'Hapus',
                   );
                   if (ok) {
                     ref.read(manageProvider.notifier).removeEvent(event.id);

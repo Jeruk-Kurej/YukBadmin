@@ -104,7 +104,7 @@ Future<PhotoChange?> changePhoto(
       context,
       title: 'Hapus foto ini?',
       message: 'Foto dihapus dari profil. Kamu bisa menambahkan foto lain kapan saja.',
-      confirmLabel: 'Hapus foto',
+      confirmLabel: 'Hapus',
     );
     return ok ? (path: null) : null;
   }
@@ -317,7 +317,7 @@ class PhotoStrip extends ConsumerWidget {
         context,
         title: 'Hapus foto ini?',
         message: removeMessage,
-        confirmLabel: 'Hapus foto',
+        confirmLabel: 'Hapus',
       );
       if (ok) onChanged([...paths]..removeAt(index));
     }
@@ -327,7 +327,7 @@ class PhotoStrip extends ConsumerWidget {
         context,
         title: 'Jadikan ${coverLabel.toLowerCase()}?',
         message: 'Foto ini dipindah ke urutan pertama dan tampil paling depan.',
-        confirmLabel: 'Jadikan ${coverLabel.toLowerCase()}',
+        confirmLabel: 'Ya',
       );
       if (ok) onChanged([paths[index], ...paths]..removeAt(index + 1));
     }

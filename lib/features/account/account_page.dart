@@ -118,15 +118,38 @@ class AccountPage extends ConsumerWidget {
       );
     }
 
-    // Admin tidak masuk panel mode (sempit di layar kecil); dibuka dari
-    // "Peran lain". Di mode Admin, panel hanya Pemain dan Admin.
-    final modeOptions = mode == AccountMode.admin
-        ? const [(AccountMode.player, 'Pemain'), (AccountMode.admin, 'Admin')]
-        : <(AccountMode, String)>[
-            (AccountMode.player, 'Pemain'),
-            (AccountMode.manager, 'Pengurus'),
-            if (shop.hasShop) (AccountMode.shop, 'Toko'),
-          ];
+    // Semua mode ada di satu daftar pilihan (bottom sheet), jadi Admin
+    // dengan empat mode tetap muat di layar kecil.
+    final modeOptions = <_ModeOption>[
+      (
+        mode: AccountMode.player,
+        title: 'Pemain',
+        subtitle: 'Cari dan simpan PB',
+        icon: Icons.sports_tennis_outlined,
+      ),
+      (
+        mode: AccountMode.manager,
+        title: 'Pengurus PB',
+        subtitle: manage.hasPb
+            ? manage.pb?.name ?? 'Kelola PB-mu'
+            : 'Belum ada PB · daftarkan dulu',
+        icon: Icons.groups_outlined,
+      ),
+      if (shop.hasShop)
+        (
+          mode: AccountMode.shop,
+          title: 'Toko',
+          subtitle: shop.shop?.name ?? 'Tokomu',
+          icon: Icons.storefront_outlined,
+        ),
+      if (isAdmin || mode == AccountMode.admin)
+        (
+          mode: AccountMode.admin,
+          title: 'Admin',
+          subtitle: 'Kelola konten dan toko YukBadmin',
+          icon: Icons.admin_panel_settings_outlined,
+        ),
+    ];
     final (panelLabel, panelValue) = switch (mode) {
       AccountMode.player => ('Level pemain', prefs.playLevel.label),
       AccountMode.manager => ('PB-mu', manage.pb?.name ?? '-'),
@@ -225,7 +248,7 @@ class AccountPage extends ConsumerWidget {
                           context,
                           title: 'Belum punya PB',
                           message: 'Mode pengurus butuh PB yang terdaftar. Daftarkan PB-mu sekarang? Prosesnya tiga langkah.',
-                          confirmLabel: 'Daftarkan PB',
+                          confirmLabel: 'Daftarkan',
                         );
                         if (!ok || !context.mounted) return;
                       }
@@ -557,7 +580,17 @@ class AccountPage extends ConsumerWidget {
   }
 }
 
-/// Panel level dan pilihan mode di hero Akun (Final Design V5).
+/// Satu pilihan mode di daftar Ganti mode.
+typedef _ModeOption = ({
+  AccountMode mode,
+  String title,
+  String subtitle,
+  IconData icon,
+});
+
+/// Kartu di kepala Akun: identitas mode sekarang (level, PB, toko) dan
+/// tombol mode berbentuk dropdown. Mode jarang diganti, jadi cukup satu
+/// tombol yang membuka daftar, bukan tab yang makan tempat.
 class _ModePanel extends StatelessWidget {
   const _ModePanel({
     required this.label,
@@ -571,13 +604,71 @@ class _ModePanel extends StatelessWidget {
   final String label;
   final String value;
   final VoidCallback? onGuide;
-  final List<(AccountMode, String)> options;
+  final List<_ModeOption> options;
   final AccountMode selected;
   final ValueChanged<AccountMode> onSelect;
+
+  Future<void> _pick(BuildContext context) async {
+    final picked = await showModalBottomSheet<AccountMode>(
+      context: context,
+      useRootNavigator: true,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (context) => SafeArea(
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                child: Text('Ganti mode', style: YbText.display(size: 19)),
+              ),
+              for (final o in options)
+                Semantics(
+                  selected: o.mode == selected,
+                  child: ListTile(
+                    minTileHeight: 60,
+                    leading: Icon(
+                      o.icon,
+                      color: o.mode == selected
+                          ? YbColors.primary
+                          : YbColors.muted,
+                    ),
+                    title: Text(
+                      o.title,
+                      style: YbText.body(
+                        size: 16,
+                        weight: o.mode == selected
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                      ),
+                    ),
+                    subtitle: Text(
+                      o.subtitle,
+                      style: YbText.body(size: 13, color: YbColors.muted),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    trailing: o.mode == selected
+                        ? Icon(Icons.check_rounded, color: YbColors.primary)
+                        : null,
+                    onTap: () => Navigator.of(context).pop(o.mode),
+                  ),
+                ),
+              const SizedBox(height: 8),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (picked != null && picked != selected) onSelect(picked);
+  }
 
   @override
   Widget build(BuildContext context) {
     final faint = YbColors.onNight.withValues(alpha: 0.8);
+    final current = options.where((o) => o.mode == selected).firstOrNull;
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
       decoration: BoxDecoration(
@@ -585,111 +676,74 @@ class _ModePanel extends StatelessWidget {
         borderRadius: BorderRadius.circular(YbRadius.lg),
         border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
       ),
-      child: IntrinsicHeight(
-        child: Row(
-          children: [
-            Expanded(
-              flex: 4,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(label, style: YbText.body(size: 12, color: faint)),
-                  Text(
-                    value,
-                    style: YbText.hero(size: 24, color: YbColors.onNight),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  if (onGuide != null)
-                    InkWell(
-                      onTap: onGuide,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: Text(
-                          'Panduan level ›',
-                          style: YbText.body(
-                            size: 13,
-                            weight: FontWeight.w600,
-                            color: YbColors.accent,
-                          ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: YbText.body(size: 12, color: faint)),
+                Text(
+                  value,
+                  style: YbText.hero(size: 24, color: YbColors.onNight),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                if (onGuide != null)
+                  InkWell(
+                    onTap: onGuide,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Text(
+                        'Panduan level ›',
+                        style: YbText.body(
+                          size: 13,
+                          weight: FontWeight.w600,
+                          color: YbColors.accent,
                         ),
                       ),
                     ),
-                ],
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Semantics(
+            button: true,
+            label: 'Ganti mode, sekarang ${current?.title ?? '-'}',
+            excludeSemantics: true,
+            child: OutlinedButton(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: YbColors.onNight,
+                side: BorderSide(color: Colors.white.withValues(alpha: 0.3)),
+                minimumSize: const Size(0, 44),
+                padding: const EdgeInsets.fromLTRB(14, 0, 8, 0),
               ),
-            ),
-            VerticalDivider(
-              width: 20,
-              color: Colors.white.withValues(alpha: 0.25),
-            ),
-            Expanded(
-              flex: 6,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                mainAxisAlignment: MainAxisAlignment.center,
+              onPressed: () => _pick(context),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text('Mode', style: YbText.body(size: 12, color: faint)),
-                  const SizedBox(height: 6),
-                  Container(
-                    padding: const EdgeInsets.all(2),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(YbRadius.pill),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.3),
+                  Icon(current?.icon ?? Icons.swap_horiz, size: 18),
+                  const SizedBox(width: 6),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 110),
+                    child: Text(
+                      current?.title ?? 'Mode',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: YbText.body(
+                        size: 14,
+                        weight: FontWeight.w600,
+                        color: YbColors.onNight,
                       ),
                     ),
-                    child: Row(
-                      children: [
-                        for (final (m, text) in options)
-                          Expanded(
-                            child: Semantics(
-                              button: true,
-                              selected: m == selected,
-                              label: 'Mode $text',
-                              excludeSemantics: true,
-                              child: GestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                onTap: () => onSelect(m),
-                                child: Container(
-                                  constraints: const BoxConstraints(
-                                    minHeight: 40,
-                                  ),
-                                  alignment: Alignment.center,
-                                  decoration: BoxDecoration(
-                                    color: m == selected
-                                        ? YbColors.accent
-                                        : Colors.transparent,
-                                    borderRadius: BorderRadius.circular(
-                                      YbRadius.pill,
-                                    ),
-                                  ),
-                                  child: Text(
-                                    text,
-                                    style: YbText.body(
-                                      size: 13,
-                                      weight: m == selected
-                                          ? FontWeight.w700
-                                          : FontWeight.w500,
-                                      color: m == selected
-                                          ? YbColors.onAccent
-                                          : YbColors.onNight,
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
                   ),
+                  const Icon(Icons.arrow_drop_down_rounded, size: 22),
                 ],
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

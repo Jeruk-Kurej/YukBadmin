@@ -59,7 +59,7 @@ class OrganizerStatusCard extends ConsumerWidget {
       context,
       title: 'Batalkan pengajuan?',
       message: 'Lomba tidak akan ditinjau atau ditayangkan. Kamu bisa mengajukannya lagi nanti.',
-      confirmLabel: 'Batalkan pengajuan',
+      confirmLabel: 'Ya',
     );
     if (!ok) return;
     try {

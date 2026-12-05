@@ -257,7 +257,11 @@ class _ShopProductsPageState extends ConsumerState<ShopProductsPage> {
                             Semantics(
                               button: true,
                               label:
-                                  '${p.name}: ${p.inStock ? 'Tersedia' : 'Habis'}. Ketuk untuk mengubah stok.',
+                                  '${p.name}: ${p.inStock
+                                      ? 'Tersedia'
+                                      : p.category.isService
+                                      ? 'Penuh'
+                                      : 'Habis'}. Ketuk untuk mengubah stok.',
                               excludeSemantics: true,
                               child: InkWell(
                                 borderRadius: BorderRadius.circular(
@@ -272,7 +276,7 @@ class _ShopProductsPageState extends ConsumerState<ShopProductsPage> {
                                     ..showSnackBar(
                                       SnackBar(
                                         content: Text(
-                                          '${p.name} sekarang ${p.inStock ? 'Habis' : 'Tersedia'}',
+                                          '${p.name} sekarang ${p.inStock ? (p.category.isService ? 'Penuh' : 'Habis') : 'Tersedia'}',
                                         ),
                                         duration: const Duration(seconds: 2),
                                       ),
@@ -282,7 +286,10 @@ class _ShopProductsPageState extends ConsumerState<ShopProductsPage> {
                                   padding: const EdgeInsets.symmetric(
                                     vertical: 10,
                                   ),
-                                  child: stockTag(p.inStock),
+                                  child: stockTag(
+                                    p.inStock,
+                                    service: p.category.isService,
+                                  ),
                                 ),
                               ),
                             ),
@@ -392,7 +399,7 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
       title: 'Hapus ${_original!.name}?',
       message:
           'Produk ini hilang dari tab Perlengkapan dan saran untuk pemain.',
-      confirmLabel: 'Hapus produk',
+      confirmLabel: 'Hapus',
     );
     if (!ok || !mounted) return;
     ref.read(ownShopProvider.notifier).removeProduct(_original.id);
@@ -499,7 +506,9 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
                           validator: (v) {
                             final price = parseRupiah(v ?? '');
                             if (price == null || price == 0) {
-                              return 'Isi harga produk.';
+                              return _category.isService
+                                  ? 'Isi harga jasa.'
+                                  : 'Isi harga produk.';
                             }
                             if (price > 100000000) {
                               return 'Harga terlalu besar, cek lagi.';
@@ -577,7 +586,8 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
                           (t) => setState(() => _stringType = t),
                         ),
                       ],
-                      if (_category != GearCategory.grip)
+                      if (_category != GearCategory.grip &&
+                          !_category.isService)
                         Padding(
                           padding: const EdgeInsets.only(top: 6),
                           child: Text(
@@ -595,24 +605,29 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
                           maxLines: 5,
                           maxLength: 300,
                           textCapitalization: TextCapitalization.sentences,
-                          decoration: const InputDecoration(
-                            hintText: 'Ringan, cocok untuk gaya main seimbang.',
+                          decoration: InputDecoration(
+                            hintText: _category.isService
+                                ? 'Pasang senar sampai 28 lbs, selesai 1 jam.'
+                                : 'Ringan, cocok untuk gaya main seimbang.',
                           ),
                         ),
                       ),
-                      Text('Status stok', style: YbText.label()),
+                      Text(
+                        _category.isService ? 'Ketersediaan' : 'Status stok',
+                        style: YbText.label(),
+                      ),
                       const SizedBox(height: 8),
                       Wrap(
                         spacing: 8,
                         children: [
                           YbChoiceChip(
                             icon: Icons.check,
-                            label: 'Ready',
+                            label: _category.isService ? 'Tersedia' : 'Ready',
                             selected: _inStock,
                             onTap: () => setState(() => _inStock = true),
                           ),
                           YbChoiceChip(
-                            label: 'Habis',
+                            label: _category.isService ? 'Penuh' : 'Habis',
                             selected: !_inStock,
                             onTap: () => setState(() => _inStock = false),
                           ),

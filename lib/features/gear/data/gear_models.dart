@@ -2,10 +2,16 @@ enum GearCategory {
   raket('Raket'),
   sepatu('Sepatu'),
   senar('Senar'),
-  grip('Grip');
+  grip('Grip'),
+
+  /// Layanan toko, misalnya pasang senar atau ganti grip. Tidak punya
+  /// spesifikasi dan tidak ikut saran perlengkapan.
+  jasa('Jasa');
 
   const GearCategory(this.label);
   final String label;
+
+  bool get isService => this == jasa;
 }
 
 /// Berat raket. Makin besar angkanya, makin ringan raketnya.

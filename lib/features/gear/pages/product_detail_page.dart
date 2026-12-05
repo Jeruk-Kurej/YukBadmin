@@ -144,7 +144,10 @@ class ProductDetailPage extends ConsumerWidget {
                     children: [
                       Align(
                         alignment: Alignment.centerLeft,
-                        child: _StockPill(inStock: product.inStock),
+                        child: _StockPill(
+                          inStock: product.inStock,
+                          service: product.category.isService,
+                        ),
                       ),
                       const SizedBox(height: 10),
                       Semantics(
@@ -305,9 +308,10 @@ class _SpecRow extends StatelessWidget {
 /// Label stok. Disebut "menurut toko" karena stok diisi toko sendiri dan
 /// bisa terlambat diperbarui.
 class _StockPill extends StatelessWidget {
-  const _StockPill({required this.inStock});
+  const _StockPill({required this.inStock, this.service = false});
 
   final bool inStock;
+  final bool service;
 
   @override
   Widget build(BuildContext context) {
@@ -329,7 +333,11 @@ class _StockPill extends StatelessWidget {
           const SizedBox(width: 6),
           Flexible(
             child: Text(
-              inStock ? 'Tersedia menurut toko' : 'Habis menurut toko',
+              inStock
+                  ? 'Tersedia menurut toko'
+                  : service
+                  ? 'Penuh menurut toko'
+                  : 'Habis menurut toko',
               style: YbText.body(size: 13, weight: FontWeight.w600, color: fg),
             ),
           ),
