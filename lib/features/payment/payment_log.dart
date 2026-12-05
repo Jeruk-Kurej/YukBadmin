@@ -25,6 +25,7 @@ extension PaymentKindLabel on PaymentKind {
   String get label => switch (this) {
     PaymentKind.promosiLomba => 'Promosi lomba',
     PaymentKind.langgananToko => 'Langganan toko',
+    PaymentKind.penawaranToko => 'Kerja sama toko',
   };
 
   static PaymentKind fromDb(String v) =>
@@ -119,13 +120,13 @@ class PaymentLogNotifier extends AsyncNotifier<List<PaymentRecord>> {
   }
 
   /// Mencatat pembayaran demo yang langsung lunas (mode lokal).
-  Future<void> recordDemo(PaymentKind kind, String refId) async {
+  Future<void> recordDemo(PaymentKind kind, String refId, {int? amount}) async {
     final now = ref.read(nowProvider)();
     final record = PaymentRecord(
       orderId: 'DEMO-${now.microsecondsSinceEpoch}',
       kind: kind,
       refId: refId,
-      amount: Pricing.of(kind),
+      amount: amount ?? Pricing.of(kind),
       status: PaymentStatus.lunas,
       createdAt: now,
       paidAt: now,

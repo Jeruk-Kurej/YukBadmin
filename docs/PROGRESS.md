@@ -2,6 +2,30 @@
 
 Terakhir diperbarui: 5 Desember 2026, oleh Hanzelius. Sebelumnya oleh Bryan.
 
+## Pembaruan 5 Desember 2026 (malam): ditinjau dulu, bayar belakangan (belum di-commit)
+
+Rancangan: `docs/superpowers/specs/2026-12-05-tinjau-dulu-bayar-belakangan-design.md` (disetujui Hanzelius di chat).
+
+- **Promosi lomba:**
+  - Penyelenggara mengisi formulir dan wajib menambah **poster** (bucket `lomba-media`), lalu status menjadi "Menunggu tinjauan". Belum ada tombol bayar.
+  - Admin menyetujui atau menolak (wajib dengan alasan) dari detail lomba; segmen "Tinjau" di tab Lomba admin berisi antrean pengajuan.
+  - Setelah disetujui, penyelenggara membayar **Rp25.000** atau membatalkan. Lewat 7 hari tanpa bayar, pengajuan kedaluwarsa dan bisa diajukan lagi. Lomba yang ditolak bisa diperbaiki lalu diajukan ulang.
+- **Toko partner (tanpa kode undangan):**
+  - Akun → "Punya toko perlengkapan?" langsung membuka formulir, tombolnya "Ajukan kerja sama". Pemilik bisa mengisi produk, tetapi produk belum tampil ke pemain.
+  - Admin → Toko: segmen Pengajuan / Aktif / Lainnya. Detail toko berisi data, produk, **Chat via WhatsApp**, **Kirim penawaran**, dan Tolak pengajuan (dengan alasan), plus riwayat penawaran.
+  - Penawaran: Basic Rp49.000/5 produk, Plus Rp99.000/10, Pro Rp149.000/25, atau Khusus (harga dan batas diisi admin). Lama 1, 3, atau 6 bulan, potongan dan catatan opsional. Total dihitung server; total 0 langsung mengaktifkan toko.
+  - Pemilik melihat penawaran di tab Produk, lalu **Bayar** (Midtrans, `penawaran_toko`) atau **Tolak penawaran**. Penawaran kedaluwarsa setelah 7 hari.
+  - Setelah lunas, toko aktif dan produk tampil sebanyak batas paket (produk terlama dulu); tidak ada produk yang dihapus. Tambah produk ditolak server kalau batas tercapai. Toko lama tetap aktif dengan batas 25.
+- **Revisi lain hari ini:**
+  - Daftarkan PB dan Profil PB memakai satu kolom "Lokasi GOR" (cari nama tempat atau tempel link Google Maps, lewat OpenStreetMap Nominatim). Kecamatan dan wilayah terisi otomatis dan tidak ditampilkan.
+  - Email yang sudah terdaftar lewat Google mendapat pesan jelas untuk "Lanjut dengan Google", dan Akun punya baris "Cara masuk".
+- **Server (sudah diterapkan 5 Desember):** migrasi `20261205090000_tinjau_dulu_bayar.sql`, `20261205100000_hapus_kode_undangan.sql` (fungsi `redeem_partner_invite` dan tabel `partner_invites` dihapus), dan `buat-pembayaran` versi 3. Uji SQL: `supabase/tests/tinjau_test.sql` (30 lolos).
+- **Data contoh di server dihapus** (6 PB, 2 toko, 9 produk); PB dan toko akan diisi manual. Jangan jalankan `seed.sql` ke server.
+- **Hasil:** `flutter analyze` bersih, 326 tes lolos. Belum dicek di emulator.
+- **Belum:**
+  - uji Midtrans Sandbox untuk penawaran toko dari HP;
+  - pengurus di lebih dari satu PB (usulan menunggu keputusan).
+
 ## Pembaruan 5 Desember 2026 (lanjutan): desain lebih konsisten, font baru, dan isi artikel
 
 Masukan tim: sebagian layar masih polos, dan aksen biru malam serta limau di Beranda tidak terbawa ke layar lain. Aturannya ditulis di DESIGN.md §5a dan diterapkan lewat komponen bersama.
@@ -45,7 +69,7 @@ Dicek langsung di dashboard Supabase, Midtrans Sandbox, dan Google Cloud:
   - Site URL dan Redirect URL sudah `com.oheb.yukbadmin://login-callback`;
   - provider Google aktif;
   - OAuth consent masih "Testing" dengan tiga test user (Bryan, Hanzelius, Mario). Anggota lain perlu ditambahkan di Google Auth Platform → Audience → Test users supaya bisa masuk dengan Google.
-- **Kode undangan toko** `MITRA-YB-2026` ternyata **belum terpakai** di server (catatan 4 Desember keliru).
+- **Kode undangan toko** `MITRA-YB-2026` ternyata **belum terpakai** di server (catatan 4 Desember keliru). Sejak 5 Desember malam kode undangan tidak dipakai lagi; toko mengajukan kerja sama.
 - **Isi server:** artikel 0 dan lomba 0, jadi Beranda belum menampilkan Tips, Edukasi, atau Info lomba sampai admin menulisnya.
 - **Tes di Windows:** `flutter analyze` bersih dan 269 tes lolos dengan Flutter 3.47.9. `photo_test.dart` sebelumnya gagal di Windows karena pemisah folder `\`; tesnya sekarang memakai `p.join`.
 - **Versi Flutter:** pakai 3.47.x. Di Flutter 3.50, impor `material.dart` dianggap usang (98 info di `flutter analyze`) dan `pubspec.lock` ikut berubah.

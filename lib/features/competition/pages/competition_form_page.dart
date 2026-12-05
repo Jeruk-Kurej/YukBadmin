@@ -10,6 +10,8 @@ import '../../manage/data/manage_models.dart'
 import '../../manage/pages/manage_widgets.dart';
 import '../../manage/state/manage_providers.dart' show nowProvider;
 import '../../payment/payment.dart';
+import '../../../core/data/photo_upload.dart';
+import '../../../core/widgets/photo.dart' show YbPhoto, changePhoto;
 import '../data/competition_models.dart';
 import '../state/competition_providers.dart';
 
@@ -63,6 +65,8 @@ class _CompetitionFormPageState extends ConsumerState<CompetitionFormPage> {
   late DateTime? _deadline = _original?.registrationDeadline;
   String? _dateError;
   bool _busy = false;
+  late String? _poster = _original?.posterPath;
+  String? _posterError;
 
   bool get _editing => widget.competitionId != null;
 
@@ -125,8 +129,45 @@ class _CompetitionFormPageState extends ConsumerState<CompetitionFormPage> {
 
   Future<void> _save() async {
     final dates = _checkDates();
-    setState(() => _dateError = dates);
-    if (!_form.currentState!.validate() || dates != null) return;
+    final posterError = !widget.admin && _poster == null
+        ? 'Tambahkan poster supaya tim bisa meninjau lombamu.'
+        : null;
+    setState(() {
+      _dateError = dates;
+      _posterError = posterError;
+    });
+    if (!_form.currentState!.validate() ||
+        dates != null ||
+        posterError != null) {
+      return;
+    }
+    // Poster diunggah dulu (mode Supabase) supaya terlihat di HP admin.
+    if (isLocalPhoto(_poster)) {
+      final uploader = ref.read(photoUploaderProvider);
+      final me = ref.read(myUserKeyProvider);
+      if (uploader != null && me != null) {
+        setState(() => _busy = true);
+        try {
+          _poster = await uploader.upload(
+            bucket: 'lomba-media',
+            folder: me,
+            localPath: _poster!,
+          );
+        } on Object {
+          if (mounted) {
+            setState(() => _busy = false);
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text(
+                  'Poster gagal diunggah. Periksa koneksi, lalu coba lagi.',
+                ),
+              ),
+            );
+          }
+          return;
+        }
+      }
+    }
     final me = ref.read(myUserKeyProvider) ?? '';
     final url = _url.text.trim();
     final competition = Competition(
@@ -142,14 +183,21 @@ class _CompetitionFormPageState extends ConsumerState<CompetitionFormPage> {
       entryFee: parseRupiah(_fee.text) ?? 0,
       contactWhatsapp: normalizeWhatsapp(_whatsapp.text)!,
       registrationUrl: url.isEmpty ? null : webUri(url).toString(),
-      status:
-          _original?.status ??
-          (widget.admin
-              ? CompetitionStatus.tayang
-              : CompetitionStatus.menungguBayar),
+      // Penyelenggara selalu mengajukan untuk ditinjau; memperbaiki lomba
+      // yang ditolak berarti mengajukan ulang.
+      status: _original == null
+          ? (widget.admin
+                ? CompetitionStatus.tayang
+                : CompetitionStatus.menungguTinjauan)
+          : (!widget.admin && _original.status == CompetitionStatus.ditolak
+                ? CompetitionStatus.menungguTinjauan
+                : _original.status),
+      reviewNote: _original?.reviewNote,
+      approvedAt: _original?.approvedAt,
       promoted: _original?.promoted ?? false,
       createdBy: _original?.createdBy ?? me,
       createdAt: _original?.createdAt ?? ref.read(nowProvider)(),
+      posterPath: _poster,
     );
     setState(() => _busy = true);
     try {
@@ -285,9 +333,10 @@ class _CompetitionFormPageState extends ConsumerState<CompetitionFormPage> {
                   subtitle: widget.admin
                       ? 'Lomba dari admin langsung tayang tanpa bayar. Isi '
                             'penyelenggara sesuai sumber aslinya.'
-                      : 'Lombamu tampil di Info lomba dan Beranda pemain '
-                            'setelah biaya promosi '
-                            '${formatRupiah(Pricing.competitionPromo)} dibayar.',
+                      : 'Tim YukBadmin meninjau poster dan detailnya dulu. '
+                            'Setelah disetujui, bayar promosi '
+                            '${formatRupiah(Pricing.competitionPromo)} dan '
+                            'lombamu tayang di Info lomba dan Beranda pemain.',
                 ),
                 const SizedBox(height: 20),
               ],
@@ -310,6 +359,57 @@ class _CompetitionFormPageState extends ConsumerState<CompetitionFormPage> {
                 ),
                 const SizedBox(height: 16),
               ],
+              LabeledField(
+                label: widget.admin ? 'Poster (opsional)' : 'Poster lomba',
+                helper: 'Tim memeriksa poster sebelum lomba tayang.',
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (_poster != null)
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(YbRadius.md),
+                        child: AspectRatio(
+                          aspectRatio: 3 / 4,
+                          child: YbPhoto(
+                            path: _poster,
+                            fallback: ColoredBox(color: YbColors.line),
+                          ),
+                        ),
+                      ),
+                    const SizedBox(height: 8),
+                    OutlinedButton.icon(
+                      onPressed: _busy
+                          ? null
+                          : () async {
+                              final change = await changePhoto(
+                                context,
+                                ref,
+                                title: 'Poster lomba',
+                                hasPhoto: _poster != null,
+                              );
+                              if (change != null) {
+                                setState(() {
+                                  _poster = change.path;
+                                  _posterError = null;
+                                });
+                              }
+                            },
+                      icon: const Icon(Icons.image_outlined),
+                      label: Text(
+                        _poster == null ? 'Pilih poster' : 'Ganti poster',
+                      ),
+                    ),
+                    if (_posterError != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Text(
+                          _posterError!,
+                          style: YbText.body(size: 13, color: YbColors.error),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
               LabeledField(
                 label: 'Nama lomba',
                 child: TextFormField(
@@ -454,10 +554,13 @@ class _CompetitionFormPageState extends ConsumerState<CompetitionFormPage> {
             onPressed: _busy ? null : _save,
             child: Text(
               _editing
-                  ? 'Simpan'
+                  ? (!widget.admin &&
+                            _original?.status == CompetitionStatus.ditolak
+                        ? 'Ajukan ulang'
+                        : 'Simpan')
                   : widget.admin
                   ? 'Tayangkan'
-                  : 'Lanjut ke pembayaran',
+                  : 'Ajukan untuk ditinjau',
             ),
           ),
         ),

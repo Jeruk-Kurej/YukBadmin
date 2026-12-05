@@ -1,0 +1,555 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../app/theme.dart';
+import '../../../core/widgets/yb_brand.dart';
+import '../../../core/widgets/yb_widgets.dart';
+import '../../competition/data/competition_models.dart' show shortDate;
+import '../../competition/pages/competition_review.dart' show askReason;
+import '../../gear/data/gear_models.dart';
+import '../../gear/state/gear_providers.dart';
+import '../../manage/pages/manage_widgets.dart' show openWhatsApp;
+import '../../manage/state/manage_providers.dart' show nowProvider;
+import '../../shop/data/shop_backend.dart';
+import '../../shop/data/shop_offer.dart';
+import '../../shop/pages/subscription_card.dart' show OfferDetails;
+
+/// Riwayat penawaran satu toko, terbaru dulu. Mode lokal hanya mengenal
+/// penawaran untuk toko di HP ini.
+final shopOffersProvider = FutureProvider.family<List<ShopOffer>, String>((
+  ref,
+  shopId,
+) async {
+  final backend = ref.watch(shopBackendProvider);
+  if (backend != null) return backend.offers(shopId);
+  final own = ref.watch(ownShopProvider);
+  return own.shop?.id == shopId ? own.offers : const [];
+});
+
+/// Isi penawaran dari lembar Kirim penawaran.
+typedef OfferDraft = ({
+  ShopPlan plan,
+  int months,
+  int discount,
+  String? note,
+  int monthlyPrice,
+  int maxProducts,
+});
+
+/// Detail toko untuk admin: data dan produk, chat WhatsApp, kirim
+/// penawaran, atau tolak pengajuan.
+class AdminShopDetailPage extends ConsumerStatefulWidget {
+  const AdminShopDetailPage({super.key, required this.shopId});
+
+  final String shopId;
+
+  @override
+  ConsumerState<AdminShopDetailPage> createState() =>
+      _AdminShopDetailPageState();
+}
+
+class _AdminShopDetailPageState extends ConsumerState<AdminShopDetailPage> {
+  var _busy = false;
+
+  void _say(String message) =>
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
+
+  bool get _isOwnLocal => ref.read(ownShopProvider).shop?.id == widget.shopId;
+
+  Future<void> _run(Future<void> Function() action, String done) async {
+    setState(() => _busy = true);
+    try {
+      await action();
+      ref.invalidate(allShopsProvider);
+      ref.invalidate(shopOffersProvider(widget.shopId));
+      if (mounted) _say(done);
+    } on ShopBackendException catch (e) {
+      if (mounted) _say(e.message);
+    } on Object {
+      if (mounted) _say('Gagal menyimpan. Periksa koneksi, lalu coba lagi.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _chat(Shop shop) async {
+    final ok = await openWhatsApp(
+      shop.whatsapp,
+      'Halo ${shop.name}, kami dari tim YukBadmin. Terima kasih sudah '
+      'mengajukan kerja sama. Boleh kita bicarakan paket yang cocok?',
+    );
+    if (!ok && mounted) _say('WhatsApp tidak bisa dibuka di perangkat ini.');
+  }
+
+  Future<void> _reject(Shop shop) async {
+    final reason = await askReason(
+      context,
+      title: 'Tolak pengajuan ${shop.name}?',
+      hint: 'Contoh: alamat toko belum lengkap.',
+    );
+    if (reason == null || !mounted) return;
+    final backend = ref.read(shopBackendProvider);
+    if (backend == null && !_isOwnLocal) {
+      _say('Mode lokal hanya bisa meninjau toko yang dibuat di HP ini.');
+      return;
+    }
+    await _run(() async {
+      if (backend != null) {
+        await backend.rejectShop(shop.id, reason);
+      } else {
+        ref.read(ownShopProvider.notifier).localReject(reason);
+      }
+    }, 'Pengajuan ditolak. Pemilik toko melihat alasannya.');
+  }
+
+  Future<void> _offer(Shop shop) async {
+    final draft = await showModalBottomSheet<OfferDraft>(
+      context: context,
+      isScrollControlled: true,
+      useRootNavigator: true,
+      showDragHandle: true,
+      builder: (_) => const _OfferSheet(),
+    );
+    if (draft == null || !mounted) return;
+    final backend = ref.read(shopBackendProvider);
+    if (backend == null && !_isOwnLocal) {
+      _say('Mode lokal hanya bisa mengirim penawaran ke toko di HP ini.');
+      return;
+    }
+    await _run(() async {
+      if (backend != null) {
+        await backend.sendOffer(
+          shopId: shop.id,
+          plan: draft.plan,
+          months: draft.months,
+          discount: draft.discount,
+          note: draft.note,
+          monthlyPrice: draft.plan == ShopPlan.khusus
+              ? draft.monthlyPrice
+              : null,
+          maxProducts: draft.plan == ShopPlan.khusus ? draft.maxProducts : null,
+        );
+      } else {
+        final now = ref.read(nowProvider)();
+        ref
+            .read(ownShopProvider.notifier)
+            .localSendOffer(
+              ShopOffer(
+                id: 'tawar-${now.microsecondsSinceEpoch}',
+                shopId: shop.id,
+                plan: draft.plan,
+                monthlyPrice: draft.monthlyPrice,
+                maxProducts: draft.maxProducts,
+                months: draft.months,
+                discount: draft.discount,
+                total: offerTotal(
+                  draft.monthlyPrice,
+                  draft.months,
+                  draft.discount,
+                ),
+                note: draft.note,
+                createdAt: now,
+              ),
+              now,
+            );
+      }
+    }, 'Penawaran terkirim. Toko bisa membayarnya dalam 7 hari.');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final shops = ref.watch(allShopsProvider);
+    final shop = shops.value?.where((s) => s.id == widget.shopId).firstOrNull;
+    final products = [
+      for (final p in ref.watch(allProductsProvider).value ?? const <Product>[])
+        if (p.shopId == widget.shopId) p,
+    ];
+    final offers = ref.watch(shopOffersProvider(widget.shopId));
+    final now = ref.watch(nowProvider)();
+
+    Widget body;
+    if (shops.isLoading && !shops.hasValue) {
+      body = const Center(child: YbLoading());
+    } else if (shops.hasError && !shops.hasValue) {
+      body = YbEmptyState(
+        icon: Icons.cloud_off_outlined,
+        title: 'Toko gagal dimuat',
+        message: 'Periksa koneksi internet, lalu coba lagi.',
+        actionLabel: 'Coba lagi',
+        onAction: () => ref.invalidate(allShopsProvider),
+      );
+    } else if (shop == null) {
+      body = const YbEmptyState(
+        icon: Icons.storefront_outlined,
+        title: 'Toko tidak ditemukan',
+        message: 'Mungkin sudah dihapus pemiliknya.',
+      );
+    } else {
+      final pending = shop.status != ShopStatus.aktif;
+      final limit = shop.status == ShopStatus.aktif ? shop.maxProducts : null;
+      body = ListView(
+        padding: EdgeInsets.fromLTRB(16, 0, 16, ybScrollBottom(context)),
+        children: [
+          YbCard(
+            highlight: shop.status == ShopStatus.menungguTinjauan,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(shop.name, style: YbText.display(size: 18)),
+                    ),
+                    YbTag(
+                      shop.status.label,
+                      tone: switch (shop.status) {
+                        ShopStatus.aktif => YbTagTone.success,
+                        ShopStatus.ditolak => YbTagTone.error,
+                        _ => YbTagTone.pending,
+                      },
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  shop.address,
+                  style: YbText.body(size: 14, color: YbColors.muted),
+                ),
+                if (shop.hours.isNotEmpty)
+                  Text(
+                    'Buka ${shop.hours}',
+                    style: YbText.body(size: 14, color: YbColors.muted),
+                  ),
+                Text(
+                  'WhatsApp ${shop.whatsapp}',
+                  style: YbText.body(size: 14, color: YbColors.muted),
+                ),
+                if (shop.status == ShopStatus.aktif &&
+                    shop.subscribedUntil != null)
+                  Text(
+                    shop.isSubscribed(now)
+                        ? 'Aktif sampai ${shortDate(shop.subscribedUntil!)} · '
+                              'batas ${shop.maxProducts} produk'
+                        : 'Masa kerja sama berakhir',
+                    style: YbText.body(size: 14, color: YbColors.muted),
+                  ),
+                if (shop.status == ShopStatus.ditolak &&
+                    shop.reviewNote != null)
+                  Text(
+                    'Alasan ditolak: ${shop.reviewNote}',
+                    style: YbText.body(size: 14, color: YbColors.muted),
+                  ),
+                const SizedBox(height: 14),
+                OutlinedButton.icon(
+                  onPressed: () => _chat(shop),
+                  icon: const Icon(Icons.chat_outlined, size: 20),
+                  label: const Text('Chat via WhatsApp'),
+                ),
+                const SizedBox(height: 8),
+                FilledButton(
+                  onPressed: _busy ? null : () => _offer(shop),
+                  child: Text(
+                    pending
+                        ? 'Kirim penawaran'
+                        : 'Kirim penawaran perpanjangan',
+                  ),
+                ),
+                if (pending && shop.status != ShopStatus.ditolak)
+                  TextButton(
+                    onPressed: _busy ? null : () => _reject(shop),
+                    child: const Text('Tolak pengajuan'),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+          YbSectionTitle('Produk (${products.length})'),
+          const SizedBox(height: 8),
+          if (products.isEmpty)
+            const YbEmptyState(
+              icon: Icons.inventory_2_outlined,
+              title: 'Belum ada produk',
+              message:
+                  'Minta pemilik toko mengisi produknya dulu supaya paketnya '
+                  'bisa disesuaikan.',
+            )
+          else
+            YbGroup(
+              children: [
+                for (final (i, p) in products.indexed)
+                  YbListRow(
+                    icon: Icons.inventory_2_outlined,
+                    title: p.name,
+                    subtitle: '${p.category.label} · ${formatRupiah(p.price)}',
+                    trailing: limit != null && i >= limit
+                        ? const YbTag('Tidak tampil', tone: YbTagTone.neutral)
+                        : null,
+                  ),
+              ],
+            ),
+          const SizedBox(height: 20),
+          const YbSectionTitle('Riwayat penawaran'),
+          const SizedBox(height: 8),
+          offers.when(
+            loading: () => const Center(child: YbLoading()),
+            error: (_, _) => YbEmptyState(
+              icon: Icons.cloud_off_outlined,
+              title: 'Penawaran gagal dimuat',
+              message: 'Periksa koneksi internet, lalu coba lagi.',
+              actionLabel: 'Coba lagi',
+              onAction: () => ref.invalidate(shopOffersProvider(shop.id)),
+            ),
+            data: (list) => list.isEmpty
+                ? Text(
+                    'Belum ada penawaran. Chat pemilik toko dulu, lalu kirim '
+                    'penawaran sesuai kesepakatan.',
+                    style: YbText.body(size: 14, color: YbColors.muted),
+                  )
+                : Column(
+                    children: [
+                      for (final o in list)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: YbCard(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        shortDate(o.createdAt),
+                                        style: YbText.body(
+                                          size: 13,
+                                          color: YbColors.muted,
+                                        ),
+                                      ),
+                                    ),
+                                    YbTag(
+                                      o.isExpired(now)
+                                          ? 'Kedaluwarsa'
+                                          : o.status.label,
+                                      tone: switch (o.status) {
+                                        OfferStatus.lunas => YbTagTone.success,
+                                        OfferStatus.dikirim
+                                            when !o.isExpired(now) =>
+                                          YbTagTone.pending,
+                                        _ => YbTagTone.neutral,
+                                      },
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                                OfferDetails(offer: o),
+                              ],
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+          ),
+        ],
+      );
+    }
+
+    return Scaffold(
+      body: YbNightLayout(
+        header: YbNightHeader(title: shop?.name ?? 'Toko'),
+        body: SafeArea(bottom: false, child: body),
+      ),
+    );
+  }
+}
+
+/// Lembar Kirim penawaran: paket atau kesepakatan khusus, lama, potongan,
+/// catatan, dan pratinjau total. Harga paket yang ditagih tetap dihitung
+/// server.
+class _OfferSheet extends StatefulWidget {
+  const _OfferSheet();
+
+  @override
+  State<_OfferSheet> createState() => _OfferSheetState();
+}
+
+class _OfferSheetState extends State<_OfferSheet> {
+  var _plan = ShopPlan.basic;
+  var _months = 1;
+  final _price = TextEditingController();
+  final _limit = TextEditingController();
+  final _discount = TextEditingController();
+  final _note = TextEditingController();
+  String? _priceError;
+  String? _limitError;
+  String? _discountError;
+
+  @override
+  void dispose() {
+    _price.dispose();
+    _limit.dispose();
+    _discount.dispose();
+    _note.dispose();
+    super.dispose();
+  }
+
+  int _num(TextEditingController c) =>
+      int.tryParse(c.text.replaceAll('.', '').trim()) ?? 0;
+
+  int get _monthly =>
+      _plan == ShopPlan.khusus ? _num(_price) : _plan.monthlyPrice;
+  int get _maxProducts =>
+      _plan == ShopPlan.khusus ? _num(_limit) : _plan.maxProducts;
+
+  void _submit() {
+    final subtotal = _monthly * _months;
+    setState(() {
+      _priceError = _plan == ShopPlan.khusus && _monthly <= 0
+          ? 'Isi harga per bulan hasil kesepakatan.'
+          : null;
+      _limitError = _plan == ShopPlan.khusus && _maxProducts <= 0
+          ? 'Isi berapa produk yang boleh tampil.'
+          : null;
+      _discountError = _num(_discount) > subtotal
+          ? 'Potongan tidak boleh lebih dari ${formatRupiah(subtotal)}.'
+          : null;
+    });
+    if (_priceError != null || _limitError != null || _discountError != null) {
+      return;
+    }
+    final note = _note.text.trim();
+    Navigator.of(context).pop<OfferDraft>((
+      plan: _plan,
+      months: _months,
+      discount: _num(_discount),
+      note: note.isEmpty ? null : note,
+      monthlyPrice: _monthly,
+      maxProducts: _maxProducts,
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final digits = [FilteringTextInputFormatter.digitsOnly];
+    final total = offerTotal(_monthly, _months, _num(_discount));
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Kirim penawaran', style: YbText.display(size: 20)),
+              const SizedBox(height: 4),
+              Text(
+                'Isi sesuai kesepakatan di WhatsApp. Toko bisa membayar '
+                'dalam 7 hari.',
+                style: YbText.body(size: 14, color: YbColors.muted),
+              ),
+              const SizedBox(height: 16),
+              Text('Paket', style: YbText.body(size: 14)),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final p in ShopPlan.values)
+                    ChoiceChip(
+                      label: Text(
+                        p == ShopPlan.khusus
+                            ? 'Khusus'
+                            : '${p.label} · ${formatRupiahShort(p.monthlyPrice)}'
+                                  ' · ${p.maxProducts} produk',
+                      ),
+                      selected: _plan == p,
+                      onSelected: (_) => setState(() => _plan = p),
+                    ),
+                ],
+              ),
+              if (_plan == ShopPlan.khusus) ...[
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _price,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: digits,
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(
+                    labelText: 'Harga per bulan (Rp)',
+                    errorText: _priceError,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _limit,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: digits,
+                  decoration: InputDecoration(
+                    labelText: 'Batas produk tampil',
+                    errorText: _limitError,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 16),
+              Text('Lama', style: YbText.body(size: 14)),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final m in offerMonths)
+                    ChoiceChip(
+                      label: Text('$m bulan'),
+                      selected: _months == m,
+                      onSelected: (_) => setState(() => _months = m),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: _discount,
+                keyboardType: TextInputType.number,
+                inputFormatters: digits,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  labelText: 'Potongan total (Rp, opsional)',
+                  errorText: _discountError,
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _note,
+                maxLines: 2,
+                maxLength: 300,
+                decoration: const InputDecoration(
+                  labelText: 'Catatan untuk toko (opsional)',
+                  hintText: 'Contoh: bulan pertama gratis sesuai obrolan.',
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(child: Text('Total', style: YbText.body(size: 15))),
+                  Text(
+                    total == 0 ? 'Gratis' : formatRupiah(total),
+                    style: YbText.display(size: 18),
+                  ),
+                ],
+              ),
+              if (total == 0)
+                Text(
+                  'Penawaran gratis langsung mengaktifkan toko.',
+                  style: YbText.body(size: 13, color: YbColors.muted),
+                ),
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: _submit,
+                child: const Text('Kirim penawaran'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

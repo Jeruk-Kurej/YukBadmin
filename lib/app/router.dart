@@ -6,6 +6,7 @@ import '../features/account/activity_pages.dart';
 import '../features/account/help_page.dart';
 import '../features/admin/pages/admin_competitions_page.dart';
 import '../features/admin/pages/admin_content_page.dart';
+import '../features/admin/pages/admin_shop_detail_page.dart';
 import '../features/admin/pages/admin_shops_page.dart';
 import '../features/admin/pages/admin_summary.dart';
 import '../features/admin/pages/admin_shell.dart';
@@ -210,6 +211,14 @@ final routerProvider = Provider<GoRouter>((ref) {
             builder: (_, state) => CompetitionDetailPage(
               competitionId: state.pathParameters['id']!,
             ),
+            routes: [
+              GoRoute(
+                path: 'ubah',
+                builder: (_, state) => CompetitionFormPage(
+                  competitionId: state.pathParameters['id'],
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -230,6 +239,11 @@ final routerProvider = Provider<GoRouter>((ref) {
           competitionId: state.pathParameters['id'],
           admin: true,
         ),
+      ),
+      GoRoute(
+        path: '/admin/toko/:id',
+        builder: (_, state) =>
+            AdminShopDetailPage(shopId: state.pathParameters['id']!),
       ),
       GoRoute(
         path: '/admin/konten/baru',

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:yukbadmin/core/widgets/photo.dart';
 import 'package:yukbadmin/app/router.dart';
 import 'package:yukbadmin/core/widgets/yb_widgets.dart';
 import 'package:yukbadmin/features/admin/state/admin_providers.dart';
@@ -154,6 +155,7 @@ void main() {
               adminEmailsProvider.overrideWithValue({'bryan@contoh.id'}),
             if (gateway != null)
               paymentGatewayProvider.overrideWithValue(gateway),
+            photoPickerProvider.overrideWithValue(const _PosterPicker()),
           ],
           child: const YukBadminApp(),
         ),
@@ -202,6 +204,7 @@ void main() {
     Future<void> fillForm(
       WidgetTester tester, {
       String title = 'Uji Open',
+      bool poster = true,
     }) async {
       await type(tester, 'Nama lomba', title);
       await type(tester, 'Penyelenggara', 'Panitia Uji');
@@ -213,7 +216,16 @@ void main() {
       await type(tester, 'Kategori', 'Ganda putra umum');
       await type(tester, 'Biaya pendaftaran', '50000');
       await type(tester, 'WhatsApp penyelenggara', '081234567890');
+      if (poster) {
+        await tapVisible(tester, find.text('Pilih poster'));
+        await tester.tap(find.text('Pilih dari galeri'));
+        await tester.pumpAndSettle();
+      }
     }
+
+    /// Admin menyetujui pengajuan lomba (di HP yang sama untuk demo).
+    Future<void> approve(ProviderContainer c, String id) =>
+        c.read(competitionsProvider.notifier).review(id, approve: true);
 
     testWidgets('Beranda: Info lomba, Lihat semua, lalu detail', (
       tester,
@@ -239,62 +251,134 @@ void main() {
       expect(find.text('Hubungi penyelenggara'), findsOneWidget);
     });
 
-    testWidgets('promosikan lomba: isi, bayar (demo), lalu tayang', (
+    testWidgets(
+      'promosikan lomba: ajukan, ditinjau, bayar (demo), lalu tayang',
+      (tester) async {
+        final c = await start(tester);
+        c.read(routerProvider).push('/info-lomba/promosi');
+        await tester.pumpAndSettle();
+        await fillForm(tester);
+        await tester.tap(find.text('Ajukan untuk ditinjau'));
+        await tester.pumpAndSettle();
+
+        // Belum ada tombol bayar sebelum disetujui.
+        expect(find.text('Sedang ditinjau'), findsOneWidget);
+        expect(find.text('Bayar Rp25.000'), findsNothing);
+        final mine = c.read(myCompetitionsProvider).value!.single;
+        expect(mine.status, CompetitionStatus.menungguTinjauan);
+        expect(mine.entryFee, 50000);
+        expect(mine.posterPath, isNotNull);
+
+        await approve(c, mine.id);
+        await tester.pumpAndSettle();
+        expect(find.text('Disetujui, tinggal bayar'), findsOneWidget);
+        expect(find.textContaining('Mode demo'), findsOneWidget);
+        await tapVisible(tester, find.text('Bayar Rp25.000'));
+        final paid = c.read(competitionByIdProvider(mine.id)).value!;
+        expect(paid.status, CompetitionStatus.tayang);
+        expect(paid.promoted, isTrue);
+
+        c.read(routerProvider).go('/beranda');
+        await tester.pumpAndSettle();
+        expect(
+          find.descendant(
+            of: find.byType(CompetitionCard),
+            matching: find.text('Uji Open'),
+          ),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets('ditolak dengan alasan, diperbaiki, lalu diajukan ulang', (
       tester,
     ) async {
       final c = await start(tester);
       c.read(routerProvider).push('/info-lomba/promosi');
       await tester.pumpAndSettle();
       await fillForm(tester);
-      await tester.tap(find.text('Lanjut ke pembayaran'));
+      await tester.tap(find.text('Ajukan untuk ditinjau'));
       await tester.pumpAndSettle();
+      final id = c.read(myCompetitionsProvider).value!.single.id;
+      await c
+          .read(competitionsProvider.notifier)
+          .review(id, approve: false, reason: 'Poster belum memuat tanggal');
+      await tester.pumpAndSettle();
+      expect(find.text('Pengajuan ditolak'), findsOneWidget);
+      expect(
+        find.textContaining('Poster belum memuat tanggal'),
+        findsOneWidget,
+      );
 
-      expect(find.text('Menunggu pembayaran'), findsOneWidget);
-      expect(find.textContaining('Mode demo'), findsOneWidget);
-      final mine = c.read(myCompetitionsProvider).value!.single;
-      expect(mine.status, CompetitionStatus.menungguBayar);
-      expect(mine.entryFee, 50000);
-
-      await tapVisible(tester, find.text('Bayar Rp150.000'));
-      final paid = c.read(competitionByIdProvider(mine.id)).value!;
-      expect(paid.status, CompetitionStatus.tayang);
-      expect(paid.promoted, isTrue);
-      expect(find.text('Menunggu pembayaran'), findsNothing);
-
-      c.read(routerProvider).go('/beranda');
+      await tapVisible(tester, find.text('Perbaiki dan ajukan ulang'));
+      await tester.tap(find.text('Ajukan ulang'));
       await tester.pumpAndSettle();
       expect(
-        find.descendant(
-          of: find.byType(CompetitionCard),
-          matching: find.text('Uji Open'),
-        ),
-        findsOneWidget,
+        c.read(competitionByIdProvider(id)).value!.status,
+        CompetitionStatus.menungguTinjauan,
       );
     });
 
-    testWidgets('formulir menolak isian kosong dan tanggal terbalik', (
+    testWidgets('lewat 7 hari setelah disetujui tidak bisa dibayar', (
       tester,
     ) async {
       final c = await start(tester);
-      final before = (await c.read(competitionsProvider.future)).length;
-      c.read(routerProvider).push('/info-lomba/promosi');
+      await c.read(competitionsProvider.future);
+      final saved = await c
+          .read(competitionsProvider.notifier)
+          .save(
+            Competition(
+              id: '',
+              title: 'Lomba Telat Bayar',
+              organizer: 'Panitia',
+              city: 'Surabaya',
+              venue: 'GOR',
+              startDate: DateTime(2026, 12, 20),
+              endDate: DateTime(2026, 12, 20),
+              registrationDeadline: DateTime(2026, 12, 15),
+              categories: 'Ganda',
+              entryFee: 0,
+              contactWhatsapp: '6281234567890',
+              status: CompetitionStatus.menungguBayar,
+              approvedAt: _now.subtract(const Duration(days: 8)),
+              createdBy: 'bryan@contoh.id',
+              createdAt: _now,
+            ),
+          );
+      c.read(routerProvider).push('/info-lomba/${saved.id}');
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Lanjut ke pembayaran'));
-      await tester.pumpAndSettle();
-      expect(find.text('Pilih tanggal mulai.'), findsOneWidget);
-      expect(find.text('Isi nama lombanya.'), findsOneWidget);
-
-      await pickDay(tester, 'Tanggal mulai', 20);
-      await pickDay(tester, 'Tanggal selesai', 18);
-      await pickDay(tester, 'Batas pendaftaran', 15);
-      await tester.tap(find.text('Lanjut ke pembayaran'));
-      await tester.pumpAndSettle();
-      expect(
-        find.textContaining('Tanggal selesai tidak boleh'),
-        findsOneWidget,
-      );
-      expect(c.read(competitionsProvider).value!.length, before);
+      expect(find.text('Batas bayar sudah lewat'), findsOneWidget);
+      expect(find.text('Bayar Rp25.000'), findsNothing);
     });
+
+    testWidgets(
+      'formulir menolak isian kosong, tanpa poster, dan tanggal terbalik',
+      (tester) async {
+        final c = await start(tester);
+        final before = (await c.read(competitionsProvider.future)).length;
+        c.read(routerProvider).push('/info-lomba/promosi');
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Ajukan untuk ditinjau'));
+        await tester.pumpAndSettle();
+        expect(find.text('Pilih tanggal mulai.'), findsOneWidget);
+        expect(find.text('Isi nama lombanya.'), findsOneWidget);
+        expect(
+          find.text('Tambahkan poster supaya tim bisa meninjau lombamu.'),
+          findsOneWidget,
+        );
+
+        await pickDay(tester, 'Tanggal mulai', 20);
+        await pickDay(tester, 'Tanggal selesai', 18);
+        await pickDay(tester, 'Batas pendaftaran', 15);
+        await tester.tap(find.text('Ajukan untuk ditinjau'));
+        await tester.pumpAndSettle();
+        expect(
+          find.textContaining('Tanggal selesai tidak boleh'),
+          findsOneWidget,
+        );
+        expect(c.read(competitionsProvider).value!.length, before);
+      },
+    );
 
     testWidgets('Midtrans belum lunas: Cek status, status tetap menunggu', (
       tester,
@@ -303,11 +387,13 @@ void main() {
       c.read(routerProvider).push('/info-lomba/promosi');
       await tester.pumpAndSettle();
       await fillForm(tester);
-      await tester.tap(find.text('Lanjut ke pembayaran'));
+      await tester.tap(find.text('Ajukan untuk ditinjau'));
+      await tester.pumpAndSettle();
+      await approve(c, c.read(myCompetitionsProvider).value!.single.id);
       await tester.pumpAndSettle();
       expect(find.textContaining('Mode demo'), findsNothing);
 
-      await tapVisible(tester, find.text('Bayar Rp150.000'));
+      await tapVisible(tester, find.text('Bayar Rp25.000'));
       expect(find.text('Cek status'), findsOneWidget);
       await tapVisible(tester, find.text('Cek status'));
       expect(
@@ -359,13 +445,13 @@ void main() {
       await tester.tap(find.text('Promosikan lomba'));
       await tester.pumpAndSettle();
       await fillForm(tester, title: 'Lomba Saya');
-      await tester.tap(find.text('Lanjut ke pembayaran'));
+      await tester.tap(find.text('Ajukan untuk ditinjau'));
       await tester.pumpAndSettle();
       c.read(routerProvider).go('/akun');
       await tester.pumpAndSettle();
       await tapVisible(tester, find.text('Lombaku'));
       expect(find.text('Lomba Saya'), findsOneWidget);
-      expect(find.text('Menunggu bayar'), findsOneWidget);
+      expect(find.text('Menunggu tinjauan'), findsOneWidget);
     });
 
     testWidgets('admin: tambah lomba gratis, segmen, turunkan, tayangkan', (
@@ -374,13 +460,13 @@ void main() {
       final c = await start(tester, admin: true);
       c.read(routerProvider).go('/admin/lomba');
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Selesai'));
+      await tester.tap(find.text('Lainnya'));
       await tester.pumpAndSettle();
       expect(find.text('Turnamen Akhir Pekan Mulyorejo'), findsOneWidget);
 
       await tester.tap(find.text('Tambah'));
       await tester.pumpAndSettle();
-      await fillForm(tester, title: 'Lomba Admin');
+      await fillForm(tester, title: 'Lomba Admin', poster: false);
       await tester.tap(find.text('Tayangkan'));
       await tester.pumpAndSettle();
       final added = c
@@ -407,6 +493,56 @@ void main() {
         c.read(publicCompetitionsProvider).value!.map((x) => x.id),
         contains('l-1'),
       );
+    });
+
+    testWidgets('admin meninjau pengajuan dari segmen Tinjau', (tester) async {
+      final c = await start(tester, admin: true);
+      await c.read(competitionsProvider.future);
+      await c
+          .read(competitionsProvider.notifier)
+          .save(
+            Competition(
+              id: '',
+              title: 'Lomba Pengajuan',
+              organizer: 'Panitia Lain',
+              city: 'Surabaya',
+              venue: 'GOR',
+              startDate: DateTime(2026, 12, 20),
+              endDate: DateTime(2026, 12, 20),
+              registrationDeadline: DateTime(2026, 12, 15),
+              categories: 'Ganda',
+              entryFee: 0,
+              contactWhatsapp: '6281234567890',
+              status: CompetitionStatus.menungguTinjauan,
+              createdBy: 'panitia@contoh.id',
+              createdAt: _now,
+            ),
+          );
+      c.read(routerProvider).go('/admin/lomba');
+      await tester.pumpAndSettle();
+      expect(find.text('Lomba Pengajuan'), findsOneWidget);
+      await tester.tap(find.text('Lomba Pengajuan'));
+      await tester.pumpAndSettle();
+      expect(find.text('Tinjau pengajuan'), findsOneWidget);
+
+      // Tolak tanpa alasan tidak bisa.
+      await tapVisible(tester, find.widgetWithText(OutlinedButton, 'Tolak'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Tolak'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Tulis alasannya supaya bisa diperbaiki.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Batal'));
+      await tester.pumpAndSettle();
+
+      await tapVisible(tester, find.text('Setujui'));
+      final c1 = c
+          .read(competitionsProvider)
+          .value!
+          .firstWhere((x) => x.title == 'Lomba Pengajuan');
+      expect(c1.status, CompetitionStatus.menungguBayar);
+      expect(c1.approvedAt, isNotNull);
     });
 
     testWidgets('layar kecil dan teks besar: Info Lomba', (tester) async {
@@ -451,4 +587,12 @@ class _PendingGateway implements PaymentGateway {
   @override
   Future<PaymentOutcome> start(PaymentKind kind, String refId) async =>
       const PaymentPending('YB-uji');
+}
+
+/// Pemilih foto tiruan: poster langsung terpilih tanpa galeri.
+class _PosterPicker implements PhotoPicker {
+  const _PosterPicker();
+
+  @override
+  Future<String?> pick(PhotoSource source) async => '/tmp/poster-uji.jpg';
 }

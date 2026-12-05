@@ -59,7 +59,8 @@ final adminSummaryProvider = Provider<AsyncValue<AdminSummary>>((ref) {
   return AsyncData(
     AdminSummary(
       promoIncome: income(PaymentKind.promosiLomba),
-      shopIncome: income(PaymentKind.langgananToko),
+      shopIncome:
+          income(PaymentKind.langgananToko) + income(PaymentKind.penawaranToko),
       listedShops: shops.value!.where((s) => s.isListed(now)).length,
       liveCompetitions: comps.where((c) => c.isPublic(now)).length,
       waitingCompetitions: comps
@@ -177,6 +178,7 @@ class PaymentHistoryPage extends ConsumerWidget {
             competitions.where((c) => c.id == p.refId).firstOrNull?.title,
           PaymentKind.langgananToko =>
             shops.where((s) => s.id == p.refId).firstOrNull?.name,
+          PaymentKind.penawaranToko => null,
         } ??
         p.kind.label;
 

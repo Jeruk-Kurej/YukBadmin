@@ -5,12 +5,11 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
 import '../../../core/widgets/yb_widgets.dart';
-import '../../auth/preferences_page.dart' show areaOptions;
 import '../../pb/data/pb_models.dart';
 import '../../pb/state/providers.dart';
 import '../data/manage_models.dart';
 import '../state/manage_providers.dart';
-import 'location_picker.dart';
+import 'location_field.dart';
 import 'manage_widgets.dart';
 import '../../pb/pages/pb_card.dart' show PbPhotoCard;
 import '../../../core/widgets/photo.dart';
@@ -46,13 +45,14 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
   final _name = TextEditingController();
   final _venue = TextEditingController();
   final _district = TextEditingController();
-  double? _lat;
-  double? _lng;
+
+  /// Lokasi dari kolom "Lokasi GOR": titik, kecamatan, dan wilayah.
+  PbLocation? _location;
   final _whatsapp = TextEditingController();
   final _sessionFee = TextEditingController();
   final _monthlyFee = TextEditingController();
   final _foundedYear = TextEditingController();
-  late String _area = ref.read(preferencesProvider).area;
+  late final String _area = ref.read(preferencesProvider).area;
 
   final _levels = <Level>{};
   String? _levelError;
@@ -125,8 +125,8 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
       id: 'pb-milikku',
       name: _name.text.trim(),
       venue: venue,
-      district: _district.text.trim(),
-      area: _area,
+      district: _location?.district ?? _district.text.trim(),
+      area: (_location?.area.isNotEmpty ?? false) ? _location!.area : _area,
       memberCount: 0,
       quota: _quota.round(),
       minLevel: sorted.first,
@@ -152,8 +152,8 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
         whatsapp: normalizeWhatsapp(_whatsapp.text)!,
       ),
       openForNewMembers: _open,
-      latitude: _lat,
-      longitude: _lng,
+      latitude: _location?.latitude,
+      longitude: _location?.longitude,
       artSeed: _name.text.trim().length,
       foundedYear: int.tryParse(_foundedYear.text.trim()),
       levelTest: _levelTest,
@@ -406,35 +406,22 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
               ),
             ),
             LabeledField(
-              label: 'Kecamatan',
-              child: TextFormField(
-                controller: _district,
-                textCapitalization: TextCapitalization.words,
-                textInputAction: TextInputAction.next,
-                decoration: const InputDecoration(hintText: 'Gubeng'),
-                validator: (v) => (v ?? '').trim().isEmpty
-                    ? 'Isi kecamatan supaya pemain bisa mencari per area.'
+              label: 'Lokasi GOR',
+              helper: 'Ketik nama GOR atau alamatnya, atau tempel link dari Google Maps.',
+              child: FormField<PbLocation>(
+                initialValue: _location,
+                validator: (_) =>
+                    _location == null || _location!.district.isEmpty
+                    ? 'Cari lokasi GOR atau tempel link Google Maps, lalu pilih hasilnya.'
                     : null,
-              ),
-            ),
-            LabeledField(
-              label: 'Lokasi di peta (opsional)',
-              child: LocationPicker(
-                latitude: _lat,
-                longitude: _lng,
-                onChanged: (p) => setState(() {
-                  _lat = p?.latitude;
-                  _lng = p?.longitude;
-                }),
-              ),
-            ),
-            LabeledField(
-              label: 'Area',
-              child: YbPullDown<String>(
-                value: areaOptions.contains(_area) ? _area : null,
-                semanticLabel: 'Area',
-                options: [for (final a in areaOptions) (a, a)],
-                onChanged: (a) => setState(() => _area = a),
+                builder: (field) => LocationField(
+                  value: _location,
+                  errorText: field.errorText,
+                  onChanged: (v) {
+                    setState(() => _location = v);
+                    field.didChange(v);
+                  },
+                ),
               ),
             ),
             LabeledField(

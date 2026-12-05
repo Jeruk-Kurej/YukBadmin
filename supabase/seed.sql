@@ -37,6 +37,7 @@ insert into public.products (id, shop_id, name, category, price, in_stock, descr
 insert into public.products (id, shop_id, name, category, price, in_stock, description, racket_weight, racket_balance, racket_flex, shoe_sizes, string_type) values ('p-grip-keringat', 'toko-gesit', 'Grip Tahan Keringat', 'grip', 25000, true, 'Pegangan tetap kesat walau tangan berkeringat.', null, null, null, array[]::smallint[], null) on conflict (id) do nothing;
 -- Toko contoh berlangganan aktif (kolom dari 20261202110000_langganan_toko.sql).
 update public.shops set subscribed_until = now() + interval '1 year' where id in ('toko-gesit', 'toko-smash-corner') and subscribed_until is null;
+-- Toko contoh sudah partner aktif (paket setara Pro).
+update public.shops set status = 'aktif', max_products = 25 where id in ('toko-gesit', 'toko-smash-corner') and max_products = 0;
 -- Kode undangan contoh untuk demo. Sekali pakai; buat kode baru untuk toko sungguhan.
-insert into public.partner_invites (code, note) values ('MITRA-YB-2026', 'Kode demo') on conflict (code) do nothing;
 commit;

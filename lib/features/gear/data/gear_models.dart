@@ -153,6 +153,23 @@ class Product {
   );
 }
 
+/// Status kerja sama toko partner.
+enum ShopStatus {
+  menungguTinjauan('Menunggu tinjauan', 'menunggu_tinjauan'),
+  ditolak('Ditolak', 'ditolak'),
+  ditawari('Ada penawaran', 'ditawari'),
+  aktif('Aktif', 'aktif');
+
+  const ShopStatus(this.label, this.db);
+  final String label;
+
+  /// Nilai di kolom `shops.status`.
+  final String db;
+
+  static ShopStatus fromDb(String? value) =>
+      values.where((s) => s.db == value).firstOrNull ?? aktif;
+}
+
 class Shop {
   const Shop({
     required this.id,
@@ -167,10 +184,22 @@ class Shop {
     this.coverPath,
     this.subscribedUntil,
     this.hidden = false,
+    this.status = ShopStatus.aktif,
+    this.reviewNote,
+    this.maxProducts = 25,
   });
 
   final String id;
   final String name;
+
+  /// Status kerja sama. Toko contoh dan toko lama: aktif.
+  final ShopStatus status;
+
+  /// Alasan admin menolak pengajuan.
+  final String? reviewNote;
+
+  /// Jumlah produk yang tampil ke pemain, sesuai paket.
+  final int maxProducts;
 
   /// Langganan bulanan aktif sampai kapan. Null berarti belum pernah
   /// berlangganan. Tidak ditampilkan sebagai tanggal ke toko; toko hanya
@@ -182,7 +211,8 @@ class Shop {
 
   /// Produk toko tampil ke pemain hanya kalau langganan aktif dan tidak
   /// diturunkan.
-  bool isListed(DateTime now) => !hidden && isSubscribed(now);
+  bool isListed(DateTime now) =>
+      status == ShopStatus.aktif && !hidden && isSubscribed(now);
 
   bool isSubscribed(DateTime now) =>
       subscribedUntil != null && subscribedUntil!.isAfter(now);
@@ -231,6 +261,10 @@ class Shop {
     bool clearCover = false,
     DateTime? subscribedUntil,
     bool? hidden,
+    ShopStatus? status,
+    String? reviewNote,
+    bool clearReviewNote = false,
+    int? maxProducts,
   }) => Shop(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -244,5 +278,8 @@ class Shop {
     coverPath: clearCover ? null : (coverPath ?? this.coverPath),
     subscribedUntil: subscribedUntil ?? this.subscribedUntil,
     hidden: hidden ?? this.hidden,
+    status: status ?? this.status,
+    reviewNote: clearReviewNote ? null : (reviewNote ?? this.reviewNote),
+    maxProducts: maxProducts ?? this.maxProducts,
   );
 }

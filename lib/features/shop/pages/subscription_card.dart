@@ -4,21 +4,96 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
 import '../../../core/widgets/yb_widgets.dart';
+import '../../competition/data/competition_models.dart' show shortDate;
+import '../../gear/data/gear_models.dart';
 import '../../gear/state/gear_providers.dart';
+import '../../manage/pages/manage_widgets.dart' show confirmDestructive;
 import '../../manage/state/manage_providers.dart' show nowProvider;
 import '../../payment/payment.dart';
+import '../../payment/payment_log.dart';
 import '../data/shop_backend.dart' show shopBackendProvider;
+import '../data/shop_offer.dart';
 
-/// Gerbang bayar langganan toko: Midtrans kalau toko tersimpan di Supabase
-/// (mode Supabase), pembayaran demo di mode lokal.
-final shopPaymentGatewayProvider = Provider<PaymentGateway>(
-  (ref) => ref.watch(shopBackendProvider) == null
-      ? demoGatewayFor(ref)
-      : ref.watch(paymentGatewayProvider),
-);
+/// Gerbang bayar penawaran toko: Midtrans kalau toko tersimpan di Supabase
+/// (mode Supabase), pembayaran demo di mode lokal. Pembayaran demo dicatat
+/// sebesar total penawaran supaya Ringkasan admin memakai angka sungguhan.
+final shopPaymentGatewayProvider = Provider<PaymentGateway>((ref) {
+  if (ref.watch(shopBackendProvider) != null) {
+    return ref.watch(paymentGatewayProvider);
+  }
+  return DemoPaymentGateway(
+    onPaid: (kind, refId) {
+      final offer = ref
+          .read(ownShopProvider)
+          .offers
+          .where((o) => o.id == refId)
+          .firstOrNull;
+      return ref
+          .read(paymentLogProvider.notifier)
+          .recordDemo(kind, refId, amount: offer?.total);
+    },
+  );
+});
 
-/// Status langganan di tab Produk toko. Toko hanya melihat aktif atau
-/// berakhir, tanpa tanggal; tombol bayar muncul kalau belum aktif.
+/// Rincian penawaran: paket, harga, lama, potongan, total, batas produk.
+class OfferDetails extends StatelessWidget {
+  const OfferDetails({super.key, required this.offer});
+
+  final ShopOffer offer;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget row(String label, String value, {bool strong = false}) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: YbText.body(size: 14, color: YbColors.muted),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Flexible(
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              style: strong ? YbText.display(size: 16) : YbText.body(size: 14),
+            ),
+          ),
+        ],
+      ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        row('Paket', offer.plan.label),
+        row('Harga', '${formatRupiah(offer.monthlyPrice)}/bulan'),
+        row('Lama', '${offer.months} bulan'),
+        if (offer.discount > 0)
+          row('Potongan', '−${formatRupiah(offer.discount)}'),
+        row('Batas produk tampil', '${offer.maxProducts} produk'),
+        row(
+          'Total',
+          offer.total == 0 ? 'Gratis' : formatRupiah(offer.total),
+          strong: true,
+        ),
+        if (offer.note case final note? when note.trim().isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Text(
+            'Catatan tim: $note',
+            style: YbText.body(size: 13, color: YbColors.muted),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Status kerja sama di tab Produk toko: pengajuan ditinjau, ditolak,
+/// penawaran yang bisa dibayar, atau kerja sama aktif dengan batas
+/// produknya.
 class ShopSubscriptionCard extends ConsumerStatefulWidget {
   const ShopSubscriptionCard({super.key});
 
@@ -37,12 +112,21 @@ class _ShopSubscriptionCardState extends ConsumerState<ShopSubscriptionCard> {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(message)));
 
-  Future<void> _check() async {
+  Future<void> _run(Future<void> Function() action, String failMessage) async {
     setState(() => _busy = true);
+    try {
+      await action();
+    } on Object {
+      if (mounted) _say(failMessage);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _check() => _run(() async {
     await ref.read(ownShopProvider.notifier).reloadFromServer();
     if (!mounted) return;
-    final shop = ref.read(ownShopProvider).shop;
-    if (shop != null && shop.isSubscribed(ref.read(nowProvider)())) {
+    if (ref.read(ownShopProvider).openOffer == null) {
       setState(() => _waiting = false);
     } else {
       _say(
@@ -50,129 +134,225 @@ class _ShopSubscriptionCardState extends ConsumerState<ShopSubscriptionCard> {
         'cek lagi.',
       );
     }
-    setState(() => _busy = false);
-  }
+  }, 'Gagal memeriksa. Periksa koneksi, lalu coba lagi.');
 
-  Future<void> _pay(String shopId) async {
-    setState(() => _busy = true);
+  Future<void> _pay(ShopOffer offer) => _run(() async {
     final outcome = await ref
         .read(shopPaymentGatewayProvider)
-        .start(PaymentKind.langgananToko, shopId);
+        .start(PaymentKind.penawaranToko, offer.id);
     if (!mounted) return;
     switch (outcome) {
       case PaymentPaid():
         ref
             .read(ownShopProvider.notifier)
-            .extendSubscription(ref.read(nowProvider)());
+            .activateOffer(offer, ref.read(nowProvider)());
+        _say('Pembayaran berhasil. Produkmu sekarang tampil ke pemain.');
       case PaymentPending():
         setState(() => _waiting = true);
       case PaymentFailed(:final message):
         _say(message);
     }
-    setState(() => _busy = false);
+  }, 'Pembayaran gagal dimulai. Coba lagi.');
+
+  Future<void> _decline(ShopOffer offer) async {
+    final ok = await confirmDestructive(
+      context,
+      title: 'Tolak penawaran?',
+      message:
+          'Pengajuanmu kembali ke tim YukBadmin. Kalian bisa membicarakan '
+          'penawaran baru lewat WhatsApp.',
+      confirmLabel: 'Tolak penawaran',
+    );
+    if (!ok) return;
+    await _run(
+      () => ref.read(ownShopProvider.notifier).declineOffer(offer),
+      'Gagal menolak penawaran. Periksa koneksi, lalu coba lagi.',
+    );
   }
+
+  Future<void> _resubmit() => _run(
+    () => ref.read(ownShopProvider.notifier).resubmit(),
+    'Gagal mengajukan ulang. Periksa koneksi, lalu coba lagi.',
+  );
+
+  Widget _card({
+    required IconData icon,
+    required Color color,
+    required String title,
+    required String message,
+    bool highlight = true,
+    List<Widget> children = const [],
+  }) => YbCard(
+    highlight: highlight,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Icon(icon, color: color, size: 22),
+            const SizedBox(width: 10),
+            Expanded(child: Text(title, style: YbText.display(size: 17))),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Text(message, style: YbText.body(size: 14, color: YbColors.muted)),
+        ...children,
+      ],
+    ),
+  );
+
+  List<Widget> _offerActions(ShopOffer offer, bool demo) => [
+    const SizedBox(height: 12),
+    OfferDetails(offer: offer),
+    if (demo) ...[
+      const SizedBox(height: 8),
+      Text(
+        'Mode demo: pembayaran disimulasikan, tanpa uang sungguhan.',
+        style: YbText.body(size: 12, color: YbColors.muted),
+      ),
+    ],
+    const SizedBox(height: 8),
+    Text(
+      'Bayar sebelum ${shortDate(offer.createdAt.add(ShopOffer.payWindow))}.',
+      style: YbText.body(size: 13, color: YbColors.muted),
+    ),
+    const SizedBox(height: 12),
+    if (_waiting) ...[
+      Text(
+        'Selesaikan pembayaran di halaman Midtrans, lalu ketuk Cek status.',
+        style: YbText.body(size: 13, color: YbColors.muted),
+      ),
+      const SizedBox(height: 12),
+      FilledButton(
+        onPressed: _busy ? null : _check,
+        child: const Text('Cek status'),
+      ),
+      const SizedBox(height: 8),
+      OutlinedButton(
+        onPressed: _busy ? null : () => _pay(offer),
+        child: const Text('Buka lagi halaman bayar'),
+      ),
+    ] else ...[
+      FilledButton(
+        onPressed: _busy ? null : () => _pay(offer),
+        child: Text('Bayar ${formatRupiah(offer.total)}'),
+      ),
+      const SizedBox(height: 8),
+      TextButton(
+        onPressed: _busy ? null : () => _decline(offer),
+        child: const Text('Tolak penawaran'),
+      ),
+    ],
+  ];
 
   @override
   Widget build(BuildContext context) {
-    final shop = ref.watch(ownShopProvider.select((s) => s.shop));
+    final own = ref.watch(ownShopProvider);
+    final shop = own.shop;
     if (shop == null) return const SizedBox.shrink();
     final now = ref.watch(nowProvider)();
-    final hiddenIds = ref.watch(hiddenShopsProvider);
-    final hidden = shop.hidden || hiddenIds.contains(shop.id);
-    final active = shop.isSubscribed(now);
+    final hidden =
+        shop.hidden || ref.watch(hiddenShopsProvider).contains(shop.id);
     final demo = ref.watch(shopPaymentGatewayProvider).isDemo;
-    final price = '${formatRupiah(Pricing.shopMonthly)}/bulan';
+    final latest = own.offers.firstOrNull;
+    final offer = own.openOffer;
+    final payable = offer != null && offer.isPayable(now);
 
-    final (icon, color, title, message) = hidden
-        ? (
-            Icons.visibility_off_outlined,
-            YbColors.muted,
-            'Toko diturunkan',
+    if (hidden) {
+      return _card(
+        icon: Icons.visibility_off_outlined,
+        color: YbColors.muted,
+        title: 'Toko diturunkan',
+        message:
             'Produkmu tidak tampil ke pemain. Hubungi tim YukBadmin lewat '
-                'Bantuan.',
-          )
-        : active
-        ? (
-            Icons.check_circle_rounded,
-            YbColors.success,
-            'Langganan aktif',
-            'Produkmu tampil di Perlengkapan.',
-          )
-        : shop.subscribedUntil == null
-        ? (
-            Icons.storefront_outlined,
-            YbColors.warning,
-            'Belum berlangganan',
-            'Produkmu belum tampil ke pemain. Berlangganan $price supaya '
-                'muncul di Perlengkapan.',
-          )
-        : (
-            Icons.error_outline_rounded,
-            YbColors.warning,
-            'Langganan berakhir',
-            'Produkmu tidak tampil di Perlengkapan sampai langganan '
-                'diperpanjang.',
-          );
-
-    return YbCard(
-      highlight: !active && !hidden,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+            'Bantuan.',
         children: [
-          Row(
-            children: [
-              Icon(icon, color: color, size: 22),
-              const SizedBox(width: 10),
-              Expanded(child: Text(title, style: YbText.display(size: 17))),
-            ],
+          const SizedBox(height: 12),
+          OutlinedButton(
+            onPressed: () => context.push('/bantuan'),
+            child: const Text('Buka Bantuan'),
           ),
-          const SizedBox(height: 6),
-          Text(message, style: YbText.body(size: 14, color: YbColors.muted)),
-          if (hidden) ...[
+        ],
+      );
+    }
+
+    if (shop.status == ShopStatus.aktif) {
+      final used = own.products.length;
+      final shown = used < shop.maxProducts ? used : shop.maxProducts;
+      final active = shop.isSubscribed(now);
+      final until = shop.subscribedUntil;
+      return _card(
+        icon: active ? Icons.check_circle_rounded : Icons.error_outline_rounded,
+        color: active ? YbColors.success : YbColors.warning,
+        title: active ? 'Kerja sama aktif' : 'Masa kerja sama berakhir',
+        highlight: !active || payable,
+        message: active
+            ? 'Berlaku sampai ${until == null ? '-' : shortDate(until)}. '
+                  '$shown dari ${shop.maxProducts} produk tampil di '
+                  'Perlengkapan.'
+                  '${used > shop.maxProducts ? ' Produk lainnya tersimpan, tetapi tidak tampil sampai batasnya ditambah.' : ''}'
+            : 'Produkmu tidak tampil di Perlengkapan. Hubungi tim YukBadmin '
+                  'lewat WhatsApp untuk penawaran perpanjangan.',
+        children: [
+          if (payable) ...[
             const SizedBox(height: 12),
-            OutlinedButton(
-              onPressed: () => context.push('/bantuan'),
-              child: const Text('Buka Bantuan'),
-            ),
-          ] else if (!active) ...[
-            if (demo) ...[
-              const SizedBox(height: 6),
-              Text(
-                'Mode demo: pembayaran disimulasikan, tanpa uang sungguhan.',
-                style: YbText.body(size: 12, color: YbColors.muted),
-              ),
-            ],
-            if (_waiting) ...[
-              const SizedBox(height: 6),
-              Text(
-                'Selesaikan pembayaran di halaman Midtrans, lalu ketuk Cek '
-                'status.',
-                style: YbText.body(size: 13, color: YbColors.muted),
-              ),
-              const SizedBox(height: 12),
-              FilledButton(
-                onPressed: _busy ? null : _check,
-                child: const Text('Cek status'),
-              ),
-              const SizedBox(height: 8),
-              OutlinedButton(
-                onPressed: _busy ? null : () => _pay(shop.id),
-                child: const Text('Buka lagi halaman bayar'),
-              ),
-            ] else ...[
-              const SizedBox(height: 12),
-              FilledButton(
-                onPressed: _busy ? null : () => _pay(shop.id),
-                child: Text(
-                  shop.subscribedUntil == null
-                      ? 'Berlangganan $price'
-                      : 'Perpanjang $price',
-                ),
-              ),
-            ],
+            Text('Penawaran perpanjangan', style: YbText.display(size: 15)),
+            ..._offerActions(offer, demo),
           ],
         ],
-      ),
+      );
+    }
+
+    if (shop.status == ShopStatus.ditolak) {
+      return _card(
+        icon: Icons.error_outline_rounded,
+        color: YbColors.warning,
+        title: 'Pengajuan ditolak',
+        message:
+            'Alasan dari tim: ${shop.reviewNote ?? '-'}. Perbaiki data toko '
+            'atau produkmu, lalu ajukan ulang.',
+        children: [
+          const SizedBox(height: 12),
+          FilledButton(
+            onPressed: _busy ? null : _resubmit,
+            child: const Text('Ajukan ulang'),
+          ),
+        ],
+      );
+    }
+
+    if (shop.status == ShopStatus.ditawari && payable) {
+      return _card(
+        icon: Icons.local_offer_outlined,
+        color: YbColors.success,
+        title: 'Penawaran kerja sama',
+        message:
+            'Sesuai obrolan dengan tim YukBadmin. Setelah dibayar, produkmu '
+            'tampil di Perlengkapan.',
+        children: _offerActions(offer, demo),
+      );
+    }
+
+    if (shop.status == ShopStatus.ditawari &&
+        (offer != null || latest?.status == OfferStatus.kedaluwarsa)) {
+      return _card(
+        icon: Icons.schedule_rounded,
+        color: YbColors.warning,
+        title: 'Penawaran kedaluwarsa',
+        message:
+            'Penawaran tidak dibayar dalam 7 hari. Hubungi tim YukBadmin '
+            'lewat WhatsApp untuk penawaran baru.',
+      );
+    }
+
+    return _card(
+      icon: Icons.hourglass_top_rounded,
+      color: YbColors.warning,
+      title: 'Pengajuan sedang ditinjau',
+      message:
+          'Tim YukBadmin akan menghubungimu lewat WhatsApp untuk membicarakan '
+          'paket. Sambil menunggu, lengkapi produkmu. Produk belum tampil ke '
+          'pemain.',
     );
   }
 }

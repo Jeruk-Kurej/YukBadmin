@@ -7,6 +7,7 @@ import 'package:yukbadmin/features/manage/data/manage_models.dart';
 import 'package:yukbadmin/features/manage/state/manage_providers.dart';
 import 'package:yukbadmin/features/pb/data/pb_models.dart';
 import 'package:yukbadmin/features/pb/state/providers.dart';
+import 'package:yukbadmin/features/manage/pages/location_field.dart';
 import 'package:yukbadmin/main.dart';
 
 import 'test_helpers.dart';
@@ -220,7 +221,14 @@ void main() {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(const ProviderScope(child: YukBadminApp()));
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            geocodingProvider.overrideWithValue(const FakeGeocoding()),
+          ],
+          child: const YukBadminApp(),
+        ),
+      );
       await tester.pumpAndSettle();
       await signInWithEmail(tester);
       await tester.tap(find.text('Lewati'));
@@ -262,7 +270,7 @@ void main() {
       Finder field(String hint) => find.widgetWithText(TextFormField, hint);
       await tester.enterText(field('PB Smash Surabaya'), 'PB Uji Coba');
       await tester.enterText(field('GOR Kertajaya'), 'GOR Uji');
-      await tester.enterText(field('Gubeng'), 'Gubeng');
+      await pickLocation(tester);
       await tester.scrollUntilVisible(
         field('0812 3456 7890'),
         120,

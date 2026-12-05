@@ -36,6 +36,9 @@ Shop shopFromRow(Map<String, dynamic> r) => Shop(
       ? null
       : DateTime.parse(r['subscribed_until'] as String),
   hidden: (r['hidden'] as bool?) ?? false,
+  status: ShopStatus.fromDb(r['status'] as String?),
+  reviewNote: r['review_note'] as String?,
+  maxProducts: (r['max_products'] as int?) ?? 25,
 );
 
 Product productFromRow(Map<String, dynamic> r) {

@@ -11,8 +11,6 @@ import '../../core/widgets/photo.dart' show YbPhoto, changePhoto;
 import '../admin/pages/admin_summary.dart';
 import '../admin/state/admin_providers.dart';
 import 'state/avatar.dart';
-import '../shop/data/partner_invite.dart';
-import '../shop/data/shop_backend.dart' show shopBackendProvider;
 import '../club/state/club_providers.dart';
 import '../gear/state/gear_providers.dart';
 import '../manage/data/manage_models.dart' show DuesSystemLabel;
@@ -21,6 +19,7 @@ import '../manage/pages/manage_widgets.dart'
 import '../manage/state/manage_providers.dart';
 import '../pb/data/pb_models.dart';
 import '../pb/pages/level_guide.dart';
+import '../auth/state/auth_providers.dart' show signInMethodsProvider;
 import '../pb/state/providers.dart';
 
 /// Mode akun yang sedang dipakai. Halaman Akun sama untuk ketiganya, hanya
@@ -297,6 +296,11 @@ class AccountPage extends ConsumerWidget {
                             onTap: () => context.push('/preferensi/ubah'),
                           ),
                           YbListRow(
+                            icon: Icons.login_rounded,
+                            title: 'Cara masuk',
+                            subtitle: ref.watch(signInMethodsProvider),
+                          ),
+                          YbListRow(
                             icon: Icons.play_circle_outline,
                             title: 'Tur aplikasi',
                             subtitle: 'Lihat lagi cara memakai YukBadmin',
@@ -473,9 +477,8 @@ class AccountPage extends ConsumerWidget {
                         YbListRow(
                           icon: Icons.storefront_outlined,
                           title: 'Punya toko perlengkapan?',
-                          subtitle:
-                              'Jadi toko partner lewat undangan tim YukBadmin',
-                          onTap: () => showPartnerInviteSheet(context),
+                          subtitle: 'Isi data toko dan produkmu, lalu ajukan kerja sama',
+                          onTap: () => context.push('/daftar-toko'),
                         ),
                       ],
                     ),
@@ -732,109 +735,6 @@ class _VerifyBanner extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// Lembar kode undangan toko partner. Kode didapat setelah tim YukBadmin
-/// menghubungi toko; tanpa kode, pendaftaran toko tidak dibuka.
-Future<void> showPartnerInviteSheet(BuildContext context) =>
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useRootNavigator: true,
-      showDragHandle: true,
-      builder: (_) => const _PartnerInviteSheet(),
-    );
-
-class _PartnerInviteSheet extends ConsumerStatefulWidget {
-  const _PartnerInviteSheet();
-
-  @override
-  ConsumerState<_PartnerInviteSheet> createState() =>
-      _PartnerInviteSheetState();
-}
-
-class _PartnerInviteSheetState extends ConsumerState<_PartnerInviteSheet> {
-  final _code = TextEditingController();
-  String? _error;
-
-  @override
-  void dispose() {
-    _code.dispose();
-    super.dispose();
-  }
-
-  void _submit() {
-    if (_code.text.trim().isEmpty) {
-      setState(() => _error = 'Isi kode undangan dari tim YukBadmin.');
-      return;
-    }
-    // Dengan Supabase, kode diperiksa server saat toko didaftarkan.
-    final local = ref.read(shopBackendProvider) == null;
-    if (local && !isValidPartnerCode(_code.text)) {
-      setState(
-        () => _error = 'Kode tidak dikenal. Cek lagi huruf dan tandanya, atau minta kode baru ke tim.',
-      );
-      return;
-    }
-    ref.read(pendingPartnerCodeProvider.notifier).set(_code.text);
-    final router = GoRouter.of(context);
-    Navigator.of(context).pop();
-    router.push('/daftar-toko');
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        16,
-        0,
-        16,
-        16 + MediaQuery.viewInsetsOf(context).bottom,
-      ),
-      child: SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('Jadi toko partner', style: YbText.display(size: 22)),
-            const SizedBox(height: 6),
-            Text(
-              'Toko partner dipilih bersama tim YukBadmin supaya produk di Perlengkapan tetap terpercaya. Setelah sepakat, tim memberimu kode undangan.',
-              style: YbText.body(size: 14, color: YbColors.muted),
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: _code,
-              textCapitalization: TextCapitalization.characters,
-              autocorrect: false,
-              onChanged: (_) {
-                if (_error != null) setState(() => _error = null);
-              },
-              onSubmitted: (_) => _submit(),
-              decoration: InputDecoration(
-                labelText: 'Kode undangan',
-                hintText: 'Contoh: MITRA-XX-0000',
-                errorText: _error,
-                errorMaxLines: 3,
-              ),
-            ),
-            const SizedBox(height: 16),
-            FilledButton(
-              onPressed: _submit,
-              child: const Text('Lanjut daftarkan toko'),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Belum punya kode? Kontak tim menyusul saat app dirilis.',
-              textAlign: TextAlign.center,
-              style: YbText.body(size: 13, color: YbColors.muted),
-            ),
-          ],
-        ),
       ),
     );
   }

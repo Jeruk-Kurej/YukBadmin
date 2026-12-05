@@ -3,11 +3,13 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yukbadmin/app/router.dart';
-import 'package:yukbadmin/features/manage/pages/location_picker.dart';
+import 'package:yukbadmin/features/manage/pages/location_field.dart';
 import 'package:yukbadmin/features/manage/state/manage_providers.dart';
 import 'package:yukbadmin/features/pb/data/pb_models.dart';
 import 'package:yukbadmin/features/pb/state/providers.dart';
 import 'package:yukbadmin/main.dart';
+
+import 'test_helpers.dart';
 
 const _pb = Pb(
   id: 'pb-milikku',
@@ -45,7 +47,10 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [mapTilesEnabledProvider.overrideWithValue(false)],
+        overrides: [
+          mapTilesEnabledProvider.overrideWithValue(false),
+          geocodingProvider.overrideWithValue(const FakeGeocoding()),
+        ],
         child: const YukBadminApp(),
       ),
     );
@@ -60,25 +65,25 @@ void main() {
     c.read(routerProvider).push('/kelola/profil');
     await tester.pumpAndSettle();
 
-    final map = find.descendant(
-      of: find.byType(LocationPicker),
-      matching: find.byType(FlutterMap),
+    // PB lama tanpa titik: cari lokasinya, pin dan alamat terisi.
+    await pickLocation(tester);
+    expect(
+      find.descendant(
+        of: find.byType(LocationField),
+        matching: find.byType(FlutterMap),
+      ),
+      findsOneWidget,
     );
-    await tester.ensureVisible(map);
-    await tester.pumpAndSettle();
-    expect(find.textContaining('Ketuk peta di lokasi GOR'), findsOneWidget);
-    await tester.tapAt(tester.getCenter(map));
-    // FlutterMap membedakan ketuk dan ketuk ganda; tunggu jedanya.
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.pumpAndSettle();
-    expect(find.text('Hapus titik'), findsOneWidget);
+    expect(find.textContaining('Jalan Kertajaya'), findsOneWidget);
 
     await tester.ensureVisible(find.text('Simpan perubahan'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Simpan perubahan'));
     await tester.pumpAndSettle();
     final pb = c.read(manageProvider).pb!;
-    expect(pb.latitude, isNotNull);
-    expect(pb.longitude, isNotNull);
+    expect(pb.latitude, closeTo(-7.2795, 1e-6));
+    expect(pb.longitude, closeTo(112.7639, 1e-6));
+    expect(pb.district, 'Gubeng');
+    expect(pb.area, 'Surabaya Timur');
   });
 }

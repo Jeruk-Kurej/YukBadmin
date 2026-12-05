@@ -15,6 +15,9 @@ Map<String, Object?> shopToJson(Shop s) => {
   'coverPath': s.coverPath,
   'subscribedUntil': s.subscribedUntil?.toIso8601String(),
   'hidden': s.hidden,
+  'status': s.status.db,
+  'reviewNote': s.reviewNote,
+  'maxProducts': s.maxProducts,
 };
 
 Shop shopFromJson(Object? json) {
@@ -34,6 +37,9 @@ Shop shopFromJson(Object? json) {
         ? null
         : DateTime.parse(m['subscribedUntil']! as String),
     hidden: (m['hidden'] as bool?) ?? false,
+    status: ShopStatus.fromDb(m['status'] as String?),
+    reviewNote: m['reviewNote'] as String?,
+    maxProducts: (m['maxProducts'] as int?) ?? 25,
   );
 }
 

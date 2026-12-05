@@ -9,7 +9,10 @@ import 'package:yukbadmin/features/manage/pages/manage_widgets.dart';
 import 'package:yukbadmin/features/manage/state/manage_providers.dart';
 import 'package:yukbadmin/features/pb/data/pb_models.dart';
 import 'package:yukbadmin/features/pb/state/providers.dart';
+import 'package:yukbadmin/features/manage/pages/location_field.dart';
 import 'package:yukbadmin/main.dart';
+
+import 'test_helpers.dart';
 
 void main() {
   group('nominal rupiah', () {
@@ -38,7 +41,12 @@ void main() {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(const ProviderScope(child: YukBadminApp()));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [geocodingProvider.overrideWithValue(const FakeGeocoding())],
+        child: const YukBadminApp(),
+      ),
+    );
     final c = ProviderScope.containerOf(
       tester.element(find.byType(YukBadminApp)),
     );
@@ -60,7 +68,7 @@ void main() {
 
     await tester.enterText(field('Nama PB'), 'PB Uji Cepat');
     await tester.enterText(field('Nama GOR atau lapangan'), 'GOR Uji');
-    await tester.enterText(field('Kecamatan'), 'Gubeng');
+    await pickLocation(tester);
     await tester.enterText(field('Nomor WhatsApp pengurus'), '081234567890');
     await tester.pumpAndSettle();
     await tester.tap(find.text('Buat sekarang'));
@@ -69,6 +77,10 @@ void main() {
     final state = c.read(manageProvider);
     expect(state.hasPb, isTrue);
     expect(state.pb!.name, 'PB Uji Cepat');
+    // Kecamatan, wilayah, dan titik peta terisi dari kolom "Lokasi GOR".
+    expect(state.pb!.district, 'Gubeng');
+    expect(state.pb!.area, 'Surabaya Timur');
+    expect(state.pb!.latitude, closeTo(-7.2795, 1e-6));
     // Nilai awal: semua level, iuran 0. Bisa dilengkapi nanti.
     expect(state.pb!.minLevel, Level.values.first);
     expect(state.pb!.maxLevel, Level.values.last);
@@ -114,8 +126,10 @@ void main() {
   });
 
   group('aksen', () {
-    Widget wrap(Widget child) =>
-        MaterialApp(theme: buildYbTheme(), home: Scaffold(body: child));
+    Widget wrap(Widget child) => MaterialApp(
+      theme: buildYbTheme(),
+      home: Scaffold(body: child),
+    );
 
     testWidgets('judul seksi punya penanda primary', (tester) async {
       await tester.pumpWidget(wrap(const YbSectionTitle('Tips')));
@@ -126,7 +140,9 @@ void main() {
     });
 
     testWidgets('penanda bisa dimatikan', (tester) async {
-      await tester.pumpWidget(wrap(const YbSectionTitle('Tips', marker: false)));
+      await tester.pumpWidget(
+        wrap(const YbSectionTitle('Tips', marker: false)),
+      );
       expect(find.byKey(const Key('yb-section-marker')), findsNothing);
     });
 
@@ -137,10 +153,14 @@ void main() {
       addTearDown(tester.view.reset);
       tester.platformDispatcher.textScaleFactorTestValue = 1.3;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      await tester.pumpWidget(wrap(const YbSectionTitle(
-        'Tips dan edukasi untuk pemain pemula',
-        action: 'Lihat semua',
-      )));
+      await tester.pumpWidget(
+        wrap(
+          const YbSectionTitle(
+            'Tips dan edukasi untuk pemain pemula',
+            action: 'Lihat semua',
+          ),
+        ),
+      );
       expect(find.byKey(const Key('yb-section-marker')), findsOneWidget);
       expect(tester.takeException(), isNull);
     });

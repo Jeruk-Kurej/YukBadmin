@@ -177,7 +177,7 @@ void main() {
           .start(PaymentKind.promosiLomba, lomba.id);
       await c.read(competitionsProvider.notifier).confirmPaid(lomba.id);
       await tester.pumpAndSettle();
-      expect(find.text('Rp150.000'), findsOneWidget);
+      expect(find.text('Rp25.000'), findsOneWidget);
 
       await tester.ensureVisible(find.text('Riwayat pembayaran'));
       await tester.pumpAndSettle();

@@ -129,6 +129,22 @@ class _ShopProductsPageState extends ConsumerState<ShopProductsPage> {
   @override
   Widget build(BuildContext context) {
     final all = ref.watch(ownShopProvider.select((s) => s.products));
+    final shop = ref.watch(ownShopProvider.select((s) => s.shop));
+    // Setelah aktif, server menolak produk baru kalau batas paket tercapai.
+    final full =
+        shop != null &&
+        shop.status == ShopStatus.aktif &&
+        all.length >= shop.maxProducts;
+    void add() => full
+        ? ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Batas ${shop.maxProducts} produk di paketmu sudah tercapai. '
+                'Hubungi tim YukBadmin untuk menambah batas.',
+              ),
+            ),
+          )
+        : context.push('/toko-saya/produk/baru');
     final q = _search.text.trim().toLowerCase();
     final shown = all
         .where((p) => _category == null || p.category == _category)
@@ -151,7 +167,7 @@ class _ShopProductsPageState extends ConsumerState<ShopProductsPage> {
                   minimumSize: const Size(0, 44),
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                 ),
-                onPressed: () => context.push('/toko-saya/produk/baru'),
+                onPressed: add,
                 icon: const Icon(Icons.add_rounded, size: 20),
                 label: const Text('Tambah'),
               ),
@@ -166,7 +182,7 @@ class _ShopProductsPageState extends ConsumerState<ShopProductsPage> {
                 title: 'Belum ada produk',
                 message: 'Tambah produk pertamamu. Isi spesifikasinya supaya bisa disarankan ke pemain yang cocok.',
                 actionLabel: 'Tambah produk',
-                onAction: () => context.push('/toko-saya/produk/baru'),
+                onAction: add,
               )
             else ...[
               TextField(

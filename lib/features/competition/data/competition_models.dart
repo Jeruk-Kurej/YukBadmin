@@ -1,7 +1,10 @@
 /// Status lomba di YukBadmin. "Selesai" tidak disimpan; dihitung dari
 /// tanggal selesai ([Competition.isFinished]).
 enum CompetitionStatus {
-  menungguBayar('Menunggu pembayaran', 'menunggu_bayar'),
+  menungguTinjauan('Menunggu tinjauan', 'menunggu_tinjauan'),
+  ditolak('Ditolak', 'ditolak'),
+  menungguBayar('Disetujui, menunggu pembayaran', 'menunggu_bayar'),
+  dibatalkan('Dibatalkan', 'dibatalkan'),
   tayang('Tayang', 'tayang'),
   diturunkan('Diturunkan', 'diturunkan');
 
@@ -34,7 +37,35 @@ class Competition {
     required this.createdAt,
     this.registrationUrl,
     this.promoted = false,
+    this.posterPath,
+    this.reviewNote,
+    this.approvedAt,
   });
+
+  /// Lama penyelenggara boleh membayar setelah disetujui.
+  static const payWindow = Duration(days: 7);
+
+  /// Poster lomba: alamat web, atau berkas di HP (mode lokal).
+  final String? posterPath;
+
+  /// Alasan admin menolak pengajuan.
+  final String? reviewNote;
+
+  /// Waktu admin menyetujui; batas bayar dihitung dari sini.
+  final DateTime? approvedAt;
+
+  /// Disetujui tetapi tidak dibayar dalam [payWindow].
+  bool isExpired(DateTime now) =>
+      status == CompetitionStatus.menungguBayar &&
+      approvedAt != null &&
+      now.difference(approvedAt!) > payWindow;
+
+  /// Masih boleh dibayar sekarang.
+  bool isPayable(DateTime now) =>
+      status == CompetitionStatus.menungguBayar && !isExpired(now);
+
+  /// Batas akhir bayar, kalau sudah disetujui.
+  DateTime? payDeadline() => approvedAt?.add(payWindow);
 
   final String id;
   final String title;
@@ -76,25 +107,35 @@ class Competition {
   bool registrationOpen(DateTime now) =>
       !_day(registrationDeadline).isBefore(_day(now));
 
-  Competition copyWith({CompetitionStatus? status, bool? promoted}) =>
-      Competition(
-        id: id,
-        title: title,
-        organizer: organizer,
-        city: city,
-        venue: venue,
-        startDate: startDate,
-        endDate: endDate,
-        registrationDeadline: registrationDeadline,
-        categories: categories,
-        entryFee: entryFee,
-        contactWhatsapp: contactWhatsapp,
-        registrationUrl: registrationUrl,
-        status: status ?? this.status,
-        promoted: promoted ?? this.promoted,
-        createdBy: createdBy,
-        createdAt: createdAt,
-      );
+  Competition copyWith({
+    CompetitionStatus? status,
+    bool? promoted,
+    String? posterPath,
+    String? reviewNote,
+    bool clearReviewNote = false,
+    DateTime? approvedAt,
+    bool clearApprovedAt = false,
+  }) => Competition(
+    id: id,
+    title: title,
+    organizer: organizer,
+    city: city,
+    venue: venue,
+    startDate: startDate,
+    endDate: endDate,
+    registrationDeadline: registrationDeadline,
+    categories: categories,
+    entryFee: entryFee,
+    contactWhatsapp: contactWhatsapp,
+    registrationUrl: registrationUrl,
+    status: status ?? this.status,
+    promoted: promoted ?? this.promoted,
+    createdBy: createdBy,
+    createdAt: createdAt,
+    posterPath: posterPath ?? this.posterPath,
+    reviewNote: clearReviewNote ? null : (reviewNote ?? this.reviewNote),
+    approvedAt: clearApprovedAt ? null : (approvedAt ?? this.approvedAt),
+  );
 }
 
 /// Memeriksa urutan tanggal lomba. Null kalau masuk akal.
@@ -160,6 +201,9 @@ Map<String, Object?> competitionToJson(Competition c) => {
   'promoted': c.promoted,
   'createdBy': c.createdBy,
   'createdAt': c.createdAt.toIso8601String(),
+  'posterPath': c.posterPath,
+  'reviewNote': c.reviewNote,
+  'approvedAt': c.approvedAt?.toIso8601String(),
 };
 
 Competition competitionFromJson(Object? json) {
@@ -181,6 +225,11 @@ Competition competitionFromJson(Object? json) {
     promoted: (m['promoted'] as bool?) ?? false,
     createdBy: m['createdBy']! as String,
     createdAt: DateTime.parse(m['createdAt']! as String),
+    posterPath: m['posterPath'] as String?,
+    reviewNote: m['reviewNote'] as String?,
+    approvedAt: m['approvedAt'] == null
+        ? null
+        : DateTime.parse(m['approvedAt']! as String),
   );
 }
 
@@ -202,6 +251,11 @@ Competition competitionFromRow(Map<String, dynamic> r) => Competition(
   promoted: (r['promoted'] as bool?) ?? false,
   createdBy: (r['created_by'] as String?) ?? '',
   createdAt: DateTime.parse(r['created_at'] as String),
+  posterPath: r['poster_url'] as String?,
+  reviewNote: r['review_note'] as String?,
+  approvedAt: r['approved_at'] == null
+      ? null
+      : DateTime.parse(r['approved_at'] as String).toLocal(),
 );
 
 /// Kolom yang boleh dikirim app. `promoted`, `created_by`, dan `created_at`
@@ -219,4 +273,7 @@ Map<String, Object?> competitionToRow(Competition c) => {
   'contact_whatsapp': c.contactWhatsapp,
   'registration_url': c.registrationUrl,
   'status': c.status.db,
+  // Poster yang belum terunggah tidak dikirim.
+  if (c.posterPath == null || c.posterPath!.startsWith('https://'))
+    'poster_url': c.posterPath,
 };

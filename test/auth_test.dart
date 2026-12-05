@@ -5,6 +5,7 @@ import 'package:yukbadmin/core/data/local_store.dart';
 import 'package:yukbadmin/features/auth/data/local_accounts.dart';
 import 'package:yukbadmin/features/auth/state/auth_providers.dart';
 import 'package:yukbadmin/features/pb/state/providers.dart';
+import 'package:yukbadmin/app/router.dart';
 import 'package:yukbadmin/main.dart';
 
 import 'test_helpers.dart';
@@ -121,6 +122,29 @@ void main() {
       await tester.pump();
       expect(find.textContaining('tersambung ke server'), findsOneWidget);
       expect(c.read(sessionProvider), isNull);
+    });
+
+    testWidgets('Akun menampilkan cara masuk', (tester) async {
+      final c = await pumpApp(tester);
+      c.read(sessionProvider.notifier).signInDemo();
+      await tester.pumpAndSettle();
+      c.read(routerProvider).go('/akun');
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Cara masuk'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Cara masuk'), findsOneWidget);
+      expect(find.text('Email (akun di HP ini)'), findsOneWidget);
+    });
+
+    test('pesan email terdaftar mengarahkan ke Google', () {
+      expect(AuthError.emailTaken.message, contains('Lanjut dengan Google'));
+      expect(
+        AuthError.invalidCredentials.message,
+        contains('Lanjut dengan Google'),
+      );
     });
 
     testWidgets('email yang belum terdaftar ditolak dengan pesan', (

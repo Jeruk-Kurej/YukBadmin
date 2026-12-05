@@ -14,6 +14,7 @@ import 'package:yukbadmin/features/manage/state/manage_providers.dart';
 import 'package:yukbadmin/features/payment/payment.dart';
 import 'package:yukbadmin/features/pb/state/providers.dart';
 import 'package:yukbadmin/features/shop/data/shop_backend.dart';
+import 'package:yukbadmin/features/shop/data/shop_offer.dart';
 import 'package:yukbadmin/features/shop/pages/subscription_card.dart';
 import 'package:yukbadmin/main.dart';
 
@@ -61,19 +62,47 @@ class _FakeShopBackend implements ShopBackend {
   final saved = <Product>[];
   final shops = <Shop>[];
   final deleted = <String>[];
-  String? code;
+  Shop? applied;
+
+  /// Pesan galat server untuk pengajuan, kalau diisi.
+  String? applyError;
+  final offerList = <ShopOffer>[];
+  final declined = <String>[];
+  var resubmitted = 0;
 
   @override
-  Future<String> redeem(String code, Shop shop) async {
-    if (code != 'MITRA-BARU') {
-      throw const ShopBackendException(
-        'Kode undangan tidak dikenal atau sudah dipakai.',
-      );
+  Future<String> apply(Shop shop) async {
+    if (applyError != null) throw ShopBackendException(applyError!);
+    if (mine != null) {
+      throw const ShopBackendException('Akun ini sudah punya toko.');
     }
-    this.code = code;
+    applied = shop;
     mine = (shop.copyWith(id: 'toko-server'), const []);
     return 'toko-server';
   }
+
+  @override
+  Future<void> resubmit() async => resubmitted++;
+
+  @override
+  Future<List<ShopOffer>> offers(String shopId) async => offerList;
+
+  @override
+  Future<void> declineOffer(String offerId) async => declined.add(offerId);
+
+  @override
+  Future<void> rejectShop(String shopId, String reason) async {}
+
+  @override
+  Future<void> sendOffer({
+    required String shopId,
+    required ShopPlan plan,
+    required int months,
+    int discount = 0,
+    String? note,
+    int? monthlyPrice,
+    int? maxProducts,
+  }) async {}
 
   @override
   Future<(Shop, List<Product>)?> loadMine() async => mine;
@@ -155,27 +184,26 @@ void main() {
       return c;
     }
 
-    test('kode salah ditolak server', () async {
+    test('pengajuan kedua ditolak server', () async {
       final c = make();
       c.read(ownShopProvider);
+      backend.mine = (_shop(id: 'toko-lama'), const <Product>[]);
       await expectLater(
-        c.read(ownShopProvider.notifier).register(_shop(), code: 'SALAH'),
+        c.read(ownShopProvider.notifier).register(_shop()),
         throwsA(isA<ShopBackendException>()),
       );
-      expect(c.read(ownShopProvider).hasShop, isFalse);
     });
 
     test('daftar, unggah logo, simpan produk dengan foto, hapus', () async {
       final c = make();
       c.read(ownShopProvider);
       await _settle();
-      await c
-          .read(ownShopProvider.notifier)
-          .register(_shop(), code: 'MITRA-BARU');
+      await c.read(ownShopProvider.notifier).register(_shop());
       await _settle();
       final shop = c.read(ownShopProvider).shop!;
       expect(shop.id, 'toko-server');
-      expect(backend.code, 'MITRA-BARU');
+      expect(shop.status, ShopStatus.menungguTinjauan);
+      expect(backend.applied, isNotNull);
       // Logo diunggah ke toko-media/<id toko>/ dan disimpan ke baris toko.
       expect(uploader.uploads, contains('toko-media/toko-server/logo.jpg'));
       expect(shop.logoPath, startsWith('https://'));
@@ -233,9 +261,7 @@ void main() {
     test('muat ulang mengambil langganan dari server', () async {
       final c = make();
       c.read(ownShopProvider);
-      await c
-          .read(ownShopProvider.notifier)
-          .register(_shop(), code: 'MITRA-BARU');
+      await c.read(ownShopProvider.notifier).register(_shop());
       await _settle();
       backend.mine = (
         _shop(id: 'toko-server', until: _now.add(const Duration(days: 30))),
@@ -293,10 +319,23 @@ void main() {
     }
 
     Product addListedProduct(ProviderContainer c) {
-      c
-          .read(ownShopProvider.notifier)
-          .register(_shop(until: _now.add(const Duration(days: 10))));
-      return c.read(ownShopProvider.notifier).saveProduct(_grip);
+      final shop = c.read(ownShopProvider.notifier)..register(_shop());
+      // Penawaran gratis langsung mengaktifkan toko.
+      shop.localSendOffer(
+        ShopOffer(
+          id: 'tawar-uji',
+          shopId: 'toko-uji',
+          plan: ShopPlan.basic,
+          monthlyPrice: 49000,
+          maxProducts: 5,
+          months: 1,
+          discount: 49000,
+          total: 0,
+          createdAt: _now,
+        ),
+        _now,
+      );
+      return shop.saveProduct(_grip);
     }
 
     testWidgets('kartu Perlengkapan menandai 1/2, detail bisa digeser', (
@@ -377,13 +416,15 @@ void main() {
       expect(saved.photoPaths, ['/hp/foto/dua.jpg', '/hp/foto/satu.jpg']);
     });
 
-    testWidgets('Daftarkan toko: kode ditolak server tampil di halaman', (
+    testWidgets('Daftarkan toko: penolakan server tampil di halaman', (
       tester,
     ) async {
       final c = await start(
         tester,
         overrides: [
-          shopBackendProvider.overrideWithValue(_FakeShopBackend()),
+          shopBackendProvider.overrideWithValue(
+            _FakeShopBackend()..applyError = 'Akun ini sudah punya toko.',
+          ),
           photoUploaderProvider.overrideWithValue(_FakeUploader()),
         ],
       );
@@ -402,13 +443,9 @@ void main() {
       await type('Jl. Raya Nginden No. 12, Surabaya', 'Jl. Uji 1, Surabaya');
       await type('Sukolilo', 'Gubeng');
       await type('Senin–Sabtu 09.00–20.00', 'Setiap hari');
-      await tester.tap(find.text('Daftarkan toko').last);
+      await tester.tap(find.text('Ajukan kerja sama'));
       await tester.pumpAndSettle();
-      expect(
-        find.text('Kode undangan tidak dikenal atau sudah dipakai.'),
-        findsOneWidget,
-      );
-      expect(c.read(ownShopProvider).hasShop, isFalse);
+      expect(find.text('Akun ini sudah punya toko.'), findsOneWidget);
     });
 
     testWidgets('Akun: foto profil bisa ditambah dari galeri', (tester) async {

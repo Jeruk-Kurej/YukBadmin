@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:yukbadmin/features/gear/data/advisor.dart';
 import 'package:yukbadmin/features/gear/data/gear_models.dart';
 import 'package:yukbadmin/features/gear/data/gear_repository.dart';
+import 'package:yukbadmin/features/gear/state/gear_providers.dart';
+import 'package:yukbadmin/features/shop/data/shop_offer.dart';
 import 'package:yukbadmin/main.dart';
 
 import 'test_helpers.dart';
@@ -232,15 +234,9 @@ void main() {
       await signIn(tester);
       await tester.tap(find.text('Akun'));
       await tester.pumpAndSettle();
-      // Toko partner hanya lewat kode undangan dari tim.
+      // Toko partner mengajukan kerja sama langsung dari Akun.
       expect(find.text('Toko partner'), findsNothing);
       await tapVisible(tester, find.text('Punya toko perlengkapan?'));
-      await tester.enterText(find.byType(TextField).last, 'asal-asalan');
-      await tester.tap(find.text('Lanjut daftarkan toko'));
-      await tester.pumpAndSettle();
-      expect(find.textContaining('Kode tidak dikenal'), findsOneWidget);
-      await tester.enterText(find.byType(TextField).last, 'mitra-yb-2026');
-      await tester.tap(find.text('Lanjut daftarkan toko'));
       await tester.pumpAndSettle();
 
       Finder field(String hint) => find.widgetWithText(TextFormField, hint);
@@ -259,9 +255,10 @@ void main() {
       );
       await type('Sukolilo', 'Gubeng');
       await type('Senin–Sabtu 09.00–20.00', 'Setiap hari 09.00–21.00');
-      await tester.tap(find.text('Daftarkan toko').last);
+      await tapVisible(tester, find.text('Ajukan kerja sama'));
       await tester.pumpAndSettle();
 
+      expect(find.text('Pengajuan sedang ditinjau'), findsOneWidget);
       expect(find.text('Belum ada produk'), findsOneWidget);
       await tester.tap(find.text('Tambah'));
       await tester.pumpAndSettle();
@@ -288,10 +285,33 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Habis'), findsOneWidget);
 
-      // Toko baru belum tampil ke pemain sampai berlangganan (demo).
-      expect(find.text('Belum berlangganan'), findsOneWidget);
-      await tapVisible(tester, find.text('Berlangganan Rp99.000/bulan'));
-      expect(find.text('Langganan aktif'), findsOneWidget);
+      // Tim mengirim penawaran setelah chat WhatsApp, lalu toko membayar
+      // (demo).
+      final c = ProviderScope.containerOf(
+        tester.element(find.byType(YukBadminApp)),
+      );
+      final now = DateTime.now();
+      c
+          .read(ownShopProvider.notifier)
+          .localSendOffer(
+            ShopOffer(
+              id: 'tawar-uji',
+              shopId: c.read(ownShopProvider).shop!.id,
+              plan: ShopPlan.basic,
+              monthlyPrice: 49000,
+              maxProducts: 5,
+              months: 1,
+              discount: 0,
+              total: 49000,
+              createdAt: now,
+            ),
+            now,
+          );
+      await tester.pumpAndSettle();
+      expect(find.text('Penawaran kerja sama'), findsOneWidget);
+      await tapVisible(tester, find.text('Bayar Rp49.000'));
+      await tester.pumpAndSettle();
+      expect(find.text('Kerja sama aktif'), findsOneWidget);
 
       // Kembali ke mode pemain dari Akun.
       await tester.tap(find.text('Akun'));
