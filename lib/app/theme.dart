@@ -207,6 +207,19 @@ abstract final class YbRadius {
   static const pill = 999.0;
 }
 
+/// Kaca buram gaya iOS untuk bilah yang melayang di atas isi (bilah judul
+/// ringkas dan tab bar). Keduanya memakai nilai yang sama supaya serasi.
+abstract final class YbGlass {
+  /// Kekuatan buram latar di balik kaca.
+  static const blur = 24.0;
+
+  /// Isi kaca: tembus pandang, jadi isi di bawahnya samar terlihat.
+  static Color get fill => YbColors.bg.withValues(alpha: 0.72);
+
+  /// Garis tipis di tepi kaca.
+  static Color get edge => YbColors.line.withValues(alpha: 0.6);
+}
+
 /// Gaya teks: semuanya Inter dan tegak, seperti teks sistem iOS. Judul besar
 /// tebal (Large Title), angka besar memakai angka tabular.
 abstract final class YbText {

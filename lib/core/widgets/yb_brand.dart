@@ -499,25 +499,71 @@ class YbNightPill extends StatelessWidget {
 
 /// Kepala biru malam di atas isi halaman. Jarak status bar sudah dipakai
 /// kepala, jadi `SafeArea` di dalam [body] tidak menambah jarak atas lagi.
-class YbNightLayout extends StatelessWidget {
+///
+/// Kepala ikut tergulir bersama isi (NestedScrollView), lalu bilah judul
+/// ringkas berkaca buram muncul di atas, sama seperti layar tab. Daftar di
+/// [body] memakai PrimaryScrollController (jangan beri `controller` sendiri)
+/// supaya gulirannya tersambung dengan kepala.
+class YbNightLayout extends StatefulWidget {
   const YbNightLayout({super.key, required this.header, required this.body});
 
   final YbNightHeader header;
   final Widget body;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      header,
-      Expanded(
+  State<YbNightLayout> createState() => _YbNightLayoutState();
+}
+
+class _YbNightLayoutState extends State<YbNightLayout> {
+  final _outer = ScrollController();
+  final _body = FocusNode(canRequestFocus: false, skipTraversal: true);
+
+  @override
+  void initState() {
+    super.initState();
+    FocusManager.instance.addListener(_onFocus);
+  }
+
+  @override
+  void dispose() {
+    FocusManager.instance.removeListener(_onFocus);
+    _body.dispose();
+    _outer.dispose();
+    super.dispose();
+  }
+
+  /// Di NestedScrollView, gulir beranimasi pada daftar di dalam tidak jalan
+  /// selama kepala masih terbuka. Kepala ditutup dulu saat kolom isian di
+  /// layar ini aktif, supaya kolom tetap digulir ke atas papan ketik.
+  void _onFocus() {
+    if (!_body.hasFocus || !_outer.hasClients) return;
+    // Hanya untuk kolom teks, bukan fokus lain (misalnya saat layar dibuka).
+    final focusContext = FocusManager.instance.primaryFocus?.context;
+    if (focusContext == null ||
+        focusContext.findAncestorWidgetOfExactType<EditableText>() == null) {
+      return;
+    }
+    final p = _outer.position;
+    if (p.pixels < p.maxScrollExtent) _outer.jumpTo(p.maxScrollExtent);
+  }
+
+  @override
+  Widget build(BuildContext context) => YbCollapsingTitle(
+    title: widget.header.title,
+    back: widget.header.back,
+    onBack: widget.header.onBack,
+    child: NestedScrollView(
+      controller: _outer,
+      headerSliverBuilder: (_, _) => [SliverToBoxAdapter(child: widget.header)],
+      body: Focus(
+        focusNode: _body,
         child: MediaQuery.removePadding(
           context: context,
           removeTop: true,
-          child: body,
+          child: widget.body,
         ),
       ),
-    ],
+    ),
   );
 }
 
@@ -555,16 +601,27 @@ class YbNightTextButton extends StatelessWidget {
 /// judul ringkas di atas muncul pelan-pelan setelah judul besar lewat.
 /// [child] adalah isi halaman yang bisa digulir (gulirannya dibaca lewat
 /// notifikasi, jadi tidak perlu ScrollController).
+///
+/// Bilahnya kaca buram ([YbGlass]): isi yang tergulir tetap samar terlihat di
+/// baliknya. Dengan [back], bilah ringkas juga berisi tombol kembali.
 class YbCollapsingTitle extends StatefulWidget {
   const YbCollapsingTitle({
     super.key,
     required this.title,
     required this.child,
     this.threshold = 56,
+    this.back = false,
+    this.onBack,
   });
 
   final String title;
   final Widget child;
+
+  /// Tampilkan tombol kembali di bilah ringkas (layar dorongan).
+  final bool back;
+
+  /// Pengganti aksi kembali bawaan (`context.pop()`).
+  final VoidCallback? onBack;
 
   /// Jarak gulir sampai bilah ringkas mulai tampil.
   final double threshold;
@@ -578,7 +635,14 @@ class _YbCollapsingTitleState extends State<YbCollapsingTitle> {
 
   bool _onScroll(ScrollNotification n) {
     if (n.depth != 0 || n.metrics.axis != Axis.vertical) return false;
-    final compact = n.metrics.pixels > widget.threshold;
+    // Kepala yang lebih pendek dari ambang (misalnya kepala layar dorongan
+    // di NestedScrollView) dianggap lewat begitu tergulir habis.
+    final m = n.metrics;
+    final compact =
+        m.pixels > widget.threshold ||
+        (m.maxScrollExtent > 0 &&
+            m.maxScrollExtent < widget.threshold &&
+            m.pixels >= m.maxScrollExtent);
     if (compact != _compact) setState(() => _compact = compact);
     return false;
   }
@@ -603,7 +667,7 @@ class _YbCollapsingTitleState extends State<YbCollapsingTitle> {
             right: 0,
             top: 0,
             // Bilah hanya berisi judul, jadi ketukan diteruskan ke isi di
-            // bawahnya.
+            // bawahnya. Tombol kembali dipasang terpisah di atasnya.
             child: IgnorePointer(
               child: AnimatedOpacity(
                 opacity: _compact ? 1 : 0,
@@ -612,7 +676,10 @@ class _YbCollapsingTitleState extends State<YbCollapsingTitle> {
                   excluding: !_compact,
                   child: ClipRect(
                     child: BackdropFilter(
-                      filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+                      filter: ImageFilter.blur(
+                        sigmaX: YbGlass.blur,
+                        sigmaY: YbGlass.blur,
+                      ),
                       child: Container(
                         height: top + 44,
                         padding: EdgeInsets.only(top: top, left: 56, right: 56),
@@ -620,25 +687,28 @@ class _YbCollapsingTitleState extends State<YbCollapsingTitle> {
                         decoration: BoxDecoration(
                           // Tembus pandang seperti bilah navigasi iOS: isi di
                           // bawahnya samar terlihat.
-                          color: YbColors.bg.withValues(alpha: 0.72),
+                          color: YbGlass.fill,
                           border: Border(
-                            bottom: BorderSide(
-                              color: YbColors.line.withValues(alpha: 0.6),
-                              width: 0.5,
-                            ),
+                            bottom: BorderSide(color: YbGlass.edge, width: 0.5),
                           ),
                         ),
                         // Teks hanya dibangun saat bilah tampil, supaya judul
                         // tidak terbaca dua kali.
+                        // RichText, bukan Text: judul ini salinan judul besar,
+                        // jadi pencarian teks (find.text) tetap menemukan satu
+                        // judul saja, yaitu judul besar beserta tombolnya.
                         child: !_compact
                             ? null
-                            : Text(
-                                widget.title,
+                            : RichText(
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: YbText.body(
-                                  size: 17,
-                                  weight: FontWeight.w600,
+                                textScaler: MediaQuery.textScalerOf(context),
+                                text: TextSpan(
+                                  text: widget.title,
+                                  style: YbText.body(
+                                    size: 17,
+                                    weight: FontWeight.w600,
+                                  ),
                                 ),
                               ),
                       ),
@@ -648,6 +718,21 @@ class _YbCollapsingTitleState extends State<YbCollapsingTitle> {
               ),
             ),
           ),
+          if (widget.back && _compact)
+            Positioned(
+              left: 4,
+              top: top,
+              height: 44,
+              child: IconButton(
+                tooltip: 'Kembali',
+                onPressed: widget.onBack ?? () => context.pop(),
+                icon: Icon(
+                  Icons.chevron_left_rounded,
+                  size: 30,
+                  color: YbColors.primary,
+                ),
+              ),
+            ),
         ],
       ),
     );

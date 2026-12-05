@@ -579,7 +579,17 @@ class YbLoading extends StatelessWidget {
       CupertinoActivityIndicator(color: color, radius: radius);
 }
 
+/// Jarak bawah untuk isi gulir di halaman tab.
+///
+/// Tab bar mengambang di atas isi (Scaffold `extendBody: true`), jadi isi
+/// terlihat samar di balik kacanya. Scaffold memasukkan tinggi tab bar ke
+/// `padding.bottom`, sehingga item terakhir tetap bisa digulir sampai di atas
+/// tab bar. Di luar shell tab, nilainya hanya inset sistem.
+double ybScrollBottom(BuildContext context, [double gap = 24]) =>
+    MediaQuery.paddingOf(context).bottom + gap;
+
 /// Tab bar mengambang dengan latar buram, dipakai pemain, pengurus, dan toko.
+/// Pasang di Scaffold dengan `extendBody: true` supaya isi lewat di baliknya.
 class YbTabBar extends StatelessWidget {
   const YbTabBar({
     super.key,
@@ -608,16 +618,18 @@ class YbTabBar extends StatelessWidget {
           child: ClipRRect(
             borderRadius: BorderRadius.circular(YbRadius.pill),
             child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+              filter: ImageFilter.blur(
+                sigmaX: YbGlass.blur,
+                sigmaY: YbGlass.blur,
+              ),
               child: Container(
                 padding: const EdgeInsets.all(4),
                 decoration: BoxDecoration(
-                  // Kaca buram mengambang seperti tab bar iOS 26.
-                  color: YbColors.surface.withValues(alpha: 0.78),
+                  // Kaca buram mengambang seperti tab bar iOS 26, sama
+                  // tembusnya dengan bilah judul ringkas di atas.
+                  color: YbGlass.fill,
                   borderRadius: BorderRadius.circular(YbRadius.pill),
-                  border: Border.all(
-                    color: YbColors.ink.withValues(alpha: 0.08),
-                  ),
+                  border: Border.all(color: YbGlass.edge, width: 0.5),
                 ),
                 child: Stack(
                   children: [

@@ -105,12 +105,27 @@ class _TourOverlayState extends State<_TourOverlay> {
       duration: const Duration(milliseconds: 250),
     );
     if (!mounted || !target.mounted) return;
-    final box = target.findRenderObject() as RenderBox?;
+    var box = target.findRenderObject() as RenderBox?;
+    // Gulir beranimasi tidak jalan di daftar NestedScrollView (YbNightLayout)
+    // selama kepalanya terbuka; lompat langsung kalau sasaran belum terlihat.
+    if (box != null && box.attached && box.hasSize && !_onScreen(box)) {
+      await Scrollable.ensureVisible(target, alignment: 0.4);
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted || !target.mounted) return;
+      box = target.findRenderObject() as RenderBox?;
+    }
     if (box == null || !box.attached || !box.hasSize) {
       _next();
       return;
     }
-    setState(() => _hole = box.localToGlobal(Offset.zero) & box.size);
+    final hole = box.localToGlobal(Offset.zero) & box.size;
+    setState(() => _hole = hole);
+  }
+
+  /// Sasaran berada di dalam layar (minimal sebagian).
+  bool _onScreen(RenderBox box) {
+    final rect = box.localToGlobal(Offset.zero) & box.size;
+    return (Offset.zero & MediaQuery.sizeOf(context)).overlaps(rect);
   }
 
   void _next() {
