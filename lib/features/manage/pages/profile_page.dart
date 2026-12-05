@@ -131,6 +131,24 @@ class _PbProfilePageState extends ConsumerState<PbProfilePage> {
     );
   }
 
+  /// Sampul = foto pertama. Ganti menimpa foto pertama, hapus membuangnya
+  /// sehingga sampul kembali ke ilustrasi lapangan (atau foto berikutnya).
+  Future<void> _changeCover() async {
+    final change = await changePhoto(
+      context,
+      ref,
+      title: 'Foto sampul PB',
+      hasPhoto: _photos.isNotEmpty,
+    );
+    if (change == null) return;
+    final path = change.path;
+    setState(() {
+      _photos = path == null
+          ? _photos.skip(1).toList()
+          : [path, ..._photos.skip(1)];
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final pb = ref.watch(manageProvider.select((s) => s.pb));
@@ -157,11 +175,44 @@ class _PbProfilePageState extends ConsumerState<PbProfilePage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  // Sampul yang sama dengan hero Detail PB: foto pertama,
+                  // atau ilustrasi lapangan kalau belum ada foto.
                   ClipRRect(
                     borderRadius: BorderRadius.circular(YbRadius.md),
                     child: SizedBox(
-                      height: 110,
-                      child: PbCover(pb: copyPb(pb, photoPaths: _photos)),
+                      height: 150,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          PbCover(pb: copyPb(pb, photoPaths: _photos)),
+                          Positioned(
+                            right: 10,
+                            bottom: 10,
+                            child: FilledButton.icon(
+                              style: FilledButton.styleFrom(
+                                backgroundColor: YbColors.night.withValues(
+                                  alpha: 0.7,
+                                ),
+                                foregroundColor: YbColors.onNight,
+                                minimumSize: const Size(0, 40),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                ),
+                              ),
+                              onPressed: _changeCover,
+                              icon: const Icon(
+                                Icons.photo_camera_outlined,
+                                size: 18,
+                              ),
+                              label: Text(
+                                _photos.isEmpty
+                                    ? 'Pasang sampul'
+                                    : 'Ganti sampul',
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                   const SizedBox(height: 14),
@@ -196,8 +247,7 @@ class _PbProfilePageState extends ConsumerState<PbProfilePage> {
                   const SizedBox(height: 16),
                   LabeledField(
                     label: 'Foto PB',
-                    helper:
-                        'Foto pertama dipakai sebagai sampul. Maksimal 6 foto.',
+                    helper: 'Foto pertama jadi sampul di halaman PB. Maksimal 6 foto.',
                     child: PhotoStrip(
                       paths: _photos,
                       onChanged: (paths) => setState(() => _photos = paths),

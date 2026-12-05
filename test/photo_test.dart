@@ -193,4 +193,59 @@ void main() {
     await tap(tester, find.text('Pilih dari galeri'));
     expect(find.text('Ubah sampul'), findsOneWidget);
   });
+
+  testWidgets('pengurus membuka Ubah profil dari Detail PB lalu ganti sampul', (
+    tester,
+  ) async {
+    final c = await start(tester);
+    c.read(routerProvider).go('/pb/pb-milikku');
+    await tester.pumpAndSettle();
+    await tap(tester, find.byTooltip('Ubah profil PB'));
+    expect(find.text('Pasang sampul'), findsOneWidget);
+
+    await tap(tester, find.text('Pasang sampul'));
+    await tap(tester, find.text('Pilih dari galeri'));
+    await tap(tester, find.text('Ganti sampul'));
+    await tap(tester, find.text('Ambil foto'));
+    await tap(tester, find.text('Simpan perubahan'));
+    // Ganti menimpa foto pertama, bukan menambah.
+    expect(c.read(manageProvider).pb!.photoPaths, ['/foto-uji/camera-2.jpg']);
+
+    if (find.byTooltip('Ubah profil PB').evaluate().isNotEmpty) {
+      await tap(tester, find.byTooltip('Ubah profil PB'));
+    }
+    await tap(tester, find.text('Ganti sampul'));
+    await tap(tester, find.text('Hapus foto'));
+    await tap(tester, find.text('Hapus foto').last);
+    expect(find.text('Pasang sampul'), findsOneWidget);
+  });
+
+  testWidgets('tombol Ubah profil tidak tampil di PB orang lain', (
+    tester,
+  ) async {
+    final c = await start(tester);
+    final other = (c.read(pbListProvider).value ?? const <Pb>[])
+        .where((pb) => pb.id != 'pb-milikku')
+        .firstOrNull;
+    expect(other, isNotNull, reason: 'butuh PB contoh lain');
+    if (other == null) return;
+    c.read(routerProvider).go('/pb/${other.id}');
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Ubah profil PB'), findsNothing);
+  });
+
+  testWidgets('Detail PB dan sampul profil di layar kecil dan teks besar', (
+    tester,
+  ) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final c = await start(tester, size: const Size(320, 640));
+    c.read(routerProvider).go('/pb/pb-milikku');
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Ubah profil PB'), findsOneWidget);
+    c.read(routerProvider).go('/kelola/profil');
+    await tester.pumpAndSettle();
+    expect(find.text('Pasang sampul'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }
