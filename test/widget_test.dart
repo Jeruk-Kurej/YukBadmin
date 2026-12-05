@@ -82,6 +82,15 @@ void main() {
       final garuda = all.firstWhere((pb) => pb.id == 'pb-garuda-muda');
       expect(prefs.scoreFor(kokKuning), greaterThan(prefs.scoreFor(garuda)));
     });
+
+    test('level kosong dianggap F (baru mulai)', () {
+      const empty = PlayerPreferences(weekdays: {6});
+      const beginner = PlayerPreferences(level: Level.f, weekdays: {6});
+      expect(empty.playLevel, Level.f);
+      for (final pb in all) {
+        expect(empty.scoreFor(pb), beginner.scoreFor(pb));
+      }
+    });
   });
 
   group('format', () {

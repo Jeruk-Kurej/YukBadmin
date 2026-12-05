@@ -49,9 +49,7 @@ class AccountPage extends ConsumerWidget {
     final dayText = days.isEmpty
         ? 'hari belum dipilih'
         : days.map((d) => dayShort[d]).join(', ');
-    final levelText = prefs.level == null
-        ? 'Level belum tahu'
-        : 'Level ${prefs.level!.label}';
+    final levelText = 'Level ${prefs.playLevel.label}';
 
     final modeLine = switch (mode) {
       AccountMode.player => 'Mode pemain · $levelText',
@@ -131,7 +129,7 @@ class AccountPage extends ConsumerWidget {
             if (shop.hasShop) (AccountMode.shop, 'Toko'),
           ];
     final (panelLabel, panelValue) = switch (mode) {
-      AccountMode.player => ('Level pemain', prefs.level?.label ?? '–'),
+      AccountMode.player => ('Level pemain', prefs.playLevel.label),
       AccountMode.manager => ('PB-mu', manage.pb?.name ?? '-'),
       AccountMode.shop => ('Tokomu', shop.shop?.name ?? '-'),
       AccountMode.admin => ('Peran', 'Admin'),

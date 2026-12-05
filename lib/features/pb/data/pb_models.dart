@@ -283,10 +283,14 @@ class PlayerPreferences {
     this.weekdays = const {},
   });
 
-  /// Null berarti pemain memilih "Belum tahu".
+  /// Null berarti pemain belum mengisi level (melewati preferensi). Untuk
+  /// mencocokkan PB dianggap F, lihat [playLevel].
   final Level? level;
   final String area;
   final Set<int> weekdays;
+
+  /// Level yang dipakai: yang belum tahu atau benar-benar baru dianggap F.
+  Level get playLevel => level ?? Level.f;
 
   PlayerPreferences copyWith({
     Level? level,
@@ -302,7 +306,7 @@ class PlayerPreferences {
   /// Skor kecocokan sederhana: level masuk rentang PB dan ada sesi di hari pilihan.
   int scoreFor(Pb pb) {
     var score = 0;
-    if (level != null && pb.acceptsLevel(level!)) score += 2;
+    if (pb.acceptsLevel(playLevel)) score += 2;
     if (pb.area == area) score += 1;
     if (pb.sessions.any((s) => weekdays.contains(s.weekday))) score += 2;
     return score;
