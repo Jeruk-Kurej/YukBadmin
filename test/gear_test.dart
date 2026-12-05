@@ -6,6 +6,7 @@ import 'package:yukbadmin/features/gear/data/gear_models.dart';
 import 'package:yukbadmin/features/gear/data/gear_repository.dart';
 import 'package:yukbadmin/features/gear/state/gear_providers.dart';
 import 'package:yukbadmin/features/shop/data/shop_offer.dart';
+import 'package:yukbadmin/features/manage/pages/location_field.dart';
 import 'package:yukbadmin/main.dart';
 
 import 'test_helpers.dart';
@@ -120,7 +121,14 @@ void main() {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(const ProviderScope(child: YukBadminApp()));
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            geocodingProvider.overrideWithValue(const FakeGeocoding()),
+          ],
+          child: const YukBadminApp(),
+        ),
+      );
       await tester.pumpAndSettle();
       await signInWithEmail(tester);
       await tester.tap(find.text('Lewati'));
@@ -253,7 +261,7 @@ void main() {
         'Jl. Raya Nginden No. 12, Surabaya',
         'Jl. Uji Coba No. 1, Surabaya',
       );
-      await type('Sukolilo', 'Gubeng');
+      await pickLocation(tester, 'Toko Uji');
       await type('Senin–Sabtu 09.00–20.00', 'Setiap hari 09.00–21.00');
       await tapVisible(tester, find.text('Ajukan kerja sama'));
       await tester.pumpAndSettle();
@@ -330,7 +338,14 @@ void main() {
       tester.view.physicalSize = const Size(320, 640);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(const ProviderScope(child: YukBadminApp()));
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            geocodingProvider.overrideWithValue(const FakeGeocoding()),
+          ],
+          child: const YukBadminApp(),
+        ),
+      );
       await tester.pumpAndSettle();
       await signInWithEmail(tester);
       await tester.tap(find.text('Lewati'));

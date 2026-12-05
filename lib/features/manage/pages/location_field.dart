@@ -5,6 +5,7 @@ import '../../../app/theme.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../data/geocoding.dart';
 import 'location_picker.dart';
+import 'manage_widgets.dart' show webUri;
 
 final geocodingProvider = Provider<GeocodingService>(
   (ref) => NominatimGeocoding(),
@@ -18,6 +19,7 @@ class PbLocation {
     required this.district,
     required this.area,
     this.label = '',
+    this.link,
   });
 
   final double latitude;
@@ -25,6 +27,23 @@ class PbLocation {
   final String district;
   final String area;
   final String label;
+
+  /// Link Google Maps yang ditempel, kalau lokasi berasal dari link.
+  final String? link;
+
+  /// Ada titik di peta (0,0 berarti hanya alamat, misalnya data lama).
+  bool get hasPoint => latitude != 0 || longitude != 0;
+
+  /// Link Google Maps untuk lokasi ini: link yang ditempel, atau link dari
+  /// titiknya.
+  String? get mapsLink =>
+      link ??
+      (hasPoint
+          ? Uri.https('www.google.com', '/maps/search/', {
+              'api': '1',
+              'query': '$latitude,$longitude',
+            }).toString()
+          : null);
 
   PbLocation withPlace(GeoPlace p) => PbLocation(
     latitude: latitude,
@@ -43,7 +62,8 @@ class PbLocation {
   );
 }
 
-/// Satu kolom lokasi GOR (Daftarkan PB dan Profil PB): ketik nama tempat
+/// Satu kolom lokasi (GOR di Daftarkan PB dan Profil PB, toko di formulir
+/// toko): ketik nama tempat
 /// atau alamat lalu pilih hasilnya, atau tempel link Google Maps. Kecamatan
 /// dan wilayah terisi sendiri; pin bisa digeser lewat peta kecil.
 class LocationField extends ConsumerStatefulWidget {
@@ -52,11 +72,13 @@ class LocationField extends ConsumerStatefulWidget {
     required this.value,
     required this.onChanged,
     this.errorText,
+    this.hint = 'Nama GOR, alamat, atau link Google Maps',
   });
 
   final PbLocation? value;
   final ValueChanged<PbLocation?> onChanged;
   final String? errorText;
+  final String hint;
 
   @override
   ConsumerState<LocationField> createState() => _LocationFieldState();
@@ -99,7 +121,17 @@ class _LocationFieldState extends ConsumerState<LocationField> {
             () => _error = 'Lokasi dari link ini belum ketemu. Ketik nama jalan dan kecamatannya, misalnya "Jl. Kolonel Sukardi, Bulak".',
           );
         } else {
-          widget.onChanged(PbLocation.of(place));
+          final found = PbLocation.of(place);
+          widget.onChanged(
+            PbLocation(
+              latitude: found.latitude,
+              longitude: found.longitude,
+              district: found.district,
+              area: found.area,
+              label: found.label,
+              link: webUri(text)?.toString(),
+            ),
+          );
         }
       } else {
         final found = await geo.search(text);
@@ -156,7 +188,7 @@ class _LocationFieldState extends ConsumerState<LocationField> {
           textInputAction: TextInputAction.search,
           onSubmitted: (_) => _find(),
           decoration: InputDecoration(
-            hintText: 'Nama GOR, alamat, atau link Google Maps',
+            hintText: widget.hint,
             prefixIcon: Icon(Icons.place_outlined, color: YbColors.ink),
             suffixIcon: _loading
                 ? const Padding(
@@ -220,7 +252,7 @@ class _LocationFieldState extends ConsumerState<LocationField> {
               ],
             ),
           ),
-          if (value.latitude != 0 || value.longitude != 0) ...[
+          if (value.hasPoint) ...[
             const SizedBox(height: 10),
             LocationPicker(
               key: ValueKey('${value.latitude},${value.longitude}'),

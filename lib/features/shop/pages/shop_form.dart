@@ -9,7 +9,9 @@ import '../../../core/widgets/yb_brand.dart' show YbCollapsingTitle;
 import '../../../core/widgets/yb_widgets.dart';
 import '../../gear/data/gear_models.dart';
 import '../../gear/state/gear_providers.dart';
+import '../../manage/data/geocoding.dart' show coordsFromMapsUrl;
 import '../../manage/data/manage_models.dart';
+import '../../manage/pages/location_field.dart';
 import '../../manage/pages/manage_widgets.dart';
 import '../data/shop_backend.dart' show ShopBackendException;
 
@@ -37,25 +39,39 @@ class ShopFieldsState extends ConsumerState<ShopFields> {
   late final _address = TextEditingController(
     text: widget.initial?.address ?? '',
   );
-  late final _district = TextEditingController(
-    text: widget.initial?.district ?? '',
-  );
+
+  /// Lokasi dari kolom "Lokasi toko": titik, kecamatan, dan link peta.
+  late PbLocation? _location = _initialLocation();
+
+  PbLocation? _initialLocation() {
+    final shop = widget.initial;
+    if (shop == null) return null;
+    final point = coordsFromMapsUrl(shop.mapsUrl ?? '');
+    return PbLocation(
+      latitude: point?.$1 ?? 0,
+      longitude: point?.$2 ?? 0,
+      district: shop.district,
+      area: '',
+      label: shop.address,
+      link: shop.mapsUrl,
+    );
+  }
+
   late final _hours = TextEditingController(text: widget.initial?.hours ?? '');
   late final _description = TextEditingController(
     text: widget.initial?.description ?? '',
   );
-  late final _maps = TextEditingController(text: widget.initial?.mapsUrl ?? '');
 
   /// Membaca isian sebagai [Shop]. Panggil setelah form lolos validasi.
   Shop read(String id) => Shop(
     id: id,
     name: _name.text.trim(),
     address: _address.text.trim(),
-    district: _district.text.trim(),
+    district: _location?.district ?? '',
     whatsapp: normalizeWhatsapp(_whatsapp.text)!,
     hours: _hours.text.trim(),
     description: _description.text.trim(),
-    mapsUrl: _maps.text.trim().isEmpty ? null : _maps.text.trim(),
+    mapsUrl: _location?.mapsLink,
     logoPath: _logoPath,
     coverPath: _coverPath,
   );
@@ -82,15 +98,7 @@ class ShopFieldsState extends ConsumerState<ShopFields> {
 
   @override
   void dispose() {
-    for (final c in [
-      _name,
-      _whatsapp,
-      _address,
-      _district,
-      _hours,
-      _description,
-      _maps,
-    ]) {
+    for (final c in [_name, _whatsapp, _address, _hours, _description]) {
       c.dispose();
     }
     super.dispose();
@@ -142,6 +150,31 @@ class ShopFieldsState extends ConsumerState<ShopFields> {
             ),
           ),
           LabeledField(
+            label: 'Lokasi toko',
+            helper: 'Ketik nama toko atau alamatnya, atau tempel link dari Google Maps.',
+            child: FormField<PbLocation>(
+              initialValue: _location,
+              validator: (_) => _location == null || _location!.district.isEmpty
+                  ? 'Cari lokasi toko atau tempel link Google Maps, lalu pilih hasilnya.'
+                  : null,
+              builder: (field) => LocationField(
+                value: _location,
+                errorText: field.errorText,
+                hint: 'Nama toko, alamat, atau link Google Maps',
+                onChanged: (v) {
+                  setState(() {
+                    // Alamat diisi dari lokasi kalau masih kosong.
+                    if (v != null && _address.text.trim().isEmpty) {
+                      _address.text = v.label.replaceAll(', Indonesia', '');
+                    }
+                    _location = v;
+                  });
+                  field.didChange(v);
+                },
+              ),
+            ),
+          ),
+          LabeledField(
             label: 'Alamat lengkap',
             helper: 'Tulis nama jalan, nomor, dan kota supaya pemain mudah menemukan.',
             child: TextFormField(
@@ -156,15 +189,6 @@ class ShopFieldsState extends ConsumerState<ShopFields> {
               validator: (v) => (v ?? '').trim().length < 10
                   ? 'Isi alamat lengkap, termasuk nama jalan dan nomor.'
                   : null,
-            ),
-          ),
-          LabeledField(
-            label: 'Kecamatan',
-            child: TextFormField(
-              controller: _district,
-              textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(hintText: 'Sukolilo'),
-              validator: (v) => _required(v, 'Isi kecamatan.'),
             ),
           ),
           LabeledField(
@@ -187,21 +211,6 @@ class ShopFieldsState extends ConsumerState<ShopFields> {
               textCapitalization: TextCapitalization.sentences,
               decoration: const InputDecoration(
                 hintText: 'Jual raket, sepatu, senar, dan grip. Bisa pasang senar di tempat.',
-              ),
-            ),
-          ),
-          LabeledField(
-            label: 'Link Google Maps (opsional)',
-            helper: 'Kalau kosong, peta dicari dari alamat.',
-            child: TextFormField(
-              controller: _maps,
-              keyboardType: TextInputType.url,
-              validator: (v) => (v ?? '').trim().isEmpty || webUri(v!) != null
-                  ? null
-                  : 'Tempel tautan dari Google Maps, atau kosongkan.',
-              decoration: InputDecoration(
-                hintText: 'maps.app.goo.gl/...',
-                prefixIcon: Icon(Icons.map_outlined, color: YbColors.ink),
               ),
             ),
           ),
