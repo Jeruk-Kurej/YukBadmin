@@ -130,6 +130,15 @@ select public._cek('A tandai lunas', (select count(*) from public.dues where pai
 select public._cek('A melihat semua member', (select count(*) from public.members), 2);
 reset role;
 
+-- ===== Edge Function (service_role) =====
+set role service_role;
+select public._cekb('service_role membaca penawaran, toko, dan lomba (buat-pembayaran)',
+  not public._ditolak($q$select count(*) from public.shop_offers join public.shops s on true join public.competitions c on true$q$));
+select public._cekb('service_role mencatat dan memperbarui pembayaran',
+  not public._ditolak($q$insert into public.payments (order_id, kind, ref_id, amount, payer_id) values ('YB-UJI', 'penawaran_toko', 'x', 1, 'dddddddd-0000-0000-0000-000000000004')$q$)
+  and not public._ditolak($q$update public.payments set status = 'gagal' where order_id = 'YB-UJI'$q$));
+reset role;
+
 \pset tuples_only off
 select no, case when ok then 'LOLOS' else 'GAGAL' end as hasil, label, detail from public._hasil order by no;
 select count(*) filter (where ok) as lolos, count(*) filter (where not ok) as gagal from public._hasil;

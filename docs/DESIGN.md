@@ -61,7 +61,7 @@ Satu keluarga huruf: **Inter** (`google_fonts`).
 - **`YbPageTitle`**: judul besar 32 di layar tanpa hero, dengan subjudul dan satu tombol bulat 44 di kanan.
 - **`PageHeader`**: bilah navigasi layar dorongan: tombol kembali bulat, judul 17 di tengah, satu aksi teks di kanan (misalnya "Simpan", "Lihat").
 - **`YbGroup` + `YbListRow`**: daftar berkelompok. Baris: ikon dalam lingkaran atau avatar, judul, subjudul, lalu tag atau panah. Lingkaran ikon bawaan `primarySoft` dengan ikon `primary`; ikon yang menyatakan status diberi `iconTone` (misalnya `success` untuk "Semua iuran lunas", `warning` untuk "belum lunas") dengan pasangan warna yang sama dengan `YbTag`.
-- **`YbSectionTitle`**: judul seksi 20 dengan tautan opsional di kanan dan penanda batang `primary` 4 × 18 di kiri judul (lihat §5a).
+- **`YbSectionTitle`**: judul seksi 20 dengan tautan opsional di kanan, polos tanpa penanda batang (lihat §5a).
 - **`YbSegmented`**: pilihan 2–3 opsi tetap (Ikut/Tidak ikut, Mendatang/Riwayat, Masuk/Daftar, Sistem/Terang/Gelap).
 - **`YbChoiceChip`**: chip pil; terpilih = `primarySoft` dan garis `primary`, **tanpa centang** (seperti kontrol pilihan iOS). `round: true` untuk kotak level F–S.
 - **`YbPullDown`** (`core/widgets/pull_down.dart`): pilihan dari daftar pendek (area, hari) memakai pull-down menu gaya iOS yang menempel di tombolnya, dengan centang di kiri pilihan aktif. Jangan memakai sheet dari bawah untuk dropdown.
@@ -95,12 +95,12 @@ Satu keluarga huruf: **Inter** (`google_fonts`).
 
 Masukan tim: sebagian layar masih polos (hanya latar krem dan kartu putih). Aksen dipasang lewat komponen bersama, bukan per layar.
 
-Status: sudah diterapkan di app (branch `hanzel`), masih menunggu persetujuan tim dan pembaruan Figma oleh Jason. Kalau ada aturan yang ditolak, cukup ubah komponennya: `YbSectionTitle(marker:)`, `YbListRow(iconTone:)`, `YbFormHeader(accent:)`.
+Status: sudah diterapkan di app (branch `hanzel`), masih menunggu persetujuan tim dan pembaruan Figma oleh Jason. Kalau ada aturan yang ditolak, cukup ubah komponennya: `YbListRow(iconTone:)`, `YbFormHeader(accent:)`.
 
 1. **Layar tujuan** (daftar atau ringkasan yang dibuka dari layar lain) memakai `YbNightLayout` + `YbNightHeader(back: true)`.
 2. **Formulir tetap terang**, tetapi dibuka dengan `YbFormHeader`: tombol kembali, ikon dalam lingkaran `accentSoft`, judul `YbText.hero` 28, subjudul opsional. Itu sorotan limau satu-satunya di formulir; kalau formulir sudah punya elemen `accent` lain, lingkarannya memakai `primarySoft`.
 3. **Ikon di `YbListRow`** berada di lingkaran berwarna: bawaan `primarySoft` dengan ikon `primary`; ikon yang menyatakan status memakai pasangan `…Soft`/warna status yang sama dengan `YbTag`.
-4. **`YbSectionTitle`** diberi penanda batang `primary` 4 × 18 di kiri judul. Bukan limau, supaya tetap satu sorotan limau per layar.
+4. **`YbSectionTitle`** tanpa penanda batang (dihapus 5 Des 2026 atas masukan ilustrator: hiasan tanpa fungsi, tidak sesuai gaya HIG).
 
 Layar baca (artikel, produk, detail lomba) tetap memakai `PageHeader` karena isinya yang jadi fokus.
 

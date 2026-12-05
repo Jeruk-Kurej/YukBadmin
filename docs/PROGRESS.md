@@ -30,7 +30,7 @@ Rancangan: `docs/superpowers/specs/2026-12-05-tinjau-dulu-bayar-belakangan-desig
 
 Masukan tim: sebagian layar masih polos, dan aksen biru malam serta limau di Beranda tidak terbawa ke layar lain. Aturannya ditulis di DESIGN.md §5a dan diterapkan lewat komponen bersama.
 
-- **Judul seksi** (`YbSectionTitle`): penanda batang `primary` 4 × 18 di kiri judul, bisa dimatikan dengan `marker: false`.
+- **Judul seksi** (`YbSectionTitle`): polos tanpa penanda batang (dihapus 5 Des 2026, gaya HIG).
 - **Baris daftar** (`YbListRow`): ikon di lingkaran `primarySoft` dengan ikon `primary` (sebelumnya krem dengan ikon hitam). `iconTone` dipakai untuk ikon status, dengan warna yang sama dengan `YbTag`. Contohnya "Iuranku" di Beranda: lunas hijau, belum lunas kuning.
 - **Tujuh layar tujuan pindah ke kepala biru malam** (`YbNightLayout`): Bantuan, PB tersimpan, PB-ku, Tips/Edukasi, Info lomba, Lombaku, dan Riwayat pembayaran admin. Masing-masing punya satu kalimat keterangan di kepala.
 - **Kepala formulir baru** (`YbFormHeader` di `manage_widgets.dart`) dipasang di sembilan formulir: Preferensi, Daftarkan PB, Tambah member, Buat sesi, Tulis tips/edukasi, Promosi/Tambah lomba, Daftarkan toko, Tambah/ubah produk, dan Saran perlengkapan. Daftarkan toko memakai `accent: false` karena sampul bawaannya sudah limau.
