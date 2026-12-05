@@ -16,7 +16,10 @@ import 'package:yukbadmin/features/pb/state/providers.dart';
 import 'package:yukbadmin/features/shop/data/shop_backend.dart';
 import 'package:yukbadmin/features/shop/data/shop_offer.dart';
 import 'package:yukbadmin/features/shop/pages/subscription_card.dart';
+import 'package:yukbadmin/features/manage/pages/location_field.dart';
 import 'package:yukbadmin/main.dart';
+
+import 'test_helpers.dart';
 
 final _now = DateTime(2026, 12, 4, 10);
 
@@ -306,7 +309,11 @@ void main() {
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [nowProvider.overrideWithValue(() => _now), ...overrides],
+          overrides: [
+            nowProvider.overrideWithValue(() => _now),
+            geocodingProvider.overrideWithValue(const FakeGeocoding()),
+            ...overrides,
+          ],
           child: const YukBadminApp(),
         ),
       );
@@ -441,7 +448,7 @@ void main() {
       await type('Toko Gesit Sport', 'Toko Uji');
       await type('0821 5555 0101', '0821 9999 0000');
       await type('Jl. Raya Nginden No. 12, Surabaya', 'Jl. Uji 1, Surabaya');
-      await type('Sukolilo', 'Gubeng');
+      await pickLocation(tester, 'Toko Uji');
       await type('Senin–Sabtu 09.00–20.00', 'Setiap hari');
       await tester.tap(find.text('Ajukan kerja sama'));
       await tester.pumpAndSettle();
