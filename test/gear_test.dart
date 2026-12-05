@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yukbadmin/features/gear/data/advisor.dart';
+import 'package:yukbadmin/features/gear/data/gear_codec.dart';
 import 'package:yukbadmin/features/gear/data/gear_models.dart';
 import 'package:yukbadmin/features/gear/data/gear_repository.dart';
 import 'package:yukbadmin/features/gear/state/gear_providers.dart';
@@ -12,6 +13,22 @@ import 'package:yukbadmin/main.dart';
 import 'test_helpers.dart';
 
 void main() {
+  test('jasa tersimpan dan terbaca ulang sebagai layanan', () {
+    const jasa = Product(
+      id: 'j1',
+      shopId: 't1',
+      name: 'Pasang senar',
+      category: GearCategory.jasa,
+      price: 35000,
+      inStock: false,
+      description: '',
+    );
+    final back = productFromJson(productToJson(jasa));
+    expect(back.category, GearCategory.jasa);
+    expect(back.category.isService, isTrue);
+    expect(GearCategory.senar.isService, isFalse);
+  });
+
   late List<Product> products;
   const advisor = GearAdvisor();
 
@@ -293,6 +310,18 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Habis'), findsOneWidget);
 
+      // Jasa (misalnya pasang senar) tanpa spesifikasi.
+      await tester.tap(find.text('Tambah'));
+      await tester.pumpAndSettle();
+      await type('Raket Falcon 80', 'Pasang Senar Uji');
+      await type('1250000', '35000');
+      await tapVisible(tester, find.text('Jasa'));
+      expect(find.text('Ketersediaan'), findsOneWidget);
+      expect(find.text('Penuh'), findsOneWidget);
+      await tester.tap(find.text('Simpan produk'));
+      await tester.pumpAndSettle();
+      expect(find.text('Pasang Senar Uji'), findsOneWidget);
+
       // Tim mengirim penawaran setelah chat WhatsApp, lalu toko membayar
       // (demo).
       final c = ProviderScope.containerOf(
@@ -330,6 +359,12 @@ void main() {
       await tester.enterText(find.byType(TextField).first, 'uji');
       await tester.pumpAndSettle();
       expect(find.text('Raket Uji Ringan'), findsOneWidget);
+      final jasa = c
+          .read(ownShopProvider)
+          .products
+          .singleWhere((p) => p.name == 'Pasang Senar Uji');
+      expect(jasa.category, GearCategory.jasa);
+      expect(jasa.racket, isNull);
     });
 
     testWidgets('layar kecil dan teks besar tidak meluber', (tester) async {

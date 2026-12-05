@@ -161,7 +161,7 @@ class _ShopSubscriptionCardState extends ConsumerState<ShopSubscriptionCard> {
       message:
           'Pengajuanmu kembali ke tim YukBadmin. Kalian bisa membicarakan '
           'penawaran baru lewat WhatsApp.',
-      confirmLabel: 'Tolak penawaran',
+      confirmLabel: 'Tolak',
     );
     if (!ok) return;
     await _run(

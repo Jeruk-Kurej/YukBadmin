@@ -102,7 +102,7 @@ class JoinBar extends ConsumerWidget {
       title: 'Batalkan permintaan gabung?',
       message:
           'Pengurus ${pb.name} tidak akan melihat permintaanmu lagi. Kamu bisa mengirim ulang kapan saja.',
-      confirmLabel: 'Batalkan permintaan',
+      confirmLabel: 'Ya',
     );
     if (!ok) return;
     await ref.read(joinRequestsProvider.notifier).cancel(r);

@@ -230,7 +230,7 @@ class _MemberFormPageState extends ConsumerState<MemberFormPage> {
       context,
       title: 'Hapus ${_original!.name}?',
       message: 'Kehadiran dan tagihan belum lunas member ini ikut terhapus dan tidak bisa dikembalikan. Iuran yang sudah dibayar tetap tercatat.',
-      confirmLabel: 'Hapus member',
+      confirmLabel: 'Hapus',
     );
     if (!ok || !mounted) return;
     ref.read(manageProvider.notifier).removeMember(_original.id);

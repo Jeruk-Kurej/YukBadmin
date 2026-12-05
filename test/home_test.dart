@@ -155,7 +155,9 @@ void main() {
     Future<void> tapPengurus(WidgetTester tester, ProviderContainer c) async {
       c.read(routerProvider).go('/akun');
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Pengurus').first);
+      await tester.tap(find.bySemanticsLabel(RegExp('^Ganti mode')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Pengurus PB').last);
       await tester.pumpAndSettle();
     }
 
@@ -175,7 +177,7 @@ void main() {
     ) async {
       final c = await start(tester);
       await tapPengurus(tester, c);
-      await tester.tap(find.text('Daftarkan PB'));
+      await tester.tap(find.text('Daftarkan').last);
       await tester.pumpAndSettle();
       expect(find.textContaining('Langkah 1 dari 3'), findsOneWidget);
     });

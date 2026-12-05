@@ -11,9 +11,10 @@ import '../state/gear_providers.dart';
 import '../../../core/widgets/covers.dart';
 import '../../../core/widgets/photo.dart' show PhotoCounter;
 
-YbTag stockTag(bool inStock) => inStock
+/// Label stok. Jasa yang tidak tersedia ditulis "Penuh", bukan "Habis".
+YbTag stockTag(bool inStock, {bool service = false}) => inStock
     ? const YbTag('Tersedia', tone: YbTagTone.success)
-    : const YbTag('Habis', tone: YbTagTone.warning);
+    : YbTag(service ? 'Penuh' : 'Habis', tone: YbTagTone.warning);
 
 /// Kartu produk untuk grid feed dan halaman toko.
 class ProductCard extends StatelessWidget {
@@ -54,7 +55,7 @@ class ProductCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                stockTag(product.inStock),
+                stockTag(product.inStock, service: product.category.isService),
                 const SizedBox(height: 8),
                 Text(
                   product.name,
@@ -223,6 +224,7 @@ class _GearFeedPageState extends ConsumerState<GearFeedPage> {
                     (GearCategory.sepatu, Icons.directions_run),
                     (GearCategory.senar, Icons.blur_circular),
                     (GearCategory.grip, Icons.back_hand_outlined),
+                    (GearCategory.jasa, Icons.handyman_outlined),
                   ].indexed) ...[
                     if (i > 0) const SizedBox(width: 8),
                     YbChoiceChip(

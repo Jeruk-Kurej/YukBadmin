@@ -148,6 +148,26 @@ class _ArtPainter extends CustomPainter {
           ),
           fill,
         );
+      case GearCategory.jasa:
+        // Kepala raket dengan anyaman senar: jasa pasang senar dan sejenisnya.
+        final head = Rect.fromCenter(
+          center: c,
+          width: s * 0.42,
+          height: s * 0.54,
+        );
+        canvas.save();
+        canvas.clipPath(Path()..addOval(head));
+        final string = Paint()
+          ..color = accent
+          ..strokeWidth = s * 0.012;
+        for (var i = 1; i < 6; i++) {
+          final x = head.left + head.width * i / 6;
+          final y = head.top + head.height * i / 6;
+          canvas.drawLine(Offset(x, head.top), Offset(x, head.bottom), string);
+          canvas.drawLine(Offset(head.left, y), Offset(head.right, y), string);
+        }
+        canvas.restore();
+        canvas.drawOval(head, ink);
     }
   }
 

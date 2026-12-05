@@ -337,7 +337,7 @@ class SessionDuesPage extends ConsumerWidget {
       title: 'Batalkan status lunas?',
       message:
           '${member.name} akan kembali tercatat belum bayar ${formatRupiah(due.amount)}.',
-      confirmLabel: 'Ya, belum bayar',
+      confirmLabel: 'Ya',
     );
     if (ok) {
       ref.read(manageProvider.notifier).setPaid(event.id, member.id, false);

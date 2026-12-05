@@ -405,42 +405,19 @@ class YbPageTitle extends StatelessWidget {
 }
 
 /// Judul seksi 20 px, dengan tautan opsional di kanan ("Lihat semua").
-///
-/// Penanda batang `primary` 4 × 18 di kiri judul membawa aksen ke semua
-/// layar (DESIGN.md §5a). Warnanya bukan limau supaya tetap satu sorotan
-/// limau per layar.
+/// Polos tanpa hiasan, seperti judul seksi HIG: ukuran dan tebal huruf
+/// sudah cukup menandai awal seksi.
 class YbSectionTitle extends StatelessWidget {
-  const YbSectionTitle(
-    this.text, {
-    super.key,
-    this.action,
-    this.onAction,
-    this.marker = true,
-  });
+  const YbSectionTitle(this.text, {super.key, this.action, this.onAction});
 
   final String text;
   final String? action;
   final VoidCallback? onAction;
 
-  /// Tampilkan penanda batang di kiri judul.
-  final bool marker;
-
   @override
   Widget build(BuildContext context) {
     return Row(
       children: [
-        if (marker) ...[
-          Container(
-            key: const Key('yb-section-marker'),
-            width: 4,
-            height: 18,
-            decoration: BoxDecoration(
-              color: YbColors.primary,
-              borderRadius: BorderRadius.circular(YbRadius.pill),
-            ),
-          ),
-          const SizedBox(width: 8),
-        ],
         Expanded(
           child: Semantics(
             header: true,
