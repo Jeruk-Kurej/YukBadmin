@@ -13,6 +13,7 @@ import 'level_guide.dart';
 import 'pb_card.dart';
 import '../../../core/widgets/covers.dart';
 import '../../manage/data/manage_models.dart' show initialsOf;
+import '../../manage/state/manage_providers.dart' show manageProvider;
 import '../../manage/pages/manage_widgets.dart' show openExternal;
 import '../../../core/widgets/photo.dart';
 
@@ -325,6 +326,7 @@ class _DetailState extends State<_Detail> {
                 children: [
                   const YbBackButton(),
                   const Spacer(),
+                  _ManagerEdit(pb: pb, onNight: !_collapsed),
                   SaveStar(pb: pb, onNight: !_collapsed),
                 ],
               ),
@@ -340,6 +342,39 @@ class _DetailState extends State<_Detail> {
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
             child: JoinBar(pb: pb),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Tombol Ubah untuk pengurus PB ini: membuka Profil PB (foto sampul,
+/// logo, deskripsi, lokasi, dan lainnya). Pengunjung lain tidak melihatnya.
+class _ManagerEdit extends ConsumerWidget {
+  const _ManagerEdit({required this.pb, required this.onNight});
+
+  final Pb pb;
+  final bool onNight;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final mine = ref.watch(manageProvider.select((s) => s.pb?.id)) == pb.id;
+    if (!mine) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: IconButton(
+        tooltip: 'Ubah profil PB',
+        style: onNight
+            ? IconButton.styleFrom(
+                backgroundColor: YbColors.night.withValues(alpha: 0.45),
+                fixedSize: const Size(44, 44),
+              )
+            : null,
+        onPressed: () => context.push('/kelola/profil'),
+        icon: Icon(
+          Icons.edit_outlined,
+          color: onNight ? YbColors.onNight : YbColors.ink,
+          size: onNight ? 22 : 24,
         ),
       ),
     );
@@ -553,8 +588,9 @@ class _FeeRow extends StatelessWidget {
   }
 }
 
-/// Ringkasan "cocok untukmu?" dari preferensi pemain, supaya pemain bisa
-/// menilai PB sebelum menghubungi pengurus.
+/// Kecocokan singkat dengan preferensi pemain, sebagai chip kecil. Hanya
+/// yang bisa dinilai yang tampil; kalau preferensi kosong, tidak ada yang
+/// ditampilkan. Status kuota sudah ada di kepala halaman.
 class _FitCard extends ConsumerWidget {
   const _FitCard({required this.pb});
 
@@ -564,95 +600,37 @@ class _FitCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final prefs = ref.watch(preferencesProvider);
     final level = prefs.level;
-    final matchingDays = pb.sessions
+    final days = pb.sessions
         .where((s) => prefs.weekdays.contains(s.weekday))
         .map((s) => s.dayName)
+        .toSet()
         .toList();
 
-    final checks = <(bool?, String)>[
-      if (level == null)
-        (null, 'Level kamu belum diisi. Rentang di PB ini ${pb.levelRange}.')
-      else if (pb.acceptsLevel(level))
-        (true, 'Levelmu (${level.label}) masuk rentang PB ini.')
-      else if (level.index < pb.minLevel.index)
-        (
-          false,
-          'PB ini mulai dari level ${pb.minLevel.label}, di atas levelmu (${level.label}).',
-        )
-      else
-        (
-          false,
-          'PB ini sampai level ${pb.maxLevel.label}, di bawah levelmu (${level.label}).',
-        ),
-      if (prefs.weekdays.isEmpty)
-        (null, 'Hari mainmu belum diisi.')
-      else if (matchingDays.isNotEmpty)
-        (true, 'Ada sesi di hari yang kamu pilih: ${matchingDays.join(', ')}.')
-      else
-        (false, 'Belum ada sesi di hari yang kamu pilih.'),
-      pb.openForNewMembers
-          ? (
-              true,
-              'Sedang menerima member baru (${pb.memberCount} dari ${pb.quota} terisi).',
-            )
-          : (
-              false,
-              'Kuota sedang penuh. Kamu tetap bisa bertanya ke pengurus.',
-            ),
+    final chips = <(bool, String)>[
+      if (level != null)
+        pb.acceptsLevel(level)
+            ? (true, 'Level cocok')
+            : level.index < pb.minLevel.index
+            ? (false, 'Mulai ${pb.minLevel.label}')
+            : (false, 'Maks. ${pb.maxLevel.label}'),
+      if (prefs.weekdays.isNotEmpty)
+        days.isNotEmpty
+            ? (true, 'Main ${days.join(', ')}')
+            : (false, 'Beda hari main'),
     ];
+    if (chips.isEmpty) return const SizedBox.shrink();
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: YbColors.surface,
-        borderRadius: BorderRadius.circular(YbRadius.lg),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
         children: [
-          Text(
-            'Cocok untukmu?',
-            style: YbText.body(size: 17, weight: FontWeight.w600),
-          ),
-          const SizedBox(height: 10),
-          for (final (ok, text) in checks)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(
-                    ok == null
-                        ? Icons.help_outline
-                        : ok
-                        ? Icons.check_circle
-                        : Icons.info_outline,
-                    size: 20,
-                    color: ok == null
-                        ? YbColors.muted
-                        : ok
-                        ? YbColors.success
-                        : YbColors.warning,
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(child: Text(text, style: YbText.body())),
-                ],
-              ),
-            ),
-          if (level == null || prefs.weekdays.isEmpty)
-            TextButton(
-              style: TextButton.styleFrom(
-                padding: EdgeInsets.zero,
-                minimumSize: const Size(0, 44),
-              ),
-              onPressed: () => context.push('/preferensi/ubah'),
-              child: Text(
-                'Isi preferensi main',
-                style: YbText.body(
-                  color: YbColors.primaryDark,
-                  weight: FontWeight.w700,
-                ),
-              ),
+          for (final (ok, text) in chips)
+            YbTag(
+              text,
+              tone: ok ? YbTagTone.success : YbTagTone.warning,
+              icon: ok ? Icons.check_rounded : Icons.info_outline,
             ),
         ],
       ),
