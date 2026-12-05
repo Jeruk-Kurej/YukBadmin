@@ -6,25 +6,30 @@ import '../../../app/theme.dart';
 import '../../../core/widgets/yb_brand.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../../competition/data/competition_models.dart';
+import '../../competition/pages/competition_pages.dart'
+    show CompetitionStatusTag;
 import '../../competition/state/competition_providers.dart';
 import '../../manage/state/manage_providers.dart' show nowProvider;
 
 /// Kelompok lomba di tab Lomba admin.
 enum AdminCompetitionGroup {
+  tinjau('Tinjau'),
   tayang('Tayang'),
-  menunggu('Menunggu'),
-  turun('Turun'),
-  selesai('Selesai');
+  bayar('Bayar'),
+  lainnya('Lainnya');
 
   const AdminCompetitionGroup(this.label);
   final String label;
 
   static AdminCompetitionGroup of(Competition c, DateTime now) {
-    if (c.isFinished(now)) return selesai;
+    if (c.status == CompetitionStatus.menungguTinjauan && !c.isFinished(now)) {
+      return tinjau;
+    }
+    if (c.isFinished(now) || c.isExpired(now)) return lainnya;
     return switch (c.status) {
       CompetitionStatus.tayang => tayang,
-      CompetitionStatus.menungguBayar => menunggu,
-      CompetitionStatus.diturunkan => turun,
+      CompetitionStatus.menungguBayar => bayar,
+      _ => lainnya,
     };
   }
 }
@@ -39,7 +44,7 @@ class AdminCompetitionsPage extends ConsumerStatefulWidget {
 }
 
 class _AdminCompetitionsPageState extends ConsumerState<AdminCompetitionsPage> {
-  AdminCompetitionGroup _group = AdminCompetitionGroup.tayang;
+  AdminCompetitionGroup _group = AdminCompetitionGroup.tinjau;
 
   @override
   Widget build(BuildContext context) {
@@ -63,8 +68,8 @@ class _AdminCompetitionsPageState extends ConsumerState<AdminCompetitionsPage> {
         ),
         bottom: async.hasValue
             ? Text(
-                '${count(AdminCompetitionGroup.tayang)} tayang · '
-                '${count(AdminCompetitionGroup.menunggu)} menunggu bayar',
+                '${count(AdminCompetitionGroup.tinjau)} perlu ditinjau · '
+                '${count(AdminCompetitionGroup.tayang)} tayang',
               )
             : null,
       ),
@@ -96,7 +101,9 @@ class _AdminCompetitionsPageState extends ConsumerState<AdminCompetitionsPage> {
               YbEmptyState(
                 icon: Icons.emoji_events_outlined,
                 title: 'Tidak ada lomba ${_group.label.toLowerCase()}',
-                message: _group == AdminCompetitionGroup.tayang
+                message: _group == AdminCompetitionGroup.tinjau
+                    ? 'Pengajuan lomba dari penyelenggara muncul di sini.'
+                    : _group == AdminCompetitionGroup.tayang
                     ? 'Tambah lomba dari info resmi penyelenggara, atau '
                           'tunggu penyelenggara mempromosikannya.'
                     : 'Lomba dengan status ini akan muncul di sini.',
@@ -111,18 +118,26 @@ class _AdminCompetitionsPageState extends ConsumerState<AdminCompetitionsPage> {
                       subtitle:
                           '${competitionDateRange(c.startDate, c.endDate)} · '
                           '${c.organizer}',
-                      trailing: c.promoted
+                      trailing: _group == AdminCompetitionGroup.lainnya
+                          ? CompetitionStatusTag(competition: c)
+                          : c.promoted
                           ? const YbTag('Promosi', tone: YbTagTone.primarySoft)
                           : null,
                       chevron: true,
-                      onTap: () => context.push('/admin/lomba/${c.id}'),
+                      // Pengajuan dibuka di detail lomba (poster + tinjauan).
+                      onTap: () => context.push(
+                        _group == AdminCompetitionGroup.tinjau
+                            ? '/info-lomba/${c.id}'
+                            : '/admin/lomba/${c.id}',
+                      ),
                     ),
                 ],
               ),
             const SizedBox(height: 12),
             Text(
-              'Lomba "Menunggu" belum dibayar penyelenggaranya. Lomba yang '
-              'diturunkan tidak tampil ke pemain dan bisa ditayangkan lagi.',
+              '"Tinjau": pengajuan baru, belum ada yang dibayar. "Bayar": sudah '
+              'disetujui, menunggu penyelenggara membayar (batas 7 hari). '
+              '"Lainnya": ditolak, dibatalkan, kedaluwarsa, diturunkan, atau selesai.',
               style: YbText.body(size: 13, color: YbColors.muted),
             ),
           ],

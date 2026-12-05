@@ -38,4 +38,15 @@ class SupabaseCompetitionRepository implements CompetitionRepository {
         .maybeSingle();
     return row == null ? null : competitionFromRow(row);
   }
+
+  @override
+  Future<void> review(String id, {required bool approve, String? reason}) =>
+      client.rpc(
+        'admin_review_competition',
+        params: {'p_id': id, 'p_approve': approve, 'p_reason': reason},
+      );
+
+  @override
+  Future<void> cancel(String id) =>
+      client.rpc('cancel_competition', params: {'p_id': id});
 }

@@ -54,7 +54,7 @@ Keputusan 27 November 2026 untuk mematikan RLS diganti pada 28 November 2026. Se
 
 Hal penting:
 
-- `partner_invites` tertutup sepenuhnya untuk app; hanya fungsi `redeem_partner_invite` yang memakainya.
+- Toko partner baru hanya lewat `apply_partner` (kode undangan `partner_invites` dihapus 5 Desember 2026).
 - Member tidak bisa melihat nama dan WhatsApp member lain. Daftar member opt-in (P8c, P8d) nanti dibuat lewat fungsi khusus.
 - Pengurus tidak bisa menghubungkan member ke akun orang lain. Menghubungkan member dengan akun pemain dan menerima undangan pengurus nanti lewat fungsi server (tahap 2).
 - Batasan kolom, trigger integritas, dan fungsi member tetap berlaku seperti sebelumnya.
@@ -107,6 +107,20 @@ Setup sekali di dashboard (butuh akun yang punya akses):
 
 Tidak perlu SHA-1 Android atau OAuth client iOS terpisah, karena login berjalan di browser lewat Supabase.
 
+
+## Ditinjau dulu, bayar belakangan (5 Desember 2026)
+
+Migrasi `20261205090000_tinjau_dulu_bayar.sql` (sudah diterapkan 5 Desember, aman dijalankan ulang):
+
+- **Lomba:** kolom `poster_url`, `review_note`, `approved_at`; status `menunggu_tinjauan`, `ditolak`, `menunggu_bayar`, `dibatalkan`, `tayang`, `diturunkan`. Penyelenggara hanya bisa mengajukan; admin memakai `admin_review_competition(id, setuju, alasan)`, penyelenggara `cancel_competition(id)`. `competition_payable(id)` menolak lomba yang disetujui lebih dari 7 hari lalu. Poster di bucket publik `lomba-media/<id akun>/`.
+- **Toko:** kolom `status` (`menunggu_tinjauan`, `ditolak`, `ditawari`, `aktif`), `max_products`, `review_note`. Toko lama otomatis aktif dengan batas 25. Tabel `shop_offers` hanya bisa dibaca pemilik tokonya dan admin.
+  - Pemilik: `apply_partner(...)`, `resubmit_partner()`, `decline_offer(id)`.
+  - Admin: `admin_reject_shop(toko, alasan)`, `admin_send_offer(toko, paket, bulan, potongan, catatan, harga_khusus, batas_khusus)`. Harga paket ditentukan di fungsi ini.
+  - `activate_offer(id)` hanya untuk service role (dipanggil `mark_payment_paid`).
+  - Produk yang tampil ke pemain dibatasi `product_is_visible`; trigger `products_limit_guard` menolak produk baru kalau batas toko aktif tercapai.
+- **Pembayaran:** jenis baru `penawaran_toko` dengan `ref_id` = id penawaran. `buat-pembayaran` mengambil nominal dari `shop_offers.total`, dan promosi lomba sekarang Rp25.000.
+- Uji di Postgres sementara: `supabase/tests/tinjau_test.sql`.
+- Kode undangan toko dihapus lewat `20261205100000_hapus_kode_undangan.sql` (fungsi `redeem_partner_invite` dan tabel `partner_invites`). Toko baru hanya lewat `apply_partner`.
 
 ## Pembayaran Midtrans Sandbox (Info Lomba, 2 Desember 2026)
 

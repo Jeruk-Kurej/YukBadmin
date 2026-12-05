@@ -1,0 +1,307 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../app/theme.dart';
+import '../../../core/widgets/yb_widgets.dart';
+import '../../manage/pages/manage_widgets.dart' show confirmDestructive;
+import '../../manage/state/manage_providers.dart' show nowProvider;
+import '../data/competition_models.dart';
+import '../state/competition_providers.dart';
+import 'competition_pages.dart' show PromoPayCard;
+
+void _say(BuildContext context, String message) =>
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+
+/// Membuat pengajuan baru dari lomba yang dibatalkan atau lewat batas bayar.
+Future<void> resubmitCompetition(
+  BuildContext context,
+  WidgetRef ref,
+  Competition c,
+) async {
+  try {
+    final copy = Competition(
+      id: '',
+      title: c.title,
+      organizer: c.organizer,
+      city: c.city,
+      venue: c.venue,
+      startDate: c.startDate,
+      endDate: c.endDate,
+      registrationDeadline: c.registrationDeadline,
+      categories: c.categories,
+      entryFee: c.entryFee,
+      contactWhatsapp: c.contactWhatsapp,
+      registrationUrl: c.registrationUrl,
+      status: CompetitionStatus.menungguTinjauan,
+      createdBy: c.createdBy,
+      createdAt: ref.read(nowProvider)(),
+      posterPath: c.posterPath,
+    );
+    final saved = await ref.read(competitionsProvider.notifier).save(copy);
+    if (context.mounted) context.pushReplacement('/info-lomba/${saved.id}');
+  } on Object {
+    if (context.mounted) {
+      _say(context, 'Gagal mengajukan lagi. Periksa koneksi, lalu coba lagi.');
+    }
+  }
+}
+
+/// Status pengajuan lomba untuk penyelenggaranya, dengan aksi yang sesuai.
+class OrganizerStatusCard extends ConsumerWidget {
+  const OrganizerStatusCard({super.key, required this.competition});
+
+  final Competition competition;
+
+  Future<void> _cancel(BuildContext context, WidgetRef ref) async {
+    final ok = await confirmDestructive(
+      context,
+      title: 'Batalkan pengajuan?',
+      message: 'Lomba tidak akan ditinjau atau ditayangkan. Kamu bisa mengajukannya lagi nanti.',
+      confirmLabel: 'Batalkan pengajuan',
+    );
+    if (!ok) return;
+    try {
+      await ref.read(competitionsProvider.notifier).cancel(competition.id);
+    } on Object {
+      if (context.mounted) {
+        _say(context, 'Gagal membatalkan. Periksa koneksi, lalu coba lagi.');
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = competition;
+    final now = ref.watch(nowProvider)();
+    Widget card(String title, String message, List<Widget> actions) => YbCard(
+      highlight: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(title, style: YbText.display(size: 17)),
+          const SizedBox(height: 6),
+          Text(message, style: YbText.body(size: 14, color: YbColors.muted)),
+          if (actions.isNotEmpty) ...[const SizedBox(height: 14), ...actions],
+        ],
+      ),
+    );
+    final cancel = TextButton(
+      onPressed: () => _cancel(context, ref),
+      child: const Text('Batalkan pengajuan'),
+    );
+
+    if (c.isExpired(now)) {
+      return card(
+        'Batas bayar sudah lewat',
+        'Lomba disetujui, tetapi tidak dibayar dalam 7 hari. Ajukan lagi untuk ditinjau ulang.',
+        [
+          FilledButton(
+            onPressed: () => resubmitCompetition(context, ref, c),
+            child: const Text('Ajukan lagi'),
+          ),
+        ],
+      );
+    }
+    return switch (c.status) {
+      CompetitionStatus.menungguTinjauan => card(
+        'Sedang ditinjau',
+        'Tim YukBadmin memeriksa poster dan detail lombamu. Setelah disetujui, kamu bisa membayar promosi. Belum ada biaya apa pun.',
+        [
+          OutlinedButton(
+            onPressed: () => context.push('/info-lomba/${c.id}/ubah'),
+            child: const Text('Ubah pengajuan'),
+          ),
+          cancel,
+        ],
+      ),
+      CompetitionStatus.ditolak => card(
+        'Pengajuan ditolak',
+        'Alasan dari tim: ${c.reviewNote ?? '-'}. Perbaiki lalu ajukan lagi.',
+        [
+          FilledButton(
+            onPressed: () => context.push('/info-lomba/${c.id}/ubah'),
+            child: const Text('Perbaiki dan ajukan ulang'),
+          ),
+        ],
+      ),
+      CompetitionStatus.menungguBayar => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          PromoPayCard(competition: c),
+          if (c.payDeadline() case final deadline?)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                'Bayar sebelum ${shortDate(deadline)}. Lewat dari itu, pengajuan kedaluwarsa.',
+                style: YbText.body(size: 13, color: YbColors.muted),
+              ),
+            ),
+          cancel,
+        ],
+      ),
+      CompetitionStatus.dibatalkan => card(
+        'Pengajuan dibatalkan',
+        'Lomba ini tidak ditinjau atau ditayangkan.',
+        [
+          OutlinedButton(
+            onPressed: () => resubmitCompetition(context, ref, c),
+            child: const Text('Ajukan lagi'),
+          ),
+        ],
+      ),
+      CompetitionStatus.diturunkan => card(
+        'Diturunkan',
+        'Lomba ini diturunkan tim YukBadmin dan tidak tampil ke pemain. Hubungi kami lewat Akun → Bantuan.',
+        const [],
+      ),
+      CompetitionStatus.tayang => const SizedBox.shrink(),
+    };
+  }
+}
+
+/// Kartu tinjauan untuk admin: setujui (penyelenggara lanjut bayar) atau
+/// tolak dengan alasan.
+class AdminReviewCard extends ConsumerStatefulWidget {
+  const AdminReviewCard({super.key, required this.competition});
+
+  final Competition competition;
+
+  @override
+  ConsumerState<AdminReviewCard> createState() => _AdminReviewCardState();
+}
+
+class _AdminReviewCardState extends ConsumerState<AdminReviewCard> {
+  var _busy = false;
+
+  Future<void> _decide(bool approve) async {
+    String? reason;
+    if (!approve) {
+      reason = await askReason(
+        context,
+        title: 'Tolak pengajuan lomba?',
+        hint: 'Contoh: poster belum memuat tanggal dan lokasi.',
+      );
+      if (reason == null) return;
+    }
+    setState(() => _busy = true);
+    try {
+      await ref
+          .read(competitionsProvider.notifier)
+          .review(widget.competition.id, approve: approve, reason: reason);
+      if (mounted) {
+        _say(
+          context,
+          approve
+              ? 'Disetujui. Penyelenggara bisa membayar promosi.'
+              : 'Ditolak. Penyelenggara melihat alasannya.',
+        );
+      }
+    } on Object {
+      if (mounted) {
+        _say(context, 'Gagal menyimpan. Periksa koneksi, lalu coba lagi.');
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return YbCard(
+      highlight: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Tinjau pengajuan', style: YbText.display(size: 17)),
+          const SizedBox(height: 6),
+          Text(
+            'Periksa poster, tanggal, dan kontak. Setelah disetujui, penyelenggara membayar promosi lalu lomba tayang.',
+            style: YbText.body(size: 14, color: YbColors.muted),
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: _busy ? null : () => _decide(false),
+                  child: const Text('Tolak'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: FilledButton(
+                  onPressed: _busy ? null : () => _decide(true),
+                  child: const Text('Setujui'),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Dialog alasan penolakan. Null kalau dibatalkan.
+Future<String?> askReason(
+  BuildContext context, {
+  required String title,
+  required String hint,
+}) => showDialog<String>(
+  context: context,
+  builder: (context) => _ReasonDialog(title: title, hint: hint),
+);
+
+/// Memegang controller-nya sendiri supaya tidak dibuang saat dialog masih
+/// beranimasi menutup.
+class _ReasonDialog extends StatefulWidget {
+  const _ReasonDialog({required this.title, required this.hint});
+
+  final String title;
+  final String hint;
+
+  @override
+  State<_ReasonDialog> createState() => _ReasonDialogState();
+}
+
+class _ReasonDialogState extends State<_ReasonDialog> {
+  final _controller = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(widget.title),
+    content: TextField(
+      controller: _controller,
+      autofocus: true,
+      maxLines: 3,
+      maxLength: 300,
+      decoration: InputDecoration(hintText: widget.hint, errorText: _error),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: const Text('Batal'),
+      ),
+      FilledButton(
+        onPressed: () {
+          final text = _controller.text.trim();
+          if (text.isEmpty) {
+            setState(() => _error = 'Tulis alasannya supaya bisa diperbaiki.');
+            return;
+          }
+          Navigator.of(context).pop(text);
+        },
+        child: const Text('Tolak'),
+      ),
+    ],
+  );
+}

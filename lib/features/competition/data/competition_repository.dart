@@ -13,6 +13,12 @@ abstract interface class CompetitionRepository {
   /// lomba sendiri; Supabase hanya membaca ulang karena server yang
   /// menayangkannya setelah notifikasi Midtrans.
   Future<Competition?> confirmPaid(String id);
+
+  /// Admin menyetujui (lanjut bayar) atau menolak dengan alasan.
+  Future<void> review(String id, {required bool approve, String? reason});
+
+  /// Penyelenggara membatalkan pengajuannya.
+  Future<void> cancel(String id);
 }
 
 class LocalCompetitionRepository implements CompetitionRepository {
@@ -66,6 +72,9 @@ class LocalCompetitionRepository implements CompetitionRepository {
             promoted: c.promoted,
             createdBy: c.createdBy,
             createdAt: c.createdAt,
+            posterPath: c.posterPath,
+            reviewNote: c.reviewNote,
+            approvedAt: c.approvedAt,
           )
         : c;
     final exists = list.any((x) => x.id == saved.id);
@@ -75,6 +84,38 @@ class LocalCompetitionRepository implements CompetitionRepository {
           : [saved, ...list],
     );
     return saved;
+  }
+
+  @override
+  Future<void> review(
+    String id, {
+    required bool approve,
+    String? reason,
+  }) async {
+    final found = _read().where((c) => c.id == id).firstOrNull;
+    if (found == null || found.status != CompetitionStatus.menungguTinjauan) {
+      throw StateError('Lomba ini tidak sedang menunggu tinjauan.');
+    }
+    await save(
+      approve
+          ? found.copyWith(
+              status: CompetitionStatus.menungguBayar,
+              approvedAt: now(),
+              clearReviewNote: true,
+            )
+          : found.copyWith(
+              status: CompetitionStatus.ditolak,
+              reviewNote: reason?.trim(),
+              clearApprovedAt: true,
+            ),
+    );
+  }
+
+  @override
+  Future<void> cancel(String id) async {
+    final found = _read().where((c) => c.id == id).firstOrNull;
+    if (found == null) return;
+    await save(found.copyWith(status: CompetitionStatus.dibatalkan));
   }
 
   @override

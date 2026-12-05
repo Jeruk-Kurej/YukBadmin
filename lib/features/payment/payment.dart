@@ -11,7 +11,8 @@ import 'payment_log.dart';
 /// dan isian `kind` Edge Function `buat-pembayaran`.
 enum PaymentKind {
   promosiLomba('promosi_lomba'),
-  langgananToko('langganan_toko');
+  langgananToko('langganan_toko'),
+  penawaranToko('penawaran_toko');
 
   const PaymentKind(this.db);
   final String db;
@@ -21,12 +22,15 @@ enum PaymentKind {
 /// `buat-pembayaran` (app tidak pernah mengirim nominal); samakan keduanya
 /// kalau harga berubah. Angka sementara, ditentukan tim.
 abstract final class Pricing {
-  static const competitionPromo = 150000;
+  static const competitionPromo = 25000;
   static const shopMonthly = 99000;
 
   static int of(PaymentKind kind) => switch (kind) {
     PaymentKind.promosiLomba => competitionPromo,
     PaymentKind.langgananToko => shopMonthly,
+    // Nominal penawaran berbeda per toko; ditentukan server dari baris
+    // penawaran.
+    PaymentKind.penawaranToko => 0,
   };
 }
 

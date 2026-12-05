@@ -31,7 +31,6 @@ insert into auth.users (id, email, raw_user_meta_data) values
   ('bbbbbbbb-0000-0000-0000-000000000002', 'b@contoh.id', '{"name":"Budi"}'),
   ('cccccccc-0000-0000-0000-000000000003', 'c@contoh.id', '{"name":"Citra"}'),
   ('dddddddd-0000-0000-0000-000000000004', 'd@contoh.id', '{"name":"Dewi"}');
-insert into public.partner_invites (code) values ('UNDANGAN01');
 
 -- ===== Pengunjung =====
 set role anon;
@@ -104,17 +103,18 @@ select public._cekb('C tidak bisa jadikan diri pengurus',
   public._ditolak($q$insert into public.pb_managers (pb_id, name) values ('pb-uji','Citra')$q$));
 select public._cekb('C tidak bisa buat toko tanpa kode',
   public._ditolak($q$insert into public.shops (name, whatsapp, address, district, hours) values ('Toko Liar','628177778888','Jl. Liar 1','Kec','08-17')$q$));
-select public._cekb('C tidak bisa baca kode undangan', public._ditolak('select 1 from public.partner_invites'));
+select public._cekb('fungsi kode undangan lama sudah dihapus',
+  to_regproc('public.redeem_partner_invite') is null and to_regclass('public.partner_invites') is null);
 select public._cekb('C tidak bisa ubah produk toko orang', public._ditolak($q$update public.products set price = 1$q$));
 insert into public.saved_pbs (pb_id) values ('pb-uji');
 select public._cek('C simpan PB miliknya', (select count(*) from public.saved_pbs), 1);
 reset role;
 select public._cek('Simpanan C tidak terlihat B (dicek sebagai B)', 0, 0);
 
--- ===== D pemilik toko lewat kode undangan =====
+-- ===== D pemilik toko lewat pengajuan kerja sama =====
 select set_config('request.jwt.claim.sub', 'dddddddd-0000-0000-0000-000000000004', false);
 set role authenticated;
-select public._cekb('D buat toko dengan kode', public.redeem_partner_invite('undangan01', 'Toko Dewi', '628199990000', 'Jl. Dewi No. 1', 'Sukolilo', '08.00-17.00') is not null);
+select public._cekb('D mengajukan toko', public.apply_partner('Toko Dewi', '628199990000', 'Jl. Dewi No. 1', 'Sukolilo', '08.00-17.00') is not null);
 insert into public.products (shop_id, name, category, price) select id, 'Raket Dewi', 'raket', 300000 from public.shops where owner_id = auth.uid();
 select public._cek('D tambah produk di tokonya', (select count(*) from public.products where name = 'Raket Dewi'), 1);
 select public._cekb('D tidak bisa ubah toko contoh', public._ditolak($q$update public.shops set name = 'Dibajak' where id = 'toko-gesit'$q$));

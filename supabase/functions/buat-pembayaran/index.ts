@@ -12,10 +12,19 @@
 
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 
-/// Harga dalam rupiah. Samakan dengan `Pricing` di lib/features/payment.
+/// Harga tetap dalam rupiah. Samakan dengan `Pricing` di lib/features/payment.
+/// Penawaran toko (`penawaran_toko`) tidak di sini: nominalnya diambil dari
+/// baris `shop_offers` yang dikirim admin.
 const PRICES: Record<string, { amount: number; name: string }> = {
-  promosi_lomba: { amount: 150000, name: "Promosi lomba YukBadmin" },
+  promosi_lomba: { amount: 25000, name: "Promosi lomba YukBadmin" },
   langganan_toko: { amount: 99000, name: "Langganan toko YukBadmin 30 hari" },
+};
+
+const PLAN_NAMES: Record<string, string> = {
+  basic: "Basic",
+  plus: "Plus",
+  pro: "Pro",
+  khusus: "Kesepakatan khusus",
 };
 
 const serverKey = Deno.env.get("MIDTRANS_SERVER_KEY") ?? "";
@@ -81,8 +90,10 @@ Deno.serve(async (req) => {
   } catch {
     return fail(400, "Isi permintaan tidak bisa dibaca.");
   }
-  const price = PRICES[kind];
-  if (!price) return fail(400, "Jenis pembayaran ini belum tersedia.");
+  let price = PRICES[kind];
+  if (!price && kind !== "penawaran_toko") {
+    return fail(400, "Jenis pembayaran ini belum tersedia.");
+  }
   if (!refId) return fail(400, "Yang dibayar belum dipilih.");
 
   const db = createClient(
@@ -105,8 +116,41 @@ Deno.serve(async (req) => {
       return fail(404, "Lomba tidak ditemukan.");
     }
     if (lomba.status !== "menunggu_bayar") {
-      return fail(409, "Lomba ini sudah dibayar atau tidak menunggu pembayaran.");
+      return fail(409, "Lomba ini belum disetujui admin, sudah dibayar, atau dibatalkan.");
     }
+    const { data: payable } = await db.rpc("competition_payable", { p_id: refId });
+    if (payable !== true) {
+      return fail(409, "Batas bayar 7 hari sudah lewat. Ajukan lombanya lagi.");
+    }
+  }
+
+  if (kind === "penawaran_toko") {
+    const { data: tawar, error } = await db
+      .from("shop_offers")
+      .select("id, total, plan, months, shop_id, shops(owner_id)")
+      .eq("id", refId)
+      .maybeSingle();
+    if (error) {
+      console.error("Gagal membaca penawaran", error);
+      return fail(500, "Pembayaran gagal dimulai. Coba lagi.");
+    }
+    // deno-lint-ignore no-explicit-any
+    const owner = (tawar?.shops as any)?.owner_id;
+    if (!tawar || owner !== user.id) {
+      return fail(404, "Penawaran tidak ditemukan.");
+    }
+    const { data: payable } = await db.rpc("offer_payable", { p_offer: refId });
+    if (payable !== true) {
+      return fail(409, "Penawaran ini sudah dibayar, diganti, atau lewat 7 hari. Hubungi tim YukBadmin.");
+    }
+    if (!(tawar.total > 0)) {
+      return fail(409, "Penawaran ini gratis dan sudah aktif.");
+    }
+    price = {
+      amount: tawar.total,
+      // Midtrans membatasi nama item 50 karakter.
+      name: `Toko YukBadmin ${PLAN_NAMES[tawar.plan] ?? tawar.plan} ${tawar.months} bulan`.slice(0, 50),
+    };
   }
 
   if (kind === "langganan_toko") {
@@ -123,6 +167,8 @@ Deno.serve(async (req) => {
       return fail(404, "Toko tidak ditemukan.");
     }
   }
+
+  if (!price) return fail(400, "Jenis pembayaran ini belum tersedia.");
 
   const orderId = newOrderId(kind);
   const { error: insertError } = await db.from("payments").insert({

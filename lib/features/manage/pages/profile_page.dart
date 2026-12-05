@@ -8,7 +8,7 @@ import '../../../app/tours.dart';
 import '../../pb/data/pb_models.dart';
 import '../data/manage_models.dart';
 import '../state/manage_providers.dart';
-import 'location_picker.dart';
+import 'location_field.dart';
 import 'manage_widgets.dart';
 import '../../../core/widgets/covers.dart';
 import '../../../core/widgets/photo.dart';
@@ -29,8 +29,17 @@ class _PbProfilePageState extends ConsumerState<PbProfilePage> {
   late final _name = TextEditingController(text: _pb.name);
   late final _venue = TextEditingController(text: _pb.venue);
   late final _district = TextEditingController(text: _pb.district);
-  late double? _lat = _pb.latitude;
-  late double? _lng = _pb.longitude;
+
+  /// Lokasi PB. PB lama tanpa titik tetap punya kecamatan dan wilayah.
+  late PbLocation? _location = PbLocation(
+    latitude: _pb.latitude ?? 0,
+    longitude: _pb.longitude ?? 0,
+    district: _pb.district,
+    area: _pb.area,
+  );
+  bool get _hasPoint =>
+      _location != null &&
+      (_location!.latitude != 0 || _location!.longitude != 0);
   late final _about = TextEditingController(text: _pb.about);
   late final _rules = TextEditingController(text: _pb.rules.join('\n'));
   late final _fee = TextEditingController(text: groupRupiah(_pb.feePerSession));
@@ -75,7 +84,8 @@ class _PbProfilePageState extends ConsumerState<PbProfilePage> {
             current,
             name: _name.text.trim(),
             venue: venue,
-            district: _district.text.trim(),
+            district: _location?.district ?? _district.text.trim(),
+            area: _location?.area,
             about: _about.text.trim(),
             rules: _rules.text
                 .split('\n')
@@ -96,9 +106,9 @@ class _PbProfilePageState extends ConsumerState<PbProfilePage> {
             clearFoundedYear: _foundedYear.text.trim().isEmpty,
             paymentInfo: _paymentInfo.text.trim(),
             clearPaymentInfo: _paymentInfo.text.trim().isEmpty,
-            latitude: _lat,
-            longitude: _lng,
-            clearLocation: _lat == null,
+            latitude: _hasPoint ? _location!.latitude : null,
+            longitude: _hasPoint ? _location!.longitude : null,
+            clearLocation: !_hasPoint,
             sessions: [
               for (final s in current.sessions)
                 PbSession(
@@ -220,23 +230,13 @@ class _PbProfilePageState extends ConsumerState<PbProfilePage> {
                     ),
                   ),
                   LabeledField(
-                    label: 'Kecamatan',
-                    child: TextFormField(
-                      controller: _district,
-                      textCapitalization: TextCapitalization.words,
-                      validator: (v) =>
-                          (v ?? '').trim().isEmpty ? 'Isi kecamatan.' : null,
-                    ),
-                  ),
-                  LabeledField(
-                    label: 'Lokasi di peta',
-                    child: LocationPicker(
-                      latitude: _lat,
-                      longitude: _lng,
-                      onChanged: (p) => setState(() {
-                        _lat = p?.latitude;
-                        _lng = p?.longitude;
-                      }),
+                    label: 'Lokasi GOR',
+                    helper: 'Cari ulang atau tempel link Google Maps kalau PB pindah tempat.',
+                    child: LocationField(
+                      value: _location,
+                      onChanged: (v) {
+                        if (v != null) setState(() => _location = v);
+                      },
                     ),
                   ),
                   LabeledField(

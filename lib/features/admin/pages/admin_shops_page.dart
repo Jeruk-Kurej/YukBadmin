@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
 import '../../../core/widgets/yb_brand.dart';
@@ -10,8 +11,24 @@ import '../../gear/state/gear_providers.dart';
 import '../../manage/pages/manage_widgets.dart' show confirmDestructive;
 import '../../manage/state/manage_providers.dart' show nowProvider;
 
-/// Tab Toko mode Admin: status langganan semua toko partner, dan
-/// menurunkan toko yang bermasalah.
+/// Kelompok toko di tab Toko admin.
+enum AdminShopGroup {
+  pengajuan('Pengajuan'),
+  aktif('Aktif'),
+  lainnya('Lainnya');
+
+  const AdminShopGroup(this.label);
+  final String label;
+
+  static AdminShopGroup of(Shop s) => switch (s.status) {
+    ShopStatus.menungguTinjauan || ShopStatus.ditawari => pengajuan,
+    ShopStatus.aktif => aktif,
+    ShopStatus.ditolak => lainnya,
+  };
+}
+
+/// Tab Toko mode Admin: pengajuan kerja sama yang perlu ditinjau, toko
+/// aktif, dan menurunkan toko yang bermasalah.
 class AdminShopsPage extends ConsumerStatefulWidget {
   const AdminShopsPage({super.key});
 
@@ -21,6 +38,7 @@ class AdminShopsPage extends ConsumerStatefulWidget {
 
 class _AdminShopsPageState extends ConsumerState<AdminShopsPage> {
   String? _busyId;
+  AdminShopGroup _group = AdminShopGroup.pengajuan;
 
   Future<void> _toggle(Shop shop) async {
     if (!shop.hidden) {
@@ -28,7 +46,7 @@ class _AdminShopsPageState extends ConsumerState<AdminShopsPage> {
         context,
         title: 'Turunkan ${shop.name}?',
         message:
-            'Produk toko ini hilang dari Perlengkapan walau langganannya '
+            'Produk toko ini hilang dari Perlengkapan walau kerja samanya '
             'aktif. Kamu bisa menayangkannya lagi kapan saja.',
         confirmLabel: 'Turunkan',
       );
@@ -56,18 +74,25 @@ class _AdminShopsPageState extends ConsumerState<AdminShopsPage> {
   Widget build(BuildContext context) {
     final async = ref.watch(allShopsProvider);
     final now = ref.watch(nowProvider)();
-    final shops = [...?async.value]
+    final all = [...?async.value]
       ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
-    final listed = shops.where((s) => s.isListed(now)).length;
+    int count(AdminShopGroup g) =>
+        all.where((s) => AdminShopGroup.of(s) == g).length;
+    final shown = all.where((s) => AdminShopGroup.of(s) == _group).toList();
+    final listed = all.where((s) => s.isListed(now)).length;
 
     String status(Shop s) {
       final until = s.subscribedUntil;
-      final sub = until == null
-          ? 'Belum berlangganan'
-          : s.isSubscribed(now)
-          ? 'Aktif sampai ${shortDate(until)}'
-          : 'Langganan berakhir';
-      return '${s.district} · $sub';
+      final sub = switch (s.status) {
+        ShopStatus.aktif =>
+          until != null && s.isSubscribed(now)
+              ? 'Aktif sampai ${shortDate(until)} · ${s.maxProducts} produk'
+              : 'Masa kerja sama berakhir',
+        ShopStatus.ditolak => 'Ditolak',
+        ShopStatus.ditawari => 'Penawaran terkirim',
+        ShopStatus.menungguTinjauan => 'Perlu ditinjau',
+      };
+      return '${s.district.isEmpty ? s.address : s.district} · $sub';
     }
 
     return YbNightLayout(
@@ -75,7 +100,9 @@ class _AdminShopsPageState extends ConsumerState<AdminShopsPage> {
         title: 'Toko',
         back: false,
         bottom: async.hasValue
-            ? Text('$listed tampil · ${shops.length - listed} tidak tampil')
+            ? Text(
+                '${count(AdminShopGroup.pengajuan)} pengajuan · $listed tampil',
+              )
             : null,
       ),
       body: SafeArea(
@@ -83,6 +110,14 @@ class _AdminShopsPageState extends ConsumerState<AdminShopsPage> {
         child: ListView(
           padding: EdgeInsets.fromLTRB(16, 0, 16, ybScrollBottom(context)),
           children: [
+            YbSegmented<AdminShopGroup>(
+              options: [
+                for (final g in AdminShopGroup.values) (g, g.label, null),
+              ],
+              selected: _group,
+              onChanged: (g) => setState(() => _group = g),
+            ),
+            const SizedBox(height: 16),
             if (async.isLoading && !async.hasValue)
               const Center(child: YbLoading())
             else if (async.hasError && !async.hasValue)
@@ -93,47 +128,66 @@ class _AdminShopsPageState extends ConsumerState<AdminShopsPage> {
                 actionLabel: 'Coba lagi',
                 onAction: () => ref.invalidate(allShopsProvider),
               )
-            else if (shops.isEmpty)
-              const YbEmptyState(
+            else if (shown.isEmpty)
+              YbEmptyState(
                 icon: Icons.storefront_outlined,
-                title: 'Belum ada toko partner',
-                message:
-                    'Toko muncul di sini setelah mendaftar dengan kode '
-                    'undangan dari tim.',
+                title: switch (_group) {
+                  AdminShopGroup.pengajuan => 'Belum ada pengajuan',
+                  AdminShopGroup.aktif => 'Belum ada toko aktif',
+                  AdminShopGroup.lainnya => 'Tidak ada toko lainnya',
+                },
+                message: switch (_group) {
+                  AdminShopGroup.pengajuan =>
+                    'Toko yang mengajukan kerja sama dari Akun muncul di sini.',
+                  AdminShopGroup.aktif =>
+                    'Toko muncul di sini setelah membayar penawaranmu.',
+                  AdminShopGroup.lainnya =>
+                    'Pengajuan yang kamu tolak muncul di sini.',
+                },
               )
             else
               YbGroup(
                 children: [
-                  for (final s in shops)
+                  for (final s in shown)
                     YbListRow(
                       icon: Icons.storefront_outlined,
                       title: s.name,
                       subtitle: s.hidden
                           ? '${status(s)} · Diturunkan'
                           : status(s),
-                      trailing: SizedBox(
-                        width: 104,
-                        child: OutlinedButton(
-                          style: OutlinedButton.styleFrom(
-                            minimumSize: const Size(104, 40),
-                            padding: const EdgeInsets.symmetric(horizontal: 8),
-                          ),
-                          onPressed: _busyId == null ? () => _toggle(s) : null,
-                          child: Text(
-                            s.hidden ? 'Tayangkan' : 'Turunkan',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ),
+                      chevron: _group != AdminShopGroup.aktif,
+                      onTap: () => context.push('/admin/toko/${s.id}'),
+                      trailing: _group == AdminShopGroup.aktif
+                          ? SizedBox(
+                              width: 104,
+                              child: OutlinedButton(
+                                style: OutlinedButton.styleFrom(
+                                  minimumSize: const Size(104, 40),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                  ),
+                                ),
+                                onPressed: _busyId == null
+                                    ? () => _toggle(s)
+                                    : null,
+                                child: Text(
+                                  s.hidden ? 'Tayangkan' : 'Turunkan',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            )
+                          : s.status == ShopStatus.ditawari
+                          ? const YbTag('Ditawari', tone: YbTagTone.pending)
+                          : null,
                     ),
                 ],
               ),
             const SizedBox(height: 12),
             Text(
-              'Produk hanya tampil ke pemain kalau langganan toko aktif dan '
-              'tokonya tidak diturunkan. Langganan dibayar toko sendiri dari '
-              'tab Produk.',
+              'Buka pengajuan untuk melihat produknya dan chat pemilik lewat '
+              'WhatsApp. Setelah sepakat, kirim penawaran; produk tampil '
+              'setelah toko membayar, sebanyak batas paketnya.',
               style: YbText.body(size: 13, color: YbColors.muted),
             ),
           ],

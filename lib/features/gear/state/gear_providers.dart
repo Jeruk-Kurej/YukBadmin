@@ -10,6 +10,7 @@ import '../../manage/state/manage_providers.dart'
     show SyncStatus, SyncStatusNotifier, nowProvider;
 import '../../pb/state/providers.dart' show accountCacheKey, sessionProvider;
 import '../../shop/data/shop_backend.dart';
+import '../../shop/data/shop_offer.dart';
 import '../data/gear_codec.dart';
 import '../data/gear_models.dart';
 import '../data/gear_repository.dart';
@@ -26,12 +27,33 @@ final gearRepositoryProvider = Provider<GearRepository>((ref) {
 
 /// Toko milik pengguna (peran toko partner) beserta produknya.
 class OwnShopState {
-  const OwnShopState({this.shop, this.products = const []});
+  const OwnShopState({
+    this.shop,
+    this.products = const [],
+    this.offers = const [],
+  });
 
   final Shop? shop;
   final List<Product> products;
 
+  /// Penawaran kerja sama dari admin, terbaru dulu.
+  final List<ShopOffer> offers;
+
   bool get hasShop => shop != null;
+
+  /// Penawaran yang menunggu dibayar, kalau ada.
+  ShopOffer? get openOffer =>
+      offers.where((o) => o.status == OfferStatus.dikirim).firstOrNull;
+
+  OwnShopState copyWith({
+    Shop? shop,
+    List<Product>? products,
+    List<ShopOffer>? offers,
+  }) => OwnShopState(
+    shop: shop ?? this.shop,
+    products: products ?? this.products,
+    offers: offers ?? this.offers,
+  );
 }
 
 /// Toko milik pengguna. Selalu disimpan di perangkat (cache). Kalau
@@ -61,6 +83,7 @@ class OwnShopNotifier extends Notifier<OwnShopState> {
             : {
                 'shop': shopToJson(next.shop!),
                 'products': [for (final p in next.products) productToJson(p)],
+                'offers': [for (final o in next.offers) shopOfferToJson(o)],
               },
       ),
     );
@@ -69,6 +92,10 @@ class OwnShopNotifier extends Notifier<OwnShopState> {
       return OwnShopState(
         shop: shopFromJson(m['shop']),
         products: [for (final p in m['products']! as List) productFromJson(p)],
+        offers: [
+          for (final o in (m['offers'] as List?) ?? const [])
+            shopOfferFromJson(o),
+        ],
       );
     }, const OwnShopState());
     _seq = maxIdSeq(restored.products.map((p) => p.id));
@@ -86,9 +113,17 @@ class OwnShopNotifier extends Notifier<OwnShopState> {
     try {
       final remote = await backend.loadMine();
       if (!ref.mounted || _pendingChanges) return;
-      state = remote == null
-          ? const OwnShopState()
-          : OwnShopState(shop: remote.$1, products: remote.$2);
+      if (remote == null) {
+        state = const OwnShopState();
+        return;
+      }
+      final offers = await backend.offers(remote.$1.id);
+      if (!ref.mounted || _pendingChanges) return;
+      state = OwnShopState(
+        shop: remote.$1,
+        products: remote.$2,
+        offers: offers,
+      );
     } on Exception {
       // Tetap memakai cache di perangkat.
     }
@@ -97,18 +132,23 @@ class OwnShopNotifier extends Notifier<OwnShopState> {
   bool get _pendingChanges =>
       _shopDirty || _dirtyProducts.isNotEmpty || _deletedProducts.isNotEmpty;
 
-  /// Mendaftarkan toko. Mode Supabase memakai kode undangan dan
-  /// redeem_partner_invite (galat dilempar sebagai [ShopBackendException]);
-  /// mode lokal langsung tersimpan.
-  Future<void> register(Shop shop, {String code = ''}) async {
+  /// Mengajukan kerja sama. Toko berstatus menunggu tinjauan; produk boleh
+  /// diisi tetapi belum tampil ke pemain. Mode Supabase memakai
+  /// apply_partner (galat dilempar sebagai [ShopBackendException]).
+  Future<void> register(Shop shop) async {
+    final pending = shop.copyWith(
+      status: ShopStatus.menungguTinjauan,
+      maxProducts: 0,
+      clearReviewNote: true,
+    );
     final backend = _backend;
     if (backend == null) {
-      state = OwnShopState(shop: shop);
+      state = OwnShopState(shop: pending);
       return;
     }
-    final id = await backend.redeem(code, shop);
+    final id = await backend.apply(pending);
     if (!ref.mounted) return;
-    state = OwnShopState(shop: shop.copyWith(id: id));
+    state = OwnShopState(shop: pending.copyWith(id: id));
     // Logo dan sampul diunggah, lalu disimpan ke baris toko.
     if (isLocalPhoto(shop.logoPath) || isLocalPhoto(shop.coverPath)) {
       _shopDirty = true;
@@ -116,32 +156,112 @@ class OwnShopNotifier extends Notifier<OwnShopState> {
     }
   }
 
-  /// Mengganti profil toko. Langganan dan status turun tetap dari data
-  /// sebelumnya (formulir profil tidak memuatnya).
-  void updateShop(Shop shop) {
-    state = OwnShopState(
+  /// Mengajukan ulang setelah pengajuan ditolak.
+  Future<void> resubmit() async {
+    final shop = state.shop;
+    if (shop == null) return;
+    await _backend?.resubmit();
+    if (!ref.mounted) return;
+    state = state.copyWith(
       shop: shop.copyWith(
-        subscribedUntil: state.shop?.subscribedUntil,
-        hidden: state.shop?.hidden,
+        status: ShopStatus.menungguTinjauan,
+        clearReviewNote: true,
       ),
-      products: state.products,
     );
-    _shopDirty = true;
-    unawaited(_flush());
   }
 
-  /// Setelah membayar langganan demo: aktif 30 hari dari sekarang, atau dari
-  /// akhir langganan yang masih berjalan. Dengan Midtrans, server yang
-  /// memperpanjang ([reloadFromServer]).
-  void extendSubscription(DateTime now) {
+  /// Menolak penawaran; pengajuan kembali ke admin untuk dibicarakan lagi.
+  Future<void> declineOffer(ShopOffer offer) async {
+    await _backend?.declineOffer(offer.id);
+    if (!ref.mounted) return;
+    state = state.copyWith(
+      shop: state.shop?.copyWith(status: ShopStatus.menungguTinjauan),
+      offers: [
+        for (final o in state.offers)
+          o.id == offer.id ? o.copyWith(status: OfferStatus.ditolak) : o,
+      ],
+    );
+  }
+
+  /// Setelah membayar penawaran di mode demo: toko aktif sesuai penawaran.
+  /// Dengan Midtrans, server yang mengaktifkan ([reloadFromServer]).
+  void activateOffer(ShopOffer offer, DateTime now) {
     final shop = state.shop;
     if (shop == null) return;
     final until = shop.subscribedUntil;
     final base = until != null && until.isAfter(now) ? until : now;
-    state = OwnShopState(
-      shop: shop.copyWith(subscribedUntil: base.add(subscriptionPeriod)),
-      products: state.products,
+    state = state.copyWith(
+      shop: shop.copyWith(
+        status: ShopStatus.aktif,
+        maxProducts: offer.maxProducts,
+        clearReviewNote: true,
+        subscribedUntil: DateTime(
+          base.year,
+          base.month + offer.months,
+          base.day,
+          base.hour,
+          base.minute,
+        ),
+      ),
+      offers: [
+        for (final o in state.offers)
+          o.id == offer.id
+              ? o.copyWith(status: OfferStatus.lunas, paidAt: now)
+              : o,
+      ],
     );
+  }
+
+  /// Mode lokal: admin di HP yang sama menolak pengajuan toko ini.
+  void localReject(String reason) {
+    state = state.copyWith(
+      shop: state.shop?.copyWith(
+        status: ShopStatus.ditolak,
+        reviewNote: reason,
+      ),
+      offers: [
+        for (final o in state.offers)
+          o.status == OfferStatus.dikirim
+              ? o.copyWith(status: OfferStatus.diganti)
+              : o,
+      ],
+    );
+  }
+
+  /// Mode lokal: admin di HP yang sama mengirim penawaran untuk toko ini.
+  void localSendOffer(ShopOffer offer, DateTime now) {
+    state = state.copyWith(
+      shop: state.shop!.status == ShopStatus.aktif
+          ? state.shop
+          : state.shop!.copyWith(
+              status: ShopStatus.ditawari,
+              clearReviewNote: true,
+            ),
+      offers: [
+        offer,
+        for (final o in state.offers)
+          o.status == OfferStatus.dikirim
+              ? o.copyWith(status: OfferStatus.diganti)
+              : o,
+      ],
+    );
+    if (offer.total == 0) activateOffer(offer, now);
+  }
+
+  /// Mengganti profil toko. Langganan dan status turun tetap dari data
+  /// sebelumnya (formulir profil tidak memuatnya).
+  void updateShop(Shop shop) {
+    state = state.copyWith(
+      shop: shop.copyWith(
+        subscribedUntil: state.shop?.subscribedUntil,
+        hidden: state.shop?.hidden,
+        status: state.shop?.status,
+        reviewNote: state.shop?.reviewNote,
+        maxProducts: state.shop?.maxProducts,
+      ),
+    );
+    _shopDirty = true;
+    unawaited(_flush());
   }
 
   String _newProductId() {
@@ -161,8 +281,7 @@ class OwnShopNotifier extends Notifier<OwnShopState> {
     final saved = exists
         ? product
         : product.copyWith(id: _newProductId()).withShop(state.shop!.id);
-    state = OwnShopState(
-      shop: state.shop,
+    state = state.copyWith(
       products: exists
           ? [for (final p in state.products) p.id == saved.id ? saved : p]
           : [...state.products, saved],
@@ -173,8 +292,7 @@ class OwnShopNotifier extends Notifier<OwnShopState> {
   }
 
   void setStock(String productId, bool inStock) {
-    state = OwnShopState(
-      shop: state.shop,
+    state = state.copyWith(
       products: [
         for (final p in state.products)
           p.id == productId ? p.copyWith(inStock: inStock) : p,
@@ -185,8 +303,7 @@ class OwnShopNotifier extends Notifier<OwnShopState> {
   }
 
   void removeProduct(String productId) {
-    state = OwnShopState(
-      shop: state.shop,
+    state = state.copyWith(
       products: state.products.where((p) => p.id != productId).toList(),
     );
     _dirtyProducts.remove(productId);
@@ -273,7 +390,7 @@ class OwnShopNotifier extends Notifier<OwnShopState> {
     // Perubahan yang masuk selama mengunggah tetap dipakai; hanya path foto
     // yang diganti.
     final byId = {for (final p in products) p.id: p};
-    state = OwnShopState(
+    state = state.copyWith(
       shop: state.shop?.copyWith(
         logoPath: next.logoPath,
         coverPath: next.coverPath,
@@ -295,9 +412,6 @@ final shopSyncStatusProvider = NotifierProvider<SyncStatusNotifier, SyncStatus>(
 final ownShopProvider = NotifierProvider<OwnShopNotifier, OwnShopState>(
   OwnShopNotifier.new,
 );
-
-/// Satu kali bayar langganan toko.
-const subscriptionPeriod = Duration(days: 30);
 
 /// Toko yang diturunkan admin di mode lokal. Dengan Supabase, status turun
 /// disimpan di kolom `shops.hidden`.
@@ -360,11 +474,19 @@ final shopsProvider = FutureProvider<List<Shop>>((ref) async {
   return all.where((s) => s.isListed(now)).toList();
 });
 
-/// Produk yang tampil ke pemain: hanya dari toko di [shopsProvider].
+/// Produk yang tampil ke pemain: hanya dari toko di [shopsProvider], paling
+/// banyak sebatas paket tokonya (produk terlama dulu, sama dengan server).
 final productsProvider = FutureProvider<List<Product>>((ref) async {
-  final ids = {for (final s in await ref.watch(shopsProvider.future)) s.id};
+  final limits = {
+    for (final s in await ref.watch(shopsProvider.future)) s.id: s.maxProducts,
+  };
   final all = await ref.watch(allProductsProvider.future);
-  return all.where((p) => ids.contains(p.shopId)).toList();
+  final used = <String, int>{};
+  return [
+    for (final p in all)
+      if (limits[p.shopId] case final limit?)
+        if ((used[p.shopId] = (used[p.shopId] ?? 0) + 1) <= limit) p,
+  ];
 });
 
 /// Toko yang boleh dibuka di Detail toko: yang tampil ke pemain, ditambah

@@ -15,6 +15,8 @@ import '../../payment/payment_log.dart';
 import '../data/competition_models.dart';
 import '../state/competition_providers.dart';
 import '../widgets/competition_card.dart';
+import '../../../core/widgets/photo.dart' show YbPhoto;
+import 'competition_review.dart';
 
 /// Tag status lomba untuk pembuat dan admin.
 class CompetitionStatusTag extends ConsumerWidget {
@@ -28,14 +30,29 @@ class CompetitionStatusTag extends ConsumerWidget {
     if (competition.isFinished(now)) {
       return const YbTag('Selesai', tone: YbTagTone.neutral);
     }
+    if (competition.isExpired(now)) {
+      return const YbTag('Lewat batas bayar', tone: YbTagTone.neutral);
+    }
     return switch (competition.status) {
       CompetitionStatus.tayang => const YbTag(
         'Tayang',
         tone: YbTagTone.success,
       ),
-      CompetitionStatus.menungguBayar => const YbTag(
-        'Menunggu bayar',
+      CompetitionStatus.menungguTinjauan => const YbTag(
+        'Menunggu tinjauan',
         tone: YbTagTone.pending,
+      ),
+      CompetitionStatus.ditolak => const YbTag(
+        'Ditolak',
+        tone: YbTagTone.warning,
+      ),
+      CompetitionStatus.menungguBayar => const YbTag(
+        'Disetujui, menunggu bayar',
+        tone: YbTagTone.primarySoft,
+      ),
+      CompetitionStatus.dibatalkan => const YbTag(
+        'Dibatalkan',
+        tone: YbTagTone.neutral,
       ),
       CompetitionStatus.diturunkan => const YbTag(
         'Diturunkan',
@@ -216,17 +233,24 @@ class CompetitionDetailPage extends ConsumerWidget {
               child: CompetitionStatusTag(competition: c),
             ),
           ],
-          if (mine && c.status == CompetitionStatus.menungguBayar) ...[
+          if (isAdmin && c.status == CompetitionStatus.menungguTinjauan) ...[
             const SizedBox(height: 16),
-            PromoPayCard(competition: c),
+            AdminReviewCard(competition: c),
+          ] else if (mine && c.status != CompetitionStatus.tayang) ...[
+            const SizedBox(height: 16),
+            OrganizerStatusCard(competition: c),
           ],
-          if (mine && c.status == CompetitionStatus.diturunkan) ...[
+          if (c.posterPath != null) ...[
             const SizedBox(height: 16),
-            YbCard(
-              child: Text(
-                'Lomba ini diturunkan tim YukBadmin dan tidak tampil ke '
-                'pemain. Hubungi kami lewat Akun → Bantuan.',
-                style: YbText.body(size: 14),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(YbRadius.lg),
+              child: AspectRatio(
+                aspectRatio: 3 / 4,
+                child: YbPhoto(
+                  path: c.posterPath,
+                  fit: BoxFit.cover,
+                  fallback: ColoredBox(color: YbColors.line),
+                ),
               ),
             ),
           ],
@@ -379,7 +403,7 @@ class _PromoPayCardState extends ConsumerState<PromoPayCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Menunggu pembayaran', style: YbText.display(size: 17)),
+          Text('Disetujui, tinggal bayar', style: YbText.display(size: 17)),
           const SizedBox(height: 6),
           Text(
             _waiting

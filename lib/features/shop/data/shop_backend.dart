@@ -4,11 +4,12 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/data/photo_upload.dart' show isLocalPhoto;
 import '../../../core/data/supabase_config.dart';
 import '../../gear/data/gear_models.dart';
+import 'shop_offer.dart';
 import '../../gear/data/supabase_gear_repository.dart'
     show productFromRow, shopFromRow;
 
 /// Galat dari server yang pesannya boleh ditampilkan ke pengguna, misalnya
-/// "Kode undangan tidak dikenal atau sudah dipakai."
+/// "Akun ini sudah punya toko."
 class ShopBackendException implements Exception {
   const ShopBackendException(this.message);
   final String message;
@@ -21,8 +22,32 @@ class ShopBackendException implements Exception {
 /// Foto sudah harus berupa alamat web sebelum disimpan (lihat
 /// [isLocalPhoto]); foto yang belum terunggah tidak dikirim.
 abstract interface class ShopBackend {
-  /// Mendaftarkan toko lewat kode undangan. Mengembalikan id toko.
-  Future<String> redeem(String code, Shop shop);
+  /// Mengajukan kerja sama: toko dibuat berstatus menunggu tinjauan.
+  /// Mengembalikan id toko.
+  Future<String> apply(Shop shop);
+
+  /// Mengajukan ulang setelah ditolak.
+  Future<void> resubmit();
+
+  /// Penawaran untuk toko ini, terbaru dulu.
+  Future<List<ShopOffer>> offers(String shopId);
+
+  /// Pemilik menolak penawaran; pengajuan kembali ke admin.
+  Future<void> declineOffer(String offerId);
+
+  /// Admin: menolak pengajuan dengan alasan.
+  Future<void> rejectShop(String shopId, String reason);
+
+  /// Admin: mengirim penawaran hasil negosiasi.
+  Future<void> sendOffer({
+    required String shopId,
+    required ShopPlan plan,
+    required int months,
+    int discount = 0,
+    String? note,
+    int? monthlyPrice,
+    int? maxProducts,
+  });
 
   /// Toko milik akun ini beserta produknya, atau null kalau belum punya.
   Future<(Shop, List<Product>)?> loadMine();
@@ -71,13 +96,16 @@ class SupabaseShopBackend implements ShopBackend {
   const SupabaseShopBackend(this.client);
   final SupabaseClient client;
 
+  Never _fail(PostgrestException e) =>
+      // Pesan dari fungsi server sudah berbahasa Indonesia.
+      throw ShopBackendException(e.message);
+
   @override
-  Future<String> redeem(String code, Shop shop) async {
+  Future<String> apply(Shop shop) async {
     try {
-      final id = await client.rpc<String>(
-        'redeem_partner_invite',
+      return await client.rpc<String>(
+        'apply_partner',
         params: {
-          'p_code': code,
           'p_name': shop.name,
           'p_whatsapp': shop.whatsapp,
           'p_address': shop.address,
@@ -87,10 +115,76 @@ class SupabaseShopBackend implements ShopBackend {
           'p_maps_url': shop.mapsUrl,
         },
       );
-      return id;
     } on PostgrestException catch (e) {
-      // Pesan dari fungsi redeem_partner_invite sudah berbahasa Indonesia.
-      throw ShopBackendException(e.message);
+      _fail(e);
+    }
+  }
+
+  @override
+  Future<void> resubmit() async {
+    try {
+      await client.rpc('resubmit_partner');
+    } on PostgrestException catch (e) {
+      _fail(e);
+    }
+  }
+
+  @override
+  Future<List<ShopOffer>> offers(String shopId) async {
+    final rows = await client
+        .from('shop_offers')
+        .select()
+        .eq('shop_id', shopId)
+        .order('created_at', ascending: false);
+    return [for (final r in rows) shopOfferFromRow(r)];
+  }
+
+  @override
+  Future<void> declineOffer(String offerId) async {
+    try {
+      await client.rpc('decline_offer', params: {'p_offer': offerId});
+    } on PostgrestException catch (e) {
+      _fail(e);
+    }
+  }
+
+  @override
+  Future<void> rejectShop(String shopId, String reason) async {
+    try {
+      await client.rpc(
+        'admin_reject_shop',
+        params: {'p_shop': shopId, 'p_reason': reason},
+      );
+    } on PostgrestException catch (e) {
+      _fail(e);
+    }
+  }
+
+  @override
+  Future<void> sendOffer({
+    required String shopId,
+    required ShopPlan plan,
+    required int months,
+    int discount = 0,
+    String? note,
+    int? monthlyPrice,
+    int? maxProducts,
+  }) async {
+    try {
+      await client.rpc(
+        'admin_send_offer',
+        params: {
+          'p_shop': shopId,
+          'p_plan': plan.name,
+          'p_months': months,
+          'p_discount': discount,
+          'p_note': note,
+          'p_monthly_price': monthlyPrice,
+          'p_max_products': maxProducts,
+        },
+      );
+    } on PostgrestException catch (e) {
+      _fail(e);
     }
   }
 

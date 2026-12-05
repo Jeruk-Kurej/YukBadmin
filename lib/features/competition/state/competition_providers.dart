@@ -60,6 +60,22 @@ class CompetitionsNotifier extends AsyncNotifier<List<Competition>> {
     await save(c.copyWith(status: status));
   }
 
+  /// Admin: setujui (lanjut bayar) atau tolak dengan alasan.
+  Future<void> review(
+    String id, {
+    required bool approve,
+    String? reason,
+  }) async {
+    await _repo.review(id, approve: approve, reason: reason);
+    await reload();
+  }
+
+  /// Penyelenggara membatalkan pengajuan.
+  Future<void> cancel(String id) async {
+    await _repo.cancel(id);
+    await reload();
+  }
+
   /// Membaca ulang dari sumber data, misalnya untuk "Cek status" setelah
   /// membayar di halaman Midtrans.
   Future<void> reload() async {

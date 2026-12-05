@@ -11,7 +11,6 @@ import '../../gear/data/gear_models.dart';
 import '../../gear/state/gear_providers.dart';
 import '../../manage/data/manage_models.dart';
 import '../../manage/pages/manage_widgets.dart';
-import '../data/partner_invite.dart';
 import '../data/shop_backend.dart' show ShopBackendException;
 
 /// Kolom-kolom profil toko, dipakai bersama oleh T1 (daftar) dan T2 (profil).
@@ -236,10 +235,7 @@ class _RegisterShopPageState extends ConsumerState<RegisterShopPage> {
     try {
       await ref
           .read(ownShopProvider.notifier)
-          .register(
-            _fields.currentState!.read('toko-milikku'),
-            code: ref.read(pendingPartnerCodeProvider),
-          );
+          .register(_fields.currentState!.read('toko-milikku'));
       if (mounted) context.go('/toko-saya/produk');
     } on ShopBackendException catch (e) {
       if (mounted) setState(() => _error = e.message);
@@ -247,7 +243,7 @@ class _RegisterShopPageState extends ConsumerState<RegisterShopPage> {
       if (mounted) {
         setState(
           () => _error =
-              'Toko gagal didaftarkan. Periksa koneksi, lalu coba lagi.',
+              'Pengajuan gagal dikirim. Periksa koneksi, lalu coba lagi.',
         );
       }
     } finally {
@@ -278,7 +274,9 @@ class _RegisterShopPageState extends ConsumerState<RegisterShopPage> {
                   const YbFormHeader(
                     title: 'Daftarkan toko',
                     icon: Icons.storefront_rounded,
-                    subtitle: 'Produkmu tampil di Perlengkapan dan bisa disarankan ke pemain yang cocok.',
+                    subtitle:
+                        'Isi data toko, lalu tambahkan produkmu. Tim YukBadmin '
+                        'menghubungimu lewat WhatsApp untuk membicarakan paket.',
                     accent: false,
                   ),
                   const SizedBox(height: 20),
@@ -292,7 +290,7 @@ class _RegisterShopPageState extends ConsumerState<RegisterShopPage> {
                 Expanded(
                   child: FilledButton(
                     onPressed: _busy ? null : _submit,
-                    child: const Text('Daftarkan toko'),
+                    child: const Text('Ajukan kerja sama'),
                   ),
                 ),
               ],

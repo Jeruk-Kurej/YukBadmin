@@ -8,7 +8,10 @@ import 'package:yukbadmin/features/admin/state/admin_providers.dart';
 import 'package:yukbadmin/features/gear/data/gear_models.dart';
 import 'package:yukbadmin/features/gear/state/gear_providers.dart';
 import 'package:yukbadmin/features/manage/state/manage_providers.dart';
+import 'package:yukbadmin/features/payment/payment.dart';
+import 'package:yukbadmin/features/payment/payment_log.dart';
 import 'package:yukbadmin/features/pb/state/providers.dart';
+import 'package:yukbadmin/features/shop/data/shop_offer.dart';
 import 'package:yukbadmin/main.dart';
 
 final _now = DateTime(2026, 12, 2, 10);
@@ -24,6 +27,19 @@ Shop _shop({DateTime? until}) => Shop(
   subscribedUntil: until,
 );
 
+ShopOffer _offer(ShopPlan plan, {int months = 1, int discount = 0}) =>
+    ShopOffer(
+      id: 'tawar-${plan.name}-$months-$discount',
+      shopId: 'toko-uji',
+      plan: plan,
+      monthlyPrice: plan.monthlyPrice,
+      maxProducts: plan.maxProducts,
+      months: months,
+      discount: discount,
+      total: offerTotal(plan.monthlyPrice, months, discount),
+      createdAt: _now,
+    );
+
 const _grip = Product(
   id: '',
   shopId: 'toko-uji',
@@ -35,7 +51,7 @@ const _grip = Product(
 );
 
 void main() {
-  group('langganan toko', () {
+  group('kerja sama toko', () {
     ProviderContainer make() {
       final c = ProviderContainer(
         overrides: [
@@ -50,6 +66,12 @@ void main() {
 
     test('aktif hanya kalau berlangganan dan tidak diturunkan', () {
       expect(_shop().isListed(_now), isFalse);
+      expect(
+        _shop(until: _now.add(const Duration(days: 1)))
+            .copyWith(status: ShopStatus.ditawari)
+            .isListed(_now),
+        isFalse,
+      );
       expect(
         _shop(until: _now.add(const Duration(days: 1))).isListed(_now),
         isTrue,
@@ -66,67 +88,80 @@ void main() {
       );
     });
 
-    test('perpanjang 30 hari dari sekarang atau dari akhir langganan', () {
+    test('pengajuan: produk belum tampil sampai penawaran dibayar', () async {
       final c = make();
       final shop = c.read(ownShopProvider.notifier);
-      shop.register(_shop());
-      shop.extendSubscription(_now);
+      await shop.register(_shop());
+      expect(c.read(ownShopProvider).shop!.status, ShopStatus.menungguTinjauan);
+      final ids = [for (var i = 0; i < 7; i++) shop.saveProduct(_grip).id];
       expect(
-        c.read(ownShopProvider).shop!.subscribedUntil,
-        _now.add(subscriptionPeriod),
+        (await c.read(productsProvider.future)).map((x) => x.id),
+        isNot(contains(ids.first)),
       );
-      // Masih aktif: ditambahkan di akhir langganan.
-      shop.extendSubscription(_now);
+      // Admin tetap melihatnya, dan pemilik bisa membuka pratinjau tokonya.
       expect(
-        c.read(ownShopProvider).shop!.subscribedUntil,
-        _now.add(subscriptionPeriod * 2),
+        (await c.read(allShopsProvider.future)).map((s) => s.id),
+        contains('toko-uji'),
       );
-      // Mengubah profil tidak menghapus langganan.
+      expect(c.read(shopByIdProvider('toko-uji')).value, isNotNull);
+
+      final offer = _offer(ShopPlan.basic, months: 3, discount: 49000);
+      shop.localSendOffer(offer, _now);
+      expect(c.read(ownShopProvider).shop!.status, ShopStatus.ditawari);
+      expect(c.read(ownShopProvider).openOffer?.total, 49000 * 2);
+
+      shop.activateOffer(offer, _now);
+      final active = c.read(ownShopProvider).shop!;
+      expect(active.status, ShopStatus.aktif);
+      expect(active.maxProducts, 5);
+      expect(active.subscribedUntil, DateTime(2027, 3, 2, 10));
+      expect(c.read(ownShopProvider).offers.single.status, OfferStatus.lunas);
+      // Hanya 5 produk terlama yang tampil; semuanya tetap tersimpan.
+      final shown = [
+        for (final p in await c.read(productsProvider.future))
+          if (p.shopId == 'toko-uji') p.id,
+      ];
+      expect(shown, ids.take(5));
+      expect(c.read(ownShopProvider).products, hasLength(7));
+
+      // Mengubah profil tidak mengubah status dan batas produk.
       shop.updateShop(_shop().copyWith(name: 'Toko Uji Baru'));
-      expect(c.read(ownShopProvider).shop!.name, 'Toko Uji Baru');
-      expect(
-        c.read(ownShopProvider).shop!.subscribedUntil,
-        _now.add(subscriptionPeriod * 2),
-      );
+      expect(c.read(ownShopProvider).shop!.status, ShopStatus.aktif);
+      expect(c.read(ownShopProvider).shop!.maxProducts, 5);
     });
 
-    test('berakhir: dihitung lagi dari sekarang', () {
+    test('tolak penawaran, ditolak admin, lalu ajukan ulang', () async {
       final c = make();
-      c
-          .read(ownShopProvider.notifier)
-          .register(_shop(until: _now.subtract(const Duration(days: 5))));
-      c.read(ownShopProvider.notifier).extendSubscription(_now);
-      expect(
-        c.read(ownShopProvider).shop!.subscribedUntil,
-        _now.add(subscriptionPeriod),
-      );
+      final shop = c.read(ownShopProvider.notifier);
+      await shop.register(_shop());
+      final offer = _offer(ShopPlan.plus);
+      shop.localSendOffer(offer, _now);
+      await shop.declineOffer(offer);
+      expect(c.read(ownShopProvider).shop!.status, ShopStatus.menungguTinjauan);
+      expect(c.read(ownShopProvider).openOffer, isNull);
+
+      shop.localReject('Alamat kurang lengkap');
+      expect(c.read(ownShopProvider).shop!.status, ShopStatus.ditolak);
+      expect(c.read(ownShopProvider).shop!.reviewNote, 'Alamat kurang lengkap');
+      await shop.resubmit();
+      expect(c.read(ownShopProvider).shop!.status, ShopStatus.menungguTinjauan);
+      expect(c.read(ownShopProvider).shop!.reviewNote, isNull);
     });
 
-    test(
-      'produk toko yang belum berlangganan tidak tampil ke pemain',
-      () async {
-        final c = make();
-        c.read(ownShopProvider.notifier).register(_shop());
-        final p = c.read(ownShopProvider.notifier).saveProduct(_grip);
-        expect(
-          (await c.read(productsProvider.future)).map((x) => x.id),
-          isNot(contains(p.id)),
-        );
-        // Admin tetap melihatnya.
-        expect(
-          (await c.read(allShopsProvider.future)).map((s) => s.id),
-          contains('toko-uji'),
-        );
-        // Pemilik tetap bisa membuka pratinjau tokonya.
-        expect(c.read(shopByIdProvider('toko-uji')).value, isNotNull);
+    test('penawaran gratis langsung mengaktifkan toko', () async {
+      final c = make();
+      final shop = c.read(ownShopProvider.notifier);
+      await shop.register(_shop());
+      shop.localSendOffer(_offer(ShopPlan.basic, discount: 49000), _now);
+      expect(c.read(ownShopProvider).shop!.isListed(_now), isTrue);
+    });
 
-        c.read(ownShopProvider.notifier).extendSubscription(_now);
-        expect(
-          (await c.read(productsProvider.future)).map((x) => x.id),
-          contains(p.id),
-        );
-      },
-    );
+    test('penawaran lewat 7 hari tidak bisa dibayar', () {
+      final o = _offer(ShopPlan.pro);
+      expect(o.isPayable(_now), isTrue);
+      expect(o.isPayable(_now.add(const Duration(days: 8))), isFalse);
+      expect(offerTotal(149000, 6, 100000), 149000 * 6 - 100000);
+    });
 
     test(
       'toko contoh aktif; diturunkan admin menyembunyikan produknya',
@@ -152,7 +187,7 @@ void main() {
     );
   });
 
-  group('langganan toko di layar', () {
+  group('kerja sama toko di layar', () {
     Future<ProviderContainer> start(
       WidgetTester tester, {
       bool admin = false,
@@ -179,25 +214,33 @@ void main() {
       return c;
     }
 
-    testWidgets('toko berakhir melihat Perpanjang lalu aktif lagi', (
+    testWidgets('toko melihat penawaran, membayar, lalu produknya tampil', (
       tester,
     ) async {
       final c = await start(tester);
-      c
-          .read(ownShopProvider.notifier)
-          .register(_shop(until: _now.subtract(const Duration(days: 3))));
+      await c.read(ownShopProvider.notifier).register(_shop());
       c.read(ownShopProvider.notifier).saveProduct(_grip);
       c.read(routerProvider).go('/toko-saya/produk');
       await tester.pumpAndSettle();
-      expect(find.text('Langganan berakhir'), findsOneWidget);
-      expect(find.textContaining('Mode demo'), findsOneWidget);
-      // Tanggal langganan tidak ditampilkan ke toko.
-      expect(find.textContaining('Des'), findsNothing);
+      expect(find.text('Pengajuan sedang ditinjau'), findsOneWidget);
+      expect(find.textContaining('Bayar'), findsNothing);
 
-      await tester.tap(find.text('Perpanjang Rp99.000/bulan'));
+      c
+          .read(ownShopProvider.notifier)
+          .localSendOffer(_offer(ShopPlan.plus, months: 3), _now);
       await tester.pumpAndSettle();
-      expect(find.text('Langganan aktif'), findsOneWidget);
-      expect(find.text('Perpanjang Rp99.000/bulan'), findsNothing);
+      expect(find.text('Penawaran kerja sama'), findsOneWidget);
+      expect(find.text('Plus'), findsOneWidget);
+      expect(find.textContaining('Mode demo'), findsOneWidget);
+      await tester.ensureVisible(find.text('Bayar Rp297.000'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Bayar Rp297.000'));
+      await tester.pumpAndSettle();
+      expect(find.text('Kerja sama aktif'), findsOneWidget);
+      expect(find.textContaining('1 dari 10 produk'), findsOneWidget);
+      final log = await c.read(paymentLogProvider.future);
+      expect(log.first.kind, PaymentKind.penawaranToko);
+      expect(log.first.amount, 297000);
 
       c.read(routerProvider).go('/perlengkapan');
       await tester.pumpAndSettle();
@@ -206,12 +249,102 @@ void main() {
       expect(find.text('Grip Uji Lembut'), findsOneWidget);
     });
 
+    testWidgets('toko yang ditolak melihat alasan lalu mengajukan ulang', (
+      tester,
+    ) async {
+      final c = await start(tester);
+      await c.read(ownShopProvider.notifier).register(_shop());
+      c.read(ownShopProvider.notifier).localReject('Foto produk buram');
+      c.read(routerProvider).go('/toko-saya/produk');
+      await tester.pumpAndSettle();
+      expect(find.text('Pengajuan ditolak'), findsOneWidget);
+      expect(find.textContaining('Foto produk buram'), findsOneWidget);
+      await tester.tap(find.text('Ajukan ulang'));
+      await tester.pumpAndSettle();
+      expect(find.text('Pengajuan sedang ditinjau'), findsOneWidget);
+    });
+
+    testWidgets('admin mengirim penawaran untuk pengajuan toko', (
+      tester,
+    ) async {
+      final c = await start(tester, admin: true);
+      await c.read(ownShopProvider.notifier).register(_shop());
+      c.read(ownShopProvider.notifier).saveProduct(_grip);
+      c.read(routerProvider).go('/admin/toko');
+      await tester.pumpAndSettle();
+      expect(find.text('Toko Uji Grip'), findsOneWidget);
+      await tester.tap(find.text('Toko Uji Grip'));
+      await tester.pumpAndSettle();
+      expect(find.text('Chat via WhatsApp'), findsOneWidget);
+      expect(find.text('Grip Uji Lembut'), findsOneWidget);
+
+      await tester.tap(find.text('Kirim penawaran'));
+      await tester.pumpAndSettle();
+      // Kesepakatan khusus wajib berisi harga dan batas produk.
+      await tester.tap(find.text('Khusus'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Kirim penawaran').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Kirim penawaran').last);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Isi harga per bulan hasil kesepakatan.'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.textContaining('Plus ·'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('3 bulan'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Potongan total (Rp, opsional)'),
+        '97000',
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Rp200.000'), findsOneWidget);
+      await tester.ensureVisible(find.text('Kirim penawaran').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Kirim penawaran').last);
+      await tester.pumpAndSettle();
+
+      final own = c.read(ownShopProvider);
+      expect(own.shop!.status, ShopStatus.ditawari);
+      expect(own.openOffer!.plan, ShopPlan.plus);
+      expect(own.openOffer!.total, 200000);
+      expect(find.text('Riwayat penawaran'), findsOneWidget);
+    });
+
+    testWidgets('admin menolak pengajuan dengan alasan', (tester) async {
+      final c = await start(tester, admin: true);
+      await c.read(ownShopProvider.notifier).register(_shop());
+      c.read(routerProvider).go('/admin/toko/toko-uji');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Tolak pengajuan'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Tolak'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Tulis alasannya supaya bisa diperbaiki.'),
+        findsOneWidget,
+      );
+      await tester.enterText(
+        find.byType(TextField).last,
+        'Alamat kurang lengkap',
+      );
+      await tester.tap(find.text('Tolak'));
+      await tester.pumpAndSettle();
+      expect(c.read(ownShopProvider).shop!.status, ShopStatus.ditolak);
+      expect(c.read(ownShopProvider).shop!.reviewNote, 'Alamat kurang lengkap');
+    });
+
     testWidgets('admin menurunkan toko lalu menayangkannya lagi', (
       tester,
     ) async {
       final c = await start(tester, admin: true);
       final target = (await c.read(shopsProvider.future)).first;
       c.read(routerProvider).go('/admin/toko');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Aktif'));
       await tester.pumpAndSettle();
       expect(find.textContaining('Aktif sampai'), findsWidgets);
 
@@ -235,9 +368,10 @@ void main() {
 
     testWidgets('toko yang diturunkan melihat kartu Bantuan', (tester) async {
       final c = await start(tester);
+      await c.read(ownShopProvider.notifier).register(_shop());
       c
           .read(ownShopProvider.notifier)
-          .register(_shop(until: _now.add(const Duration(days: 10))));
+          .localSendOffer(_offer(ShopPlan.basic, discount: 49000), _now);
       await c.read(hiddenShopsProvider.notifier).setHidden('toko-uji', true);
       c.read(routerProvider).go('/toko-saya/produk');
       await tester.pumpAndSettle();
@@ -251,10 +385,24 @@ void main() {
       tester.platformDispatcher.textScaleFactorTestValue = 1.3;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       final c = await start(tester, admin: true, size: const Size(320, 640));
-      c.read(ownShopProvider.notifier).register(_shop());
+      await c.read(ownShopProvider.notifier).register(_shop());
+      c
+          .read(ownShopProvider.notifier)
+          .localSendOffer(
+            _offer(ShopPlan.pro, months: 6, discount: 5000),
+            _now,
+          );
       c.read(routerProvider).go('/toko-saya/produk');
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
+      c.read(routerProvider).go('/admin/toko/toko-uji');
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.text('Kirim penawaran'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
       c.read(routerProvider).go('/admin/toko');
       await tester.pumpAndSettle();
       await tester.drag(find.byType(Scrollable).first, const Offset(0, -2000));

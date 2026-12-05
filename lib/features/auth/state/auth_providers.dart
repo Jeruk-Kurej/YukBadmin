@@ -10,14 +10,16 @@ import '../data/local_accounts.dart';
 
 /// Alasan daftar atau masuk ditolak.
 enum AuthError {
-  emailTaken('Email ini sudah terdaftar. Pilih Masuk, atau pakai email lain.'),
+  emailTaken(
+    'Email ini sudah terdaftar. Kalau dulu masuk lewat Google, pakai tombol "Lanjut dengan Google". Kalau lewat email, pilih Masuk.',
+  ),
   notRegistered('Email ini belum terdaftar. Pilih Daftar untuk membuat akun.'),
   wrongPassword('Kata sandi salah. Cek lagi huruf besar dan kecilnya.'),
 
   /// Supabase sengaja tidak membedakan email belum terdaftar dan kata sandi
   /// salah, supaya orang lain tidak bisa menebak email siapa yang terdaftar.
   invalidCredentials(
-    'Email atau kata sandi salah. Belum punya akun? Pilih Daftar.',
+    'Email atau kata sandi salah. Kalau akunmu dibuat lewat Google, pakai tombol "Lanjut dengan Google". Belum punya akun? Pilih Daftar.',
   ),
   emailNotConfirmed(
     'Email belum diverifikasi. Buka tautan yang kami kirim ke emailmu, lalu masuk lagi.',
@@ -161,6 +163,11 @@ class SupabaseAuthService implements AuthService {
       password: password,
       data: {'name': name.trim()},
     );
+    // Email yang sudah dipakai (misalnya lewat Google): Supabase tidak
+    // membuat akun kedua dan mengembalikan pengguna tanpa identitas.
+    if (res.user != null && (res.user!.identities?.isEmpty ?? false)) {
+      return const AuthOutcome.failed(AuthError.emailTaken);
+    }
     // Dengan "Confirm email" aktif, sesi baru ada setelah email diverifikasi.
     if (res.session == null) return const AuthOutcome.verifyEmail();
     return const AuthOutcome.success(preferencesDone: false);
@@ -388,3 +395,24 @@ final accountsProvider =
     NotifierProvider<AccountsNotifier, Map<String, LocalAccount>>(
       AccountsNotifier.new,
     );
+
+/// Cara masuk akun ini untuk ditampilkan di Akun, misalnya "Google dan
+/// email". Akun Google dan email dengan alamat yang sama sudah digabung
+/// otomatis oleh Supabase Auth, jadi daftar ini bisa berisi keduanya.
+final signInMethodsProvider = Provider<String>((ref) {
+  ref.watch(sessionProvider);
+  final client = ref.watch(supabaseClientProvider);
+  if (client == null) return 'Email (akun di HP ini)';
+  final providers = {
+    for (final i
+        in client.auth.currentUser?.identities ?? const <UserIdentity>[])
+      i.provider,
+  };
+  final names = [
+    if (providers.contains('google')) 'Google',
+    if (providers.contains('email')) 'email',
+  ];
+  if (names.isEmpty) return 'Email';
+  final text = names.join(' dan ');
+  return text[0].toUpperCase() + text.substring(1);
+});
