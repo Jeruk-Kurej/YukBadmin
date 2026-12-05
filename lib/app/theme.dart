@@ -1,6 +1,5 @@
 import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 /// Satu set warna YukBadmin, mengikuti koleksi variabel "YukBadmin Warna v3"
 /// di Figma (halaman Final Design v4). Ada versi terang dan gelap.
@@ -220,43 +219,91 @@ abstract final class YbGlass {
   static Color get edge => YbColors.line.withValues(alpha: 0.6);
 }
 
-/// Gaya teks: semuanya Inter dan tegak, seperti teks sistem iOS. Judul besar
-/// tebal (Large Title), angka besar memakai angka tabular.
+/// Nama keluarga font yang dibundel di `assets/fonts` (lihat `pubspec.yaml`).
+abstract final class YbFonts {
+  /// Judul: berkarakter, sedikit sporty.
+  static const judul = 'Bricolage Grotesque';
+
+  /// Isi dan teks Material: mudah dibaca, buatan desainer Indonesia.
+  static const isi = 'Plus Jakarta Sans';
+
+  /// Angka besar seperti papan skor: sempit dan tegas.
+  static const skor = 'Barlow Condensed';
+}
+
+/// Font variabel: ketebalan dipilih lewat sumbu `wght`. Tanpa ini Flutter
+/// selalu menggambar ketebalan bawaan berkas (400) dan menebalkan palsu.
+/// Bricolage juga punya sumbu `opsz` (ukuran optik) yang diikutkan ukuran
+/// teks supaya judul besar tampil lebih rapat dan tegas.
+TextStyle _font(
+  String family, {
+  required double size,
+  required FontWeight weight,
+  required Color color,
+  double? height,
+  double? letterSpacing,
+  List<FontFeature>? fontFeatures,
+}) => TextStyle(
+  fontFamily: family,
+  fontSize: size,
+  fontWeight: weight,
+  fontVariations: [
+    FontVariation.weight(weight.value.toDouble()),
+    if (family == YbFonts.judul)
+      FontVariation('opsz', size.clamp(12, 96).toDouble()),
+  ],
+  color: color,
+  height: height,
+  letterSpacing: letterSpacing,
+  fontFeatures: fontFeatures,
+);
+
+/// Tambahkan sumbu `wght` yang cocok dengan `fontWeight` gaya Material.
+TextStyle? _withWeightAxis(TextStyle? s) => s?.copyWith(
+  fontVariations: [
+    FontVariation.weight((s.fontWeight ?? FontWeight.w400).value.toDouble()),
+  ],
+);
+
+/// Gaya teks. Judul memakai Bricolage Grotesque, isi Plus Jakarta Sans, dan
+/// angka besar Barlow Condensed dengan angka tabular.
 abstract final class YbText {
   /// Judul. 32 untuk judul layar, 20 untuk judul seksi, 17 untuk judul kartu.
   static TextStyle display({
     double size = 28,
     Color? color,
     double height = 1.15,
-  }) => GoogleFonts.inter(
-    fontSize: size,
-    fontWeight: size >= 24 ? FontWeight.w700 : FontWeight.w600,
+  }) => _font(
+    YbFonts.judul,
+    size: size,
+    weight: size >= 24 ? FontWeight.w700 : FontWeight.w600,
     color: color ?? YbColors.ink,
     height: height,
-    letterSpacing: size >= 24 ? -0.6 : -0.2,
+    letterSpacing: size >= 24 ? -0.4 : -0.1,
   );
 
   /// Angka besar, misalnya "19.00–22.00" atau "Rp150.000".
-  static TextStyle score({double size = 32, Color? color}) => GoogleFonts.inter(
-    fontSize: size,
-    fontWeight: FontWeight.w700,
+  static TextStyle score({double size = 32, Color? color}) => _font(
+    YbFonts.skor,
+    size: size,
+    weight: FontWeight.w700,
     color: color ?? YbColors.ink,
     height: 1.05,
-    letterSpacing: -0.6,
     fontFeatures: const [FontFeature.tabularFigures()],
   );
 
-  /// Large Title iOS: judul layar tab, judul hero, dan nama PB. Tebal tegak.
+  /// Judul besar: judul layar tab, judul hero, dan nama PB.
   static TextStyle hero({
     double size = 34,
     Color? color,
     double height = 1.12,
-  }) => GoogleFonts.inter(
-    fontSize: size,
-    fontWeight: FontWeight.w700,
+  }) => _font(
+    YbFonts.judul,
+    size: size,
+    weight: FontWeight.w700,
     color: color ?? YbColors.ink,
     height: height,
-    letterSpacing: -0.5,
+    letterSpacing: -0.4,
   );
 
   static TextStyle body({
@@ -264,9 +311,10 @@ abstract final class YbText {
     Color? color,
     FontWeight weight = FontWeight.w400,
     double height = 1.4,
-  }) => GoogleFonts.inter(
-    fontSize: size,
-    fontWeight: weight,
+  }) => _font(
+    YbFonts.isi,
+    size: size,
+    weight: weight,
     color: color ?? YbColors.ink,
     height: height,
   );
@@ -316,11 +364,31 @@ ThemeData buildYbTheme() {
 
   final pillShape = const StadiumBorder();
 
+  final text = base.textTheme.apply(
+    fontFamily: YbFonts.isi,
+    bodyColor: YbColors.ink,
+    displayColor: YbColors.ink,
+  );
+
   return base.copyWith(
-    textTheme: base.textTheme.apply(
-      fontFamily: GoogleFonts.inter().fontFamily,
-      bodyColor: YbColors.ink,
-      displayColor: YbColors.ink,
+    // Teks Material bawaan (pemilih tanggal, SnackBar, kolom tanpa gaya) juga
+    // butuh sumbu wght supaya ketebalannya benar.
+    textTheme: text.copyWith(
+      displayLarge: _withWeightAxis(text.displayLarge),
+      displayMedium: _withWeightAxis(text.displayMedium),
+      displaySmall: _withWeightAxis(text.displaySmall),
+      headlineLarge: _withWeightAxis(text.headlineLarge),
+      headlineMedium: _withWeightAxis(text.headlineMedium),
+      headlineSmall: _withWeightAxis(text.headlineSmall),
+      titleLarge: _withWeightAxis(text.titleLarge),
+      titleMedium: _withWeightAxis(text.titleMedium),
+      titleSmall: _withWeightAxis(text.titleSmall),
+      bodyLarge: _withWeightAxis(text.bodyLarge),
+      bodyMedium: _withWeightAxis(text.bodyMedium),
+      bodySmall: _withWeightAxis(text.bodySmall),
+      labelLarge: _withWeightAxis(text.labelLarge),
+      labelMedium: _withWeightAxis(text.labelMedium),
+      labelSmall: _withWeightAxis(text.labelSmall),
     ),
     dividerColor: YbColors.line,
     dividerTheme: DividerThemeData(color: YbColors.line, thickness: 1),

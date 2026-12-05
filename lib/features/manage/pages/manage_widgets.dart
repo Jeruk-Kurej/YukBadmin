@@ -302,6 +302,80 @@ class PageHeader extends StatelessWidget {
   }
 }
 
+/// Kepala formulir terang (DESIGN.md §5a): tombol kembali, ikon dalam
+/// lingkaran sorotan, judul besar, dan subjudul opsional.
+///
+/// Lingkaran limau ([accent] `true`) jadi satu-satunya sorotan limau di
+/// formulir. Formulir yang sudah punya elemen limau lain memakai
+/// `accent: false` (lingkaran biru muda).
+class YbFormHeader extends StatelessWidget {
+  const YbFormHeader({
+    super.key,
+    required this.title,
+    required this.icon,
+    this.subtitle,
+    this.back = true,
+    this.onBack,
+    this.trailing,
+    this.accent = true,
+  });
+
+  final String title;
+  final IconData icon;
+  final String? subtitle;
+
+  /// Tampilkan tombol kembali bulat di kiri atas.
+  final bool back;
+
+  /// Pengganti aksi kembali bawaan, misalnya kembali ke langkah sebelumnya.
+  final VoidCallback? onBack;
+
+  /// Aksi di kanan atas, misalnya "Lewati" atau tombol hapus.
+  final Widget? trailing;
+  final bool accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final (bg, fg) = accent
+        ? (YbColors.accentSoft, YbColors.ink)
+        : (YbColors.primarySoft, YbColors.primary);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (back || trailing != null) ...[
+          SizedBox(
+            height: 44,
+            child: Row(
+              children: [
+                if (back) YbBackButton(onPressed: onBack),
+                const Spacer(),
+                ?trailing,
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+        ],
+        Container(
+          key: const Key('yb-form-icon'),
+          width: 48,
+          height: 48,
+          decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
+          child: Icon(icon, size: 24, color: fg),
+        ),
+        const SizedBox(height: 12),
+        Semantics(
+          header: true,
+          child: Text(title, style: YbText.hero(size: 28)),
+        ),
+        if (subtitle != null) ...[
+          const SizedBox(height: 6),
+          Text(subtitle!, style: YbText.body(color: YbColors.muted)),
+        ],
+      ],
+    );
+  }
+}
+
 /// Kotak angka ringkasan, misalnya "24 Member".
 class StatTile extends StatelessWidget {
   const StatTile({super.key, required this.value, required this.label});

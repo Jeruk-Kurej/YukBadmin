@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -52,7 +53,15 @@ class SupabaseRealtimeSource implements RealtimeSource {
         callback: (_) => controller.add(table),
       );
     }
-    channel.subscribe();
+    // Status langganan dicatat di mode debug supaya mudah dicek saat
+    // `flutter run`: "subscribed" berarti tersambung ke server.
+    channel.subscribe((status, error) {
+      if (kDebugMode) {
+        debugPrint(
+          'Realtime: ${status.name}${error == null ? '' : ' ($error)'}',
+        );
+      }
+    });
     return controller.stream;
   }
 }

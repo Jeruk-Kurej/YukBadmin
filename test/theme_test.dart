@@ -12,6 +12,39 @@ void main() {
   // Palet aktif disimpan global; kembalikan ke terang setelah tiap tes.
   tearDown(() => YbColors.use(Brightness.light));
 
+  group('font dibundel', () {
+    double? wght(TextStyle s) => s.fontVariations
+        ?.where((v) => v.axis == 'wght')
+        .firstOrNull
+        ?.value;
+
+    test('YbText memakai font dari aset, ketebalan lewat sumbu wght', () {
+      for (final (s, family) in [
+        (YbText.body(), YbFonts.isi),
+        (YbText.label(), YbFonts.isi),
+        (YbText.display(size: 17), YbFonts.judul),
+        (YbText.hero(), YbFonts.judul),
+        (YbText.score(), YbFonts.skor),
+      ]) {
+        expect(s.fontFamily, family);
+        expect(wght(s), s.fontWeight!.value.toDouble());
+      }
+      expect(wght(YbText.body(weight: FontWeight.w600)), 600);
+      expect(
+        YbText.score().fontFeatures,
+        contains(const FontFeature.tabularFigures()),
+      );
+    });
+
+    test('tema Material ikut font isi dengan ketebalan yang benar', () {
+      final t = buildYbTheme().textTheme;
+      for (final s in [t.bodyMedium!, t.titleMedium!, t.labelLarge!]) {
+        expect(s.fontFamily, YbFonts.isi);
+        expect(wght(s), (s.fontWeight ?? FontWeight.w400).value.toDouble());
+      }
+    });
+  });
+
   test('mode tampilan menentukan kecerahan', () {
     expect(
       resolveBrightness(ThemeMode.system, Brightness.dark),

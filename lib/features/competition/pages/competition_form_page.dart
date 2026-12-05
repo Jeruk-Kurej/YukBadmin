@@ -279,16 +279,15 @@ class _CompetitionFormPageState extends ConsumerState<CompetitionFormPage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (!_editing) ...[
-                PageHeader(title: title),
-                const SizedBox(height: 8),
-                Text(
-                  widget.admin
+                YbFormHeader(
+                  title: title,
+                  icon: Icons.emoji_events_rounded,
+                  subtitle: widget.admin
                       ? 'Lomba dari admin langsung tayang tanpa bayar. Isi '
                             'penyelenggara sesuai sumber aslinya.'
                       : 'Lombamu tampil di Info lomba dan Beranda pemain '
                             'setelah biaya promosi '
                             '${formatRupiah(Pricing.competitionPromo)} dibayar.',
-                  style: YbText.body(size: 14, color: YbColors.muted),
                 ),
                 const SizedBox(height: 20),
               ],

@@ -274,14 +274,12 @@ class _RegisterShopPageState extends ConsumerState<RegisterShopPage> {
                   ybScrollBottom(context, 20),
                 ),
                 children: [
-                  const Align(
-                    alignment: Alignment.centerLeft,
-                    child: YbBackButton(),
-                  ),
-                  const SizedBox(height: 16),
-                  const YbPageTitle(
-                    'Daftarkan toko',
+                  // accent: false karena sampul bawaan toko sudah limau.
+                  const YbFormHeader(
+                    title: 'Daftarkan toko',
+                    icon: Icons.storefront_rounded,
                     subtitle: 'Produkmu tampil di Perlengkapan dan bisa disarankan ke pemain yang cocok.',
+                    accent: false,
                   ),
                   const SizedBox(height: 20),
                   ShopFields(key: _fields, formKey: _form),

@@ -1,8 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:yukbadmin/app/router.dart';
 import 'package:yukbadmin/app/theme.dart';
 import 'package:yukbadmin/core/widgets/yb_brand.dart';
+import 'package:yukbadmin/core/widgets/yb_widgets.dart' show YbPageTitle;
+import 'package:yukbadmin/features/admin/state/admin_providers.dart';
+import 'package:yukbadmin/features/manage/pages/manage_widgets.dart'
+    show PageHeader;
+import 'package:yukbadmin/features/pb/state/providers.dart';
+import 'package:yukbadmin/main.dart';
 
 Widget _app(Widget page) {
   final router = GoRouter(
@@ -144,5 +152,72 @@ void main() {
     await tester.pumpAndSettle();
     expect(back, 1);
     expect(find.text('Periksa hasil'), findsOneWidget);
+  });
+
+  // DESIGN.md §5a: layar tujuan memakai kepala biru malam, bukan PageHeader
+  // atau judul polos.
+  group('layar tujuan', () {
+    const routes = {
+      'Bantuan': '/bantuan',
+      'Riwayat pembayaran': '/admin/pembayaran',
+      'PB-ku': '/pb-ku',
+      'Info lomba': '/info-lomba',
+      'Lombaku': '/lombaku',
+      'Tips': '/artikel?jenis=tips',
+      'PB tersimpan': '/tersimpan',
+    };
+
+    Future<ProviderContainer> start(
+      WidgetTester tester, {
+      Size size = const Size(390, 844),
+    }) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            // Riwayat pembayaran hanya untuk admin.
+            adminEmailsProvider.overrideWithValue({'bryan@contoh.id'}),
+          ],
+          child: const YukBadminApp(),
+        ),
+      );
+      final c = ProviderScope.containerOf(
+        tester.element(find.byType(YukBadminApp)),
+      );
+      c.read(sessionProvider.notifier).signInDemo();
+      await tester.pumpAndSettle();
+      return c;
+    }
+
+    for (final MapEntry(key: name, value: route) in routes.entries) {
+      testWidgets('$name memakai kepala biru malam', (tester) async {
+        final c = await start(tester);
+        c.read(routerProvider).push(route);
+        await tester.pumpAndSettle();
+        expect(find.byType(YbNightHeader), findsOneWidget);
+        expect(find.byType(PageHeader), findsNothing);
+        expect(find.byType(YbPageTitle), findsNothing);
+        await tester.tap(find.byTooltip('Kembali').first);
+        await tester.pumpAndSettle();
+        expect(find.byType(YbNightHeader), findsNothing);
+      });
+    }
+
+    testWidgets('layar kecil dan teks besar: ketujuh layar tidak meluber', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final c = await start(tester, size: const Size(320, 640));
+      for (final route in routes.values) {
+        c.read(routerProvider).push(route);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: route);
+        c.read(routerProvider).pop();
+        await tester.pumpAndSettle();
+      }
+    });
   });
 }

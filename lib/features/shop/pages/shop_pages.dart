@@ -425,23 +425,20 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Row(
-                        children: [
-                          const YbBackButton(),
-                          const Spacer(),
-                          if (editing)
-                            IconButton(
-                              tooltip: 'Hapus produk',
-                              onPressed: _delete,
-                              icon: Icon(
-                                Icons.delete_outline_rounded,
-                                color: YbColors.error,
-                              ),
-                            ),
-                        ],
+                      YbFormHeader(
+                        title: editing ? 'Ubah produk' : 'Tambah produk',
+                        icon: Icons.inventory_2_rounded,
+                        trailing: editing
+                            ? IconButton(
+                                tooltip: 'Hapus produk',
+                                onPressed: _delete,
+                                icon: Icon(
+                                  Icons.delete_outline_rounded,
+                                  color: YbColors.error,
+                                ),
+                              )
+                            : null,
                       ),
-                      const SizedBox(height: 16),
-                      YbPageTitle(editing ? 'Ubah produk' : 'Tambah produk'),
                       const SizedBox(height: 20),
                       LabeledField(
                         label: 'Foto produk',

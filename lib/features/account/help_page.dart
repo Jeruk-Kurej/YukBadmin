@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../app/theme.dart';
-import '../../core/widgets/yb_brand.dart' show YbCollapsingTitle;
+import '../../core/widgets/yb_brand.dart' show YbNightHeader, YbNightLayout;
 import '../../core/widgets/yb_widgets.dart';
-import '../manage/pages/manage_widgets.dart';
 
 /// P26 Bantuan: pertanyaan umum dan kontak tim.
 class HelpPage extends StatelessWidget {
@@ -31,15 +30,15 @@ class HelpPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: YbCollapsingTitle(
-        title: 'Bantuan',
-        back: true,
-        child: SafeArea(
+      body: YbNightLayout(
+        header: const YbNightHeader(
+          title: 'Bantuan',
+          bottom: Text('Jawaban singkat untuk pertanyaan yang sering muncul.'),
+        ),
+        body: SafeArea(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
             children: [
-              const PageHeader(title: 'Bantuan'),
-              const SizedBox(height: 12),
               YbSectionTitle('Pertanyaan umum'),
               const SizedBox(height: 10),
               YbGroup(

@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
-import '../../../core/widgets/yb_brand.dart' show YbCollapsingTitle;
+import '../../../core/widgets/yb_brand.dart' show YbNightHeader, YbNightLayout;
 import '../../../core/widgets/yb_widgets.dart';
 import '../../manage/state/manage_providers.dart' show nowProvider;
 import '../data/pb_models.dart' show Pb, dayNames;
@@ -43,20 +43,15 @@ class SavedPage extends ConsumerWidget {
     final hasWhatsapp = joins.any((j) => j.source == JoinSource.whatsapp);
 
     return Scaffold(
-      body: YbCollapsingTitle(
-        title: 'PB tersimpan',
-        back: true,
-        child: SafeArea(
+      body: YbNightLayout(
+        header: const YbNightHeader(
+          title: 'PB tersimpan',
+          bottom: Text('Status gabung dan PB yang kamu simpan.'),
+        ),
+        body: SafeArea(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
             children: [
-              const Align(
-                alignment: Alignment.centerLeft,
-                child: YbBackButton(),
-              ),
-              const SizedBox(height: 20),
-              const YbPageTitle('PB tersimpan'),
-              const SizedBox(height: 20),
               if (joins.isNotEmpty) ...[
                 YbSectionTitle('Status gabung'),
                 const SizedBox(height: 10),

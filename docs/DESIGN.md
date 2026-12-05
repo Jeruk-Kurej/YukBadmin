@@ -54,13 +54,14 @@ Satu keluarga huruf: **Inter** (`google_fonts`).
 - **`YbLogo` / `YbLogoMark`** (`yb_brand.dart`): logo kok lima bulu (biru malam, dua biru, dua limau), sama dengan komponen "V5 / Logo" di Figma. `onDark: true` di atas biru malam.
 - **`YbArcHero`**: hero biru malam berbusur dengan garis lapangan samar dan garis miring limau. Dipakai Beranda (logo, sapaan, keadaan hari ini; tombol Cari PB hanya untuk yang belum punya PB) dan Akun (profil, panel Level dan Mode).
 - **`YbSheetHeader`**: kepala biru malam dengan lembar terang melengkung di bawahnya (Cari PB, Perlengkapan, Riwayat transaksi, Notifikasi). Tombol ikon di atasnya memakai `YbNightIconButton`.
-- **`YbNightHeader` + `YbNightLayout`** (`yb_brand.dart`): kepala biru malam di atas lembar terang. `back: false` untuk layar tab pengurus (Member, Jadwal, Iuran): judul `YbText.hero` 32 dan satu `YbNightPill` ("+ Tambah", "+ Buat sesi") atau `YbNightIconButton` di kanan. `back: true` (bawaan) untuk layar tujuan (Detail member, Iuran sesi, Kehadiran, Profil PB, Pengurus PB, Sistem iuran, Pembatalan, Impor, Catat pemakaian): tombol kembali bulat, judul 22, aksi teks `YbNightTextButton` ("Simpan", "Lihat"), dan keterangan di `bottom`. `onBack` untuk kembali ke langkah sebelumnya di layar yang sama. Form (Daftarkan PB, Tambah member, Buat sesi, Undang pengurus) tetap terang dengan `PageHeader`.
+- **`YbNightHeader` + `YbNightLayout`** (`yb_brand.dart`): kepala biru malam di atas lembar terang. `back: false` untuk layar tab pengurus (Member, Jadwal, Iuran): judul `YbText.hero` 32 dan satu `YbNightPill` ("+ Tambah", "+ Buat sesi") atau `YbNightIconButton` di kanan. `back: true` (bawaan) untuk layar tujuan (Detail member, Iuran sesi, Kehadiran, Profil PB, Pengurus PB, Sistem iuran, Pembatalan, Impor, Catat pemakaian, dan sejak 5 Desember 2026 juga Bantuan, PB tersimpan, PB-ku, Tips/Edukasi, Info lomba, Lombaku, Riwayat pembayaran): tombol kembali bulat, judul 22, aksi teks `YbNightTextButton` ("Simpan", "Lihat"), dan satu kalimat keterangan di `bottom`. `onBack` untuk kembali ke langkah sebelumnya di layar yang sama. Formulir tetap terang dengan `YbFormHeader` (lihat di bawah dan §5a).
+- **`YbFormHeader`** (`manage_widgets.dart`): kepala formulir terang. Baris atas berisi `YbBackButton` (kalau `back`) dan `trailing` di kanan ("Lewati", hapus produk), lalu ikon 24 dalam lingkaran 48, judul `YbText.hero` 28 (header untuk pembaca layar), dan subjudul `muted` opsional. Lingkaran `accentSoft` dengan ikon `ink` jadi satu-satunya sorotan limau di formulir; `accent: false` (lingkaran `primarySoft`, ikon `primary`) untuk formulir yang sudah punya elemen limau lain, misalnya Daftarkan toko yang sampul bawaannya limau. Di lembar bawah (Buat sesi) dipakai dengan `back: false`.
 - **Detail PB**: hero berfoto 380 dengan label sorotan (`PbHighlightTag`), level `YbText.hero` 40, nama 32, lalu lembar terang melengkung 28 dan strip angka papan skor (tempat terisi, per sesi, sesi/minggu). Tombol simpan bulat di atas foto (`SaveStar(onNight: true)`); bar bawah hanya "Tanya pengurus". Setelah hero tergulir, nama PB tampil di bilah atas.
 - **Beranda pengurus**: `YbArcHero` tanpa garis miring (bertabrakan dengan nama PB), panel angka `YbBrand.nightRaised` dengan `YbText.score`.
 - **`YbPageTitle`**: judul besar 32 di layar tanpa hero, dengan subjudul dan satu tombol bulat 44 di kanan.
 - **`PageHeader`**: bilah navigasi layar dorongan: tombol kembali bulat, judul 17 di tengah, satu aksi teks di kanan (misalnya "Simpan", "Lihat").
-- **`YbGroup` + `YbListRow`**: daftar berkelompok. Baris: ikon dalam lingkaran atau avatar, judul, subjudul, lalu tag atau panah.
-- **`YbSectionTitle`**: judul seksi 20 dengan tautan opsional di kanan, tanpa garis aksen.
+- **`YbGroup` + `YbListRow`**: daftar berkelompok. Baris: ikon dalam lingkaran atau avatar, judul, subjudul, lalu tag atau panah. Lingkaran ikon bawaan `primarySoft` dengan ikon `primary`; ikon yang menyatakan status diberi `iconTone` (misalnya `success` untuk "Semua iuran lunas", `warning` untuk "belum lunas") dengan pasangan warna yang sama dengan `YbTag`.
+- **`YbSectionTitle`**: judul seksi 20 dengan tautan opsional di kanan dan penanda batang `primary` 4 × 18 di kiri judul (lihat §5a).
 - **`YbSegmented`**: pilihan 2–3 opsi tetap (Ikut/Tidak ikut, Mendatang/Riwayat, Masuk/Daftar, Sistem/Terang/Gelap).
 - **`YbChoiceChip`**: chip pil; terpilih = `primarySoft` dan garis `primary`, **tanpa centang** (seperti kontrol pilihan iOS). `round: true` untuk kotak level F–S.
 - **`YbPullDown`** (`core/widgets/pull_down.dart`): pilihan dari daftar pendek (area, hari) memakai pull-down menu gaya iOS yang menempel di tombolnya, dengan centang di kiri pilihan aktif. Jangan memakai sheet dari bawah untuk dropdown.
@@ -87,8 +88,43 @@ Satu keluarga huruf: **Inter** (`google_fonts`).
 - **Ringkasan admin:** kartu di atas menu Akun mode Admin (bukan tab sendiri), berisi pemasukan bulan ini `YbText.score` 30, rincian per jenis, lalu tiga angka (toko tampil, lomba tayang, menunggu bayar). Rincian pembayaran ada di subhalaman "Riwayat pembayaran" dengan tombol kembali.
 - **Foto produk (4 Desember 2026):** 1–5 foto. Halaman produk memakai `PhotoCarousel` (digeser sendiri, penanda `PhotoCounter` "2/5" di kanan bawah, ketuk untuk layar penuh `showPhotoViewer` dengan cubit-perbesar). Kartu di Perlengkapan hanya foto utama plus "1/5" di kanan atas; **tidak ada carousel otomatis** di kartu. Formulir memakai `PhotoStrip` (label "Utama"; ketuk foto lain lalu konfirmasi untuk menjadikannya utama).
 - **Foto profil:** lingkaran 60 di hero Akun dengan lencana kamera kecil; diketuk untuk kamera, galeri, atau hapus. Tanpa foto tampil inisial.
-- **Mode Admin:** tab bar sendiri seperti Kelola PB dan Toko. Daftar memakai `YbNightLayout` + `YbNightPill` "Tulis"; formulir terang dengan `PageHeader` untuk baru, kepala biru malam untuk ubah. "Turunkan" selalu lewat `confirmDestructive` dan bisa dibalik ("Tayangkan lagi"). Status turun ditunjukkan kartu di layar, bukan pesan mengambang (pesan itu menutupi tombol bawah).
+- **Mode Admin:** tab bar sendiri seperti Kelola PB dan Toko. Daftar memakai `YbNightLayout` + `YbNightPill` "Tulis"; formulir terang dengan `YbFormHeader` untuk baru, kepala biru malam untuk ubah. "Turunkan" selalu lewat `confirmDestructive` dan bisa dibalik ("Tayangkan lagi"). Status turun ditunjukkan kartu di layar, bukan pesan mengambang (pesan itu menutupi tombol bawah).
 - **Aksen sporty**: hero berbusur, garis miring limau di hero, strip angka papan skor. Semua angka dari data asli.
+
+## 5a. Aturan aksen per jenis layar (5 Desember 2026)
+
+Masukan tim: sebagian layar masih polos (hanya latar krem dan kartu putih). Aksen dipasang lewat komponen bersama, bukan per layar.
+
+Status: sudah diterapkan di app (branch `hanzel`), masih menunggu persetujuan tim dan pembaruan Figma oleh Jason. Kalau ada aturan yang ditolak, cukup ubah komponennya: `YbSectionTitle(marker:)`, `YbListRow(iconTone:)`, `YbFormHeader(accent:)`.
+
+1. **Layar tujuan** (daftar atau ringkasan yang dibuka dari layar lain) memakai `YbNightLayout` + `YbNightHeader(back: true)`.
+2. **Formulir tetap terang**, tetapi dibuka dengan `YbFormHeader`: tombol kembali, ikon dalam lingkaran `accentSoft`, judul `YbText.hero` 28, subjudul opsional. Itu sorotan limau satu-satunya di formulir; kalau formulir sudah punya elemen `accent` lain, lingkarannya memakai `primarySoft`.
+3. **Ikon di `YbListRow`** berada di lingkaran berwarna: bawaan `primarySoft` dengan ikon `primary`; ikon yang menyatakan status memakai pasangan `…Soft`/warna status yang sama dengan `YbTag`.
+4. **`YbSectionTitle`** diberi penanda batang `primary` 4 × 18 di kiri judul. Bukan limau, supaya tetap satu sorotan limau per layar.
+
+Layar baca (artikel, produk, detail lomba) tetap memakai `PageHeader` karena isinya yang jadi fokus.
+
+| Layar | Berkas | Kepala sebelumnya | Jenis | Kepala sekarang |
+|---|---|---|---|---|
+| Bantuan | `account/help_page.dart` | `PageHeader` | tujuan | `YbNightLayout` |
+| Riwayat pembayaran | `admin/pages/admin_summary.dart` | `PageHeader` | tujuan | `YbNightLayout` |
+| PB-ku (daftar) | `club/pages/club_pages.dart` | `PageHeader` | tujuan | `YbNightLayout` |
+| Info lomba (daftar) | `competition/pages/competition_pages.dart` | `PageHeader` | tujuan | `YbNightLayout` |
+| Lombaku | `competition/pages/competition_pages.dart` | `PageHeader` | tujuan | `YbNightLayout` |
+| Artikel per jenis | `content/pages/article_pages.dart` | `PageHeader` | tujuan | `YbNightLayout` |
+| PB tersimpan | `pb/pages/saved_page.dart` | `YbPageTitle` | tujuan | `YbNightLayout` |
+| Preferensi | `auth/preferences_page.dart` | teks 32 polos | formulir | `YbFormHeader` (kembali hanya saat diubah dari Akun; "Lewati" saat pertama masuk) |
+| Daftarkan PB | `manage/pages/register_pb_page.dart` | teks 32 polos | formulir | `YbFormHeader` |
+| Tambah member | `manage/pages/members_page.dart` | `PageHeader` | formulir | `YbFormHeader` |
+| Buat sesi (lembar bawah) | `manage/pages/sessions_page.dart` | teks 22 polos | formulir | `YbFormHeader(back: false)` |
+| Tulis artikel | `admin/pages/article_form_page.dart` | `PageHeader` | formulir | `YbFormHeader` |
+| Promosi lomba | `competition/pages/competition_form_page.dart` | `PageHeader` | formulir | `YbFormHeader` |
+| Daftarkan toko | `shop/pages/shop_form.dart` | `YbPageTitle` | formulir | `YbFormHeader(accent: false)` |
+| Tambah/ubah produk | `shop/pages/shop_pages.dart` | `YbPageTitle` | formulir | `YbFormHeader` |
+| Saran perlengkapan | `gear/pages/advisor_page.dart` | `YbPageTitle` | formulir | `YbFormHeader` |
+| Detail artikel, produk, info lomba | `article_pages.dart`, `product_detail_page.dart`, `competition_pages.dart` | `PageHeader` | baca | tetap |
+| Detail toko | `gear/pages/shop_detail_page.dart` | kepala biru malam dengan sampul | sudah beraksen | tetap |
+| Masuk, Peta PB | `auth/login_page.dart`, `pb/pages/search_page.dart` | `PageHeader` | khusus | tetap |
 
 ## 6. Gerak
 

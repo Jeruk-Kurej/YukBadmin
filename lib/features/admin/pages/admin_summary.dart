@@ -3,13 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme.dart';
 import '../../../core/data/supabase_config.dart';
-import '../../../core/widgets/yb_brand.dart' show YbCollapsingTitle;
+import '../../../core/widgets/yb_brand.dart' show YbNightHeader, YbNightLayout;
 import '../../../core/widgets/yb_widgets.dart';
 import '../../competition/data/competition_models.dart';
 import '../../competition/state/competition_providers.dart';
 import '../../gear/state/gear_providers.dart';
 import '../../manage/data/manage_models.dart' show monthNames;
-import '../../manage/pages/manage_widgets.dart' show PageHeader;
 import '../../manage/state/manage_providers.dart' show nowProvider;
 import '../../payment/payment.dart';
 import '../../payment/payment_log.dart';
@@ -189,18 +188,18 @@ class PaymentHistoryPage extends ConsumerWidget {
     };
 
     return Scaffold(
-      body: YbCollapsingTitle(
-        title: 'Riwayat pembayaran',
-        back: true,
-        child: SafeArea(
+      body: YbNightLayout(
+        header: const YbNightHeader(
+          title: 'Riwayat pembayaran',
+          bottom: Text('Promosi lomba dan langganan toko, terbaru di atas.'),
+        ),
+        body: SafeArea(
           bottom: false,
           child: RefreshIndicator.adaptive(
             onRefresh: () async => ref.invalidate(paymentLogProvider),
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+              padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
               children: [
-                const PageHeader(title: 'Riwayat pembayaran'),
-                const SizedBox(height: 16),
                 if (async.isLoading && !async.hasValue)
                   const Center(child: YbLoading())
                 else if (async.hasError && !async.hasValue)

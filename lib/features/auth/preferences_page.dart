@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
 import '../../core/widgets/yb_widgets.dart';
+import '../manage/pages/manage_widgets.dart' show YbFormHeader;
 import '../pb/data/pb_models.dart';
 import '../pb/pages/level_guide.dart';
 import '../pb/state/providers.dart';
@@ -72,37 +73,22 @@ class _PreferencesPageState extends ConsumerState<PreferencesPage> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
                 children: [
-                  SizedBox(
-                    height: 44,
-                    child: Row(
-                      children: [
-                        if (widget.editing) const YbBackButton(),
-                        const Spacer(),
-                        if (!widget.editing)
-                          TextButton(
+                  YbFormHeader(
+                    title: widget.editing
+                        ? 'Ubah preferensi main'
+                        : 'Atur preferensi mainmu',
+                    icon: Icons.tune_rounded,
+                    subtitle: 'Untuk mengurutkan PB yang cocok.',
+                    back: widget.editing,
+                    trailing: widget.editing
+                        ? null
+                        : TextButton(
                             style: TextButton.styleFrom(
                               foregroundColor: YbColors.ink,
                             ),
                             onPressed: () => _finish(save: false),
                             child: const Text('Lewati'),
                           ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  Semantics(
-                    header: true,
-                    child: Text(
-                      widget.editing
-                          ? 'Ubah preferensi main'
-                          : 'Atur preferensi mainmu',
-                      style: YbText.display(size: 32),
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Untuk mengurutkan PB yang cocok.',
-                    style: YbText.body(color: YbColors.muted),
                   ),
                   const SizedBox(height: 24),
                   const _Section('Level mainmu'),

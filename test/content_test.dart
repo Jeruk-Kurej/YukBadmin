@@ -45,7 +45,7 @@ void main() {
       title: 'Fokus satu poin',
       summary: 'Ringkasan',
       body: 'Isi',
-      publishedAt: DateTime(2026, 12, 2),
+      publishedAt: DateTime(2026, 12, 10),
     );
 
     test('isi contoh punya tips dan edukasi', () async {

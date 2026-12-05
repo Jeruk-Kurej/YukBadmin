@@ -202,17 +202,14 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: YbBackButton(onPressed: _back),
-                    ),
-                    const SizedBox(height: 16),
-                    Semantics(
-                      header: true,
-                      child: Text(
-                        titles[_step],
-                        style: YbText.display(size: 32),
-                      ),
+                    YbFormHeader(
+                      title: titles[_step],
+                      icon: const [
+                        Icons.groups_rounded,
+                        Icons.event_rounded,
+                        Icons.fact_check_rounded,
+                      ][_step],
+                      onBack: _back,
                     ),
                     const SizedBox(height: 12),
                     Semantics(

@@ -284,7 +284,11 @@ class _MemberFormPageState extends ConsumerState<MemberFormPage> {
                   // Detail member memakai kepala biru malam; form tambah
                   // tetap terang.
                   if (!editing) ...[
-                    const PageHeader(title: 'Tambah member'),
+                    const YbFormHeader(
+                      title: 'Tambah member',
+                      icon: Icons.person_add_alt_rounded,
+                      subtitle: 'Member baru langsung masuk daftar PB.',
+                    ),
                     const SizedBox(height: 20),
                   ],
                   Center(

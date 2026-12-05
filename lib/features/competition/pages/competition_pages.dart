@@ -4,7 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../app/theme.dart';
-import '../../../core/widgets/yb_brand.dart' show YbCollapsingTitle;
+import '../../../core/widgets/yb_brand.dart'
+    show YbCollapsingTitle, YbNightHeader, YbNightLayout;
 import '../../../core/widgets/yb_widgets.dart';
 import '../../admin/state/admin_providers.dart';
 import '../../manage/pages/manage_widgets.dart' show PageHeader, openWhatsApp;
@@ -53,16 +54,16 @@ class CompetitionListPage extends ConsumerWidget {
     final async = ref.watch(publicCompetitionsProvider);
     final list = async.value ?? const <Competition>[];
     return Scaffold(
-      body: YbCollapsingTitle(
-        title: 'Info lomba',
-        back: true,
-        child: SafeArea(
+      body: YbNightLayout(
+        header: const YbNightHeader(
+          title: 'Info lomba',
+          bottom: Text('Lomba badminton terdekat, urut dari yang paling dulu.'),
+        ),
+        body: SafeArea(
           bottom: false,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
             children: [
-              const PageHeader(title: 'Info lomba'),
-              const SizedBox(height: 16),
               if (async.isLoading && !async.hasValue)
                 const Center(child: YbLoading())
               else if (async.hasError && !async.hasValue)
@@ -426,16 +427,16 @@ class MyCompetitionsPage extends ConsumerWidget {
     final async = ref.watch(myCompetitionsProvider);
     final list = async.value ?? const <Competition>[];
     return Scaffold(
-      body: YbCollapsingTitle(
-        title: 'Lombaku',
-        back: true,
-        child: SafeArea(
+      body: YbNightLayout(
+        header: const YbNightHeader(
+          title: 'Lombaku',
+          bottom: Text('Lomba yang kamu promosikan dan statusnya.'),
+        ),
+        body: SafeArea(
           bottom: false,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
             children: [
-              const PageHeader(title: 'Lombaku'),
-              const SizedBox(height: 16),
               if (async.isLoading && !async.hasValue)
                 const Center(child: YbLoading())
               else if (async.hasError && !async.hasValue)
