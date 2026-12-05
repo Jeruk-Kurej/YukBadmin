@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
 import '../../../core/widgets/photo.dart';
+import '../../../core/widgets/yb_brand.dart' show YbCollapsingTitle;
 import '../../../core/widgets/yb_widgets.dart';
 import '../../gear/data/gear_models.dart';
 import '../../gear/state/gear_providers.dart';
@@ -257,13 +258,21 @@ class _RegisterShopPageState extends ConsumerState<RegisterShopPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          children: [
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+      body: YbCollapsingTitle(
+        title: 'Daftarkan toko',
+        back: true,
+        child: SafeArea(
+          bottom: false,
+          child: YbGlassBottomLayout(
+            // Builder: jarak bawah dibaca di bawah YbGlassBottomLayout.
+            body: Builder(
+              builder: (context) => ListView(
+                padding: EdgeInsets.fromLTRB(
+                  16,
+                  8,
+                  16,
+                  ybScrollBottom(context, 20),
+                ),
                 children: [
                   const Align(
                     alignment: Alignment.centerLeft,
@@ -280,7 +289,7 @@ class _RegisterShopPageState extends ConsumerState<RegisterShopPage> {
                 ],
               ),
             ),
-            BottomActionBar(
+            bar: BottomActionBar(
               children: [
                 Expanded(
                   child: FilledButton(
@@ -290,7 +299,7 @@ class _RegisterShopPageState extends ConsumerState<RegisterShopPage> {
                 ),
               ],
             ),
-          ],
+          ),
         ),
       ),
     );

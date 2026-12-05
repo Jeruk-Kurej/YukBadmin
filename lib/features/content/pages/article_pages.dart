@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../app/theme.dart';
+import '../../../core/widgets/yb_brand.dart' show YbCollapsingTitle;
 import '../../../core/widgets/yb_widgets.dart';
 import '../../manage/pages/manage_widgets.dart' show PageHeader;
 import '../data/content_models.dart';
@@ -31,63 +32,67 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
         .toList();
 
     return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-          children: [
-            PageHeader(title: widget.kind.label),
-            const SizedBox(height: 12),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  for (final (i, t) in <ArticleTopic?>[
-                    null,
-                    ...ArticleTopic.of(widget.kind),
-                  ].indexed) ...[
-                    if (i > 0) const SizedBox(width: 8),
-                    YbChoiceChip(
-                      label: t?.label ?? 'Semua',
-                      icon: t?.icon ?? Icons.apps_rounded,
-                      selected: _topic == t,
-                      onTap: () => setState(() => _topic = t),
-                    ),
+      body: YbCollapsingTitle(
+        title: widget.kind.label,
+        back: true,
+        child: SafeArea(
+          bottom: false,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+            children: [
+              PageHeader(title: widget.kind.label),
+              const SizedBox(height: 12),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (final (i, t) in <ArticleTopic?>[
+                      null,
+                      ...ArticleTopic.of(widget.kind),
+                    ].indexed) ...[
+                      if (i > 0) const SizedBox(width: 8),
+                      YbChoiceChip(
+                        label: t?.label ?? 'Semua',
+                        icon: t?.icon ?? Icons.apps_rounded,
+                        selected: _topic == t,
+                        onTap: () => setState(() => _topic = t),
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
-            ),
-            const SizedBox(height: 16),
-            if (articles.isLoading && !articles.hasValue)
-              const Center(child: YbLoading())
-            else if (articles.hasError && !articles.hasValue)
-              YbEmptyState(
-                icon: Icons.cloud_off_outlined,
-                title: '${widget.kind.label} gagal dimuat',
-                message: 'Periksa koneksi internet, lalu coba lagi.',
-                actionLabel: 'Coba lagi',
-                onAction: () => ref.invalidate(articlesProvider),
-              )
-            else if (shown.isEmpty)
-              YbEmptyState(
-                icon: Icons.article_outlined,
-                title: _topic == null
-                    ? 'Belum ada ${widget.kind.label.toLowerCase()}'
-                    : 'Belum ada artikel ${_topic!.label.toLowerCase()}',
-                message: _topic == null
-                    ? 'Tim YukBadmin sedang menyiapkannya. Cek lagi nanti.'
-                    : 'Pilih topik lain atau lihat semua.',
-                actionLabel: _topic == null ? null : 'Lihat semua',
-                onAction: _topic == null
-                    ? null
-                    : () => setState(() => _topic = null),
-              )
-            else
-              for (final (i, a) in shown.indexed) ...[
-                if (i > 0) const SizedBox(height: 12),
-                ArticleCard(article: a),
-              ],
-          ],
+              const SizedBox(height: 16),
+              if (articles.isLoading && !articles.hasValue)
+                const Center(child: YbLoading())
+              else if (articles.hasError && !articles.hasValue)
+                YbEmptyState(
+                  icon: Icons.cloud_off_outlined,
+                  title: '${widget.kind.label} gagal dimuat',
+                  message: 'Periksa koneksi internet, lalu coba lagi.',
+                  actionLabel: 'Coba lagi',
+                  onAction: () => ref.invalidate(articlesProvider),
+                )
+              else if (shown.isEmpty)
+                YbEmptyState(
+                  icon: Icons.article_outlined,
+                  title: _topic == null
+                      ? 'Belum ada ${widget.kind.label.toLowerCase()}'
+                      : 'Belum ada artikel ${_topic!.label.toLowerCase()}',
+                  message: _topic == null
+                      ? 'Tim YukBadmin sedang menyiapkannya. Cek lagi nanti.'
+                      : 'Pilih topik lain atau lihat semua.',
+                  actionLabel: _topic == null ? null : 'Lihat semua',
+                  onAction: _topic == null
+                      ? null
+                      : () => setState(() => _topic = null),
+                )
+              else
+                for (final (i, a) in shown.indexed) ...[
+                  if (i > 0) const SizedBox(height: 12),
+                  ArticleCard(article: a),
+                ],
+            ],
+          ),
         ),
       ),
     );
@@ -200,15 +205,19 @@ class ArticleDetailPage extends ConsumerWidget {
     }
 
     return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-          children: [
-            PageHeader(title: article?.kind.label ?? 'Artikel'),
-            const SizedBox(height: 16),
-            body,
-          ],
+      body: YbCollapsingTitle(
+        title: article?.kind.label ?? 'Artikel',
+        back: true,
+        child: SafeArea(
+          bottom: false,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+            children: [
+              PageHeader(title: article?.kind.label ?? 'Artikel'),
+              const SizedBox(height: 16),
+              body,
+            ],
+          ),
         ),
       ),
     );

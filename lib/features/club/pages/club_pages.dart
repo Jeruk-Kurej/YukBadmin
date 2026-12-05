@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
+import '../../../core/widgets/yb_brand.dart' show YbCollapsingTitle;
 import '../../../core/widgets/yb_widgets.dart';
 import '../../manage/data/manage_models.dart';
 import '../../manage/pages/manage_widgets.dart';
@@ -182,53 +183,57 @@ class ClubListPage extends ConsumerWidget {
     final now = ref.watch(nowProvider)();
 
     return Scaffold(
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-          children: [
-            const PageHeader(title: 'PB-ku'),
-            const SizedBox(height: 6),
-            Text(
-              'PB tempat kamu tercatat sebagai member. Pengurus yang menambahkanmu setelah kamu bergabung.',
-              style: YbText.label(),
-            ),
-            const SizedBox(height: 14),
-            ...pbs.when(
-              loading: () => [const Center(child: YbLoading())],
-              error: (_, _) => [
-                const YbEmptyState(
-                  icon: Icons.cloud_off_outlined,
-                  title: 'PB-ku gagal dimuat',
-                  message: 'Tutup lalu buka lagi aplikasinya.',
-                ),
-              ],
-              data: (list) {
-                final rows = [
-                  for (final m in memberships)
-                    if (list.where((pb) => pb.id == m.pbId).firstOrNull
-                        case final pb?)
-                      (m, pb),
-                ];
-                if (rows.isEmpty) {
-                  return [
-                    YbEmptyState(
-                      icon: Icons.groups_outlined,
-                      title: 'Belum jadi member PB mana pun',
-                      message: 'Cari PB yang cocok, lalu hubungi pengurusnya. Setelah kamu ditambahkan sebagai member, PB-nya muncul di sini.',
-                      actionLabel: 'Cari PB',
-                      onAction: () => context.go('/cari'),
-                    ),
+      body: YbCollapsingTitle(
+        title: 'PB-ku',
+        back: true,
+        child: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+            children: [
+              const PageHeader(title: 'PB-ku'),
+              const SizedBox(height: 6),
+              Text(
+                'PB tempat kamu tercatat sebagai member. Pengurus yang menambahkanmu setelah kamu bergabung.',
+                style: YbText.label(),
+              ),
+              const SizedBox(height: 14),
+              ...pbs.when(
+                loading: () => [const Center(child: YbLoading())],
+                error: (_, _) => [
+                  const YbEmptyState(
+                    icon: Icons.cloud_off_outlined,
+                    title: 'PB-ku gagal dimuat',
+                    message: 'Tutup lalu buka lagi aplikasinya.',
+                  ),
+                ],
+                data: (list) {
+                  final rows = [
+                    for (final m in memberships)
+                      if (list.where((pb) => pb.id == m.pbId).firstOrNull
+                          case final pb?)
+                        (m, pb),
                   ];
-                }
-                return [
-                  for (final (m, pb) in rows) ...[
-                    _ClubCard(membership: m, pb: pb, now: now),
-                    const SizedBox(height: 10),
-                  ],
-                ];
-              },
-            ),
-          ],
+                  if (rows.isEmpty) {
+                    return [
+                      YbEmptyState(
+                        icon: Icons.groups_outlined,
+                        title: 'Belum jadi member PB mana pun',
+                        message: 'Cari PB yang cocok, lalu hubungi pengurusnya. Setelah kamu ditambahkan sebagai member, PB-nya muncul di sini.',
+                        actionLabel: 'Cari PB',
+                        onAction: () => context.go('/cari'),
+                      ),
+                    ];
+                  }
+                  return [
+                    for (final (m, pb) in rows) ...[
+                      _ClubCard(membership: m, pb: pb, now: now),
+                      const SizedBox(height: 10),
+                    ],
+                  ];
+                },
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -280,22 +285,26 @@ class ClubDetailPage extends ConsumerWidget {
     final notifier = ref.read(membershipProvider.notifier);
 
     Widget body(String title, List<Widget> children) => Scaffold(
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-          children: [
-            PageHeader(
-              title: title,
-              trailing: pb.value == null
-                  ? null
-                  : OutlinedButton(
-                      onPressed: () => context.push('/pb/$pbId'),
-                      child: const Text('Profil PB'),
-                    ),
-            ),
-            const SizedBox(height: 14),
-            ...children,
-          ],
+      body: YbCollapsingTitle(
+        title: title,
+        back: true,
+        child: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+            children: [
+              PageHeader(
+                title: title,
+                trailing: pb.value == null
+                    ? null
+                    : OutlinedButton(
+                        onPressed: () => context.push('/pb/$pbId'),
+                        child: const Text('Profil PB'),
+                      ),
+              ),
+              const SizedBox(height: 14),
+              ...children,
+            ],
+          ),
         ),
       ),
     );
