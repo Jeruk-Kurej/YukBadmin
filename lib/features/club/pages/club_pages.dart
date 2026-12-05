@@ -3,7 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
-import '../../../core/widgets/yb_brand.dart' show YbCollapsingTitle;
+import '../../../core/widgets/yb_brand.dart'
+    show YbCollapsingTitle, YbNightHeader, YbNightLayout;
 import '../../../core/widgets/yb_widgets.dart';
 import '../../manage/data/manage_models.dart';
 import '../../manage/pages/manage_widgets.dart';
@@ -183,20 +184,17 @@ class ClubListPage extends ConsumerWidget {
     final now = ref.watch(nowProvider)();
 
     return Scaffold(
-      body: YbCollapsingTitle(
-        title: 'PB-ku',
-        back: true,
-        child: SafeArea(
+      body: YbNightLayout(
+        header: const YbNightHeader(
+          title: 'PB-ku',
+          bottom: Text(
+            'PB tempat kamu tercatat sebagai member. Pengurus yang menambahkanmu setelah kamu bergabung.',
+          ),
+        ),
+        body: SafeArea(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
             children: [
-              const PageHeader(title: 'PB-ku'),
-              const SizedBox(height: 6),
-              Text(
-                'PB tempat kamu tercatat sebagai member. Pengurus yang menambahkanmu setelah kamu bergabung.',
-                style: YbText.label(),
-              ),
-              const SizedBox(height: 14),
               ...pbs.when(
                 loading: () => [const Center(child: YbLoading())],
                 error: (_, _) => [

@@ -2,7 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yukbadmin/app/router.dart';
+import 'package:yukbadmin/app/theme.dart';
 import 'package:yukbadmin/core/widgets/yb_brand.dart';
+import 'package:yukbadmin/features/admin/state/admin_providers.dart';
+import 'package:yukbadmin/features/manage/pages/manage_widgets.dart'
+    show YbFormHeader;
 import 'package:yukbadmin/features/manage/state/manage_providers.dart';
 import 'package:yukbadmin/features/pb/data/pb_models.dart';
 import 'package:yukbadmin/features/pb/state/providers.dart';
@@ -199,6 +203,143 @@ void main() {
         c.read(routerProvider).push(path);
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: path);
+        c.read(routerProvider).pop();
+        await tester.pumpAndSettle();
+      }
+    });
+  });
+
+  // DESIGN.md §5a: formulir dibuka dengan ikon sorotan dan judul hero.
+  group('kepala formulir', () {
+    Widget wrap(Widget child) => MaterialApp(
+      theme: buildYbTheme(),
+      home: Scaffold(body: ListView(children: [child])),
+    );
+
+    testWidgets('kepala formulir: ikon limau, judul hero', (tester) async {
+      await tester.pumpWidget(
+        wrap(
+          const YbFormHeader(
+            title: 'Tambah member',
+            icon: Icons.person_add_alt_rounded,
+            subtitle: 'Isi nama dan level',
+          ),
+        ),
+      );
+      final circle = tester.widget<Container>(
+        find.byKey(const Key('yb-form-icon')),
+      );
+      expect((circle.decoration as BoxDecoration).color, YbColors.accentSoft);
+      expect(find.text('Tambah member'), findsOneWidget);
+      expect(find.text('Isi nama dan level'), findsOneWidget);
+      expect(find.byTooltip('Kembali'), findsOneWidget);
+      final semantics = tester.getSemantics(find.text('Tambah member'));
+      expect(semantics.flagsCollection.isHeader, isTrue);
+    });
+
+    testWidgets('kepala formulir tanpa kembali dan tanpa limau', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        wrap(
+          const YbFormHeader(
+            title: 'Preferensi',
+            icon: Icons.tune_rounded,
+            back: false,
+            accent: false,
+          ),
+        ),
+      );
+      expect(find.byTooltip('Kembali'), findsNothing);
+      final circle = tester.widget<Container>(
+        find.byKey(const Key('yb-form-icon')),
+      );
+      expect((circle.decoration as BoxDecoration).color, YbColors.primarySoft);
+      expect(
+        tester.widget<Icon>(find.byIcon(Icons.tune_rounded)).color,
+        YbColors.primary,
+      );
+    });
+
+    testWidgets('onBack dan trailing', (tester) async {
+      var back = 0;
+      await tester.pumpWidget(
+        wrap(
+          YbFormHeader(
+            title: 'Daftarkan PB',
+            icon: Icons.groups_rounded,
+            onBack: () => back++,
+            trailing: const Text('Lewati'),
+          ),
+        ),
+      );
+      await tester.tap(find.byTooltip('Kembali'));
+      expect(back, 1);
+      expect(find.text('Lewati'), findsOneWidget);
+    });
+
+    testWidgets('layar kecil dan teks besar: judul panjang tidak meluber', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpWidget(
+        wrap(
+          const YbFormHeader(
+            title: 'Promosikan lomba badminton kamu',
+            icon: Icons.emoji_events_rounded,
+            subtitle: 'Lombamu tampil di Info lomba dan Beranda pemain.',
+            trailing: Text('Lewati'),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('layar kecil dan teks besar: formulir memakai kepala '
+        'formulir tanpa luberan', (tester) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            mapTilesEnabledProvider.overrideWithValue(false),
+            // Formulir Tulis artikel dan Tambah lomba hanya untuk admin.
+            adminEmailsProvider.overrideWithValue({'bryan@contoh.id'}),
+          ],
+          child: const YukBadminApp(),
+        ),
+      );
+      final c = ProviderScope.containerOf(
+        tester.element(find.byType(YukBadminApp)),
+      );
+      c.read(sessionProvider.notifier).signInDemo();
+      await tester.pumpAndSettle();
+      for (final route in [
+        '/preferensi/ubah',
+        '/daftar-pb',
+        '/member/baru',
+        '/admin/konten/baru',
+        '/info-lomba/promosi',
+        '/admin/lomba/baru',
+        '/daftar-toko',
+        '/saran',
+      ]) {
+        // Daftarkan PB hanya untuk yang belum punya PB; Tambah member butuh PB.
+        if (route == '/member/baru') {
+          c.read(manageProvider.notifier).registerPb(_pb);
+          await tester.pumpAndSettle();
+        }
+        c.read(routerProvider).push(route);
+        await tester.pumpAndSettle();
+        expect(find.byType(YbFormHeader), findsOneWidget, reason: route);
+        expect(tester.takeException(), isNull, reason: route);
         c.read(routerProvider).pop();
         await tester.pumpAndSettle();
       }

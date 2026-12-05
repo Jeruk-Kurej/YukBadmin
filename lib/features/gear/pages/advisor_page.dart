@@ -85,10 +85,9 @@ class _AdvisorPageState extends ConsumerState<AdvisorPage> {
         builder: (context) => ListView(
           padding: EdgeInsets.fromLTRB(16, 8, 16, ybScrollBottom(context, 20)),
           children: [
-            const Align(alignment: Alignment.centerLeft, child: YbBackButton()),
-            const SizedBox(height: 16),
-            const YbPageTitle(
-              'Saran perlengkapan',
+            const YbFormHeader(
+              title: 'Saran perlengkapan',
+              icon: Icons.lightbulb_outline_rounded,
               subtitle:
                   'Jawab beberapa pertanyaan, kami carikan dari toko partner.',
             ),

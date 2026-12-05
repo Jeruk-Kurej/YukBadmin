@@ -1,4 +1,4 @@
-import '../../../core/data/local_store.dart';
+﻿import '../../../core/data/local_store.dart';
 import 'content_models.dart';
 
 /// Sumber Tips dan Edukasi. Mode lokal menyimpan di perangkat; dengan
@@ -66,125 +66,265 @@ class LocalContentRepository implements ContentRepository {
       _write(_read().where((a) => a.id != id).toList());
 }
 
-/// Isi awal mode lokal, ditulis tim YukBadmin. Tanpa kutipan atau tautan
-/// karangan: sumber hanya diisi admin dengan tautan asli.
+/// Isi awal Tips dan Edukasi, ditulis tim YukBadmin dengan kata sendiri.
+/// Tips: pesan atlet, nama atletnya di judul. Edukasi: fakta perlengkapan
+/// dan permainan. Setiap sumber sudah dicek isinya (Desember 2026).
+/// Isi yang sama dipasang ke server lewat supabase/isi_artikel.sql.
 final seedArticles = <Article>[
+  // ---------------------------------------------------------------- Tips
   Article(
     id: 'a-1',
-    topic: ArticleTopic.teknik,
-    title: 'Main terus tapi tidak naik level? Mulai dari langkah kaki',
-    summary: 'Pukulan bagus percuma kalau telat sampai ke kok. Latih langkah kaki dulu.',
+    topic: ArticleTopic.strategi,
+    title: 'Susy Susanti: belajar membaca lawan sendiri',
+    summary:
+        'Legenda tunggal putri Indonesia mengingatkan: saat bertanding, pemain sendiri yang paling menentukan, bukan pelatih.',
     body:
-        'Banyak pemain merasa mentok padahal sudah rutin main. Penyebab paling sering bukan pukulan, tetapi langkah kaki: telat bergerak, langkah terlalu besar, dan tidak kembali ke tengah.\n\n'
-        'Coba tiga kebiasaan ini selama dua minggu:\n'
-        '1. Lompatan kecil (split step) tepat saat lawan memukul, supaya badan siap ke arah mana pun.\n'
-        '2. Setelah memukul, kembali ke tengah lapangan sebelum melihat hasil pukulanmu.\n'
-        '3. Langkah terakhir ke kok memakai kaki raket di depan, supaya bisa mendorong balik dengan cepat.\n\n'
-        'Minta teman merekam satu gim dari belakang lapangan. Lihat kapan kamu masih berdiri diam saat lawan memukul.',
-    publishedAt: DateTime(2026, 11, 28),
+        'Kepada CNN Indonesia (Januari 2026), Susy Susanti menasihati pemain muda agar tidak selalu bergantung pada pelatih. Menurutnya, saat pertandingan berjalan, peran pelatih hanya sekitar 20 sampai 30 persen. Sisanya ada di tangan pemain: membaca permainan lawan dan mengubah cara main sendiri.\n\n'
+        'Cara melatihnya di PB:\n'
+        '1. Di gim pertama, perhatikan satu hal saja dari lawan, misalnya sisi mana yang lebih lemah, forehand atau backhand.\n'
+        '2. Saat jeda, tentukan rencanamu sendiri sebelum bertanya ke teman atau pelatih.\n'
+        '3. Setelah main, catat satu hal yang berhasil dan satu yang belum.\n\n'
+        'Pelatih tetap penting saat latihan. Tetapi di lapangan, kebiasaan berpikir sendiri inilah yang membuat permainanmu berkembang.',
+    publishedAt: DateTime(2026, 12, 4),
+    sourceName: 'CNN Indonesia',
+    sourceUrl:
+        'https://www.cnnindonesia.com/olahraga/20260131120049-170-1323080/nasihat-susy-susanti-pemain-jangan-selalu-andalkan-pelatih',
   ),
   Article(
     id: 'a-2',
-    topic: ArticleTopic.teknik,
-    title: 'Pegangan forehand dan backhand yang benar',
-    summary: 'Pegang raket seperti berjabat tangan, lalu geser ibu jari untuk backhand.',
+    topic: ArticleTopic.strategi,
+    title: 'Hendra Setiawan: di ganda, komunikasi nomor satu',
+    summary:
+        'Ditanya soal kunci kekompakannya dengan Mohammad Ahsan, Hendra menjawab singkat: komunikasi.',
     body:
-        'Pegangan forehand: pegang gagang seperti berjabat tangan, dengan bentuk V antara ibu jari dan telunjuk di sisi gagang. Jangan menggenggam terlalu erat; genggaman longgar membuat pergelangan bisa melecut.\n\n'
-        'Pegangan backhand: dari pegangan forehand, putar raket sedikit dan letakkan ibu jari menempel di sisi lebar gagang. Ibu jari inilah yang mendorong kok.\n\n'
-        'Latihan cepat: pantulkan kok ke atas bergantian forehand dan backhand sambil berganti pegangan. Kalau sudah lancar 20 kali tanpa jatuh, pindah ke latihan dinding.',
-    publishedAt: DateTime(2026, 11, 25),
+        'Saat ditanya kunci sukses berpasangan dengan Mohammad Ahsan, Hendra Setiawan menjawab kepada Antara (2019) bahwa di ganda, komunikasi adalah yang terpenting.\n\n'
+        'Komunikasi tidak harus panjang. Untuk ganda di PB, sepakati tiga hal sebelum main:\n'
+        '- Kata singkat untuk bola di tengah, misalnya "aku" atau "kamu", supaya tidak saling menunggu.\n'
+        '- Siapa yang mengambil bola tanggung di depan net.\n'
+        '- Satu kalimat penyemangat setelah kehilangan poin, bukan saling menyalahkan.\n\n'
+        'Setelah gim, luangkan satu menit untuk membahas satu poin yang kacau. Pasangan yang terbiasa bicara makin jarang bertabrakan di lapangan.',
+    publishedAt: DateTime(2026, 12, 3),
+    sourceName: 'Antara Jogja',
+    sourceUrl:
+        'https://jogja.antaranews.com/berita/390940/ini-kunci-sukses-ahsanhendra',
   ),
   Article(
     id: 'a-3',
-    topic: ArticleTopic.fisik,
-    title: 'Pemanasan 10 menit sebelum main',
-    summary: 'Jalan cepat, gerakan sendi, lalu bayangan langkah kaki. Cukup 10 menit.',
+    topic: ArticleTopic.mental,
+    title: 'Greysia Polii: kalau mental siap, fisik akan mengikuti',
+    summary:
+        'Juara Olimpiade Tokyo 2020 ini menempatkan kesiapan mental sebagai dasar sebelum fisik.',
     body:
-        'Pemanasan mengurangi risiko cedera betis dan pergelangan kaki, dua cedera yang paling sering di badminton.\n\n'
-        '- 3 menit: jalan cepat atau lari kecil mengelilingi lapangan.\n'
-        '- 3 menit: putar bahu, pergelangan tangan, pinggul, dan pergelangan kaki.\n'
-        '- 4 menit: latihan bayangan, yaitu bergerak ke enam sudut lapangan tanpa kok.\n\n'
-        'Peregangan lama (menahan posisi 30 detik) lebih cocok setelah main, bukan sebelum.',
-    publishedAt: DateTime(2026, 11, 22),
+        'Menjelang Olimpiade Paris 2024, Greysia Polii berbicara tentang Apriyani Rahayu dan Siti Fadia Silva Ramadhanti. Kepada Antara (Februari 2024) ia menyampaikan bahwa kalau mentalnya sudah siap, fisiknya akan mengikuti.\n\n'
+        'Untuk pemain biasa, artinya: sebelum memaksa badan, siapkan kepala dulu.\n'
+        '- Datang ke lapangan dengan satu tujuan kecil, misalnya servis pendek masuk 8 dari 10.\n'
+        '- Saat lelah atau tertinggal, ingat tujuan itu, bukan skornya.\n'
+        '- Tidur cukup sebelum hari main. Badan yang lelah membuat pikiran cepat menyerah.\n\n'
+        'Mental yang siap bukan berarti tidak pernah gugup. Artinya kamu tetap tahu apa yang mau dilakukan walau sedang gugup.',
+    publishedAt: DateTime(2026, 12, 2),
+    sourceName: 'Antara Kalbar',
+    sourceUrl:
+        'https://kalbar.antaranews.com/berita/568638/apri-fadia-berada-dalam-kondisi-mental-yang-siap-jelang-olimpiade-2024-paris',
   ),
   Article(
     id: 'a-4',
-    topic: ArticleTopic.strategi,
-    title: 'Ganda: kapan sejajar, kapan depan-belakang',
-    summary: 'Menyerang: depan-belakang. Bertahan: sejajar kiri-kanan. Pindah begitu kok naik.',
+    topic: ArticleTopic.mental,
+    title: 'Viktor Axelsen: kerja keras, tapi tetap bersenang-senang',
+    summary:
+        'Juara Olimpiade asal Denmark ini mengingatkan pemain muda bahwa menikmati permainan sama pentingnya dengan latihan keras.',
     body:
-        'Saat timmu menyerang (kok turun ke lapangan lawan), berdirilah depan-belakang: pemain belakang memukul, pemain depan menunggu bola tanggung di net.\n\n'
-        'Saat timmu bertahan (kamu baru mengangkat kok tinggi), berdirilah sejajar kiri-kanan supaya smash lawan ke mana pun bisa dijangkau.\n\n'
-        'Kuncinya: begitu kamu mengangkat kok, langsung pindah ke posisi sejajar. Jangan menunggu lawan memukul.',
-    publishedAt: DateTime(2026, 11, 19),
+        'Dalam tips untuk pemain muda yang dimuat The Star (November 2024), Viktor Axelsen menekankan dua hal yang berjalan bersama: bekerja keras dan bersenang-senang.\n\n'
+        'Banyak pemain berhenti main bukan karena kurang bakat, tetapi karena latihan terasa seperti beban. Beberapa cara menjaga rasa senang:\n'
+        '- Selingi latihan drill dengan gim santai bersama teman.\n'
+        '- Rayakan kemajuan kecil, misalnya rally pertama yang lebih dari 20 pukulan.\n'
+        '- Main dengan lawan yang sedikit lebih kuat, bukan yang jauh lebih kuat, supaya tetap tertantang tanpa patah semangat.\n\n'
+        'Kalau kamu menikmati prosesnya, kamu akan datang lagi minggu depan. Kebiasaan datang rutin itulah yang membuatmu naik level.',
+    publishedAt: DateTime(2026, 12, 1),
+    sourceName: 'The Star',
+    sourceUrl:
+        'https://thestar.com.my/sport/badminton/2024/11/02/viktor-offers-tips-for-youngsters-to-achieve-smashing-success',
   ),
   Article(
     id: 'a-5',
     topic: ArticleTopic.mental,
-    title: 'Tenang lagi setelah salah pukul',
-    summary: 'Buat rutinitas singkat di antara poin supaya satu kesalahan tidak jadi tiga.',
+    title: 'Hendra Setiawan: fokus, sabar, jangan buang poin sendiri',
+    summary:
+        'Hendra meminta Leo/Bagas lebih fokus, dan mengakui ia dan Ahsan pernah kalah karena kurang sabar.',
     body:
-        'Kesalahan beruntun biasanya datang dari kepala yang masih memikirkan poin sebelumnya.\n\n'
-        'Coba rutinitas lima detik: tarik napas panjang, rapikan senar dengan jari, lalu tentukan satu rencana sederhana untuk poin berikutnya ("servis pendek", "angkat ke belakang").\n\n'
-        'Rencana kecil lebih mudah dijalankan daripada "jangan salah lagi".',
-    publishedAt: DateTime(2026, 11, 16),
+        'Usai Olimpiade Paris 2024, Hendra Setiawan berpesan kepada ganda putra Leo Rolly Carnando/Bagas Maulana agar lebih fokus, menjaga keinginan untuk menang, serta tetap kompak dan saling bicara. Kepada iNews ia juga mengakui bahwa dalam pertandingannya bersama Ahsan, mereka kurang sabar dan terlalu banyak membuat kesalahan sendiri.\n\n'
+        'Di level PB pun begitu: banyak poin hilang bukan karena pukulan lawan, tetapi karena pukulan sendiri yang keluar atau menyangkut di net.\n'
+        '- Saat rally panjang, pilih pukulan aman ke tengah lapangan lawan daripada memaksa smash dari posisi sulit.\n'
+        '- Hitung kesalahan sendiri dalam satu gim, lalu targetkan berkurang di gim berikutnya.\n'
+        '- Tunggu bola yang benar-benar tanggung sebelum menyerang.',
+    publishedAt: DateTime(2026, 11, 30),
+    sourceName: 'iNews',
+    sourceUrl:
+        'https://www.inews.id/sport/all-sport/hendra-setiawan-beri-wejangan-ke-leobagas-harus-lebih-fokus-lagi/all',
   ),
   Article(
     id: 'a-6',
-    topic: ArticleTopic.raket,
-    title: 'Arti 3U, 4U, dan 5U pada raket',
-    summary: 'Makin besar angkanya, makin ringan raketnya. Pemula biasanya nyaman di 4U atau 5U.',
+    topic: ArticleTopic.teknik,
+    title: 'Viktor Axelsen: kuasai dasar-dasarnya dulu',
+    summary:
+        'Menurut Axelsen, pemain muda perlu menguasai pukulan serang dasar, bertahan, kuda-kuda, dan langkah kaki.',
     body:
-        'Kode U menunjukkan berat raket tanpa senar:\n'
-        '- 3U: 85–89 gram\n'
-        '- 4U: 80–84 gram\n'
-        '- 5U: 75–79 gram\n\n'
-        'Raket ringan lebih mudah diayun dan cepat untuk bertahan, cocok untuk pemula dan pemain ganda depan. Raket lebih berat terasa stabil dan menambah tenaga, tetapi lebih cepat membuat lengan lelah.\n\n'
-        'Kalau ragu, mulai dari 4U. Cek juga di Saran Perlengkapan untuk rekomendasi sesuai gaya mainmu.',
-    publishedAt: DateTime(2026, 11, 27),
+        'Dalam tipsnya di The Star, Viktor Axelsen menyebut fondasi yang perlu dikuasai pemain muda: pukulan serang dasar, bertahan, kuda-kuda, dan langkah kaki. Ia juga menekankan pentingnya mengikuti arahan pelatih.\n\n'
+        'Untuk pemula di PB, urutan latihannya bisa seperti ini:\n'
+        '1. Kuda-kuda: lutut sedikit ditekuk, berat badan di ujung kaki, raket di depan dada.\n'
+        '2. Langkah kaki: latihan bayangan ke enam sudut lapangan tanpa kok.\n'
+        '3. Bertahan: minta teman melakukan smash pelan, kembalikan ke belakang lapangan.\n'
+        '4. Serangan dasar: clear, drop, dan smash dari posisi yang sudah siap.\n\n'
+        'Pukulan tipuan bisa menunggu. Dasar yang kuat membuat pukulan lain lebih mudah dipelajari.',
+    publishedAt: DateTime(2026, 11, 29),
+    sourceName: 'The Star',
+    sourceUrl:
+        'https://thestar.com.my/sport/badminton/2024/11/02/viktor-offers-tips-for-youngsters-to-achieve-smashing-success',
   ),
   Article(
     id: 'a-7',
-    topic: ArticleTopic.raket,
-    title: 'Kepala berat, seimbang, atau kepala ringan?',
-    summary: 'Titik berat menentukan rasa raket: tenaga smash atau kecepatan bertahan.',
+    topic: ArticleTopic.fisik,
+    title: 'Viktor Axelsen: pemulihan jangan dibuat rumit dulu',
+    summary:
+        'Axelsen menyarankan pemain muda tidak terburu-buru memakai cara pemulihan yang rumit. Jaga dulu kebiasaan dasarnya.',
     body:
-        'Kepala berat: titik berat dekat kepala raket. Smash terasa bertenaga, tetapi raket lebih lambat dikembalikan. Cocok untuk pemain tunggal yang suka menyerang.\n\n'
-        'Kepala ringan: titik berat dekat gagang. Raket cepat untuk bertahan dan permainan net. Cocok untuk pemain depan di ganda.\n\n'
-        'Seimbang: di antara keduanya. Pilihan aman kalau belum tahu gaya mainmu.',
-    publishedAt: DateTime(2026, 11, 24),
+        'Axelsen juga berpesan soal pemulihan. Kepada The Star, ia menyarankan pemain muda tidak membuat pemulihan terlalu rumit terlalu dini.\n\n'
+        'Pemulihan dasar untuk pemain PB:\n'
+        '- Tidur cukup, terutama malam sebelum dan sesudah main.\n'
+        '- Minum air sebelum, selama, dan sesudah main.\n'
+        '- Pendinginan ringan lima menit setelah main: jalan santai, lalu peregangan.\n'
+        '- Beri jeda satu hari kalau badan masih sangat pegal.\n\n'
+        'Kebiasaan sederhana yang dilakukan rutin lebih berguna daripada cara rumit yang hanya dicoba sekali.',
+    publishedAt: DateTime(2026, 11, 28),
+    sourceName: 'The Star',
+    sourceUrl:
+        'https://thestar.com.my/sport/badminton/2024/11/02/viktor-offers-tips-for-youngsters-to-achieve-smashing-success',
   ),
+  // ------------------------------------------------------------- Edukasi
   Article(
     id: 'a-8',
-    topic: ArticleTopic.senar,
-    title: 'Tegangan senar untuk pemain baru',
-    summary: 'Tegangan rendah lebih memantul dan memaafkan pukulan yang meleset dari tengah.',
+    topic: ArticleTopic.raket,
+    title: 'Arti kode 3U, 4U, dan 5U di raket',
+    summary:
+        'Kode U menunjukkan kelas berat raket. Makin besar angkanya, justru makin ringan raketnya.',
     body:
-        'Tegangan diukur dalam lbs. Tegangan rendah (sekitar 20–24 lbs) membuat kok lebih mudah memantul jauh dan lebih ramah untuk pukulan yang tidak tepat di tengah senar.\n\n'
-        'Tegangan tinggi memberi kontrol lebih tajam, tetapi butuh teknik dan tenaga yang baik. Tegangan terlalu tinggi untuk raket tertentu juga bisa merusak frame, jadi ikuti batas yang tertulis di raket.\n\n'
-        'Senar tipis memantul lebih baik; senar tebal lebih awet.',
-    publishedAt: DateTime(2026, 11, 21),
+        'Di raket sering tertulis kode seperti 3U, 4U, atau 5U. Kode ini menunjukkan kelas berat raket tanpa senar. Menurut panduan Central Sports:\n'
+        '- 3U: sekitar 85–89 gram\n'
+        '- 4U: sekitar 80–84 gram\n'
+        '- 5U: sekitar 75–79 gram\n\n'
+        'Selisihnya hanya beberapa gram, tetapi terasa saat mengayun ratusan kali dalam satu sesi. Raket yang lebih ringan lebih mudah digerakkan cepat.\n\n'
+        'Fakta kecil: angka U yang makin besar berarti raket makin ringan, kebalikan dari yang sering dikira orang.',
+    publishedAt: DateTime(2026, 12, 4),
+    sourceName: 'Central Sports',
+    sourceUrl:
+        'https://centralsports.co.uk/blogs/badminton-blog/badminton-racket-weight-guide-uk-3u-vs-4u-vs-5u',
   ),
   Article(
     id: 'a-9',
-    topic: ArticleTopic.sepatu,
-    title: 'Kenapa sepatu badminton, bukan sepatu lari',
-    summary: 'Badminton banyak gerak ke samping. Sepatu lari tidak dirancang untuk itu.',
+    topic: ArticleTopic.raket,
+    title: 'Head heavy, even, atau head light, apa bedanya?',
+    summary:
+        'Titik keseimbangan mengubah rasa raket saat diayun, tetapi tidak menjamin pukulan jadi lebih kuat.',
     body:
-        'Sepatu lari dibuat untuk gerak lurus ke depan dengan sol tebal. Di lapangan badminton, sol tebal membuat pergelangan kaki lebih mudah terkilir saat berhenti mendadak atau bergerak ke samping.\n\n'
-        'Sepatu badminton punya sol tipis berbahan karet yang mencengkeram lantai, penahan di sisi samping, dan bantalan di tumit untuk lompatan.\n\n'
-        'Pakai sepatu ini khusus di lapangan supaya solnya tetap bersih dan tidak licin.',
-    publishedAt: DateTime(2026, 11, 18),
+        'Titik keseimbangan (balance point) menunjukkan di mana berat raket terkumpul.\n\n'
+        '- Head heavy (kepala berat): berat lebih banyak di kepala raket. Menurut Badminton Warehouse, raket ini bisa butuh usaha lebih untuk dipercepat dan disiapkan lagi saat adu pukulan cepat.\n'
+        '- Head light (kepala ringan): berat lebih dekat ke gagang, sehingga ganti arah terasa lebih mudah.\n'
+        '- Even balance (seimbang): jalan tengah di antara keduanya.\n\n'
+        'Fakta yang sering keliru: titik keseimbangan bukan janji tenaga lebih besar. Rasa raket berubah, tetapi kuatnya pukulan tetap ditentukan teknik dan cara mengayun.',
+    publishedAt: DateTime(2026, 12, 3),
+    sourceName: 'Badminton Warehouse',
+    sourceUrl:
+        'https://www.badmintonwarehouse.com/blogs/news/badminton-racket-balance-point-explained',
   ),
   Article(
     id: 'a-10',
-    topic: ArticleTopic.grip,
-    title: 'Kapan mengganti grip raket',
-    summary: 'Grip yang licin membuat genggaman terlalu erat. Ganti begitu mulai licin atau robek.',
+    topic: ArticleTopic.senar,
+    title: 'Senar kencang belum tentu lebih baik',
+    summary:
+        'Pemain baru disarankan memakai tegangan sekitar 22–24 lbs. Senar yang lebih kendur lebih memaafkan dan ramah untuk lengan.',
     body:
-        'Grip sintetis terasa halus dan mudah dibersihkan; grip handuk menyerap keringat lebih baik tetapi cepat kotor.\n\n'
-        'Ganti grip kalau sudah licin, robek, atau terasa keras. Genggaman yang licin membuatmu tanpa sadar menggenggam terlalu erat, dan itu membuat pergelangan kaku.\n\n'
-        'Grip juga mengatur tebal gagang. Kalau gagang terasa kecil di tangan, tambahkan satu lapis grip.',
-    publishedAt: DateTime(2026, 11, 15),
+        'Tegangan senar diukur dalam pon (lbs). Panduan Central Sports menyarankan sekitar 22–24 lbs untuk pemain di 12 bulan pertamanya, dan 20–22 lbs untuk anak-anak atau pemain yang sangat baru.\n\n'
+        'Tegangan yang lebih rendah:\n'
+        '- lebih memaafkan saat kok tidak kena tengah senar;\n'
+        '- membuat tenaga lebih mudah keluar;\n'
+        '- lebih ramah untuk lengan dan bahu.\n\n'
+        'Tegangan yang lebih tinggi memberi kontrol lebih tajam, tetapi butuh ayunan yang sudah terlatih. Jadi senar sekencang milik pemain profesional belum tentu cocok untuk pemula.',
+    publishedAt: DateTime(2026, 12, 2),
+    sourceName: 'Central Sports',
+    sourceUrl: 'https://centralsports.co.uk/pages/badminton-string-tension-guide',
+  ),
+  Article(
+    id: 'a-11',
+    topic: ArticleTopic.grip,
+    title: 'Grip handuk dan overgrip, bedanya apa?',
+    summary:
+        'Grip handuk terbuat dari katun dan unggul menyerap keringat. Overgrip menambah tebal gagang raket.',
+    body:
+        'Grip adalah lapisan pembungkus gagang raket. Dua jenis yang sering ditemui:\n\n'
+        '- Grip handuk (towel grip): terbuat dari katun, dan keunggulan utamanya menyerap keringat. Cocok untuk tangan yang mudah berkeringat.\n'
+        '- Overgrip: lapisan tipis yang dipasang di atas grip bawaan, dan menambah ukuran gagang.\n\n'
+        'Karena overgrip menambah tebal gagang, satu lapis tambahan bisa membantu kalau gagang terasa terlalu kecil di tangan.',
+    publishedAt: DateTime(2026, 12, 1),
+    sourceName: 'Decathlon',
+    sourceUrl:
+        'https://decathlon.com/blogs/sports-advice/how-to-choose-your-badminton-grip-or-overgrip',
+  ),
+  Article(
+    id: 'a-12',
+    topic: ArticleTopic.kok,
+    title: 'Satu kok, sekitar 16 helai bulu',
+    summary:
+        'Kok bulu dibuat dari sekitar 16 helai bulu angsa atau bebek yang ditancapkan pada dasar gabus.',
+    body:
+        'Kok bulu terdiri dari sekitar 16 helai bulu angsa atau bebek yang saling menumpuk dan ditancapkan pada dasar gabus berbentuk setengah bola. Beratnya hanya sekitar 4,75–5,50 gram.\n\n'
+        'Bulu ini rapuh, sehingga kok bulu cepat rusak kalau sering dipakai. Karena itulah kok sintetis dikembangkan sebagai pilihan yang lebih awet.\n\n'
+        'Fakta kecil: lain kali kamu membuka tabung kok baru, coba hitung bulunya.',
+    publishedAt: DateTime(2026, 11, 30),
+    sourceName: 'Wikipedia',
+    sourceUrl: 'https://en.wikipedia.org/wiki/Shuttlecock',
+  ),
+  Article(
+    id: 'a-13',
+    topic: ArticleTopic.kok,
+    title: 'Arti angka 76–79 di tabung kok',
+    summary:
+        'Angka di tabung kok menunjukkan kecepatannya. Makin kecil angkanya, makin lambat koknya.',
+    body:
+        'Di tabung kok sering tertulis angka seperti 76, 77, 78, atau 79, kadang juga 1 sampai 4. Angka ini menunjukkan kecepatan kok. Menurut panduan Decathlon, makin kecil angkanya, makin lambat kok tersebut.\n\n'
+        'Kenapa ada beberapa kecepatan? Udara memengaruhi laju kok. Untuk tempat yang panas, lembap, atau tinggi di atas permukaan laut, disarankan kok dengan angka lebih kecil.\n\n'
+        'Jadi kalau kok di GOR-mu terasa terlalu cepat atau terlalu lambat, cek angka di tabungnya.',
+    publishedAt: DateTime(2026, 11, 29),
+    sourceName: 'Decathlon',
+    sourceUrl:
+        'https://www.decathlon.com/blogs/sports-advice/how-to-choose-the-right-shuttlecock',
+  ),
+  Article(
+    id: 'a-14',
+    topic: ArticleTopic.kok,
+    title: 'Pukulan tercepat di dunia, 565 km/jam',
+    summary:
+        'Rekor Guinness pukulan badminton tercepat dipegang Satwiksairaj Rankireddy dari India, tercatat pada 2023.',
+    body:
+        'Pada 14 April 2023, pemain ganda India Satwiksairaj Rankireddy mencatat pukulan badminton tercepat versi Guinness World Records: 565 km/jam. Pengukurannya dilakukan di pabrik Yonex di Soka, Saitama, Jepang.\n\n'
+        'Kecepatan itu jauh melampaui kecepatan puncak mobil balap Formula 1.\n\n'
+        'Fakta kecil: kok bisa melesat secepat itu karena sangat ringan, tetapi bulunya juga membuatnya cepat melambat. Itu sebabnya smash sekeras apa pun tetap bisa jatuh di dalam lapangan.',
+    publishedAt: DateTime(2026, 11, 28),
+    sourceName: 'Guinness World Records',
+    sourceUrl:
+        'https://www.guinnessworldrecords.com/world-records/92507-fastest-badminton-hit-male',
+  ),
+  Article(
+    id: 'a-15',
+    topic: ArticleTopic.sepatu,
+    title: 'Kenapa sepatu lari tidak cocok untuk badminton',
+    summary:
+        'Sepatu lari kurang stabil untuk gerak ke samping. Sepatu badminton memakai sol karet yang anti-selip.',
+    body:
+        'Badminton penuh gerak ke samping, berhenti mendadak, dan lompatan. Menurut Victor, sepatu lari kurang punya kestabilan ke samping yang dibutuhkan badminton karena banyak bagian jaring (mesh), tumit lebih tinggi, dan bantalan tengah yang lebih empuk. Victor juga menyebut sepatu lari bisa menambah risiko pergelangan kaki terkilir.\n\n'
+        'Sepatu badminton memakai sol karet yang anti-selip dan tahan aus, supaya kaki tetap mencengkeram saat bergerak cepat.\n\n'
+        'Fakta kecil: sepatu yang terlihat mirip belum tentu sama fungsinya. Pembedanya ada di kestabilan ke samping dan cengkeraman sol.',
+    publishedAt: DateTime(2026, 11, 27),
+    sourceName: 'Victor Indonesia',
+    sourceUrl:
+        'https://id.victorsport.com/blog/article/why-are-badminton-shoes-a-must',
   ),
 ];

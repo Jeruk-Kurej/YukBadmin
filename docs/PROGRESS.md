@@ -2,6 +2,24 @@
 
 Terakhir diperbarui: 5 Desember 2026, oleh Hanzelius. Sebelumnya oleh Bryan.
 
+## Pembaruan 5 Desember 2026 (lanjutan): desain lebih konsisten, font baru, dan isi artikel
+
+Masukan tim: sebagian layar masih polos, dan aksen biru malam serta limau di Beranda tidak terbawa ke layar lain. Aturannya ditulis di DESIGN.md §5a dan diterapkan lewat komponen bersama.
+
+- **Judul seksi** (`YbSectionTitle`): penanda batang `primary` 4 × 18 di kiri judul, bisa dimatikan dengan `marker: false`.
+- **Baris daftar** (`YbListRow`): ikon di lingkaran `primarySoft` dengan ikon `primary` (sebelumnya krem dengan ikon hitam). `iconTone` dipakai untuk ikon status, dengan warna yang sama dengan `YbTag`. Contohnya "Iuranku" di Beranda: lunas hijau, belum lunas kuning.
+- **Tujuh layar tujuan pindah ke kepala biru malam** (`YbNightLayout`): Bantuan, PB tersimpan, PB-ku, Tips/Edukasi, Info lomba, Lombaku, dan Riwayat pembayaran admin. Masing-masing punya satu kalimat keterangan di kepala.
+- **Kepala formulir baru** (`YbFormHeader` di `manage_widgets.dart`) dipasang di sembilan formulir: Preferensi, Daftarkan PB, Tambah member, Buat sesi, Tulis tips/edukasi, Promosi/Tambah lomba, Daftarkan toko, Tambah/ubah produk, dan Saran perlengkapan. Daftarkan toko memakai `accent: false` karena sampul bawaannya sudah limau.
+- **Tes:** tambahan di `hig_test.dart` (penanda seksi dan ikon baris, terang dan gelap), `night_header_test.dart` (ketujuh layar tujuan), dan `manage_v5_test.dart` (komponen kepala formulir dan delapan formulir di layar kecil).
+- **Font baru, dibundel** (`google_fonts` dihapus): judul Bricolage Grotesque, isi Plus Jakarta Sans, dan angka besar Barlow Condensed. Berkasnya di `assets/fonts` dengan lisensi OFL. Nama font diatur di `YbFonts` (`lib/app/theme.dart`), dan ketebalan dipilih lewat sumbu `wght`.
+- **Isi artikel:** 7 Tips berisi pesan atlet (Susy Susanti, Hendra Setiawan, Greysia Polii, Viktor Axelsen), dengan nama atlet di judul. Ada juga 8 Edukasi berisi fakta raket, senar, grip, kok, dan sepatu. Semuanya ditulis dengan kata sendiri dan sumbernya sudah dicek. Untuk mode lokal ada di `seedArticles`. Untuk server, jalankan `supabase/isi_artikel.sql` di SQL Editor; berkas ini aman dijalankan ulang.
+- **Hasil:** `flutter analyze` bersih, 309 tes lolos, dan font sudah dicek di emulator.
+- **Belum:**
+  - menjalankan `supabase/isi_artikel.sql` di server;
+  - cek mode gelap di emulator;
+  - persetujuan aturan §5a dari tim;
+  - pembaruan Figma "Final Design V5" oleh Jason untuk `YbSectionTitle`, `YbListRow`, `YbFormHeader`, ketujuh layar tujuan, dan font baru.
+
 ## Pembaruan 5 Desember 2026: bilah kaca gaya iOS di semua layar
 
 Masukan Hanzelius: tab bar belum sesuai HIG, dan semua bilah yang melayang harus kaca seperti bilah judul "Cari PB".

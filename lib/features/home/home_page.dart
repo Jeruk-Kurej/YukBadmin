@@ -471,12 +471,14 @@ class _MyDuesSection extends ConsumerWidget {
             if (unpaid.isEmpty)
               const YbListRow(
                 icon: Icons.check_circle_outline,
+                iconTone: YbTagTone.success,
                 title: 'Semua iuran lunas',
                 subtitle: 'Tagihan baru muncul di sini setelah kamu ikut sesi.',
               )
             else
               YbListRow(
                 icon: Icons.receipt_long_outlined,
+                iconTone: YbTagTone.warning,
                 title: '${formatRupiah(total)} belum lunas',
                 subtitle: [
                   '${unpaid.length} sesi',

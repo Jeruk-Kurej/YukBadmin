@@ -179,7 +179,10 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (!_editing) ...[
-                PageHeader(title: 'Tulis ${_kind.label.toLowerCase()}'),
+                YbFormHeader(
+                  title: 'Tulis ${_kind.label.toLowerCase()}',
+                  icon: Icons.edit_note_rounded,
+                ),
                 const SizedBox(height: 16),
                 YbSegmented<ArticleKind>(
                   options: [

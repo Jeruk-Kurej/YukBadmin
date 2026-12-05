@@ -4,7 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../app/theme.dart';
-import '../../../core/widgets/yb_brand.dart' show YbCollapsingTitle;
+import '../../../core/widgets/yb_brand.dart'
+    show YbCollapsingTitle, YbNightHeader, YbNightLayout;
 import '../../../core/widgets/yb_widgets.dart';
 import '../../manage/pages/manage_widgets.dart' show PageHeader;
 import '../data/content_models.dart';
@@ -32,16 +33,19 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
         .toList();
 
     return Scaffold(
-      body: YbCollapsingTitle(
-        title: widget.kind.label,
-        back: true,
-        child: SafeArea(
+      body: YbNightLayout(
+        header: YbNightHeader(
+          title: widget.kind.label,
+          bottom: Text(switch (widget.kind) {
+            ArticleKind.tips => 'Tips singkat supaya mainmu makin enak.',
+            ArticleKind.edukasi => 'Kenali aturan, teknik, dan perlengkapan.',
+          }),
+        ),
+        body: SafeArea(
           bottom: false,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
             children: [
-              PageHeader(title: widget.kind.label),
-              const SizedBox(height: 12),
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(

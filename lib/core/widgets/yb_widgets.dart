@@ -30,6 +30,19 @@ enum YbTagTone {
   pending,
 }
 
+/// Pasangan (latar, isi) untuk tiap [YbTagTone]; dipakai [YbTag] dan
+/// lingkaran ikon [YbListRow] supaya warna status selalu sama.
+(Color, Color) _toneColors(YbTagTone tone) => switch (tone) {
+  YbTagTone.primary => (YbColors.primary, YbColors.onPrimary),
+  YbTagTone.primarySoft => (YbColors.primarySoft, YbColors.primaryDark),
+  YbTagTone.accent => (YbColors.accentSoft, YbColors.ink),
+  YbTagTone.success => (YbColors.successSoft, YbColors.success),
+  YbTagTone.neutral => (YbColors.pendingSoft, YbColors.pending),
+  YbTagTone.warning => (YbColors.warningSoft, YbColors.warning),
+  YbTagTone.error => (YbColors.errorSoft, YbColors.error),
+  YbTagTone.pending => (YbColors.pendingSoft, YbColors.pending),
+};
+
 /// Label kecil berbentuk pil, misalnya "Member tetap", "Lunas", "Belum bayar".
 class YbTag extends StatelessWidget {
   const YbTag(
@@ -45,16 +58,7 @@ class YbTag extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (bg, fg) = switch (tone) {
-      YbTagTone.primary => (YbColors.primary, YbColors.onPrimary),
-      YbTagTone.primarySoft => (YbColors.primarySoft, YbColors.primaryDark),
-      YbTagTone.accent => (YbColors.accentSoft, YbColors.ink),
-      YbTagTone.success => (YbColors.successSoft, YbColors.success),
-      YbTagTone.neutral => (YbColors.pendingSoft, YbColors.pending),
-      YbTagTone.warning => (YbColors.warningSoft, YbColors.warning),
-      YbTagTone.error => (YbColors.errorSoft, YbColors.error),
-      YbTagTone.pending => (YbColors.pendingSoft, YbColors.pending),
-    };
+    final (bg, fg) = _toneColors(tone);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
@@ -281,11 +285,16 @@ class YbListRow extends StatelessWidget {
     this.trailing,
     this.onTap,
     this.chevron,
+    this.iconTone = YbTagTone.primarySoft,
   });
 
   final String title;
   final String? subtitle;
   final IconData? icon;
+
+  /// Warna lingkaran [icon]. Bawaan biru muda dengan ikon biru; ikon yang
+  /// menyatakan status memakai warna status yang sama dengan [YbTag].
+  final YbTagTone iconTone;
   final Widget? leading;
   final Widget? trailing;
   final VoidCallback? onTap;
@@ -297,18 +306,24 @@ class YbListRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final showChevron = chevron ?? (onTap != null && trailing == null);
+    // Ikon bawaan memakai primary (bukan primaryDark seperti tag) supaya
+    // lebih hidup di lingkaran biru muda, terang maupun gelap.
+    final (iconBg, iconFg) = iconTone == YbTagTone.primarySoft
+        ? (YbColors.primarySoft, YbColors.primary)
+        : _toneColors(iconTone);
     final lead =
         leading ??
         (icon == null
             ? null
             : Container(
+                key: const Key('yb-row-icon'),
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: YbColors.bg,
+                  color: iconBg,
                   shape: BoxShape.circle,
                 ),
-                child: Icon(icon, size: 20, color: YbColors.ink),
+                child: Icon(icon, size: 20, color: iconFg),
               ));
     return InkWell(
       onTap: onTap,
@@ -390,17 +405,42 @@ class YbPageTitle extends StatelessWidget {
 }
 
 /// Judul seksi 20 px, dengan tautan opsional di kanan ("Lihat semua").
+///
+/// Penanda batang `primary` 4 × 18 di kiri judul membawa aksen ke semua
+/// layar (DESIGN.md §5a). Warnanya bukan limau supaya tetap satu sorotan
+/// limau per layar.
 class YbSectionTitle extends StatelessWidget {
-  const YbSectionTitle(this.text, {super.key, this.action, this.onAction});
+  const YbSectionTitle(
+    this.text, {
+    super.key,
+    this.action,
+    this.onAction,
+    this.marker = true,
+  });
 
   final String text;
   final String? action;
   final VoidCallback? onAction;
 
+  /// Tampilkan penanda batang di kiri judul.
+  final bool marker;
+
   @override
   Widget build(BuildContext context) {
     return Row(
       children: [
+        if (marker) ...[
+          Container(
+            key: const Key('yb-section-marker'),
+            width: 4,
+            height: 18,
+            decoration: BoxDecoration(
+              color: YbColors.primary,
+              borderRadius: BorderRadius.circular(YbRadius.pill),
+            ),
+          ),
+          const SizedBox(width: 8),
+        ],
         Expanded(
           child: Semantics(
             header: true,
