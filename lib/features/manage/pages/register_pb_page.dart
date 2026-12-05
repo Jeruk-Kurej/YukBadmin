@@ -252,46 +252,58 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
                 ),
               ),
               Expanded(
-                child: IndexedStack(
-                  index: _step,
-                  children: [_basicStep(), _scheduleStep(), _reviewStep()],
-                ),
-              ),
-              BottomActionBar(
-                children: [
-                  // Langkah pertama: PB bisa langsung dibuat, sisanya diisi
-                  // nanti.
-                  if (_step == 0) ...[
-                    Expanded(
-                      child: OutlinedButton(
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size.fromHeight(52),
-                        ),
-                        onPressed: _createNow,
-                        child: const Text('Buat sekarang'),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                  ],
-                  if (_step == 1) ...[
-                    Expanded(
-                      child: OutlinedButton(
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size.fromHeight(52),
-                        ),
-                        onPressed: _back,
-                        child: const Text('Kembali'),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                  ],
-                  Expanded(
-                    child: FilledButton(
-                      onPressed: _step == 2 ? _submit : _next,
-                      child: Text(_step == 2 ? 'Daftarkan PB' : 'Lanjut'),
-                    ),
+                child: YbGlassBottomLayout(
+                  // Builder: jarak bawah dibaca di bawah YbGlassBottomLayout.
+                  body: Builder(
+                    builder: (context) {
+                      final bottom = ybScrollBottom(context, 20);
+                      return IndexedStack(
+                        index: _step,
+                        children: [
+                          _basicStep(bottom),
+                          _scheduleStep(bottom),
+                          _reviewStep(bottom),
+                        ],
+                      );
+                    },
                   ),
-                ],
+                  bar: BottomActionBar(
+                    children: [
+                      // Langkah pertama: PB bisa langsung dibuat, sisanya diisi
+                      // nanti.
+                      if (_step == 0) ...[
+                        Expanded(
+                          child: OutlinedButton(
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size.fromHeight(52),
+                            ),
+                            onPressed: _createNow,
+                            child: const Text('Buat sekarang'),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                      ],
+                      if (_step == 1) ...[
+                        Expanded(
+                          child: OutlinedButton(
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size.fromHeight(52),
+                            ),
+                            onPressed: _back,
+                            child: const Text('Kembali'),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                      ],
+                      Expanded(
+                        child: FilledButton(
+                          onPressed: _step == 2 ? _submit : _next,
+                          child: Text(_step == 2 ? 'Daftarkan PB' : 'Lanjut'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ],
           ),
@@ -300,7 +312,7 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
     );
   }
 
-  Widget _basicStep() {
+  Widget _basicStep(double bottom) {
     final user = ref.watch(sessionProvider);
     return Form(
       key: _basicForm,
@@ -308,7 +320,7 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
       child: SingleChildScrollView(
         // Bukan ListView: kolom yang belum terlihat harus tetap dibangun
         // supaya ikut divalidasi.
-        padding: const EdgeInsets.fromLTRB(16, 20, 16, 20),
+        padding: EdgeInsets.fromLTRB(16, 20, 16, bottom),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -463,14 +475,14 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
     );
   }
 
-  Widget _scheduleStep() {
+  Widget _scheduleStep(double bottom) {
     return Form(
       key: _feeForm,
       autovalidateMode: AutovalidateMode.onUserInteraction,
       child: SingleChildScrollView(
         // Bukan ListView: kolom yang belum terlihat harus tetap dibangun
         // supaya ikut divalidasi.
-        padding: const EdgeInsets.fromLTRB(16, 20, 16, 20),
+        padding: EdgeInsets.fromLTRB(16, 20, 16, bottom),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -643,12 +655,12 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
     );
   }
 
-  Widget _reviewStep() {
+  Widget _reviewStep(double bottom) {
     // Langkah ini baru dibangun setelah dua langkah sebelumnya lolos validasi.
     if (_step < 2) return const SizedBox.shrink();
     final pb = _build();
     return ListView(
-      padding: const EdgeInsets.all(20),
+      padding: EdgeInsets.fromLTRB(20, 20, 20, bottom),
       children: [
         _StepHint(_stepHints[2]),
         const SizedBox(height: 20),

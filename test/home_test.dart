@@ -251,9 +251,10 @@ void main() {
     final c = await start(tester);
     c.read(routerProvider).go('/perlengkapan');
     await tester.pumpAndSettle();
+    // Judul bilah ringkas berupa RichText, jadi perlu findRichText.
     Finder bar() => find.descendant(
       of: find.byType(YbCollapsingTitle),
-      matching: find.text('Perlengkapan'),
+      matching: find.text('Perlengkapan', findRichText: true),
     );
     // Hanya judul besar.
     expect(bar(), findsOneWidget);

@@ -44,7 +44,7 @@ class _SchedulePageState extends ConsumerState<SchedulePage> {
       body: SafeArea(
         bottom: false,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+          padding: EdgeInsets.fromLTRB(16, 0, 16, ybScrollBottom(context)),
           children: [
             YbSegmented<bool>(
               options: const [
@@ -537,186 +537,185 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
         ),
         body: SafeArea(
           bottom: false,
-          child: Column(
-            children: [
-              Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
-                  children: [
-                    if (state.members.isEmpty)
-                      YbEmptyState(
-                        icon: Icons.people_outline,
-                        title: 'Belum ada member untuk dicatat',
-                        message: 'Tambah member dulu, lalu kembali ke sini untuk mencatat siapa yang hadir.',
-                        actionLabel: 'Tambah member',
-                        onAction: () => context.push('/member/baru'),
-                      )
-                    else ...[
-                      Container(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        decoration: BoxDecoration(
-                          color: YbColors.surface,
-                          borderRadius: BorderRadius.circular(YbRadius.lg),
-                        ),
-                        child: IntrinsicHeight(
-                          child: Row(
-                            children: [
-                              _Count('${_present.length}', 'Dicek hadir'),
-                              VerticalDivider(width: 1, color: YbColors.line),
-                              _Count('${event.goingCount}', 'Bilang ikut'),
-                              VerticalDivider(width: 1, color: YbColors.line),
-                              _Count('${state.members.length}', 'Member'),
-                            ],
-                          ),
-                        ),
+          child: YbGlassBottomLayout(
+            // Builder: jarak bawah dibaca di bawah YbGlassBottomLayout.
+            body: Builder(
+              builder: (context) => ListView(
+                padding: EdgeInsets.fromLTRB(
+                  16,
+                  8,
+                  16,
+                  ybScrollBottom(context, 20),
+                ),
+                children: [
+                  if (state.members.isEmpty)
+                    YbEmptyState(
+                      icon: Icons.people_outline,
+                      title: 'Belum ada member untuk dicatat',
+                      message: 'Tambah member dulu, lalu kembali ke sini untuk mencatat siapa yang hadir.',
+                      actionLabel: 'Tambah member',
+                      onAction: () => context.push('/member/baru'),
+                    )
+                  else ...[
+                    Container(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      decoration: BoxDecoration(
+                        color: YbColors.surface,
+                        borderRadius: BorderRadius.circular(YbRadius.lg),
                       ),
-                      const SizedBox(height: 10),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.only(top: 1),
-                            child: Icon(
-                              Icons.info_outline_rounded,
-                              size: 16,
-                              color: YbColors.muted,
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              _prefilled
-                                  ? 'Yang bilang ikut sudah dicentang. Hapus centang kalau ternyata tidak datang.'
-                                  : 'Ketuk nama saat pemain datang.',
-                              style: YbText.body(
-                                size: 13,
-                                color: YbColors.muted,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 14),
-                      TextField(
-                        controller: _search,
-                        onChanged: (_) => setState(() {}),
-                        style: YbText.body(size: 15),
-                        decoration: InputDecoration(
-                          hintText: 'Cari nama member',
-                          prefixIcon: Icon(
-                            Icons.search_rounded,
-                            color: YbColors.muted,
-                          ),
-                          filled: true,
-                          fillColor: YbColors.surface,
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(YbRadius.pill),
-                            borderSide: BorderSide.none,
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(YbRadius.pill),
-                            borderSide: BorderSide.none,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              'Member',
-                              style: YbText.body(
-                                size: 14,
-                                color: YbColors.muted,
-                              ),
-                            ),
-                          ),
-                          TextButton(
-                            onPressed: () => setState(() {
-                              if (allSelected) {
-                                _present.clear();
-                              } else {
-                                _present.addAll(state.members.map((m) => m.id));
-                              }
-                            }),
-                            child: Text(
-                              allSelected ? 'Kosongkan' : 'Pilih semua',
-                            ),
-                          ),
-                        ],
-                      ),
-                      if (members.isEmpty)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 20),
-                          child: Text(
-                            'Tidak ada member dengan nama itu.',
-                            textAlign: TextAlign.center,
-                            style: YbText.body(color: YbColors.muted),
-                          ),
-                        )
-                      else
-                        YbGroup(
+                      child: IntrinsicHeight(
+                        child: Row(
                           children: [
-                            for (final m in members)
-                              _AttendanceRow(
-                                member: m,
-                                rsvp: event.rsvps[m.id],
-                                present: _present.contains(m.id),
-                                onChanged: (v) => setState(() {
-                                  if (v) {
-                                    _present.add(m.id);
-                                  } else {
-                                    _present.remove(m.id);
-                                  }
-                                }),
-                              ),
+                            _Count('${_present.length}', 'Dicek hadir'),
+                            VerticalDivider(width: 1, color: YbColors.line),
+                            _Count('${event.goingCount}', 'Bilang ikut'),
+                            VerticalDivider(width: 1, color: YbColors.line),
+                            _Count('${state.members.length}', 'Member'),
                           ],
                         ),
-                      const SizedBox(height: 14),
-                      OutlinedButton.icon(
-                        onPressed: () => context.push('/member/baru'),
-                        icon: const Icon(Icons.add_rounded, size: 20),
-                        label: const Text('Tambah pemain baru'),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              if (state.members.isNotEmpty)
-                BottomActionBar(
-                  children: [
-                    Expanded(
-                      child: FilledButton(
-                        // Kehadiran yang sudah tersimpan boleh dikosongkan.
-                        onPressed: _present.isEmpty && !event.attendanceSaved
-                            ? null
-                            : () {
-                                // Member yang dihapus saat layar ini terbuka dibuang.
-                                final valid = state.members
-                                    .map((m) => m.id)
-                                    .toSet();
-                                ref
-                                    .read(manageProvider.notifier)
-                                    .saveAttendance(
-                                      event.id,
-                                      _present.intersection(valid),
-                                    );
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text('Kehadiran disimpan'),
-                                    duration: Duration(seconds: 2),
-                                  ),
-                                );
-                                context.pushReplacement(
-                                  '/sesi/${event.id}/iuran',
-                                );
-                              },
-                        child: Text('Simpan ${_present.length} hadir'),
                       ),
                     ),
+                    const SizedBox(height: 10),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(top: 1),
+                          child: Icon(
+                            Icons.info_outline_rounded,
+                            size: 16,
+                            color: YbColors.muted,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            _prefilled
+                                ? 'Yang bilang ikut sudah dicentang. Hapus centang kalau ternyata tidak datang.'
+                                : 'Ketuk nama saat pemain datang.',
+                            style: YbText.body(size: 13, color: YbColors.muted),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    TextField(
+                      controller: _search,
+                      onChanged: (_) => setState(() {}),
+                      style: YbText.body(size: 15),
+                      decoration: InputDecoration(
+                        hintText: 'Cari nama member',
+                        prefixIcon: Icon(
+                          Icons.search_rounded,
+                          color: YbColors.muted,
+                        ),
+                        filled: true,
+                        fillColor: YbColors.surface,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(YbRadius.pill),
+                          borderSide: BorderSide.none,
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(YbRadius.pill),
+                          borderSide: BorderSide.none,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Member',
+                            style: YbText.body(size: 14, color: YbColors.muted),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () => setState(() {
+                            if (allSelected) {
+                              _present.clear();
+                            } else {
+                              _present.addAll(state.members.map((m) => m.id));
+                            }
+                          }),
+                          child: Text(
+                            allSelected ? 'Kosongkan' : 'Pilih semua',
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (members.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 20),
+                        child: Text(
+                          'Tidak ada member dengan nama itu.',
+                          textAlign: TextAlign.center,
+                          style: YbText.body(color: YbColors.muted),
+                        ),
+                      )
+                    else
+                      YbGroup(
+                        children: [
+                          for (final m in members)
+                            _AttendanceRow(
+                              member: m,
+                              rsvp: event.rsvps[m.id],
+                              present: _present.contains(m.id),
+                              onChanged: (v) => setState(() {
+                                if (v) {
+                                  _present.add(m.id);
+                                } else {
+                                  _present.remove(m.id);
+                                }
+                              }),
+                            ),
+                        ],
+                      ),
+                    const SizedBox(height: 14),
+                    OutlinedButton.icon(
+                      onPressed: () => context.push('/member/baru'),
+                      icon: const Icon(Icons.add_rounded, size: 20),
+                      label: const Text('Tambah pemain baru'),
+                    ),
                   ],
-                ),
-            ],
+                ],
+              ),
+            ),
+            bar: state.members.isEmpty
+                ? null
+                : BottomActionBar(
+                    children: [
+                      Expanded(
+                        child: FilledButton(
+                          // Kehadiran yang sudah tersimpan boleh dikosongkan.
+                          onPressed: _present.isEmpty && !event.attendanceSaved
+                              ? null
+                              : () {
+                                  // Member yang dihapus saat layar ini terbuka dibuang.
+                                  final valid = state.members
+                                      .map((m) => m.id)
+                                      .toSet();
+                                  ref
+                                      .read(manageProvider.notifier)
+                                      .saveAttendance(
+                                        event.id,
+                                        _present.intersection(valid),
+                                      );
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text('Kehadiran disimpan'),
+                                      duration: Duration(seconds: 2),
+                                    ),
+                                  );
+                                  context.pushReplacement(
+                                    '/sesi/${event.id}/iuran',
+                                  );
+                                },
+                          child: Text('Simpan ${_present.length} hadir'),
+                        ),
+                      ),
+                    ],
+                  ),
           ),
         ),
       ),

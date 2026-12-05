@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 import 'package:yukbadmin/app/router.dart';
 import 'package:yukbadmin/core/widgets/photo.dart';
 import 'package:yukbadmin/features/manage/state/manage_providers.dart';
@@ -95,7 +96,8 @@ void main() {
   test('path foto lama dicari di folder app yang sekarang', () {
     expect(
       resolvePhotoPath('/app-lama/Documents/foto/1.jpg', '/app-baru/Documents'),
-      '/app-baru/Documents/foto/1.jpg',
+      // Pemisah folder mengikuti sistem (garis miring terbalik di Windows).
+      p.join('/app-baru/Documents', 'foto', '1.jpg'),
     );
     expect(resolvePhotoPath('/lain/1.jpg', '/app-baru'), '/lain/1.jpg');
     expect(resolvePhotoPath('/x/foto/1.jpg', null), '/x/foto/1.jpg');
