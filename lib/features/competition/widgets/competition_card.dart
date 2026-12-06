@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
+import '../../../core/widgets/photo.dart' show YbPhoto;
 import '../../../core/widgets/yb_widgets.dart';
 import '../../manage/state/manage_providers.dart' show nowProvider;
 import '../data/competition_models.dart';
@@ -59,60 +60,100 @@ class CompetitionCard extends ConsumerWidget {
     final c = competition;
     final now = ref.watch(nowProvider)();
     final open = c.registrationOpen(now);
-    final card = YbCard(
-      onTap: () => context.push('/info-lomba/${c.id}'),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          CompetitionDateBox(date: c.startDate),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (c.promoted) ...[
-                  Text(
-                    'Promosi',
-                    style: YbText.body(
-                      size: 12,
-                      weight: FontWeight.w600,
-                      color: YbColors.muted,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                ],
-                Text(
-                  c.title,
-                  style: YbText.display(size: 17),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  '${c.city} · ${c.venue}',
-                  style: YbText.body(size: 13, color: YbColors.muted),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                // Di baris yang digeser, batas daftar rata bawah.
-                if (width != null) const Spacer(),
-                const SizedBox(height: 8),
-                Text(
-                  open
-                      ? 'Daftar sampai ${shortDate(c.registrationDeadline)}'
-                      : 'Pendaftaran ditutup',
-                  style: YbText.body(
-                    size: 13,
-                    weight: FontWeight.w600,
-                    color: open ? YbColors.primary : YbColors.muted,
-                  ),
-                ),
-              ],
+    final details = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (c.promoted) ...[
+          Text(
+            'Promosi',
+            style: YbText.body(
+              size: 12,
+              weight: FontWeight.w600,
+              color: YbColors.muted,
             ),
           ),
+          const SizedBox(height: 2),
         ],
-      ),
+        Text(
+          c.title,
+          style: YbText.display(size: 17),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
+        const SizedBox(height: 4),
+        Text(
+          '${c.city} · ${c.venue}',
+          style: YbText.body(size: 13, color: YbColors.muted),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        // Di baris yang digeser, batas daftar rata bawah.
+        if (width != null) const Spacer(),
+        const SizedBox(height: 8),
+        Text(
+          open
+              ? 'Daftar sampai ${shortDate(c.registrationDeadline)}'
+              : 'Pendaftaran ditutup',
+          style: YbText.body(
+            size: 13,
+            weight: FontWeight.w600,
+            color: open ? YbColors.primary : YbColors.muted,
+          ),
+        ),
+      ],
     );
+    final detailsPadded = Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+      child: details,
+    );
+    final poster = c.posterPath;
+    final card = poster == null
+        ? YbCard(
+            onTap: () => context.push('/info-lomba/${c.id}'),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                CompetitionDateBox(date: c.startDate),
+                const SizedBox(width: 12),
+                Expanded(child: details),
+              ],
+            ),
+          )
+        // Dengan poster: poster di atas (bagian atasnya, tempat judul poster
+        // biasanya berada), kotak tanggal menempel di pojoknya.
+        : YbCard(
+            onTap: () => context.push('/info-lomba/${c.id}'),
+            padding: EdgeInsets.zero,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(
+                  height: 160,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      ExcludeSemantics(
+                        child: YbPhoto(
+                          path: poster,
+                          alignment: Alignment.topCenter,
+                          fallback: ColoredBox(color: YbColors.primarySoft),
+                        ),
+                      ),
+                      Positioned(
+                        left: 12,
+                        top: 12,
+                        child: CompetitionDateBox(date: c.startDate),
+                      ),
+                    ],
+                  ),
+                ),
+                if (width == null)
+                  detailsPadded
+                else
+                  Expanded(child: detailsPadded),
+              ],
+            ),
+          );
     return width == null ? card : SizedBox(width: width, child: card);
   }
 }

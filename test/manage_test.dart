@@ -6,6 +6,7 @@ import 'package:yukbadmin/features/manage/data/import_parser.dart';
 import 'package:yukbadmin/features/manage/data/manage_models.dart';
 import 'package:yukbadmin/features/manage/state/manage_providers.dart';
 import 'package:yukbadmin/features/pb/data/pb_models.dart';
+import 'package:yukbadmin/features/pb/data/pb_repository.dart';
 import 'package:yukbadmin/features/pb/state/providers.dart';
 import 'package:yukbadmin/features/manage/pages/location_field.dart';
 import 'package:yukbadmin/main.dart';
@@ -211,6 +212,41 @@ void main() {
       final list = await container.read(pbListProvider.future);
       expect(list.first.id, 'pb-milikku');
     });
+
+    test('foto yang belum ada di server tidak hilang saat data dimuat', () {
+      final local = copyPb(
+        _pb,
+        logoPath: 'https://contoh.id/logo.jpg',
+        photoPaths: ['foto/sampul.jpg'],
+      );
+      // Server sudah punya logo, tetapi belum punya foto sampul.
+      final remote = copyPb(_pb, logoPath: 'https://contoh.id/logo.jpg');
+      final merged = keepUnsentPhotos(local, remote)!;
+      expect(merged.photoPaths, ['foto/sampul.jpg']);
+      expect(merged.logoPath, 'https://contoh.id/logo.jpg');
+      expect(isUnsentPhoto('foto/sampul.jpg'), isTrue);
+      expect(isUnsentPhoto('https://contoh.id/a.jpg'), isFalse);
+      // Server sudah lengkap: tidak ada yang dipasang lagi.
+      expect(keepUnsentPhotos(local, local), isNull);
+      // PB lain: tidak dicampur.
+      expect(keepUnsentPhotos(local, copyPb(remote, id: 'pb-lain')), isNull);
+    });
+
+    test('PB sendiri yang juga ada di server tampil sekali', () async {
+      final c = ProviderContainer(
+        overrides: [
+          pbRepositoryProvider.overrideWithValue(
+            _FixedPbs([copyPb(_pb, name: 'PB Uji (salinan server)')]),
+          ),
+        ],
+      );
+      addTearDown(c.dispose);
+      c.read(manageProvider.notifier).registerPb(_pb);
+      final list = await c.read(pbListProvider.future);
+      expect(list.where((pb) => pb.id == 'pb-milikku').length, 1);
+      // Yang tampil data pengurus di HP ini, bukan salinan server.
+      expect(list.single.name, 'PB Uji');
+    });
   });
 
   group('alur pengurus di layar', () {
@@ -396,4 +432,12 @@ void main() {
       expect(container.read(manageProvider).members.length, 4);
     });
   });
+}
+
+class _FixedPbs implements PbRepository {
+  const _FixedPbs(this.list);
+  final List<Pb> list;
+
+  @override
+  Future<List<Pb>> fetchAll() async => list;
 }

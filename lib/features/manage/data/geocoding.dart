@@ -167,9 +167,18 @@ String _spaced(String s) => s
 /// Bagian alamat dari nama tempat di link Google Maps, dengan spasi yang
 /// sudah dirapikan.
 List<String> mapsAddressParts(String place) => [
-  for (final p in _spaced(place).split(','))
+  for (final p in _spaced(_withoutPlusCode(place)).split(','))
     if (p.trim().isNotEmpty) p.trim(),
 ];
+
+/// Google kadang mengawali nama tempat dengan Plus Code ("MQ59+Q8J"), yang
+/// tidak berarti bagi pemain. Kodenya dibuang.
+String _withoutPlusCode(String place) => place.replaceFirst(
+  RegExp(
+    r'^\s*[23456789CFGHJMPQRVWX]{2,8}[+ ][23456789CFGHJMPQRVWX]{2,3}\b[\s,]*',
+  ),
+  '',
+);
 
 /// Kecamatan Surabaya yang disebut di alamat Google, kalau ada.
 (String district, String area)? districtFromAddress(String place) {

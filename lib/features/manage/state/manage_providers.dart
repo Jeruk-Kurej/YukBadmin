@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/local_store.dart';
@@ -60,6 +61,42 @@ class SyncStatusNotifier extends Notifier<SyncStatus> {
 final syncStatusProvider = NotifierProvider<SyncStatusNotifier, SyncStatus>(
   SyncStatusNotifier.new,
 );
+
+/// Galat terakhir saat memuat data PB dari server, atau null kalau berhasil.
+/// Ditampilkan di Beranda pengurus supaya HP tidak diam-diam memakai data
+/// lama.
+class ManageLoadErrorNotifier extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void set(String? error) => state = error;
+}
+
+final manageLoadErrorProvider =
+    NotifierProvider<ManageLoadErrorNotifier, String?>(
+      ManageLoadErrorNotifier.new,
+    );
+
+/// Foto yang masih berupa berkas di HP (belum terunggah).
+bool isUnsentPhoto(String? p) =>
+    p != null &&
+    p.isNotEmpty &&
+    !p.startsWith('http') &&
+    !p.startsWith(storagePrefix);
+
+/// [remote] dengan foto dari [local] yang belum ada di server, atau null
+/// kalau tidak ada yang perlu dipasang lagi.
+Pb? keepUnsentPhotos(Pb? local, Pb? remote) {
+  if (local == null || remote == null || local.id != remote.id) return null;
+  final logo = remote.logoPath == null && local.logoPath != null
+      ? local.logoPath
+      : null;
+  final photos = remote.photoPaths.isEmpty && local.photoPaths.isNotEmpty
+      ? local.photoPaths
+      : null;
+  if (logo == null && photos == null) return null;
+  return copyPb(remote, logoPath: logo, photoPaths: photos);
+}
 
 /// Jam saat ini. Dijadikan provider supaya bisa diganti di tes.
 final nowProvider = Provider<DateTime Function()>((ref) => DateTime.now);
@@ -121,13 +158,28 @@ class ManageNotifier extends Notifier<ManageState> {
   Future<void> reloadFromServer() async {
     final client = ref.read(supabaseClientProvider);
     if (client == null || _pending.isNotEmpty) return;
+    final local = state;
     try {
       final remote = await loadManage(client);
-      if (!ref.mounted || remote == null) return;
+      if (!ref.mounted) return;
+      ref.read(manageLoadErrorProvider.notifier).set(null);
+      if (remote == null) return;
       _applyingRemote = true;
       state = remote;
-    } on Exception {
-      // Tetap memakai cache; dicoba lagi saat layar dibuka berikutnya.
+      _applyingRemote = false;
+      // Foto PB yang belum sampai ke server tidak boleh hilang saat data
+      // server dimuat: dipasang lagi, lalu dikirim seperti perubahan biasa.
+      final merged = keepUnsentPhotos(local.pb, remote.pb);
+      if (merged != null) state = state.copyWith(pb: merged);
+    } on Object catch (error, stack) {
+      // Tetap memakai cache, tetapi pengurus diberi tahu.
+      debugPrint('Data PB gagal dimuat dari server: $error\n$stack');
+      if (ref.mounted) {
+        final text = '$error';
+        ref
+            .read(manageLoadErrorProvider.notifier)
+            .set(text.length > 160 ? '${text.substring(0, 160)}…' : text);
+      }
     } finally {
       _applyingRemote = false;
     }
@@ -142,11 +194,7 @@ class ManageNotifier extends Notifier<ManageState> {
     final client = ref.read(supabaseClientProvider);
     final pb = state.pb;
     if (client == null || pb == null) return;
-    bool isLocal(String? p) =>
-        p != null &&
-        p.isNotEmpty &&
-        !p.startsWith('http') &&
-        !p.startsWith(storagePrefix);
+    const isLocal = isUnsentPhoto;
     final todo = <String>{
       if (isLocal(pb.logoPath)) pb.logoPath!,
       ...pb.photoPaths.where(isLocal),
@@ -174,11 +222,31 @@ class ManageNotifier extends Notifier<ManageState> {
               m.photoPath == local ? m.copyWith(photoPath: url) : m,
           ],
         );
-      } on Object {
-        // Dicoba lagi pada perubahan berikutnya.
+      } on Object catch (error) {
+        // Pengurus diberi tahu lewat "Perubahan belum terkirim" dan bisa
+        // mencoba lagi dari sana.
+        debugPrint('Foto PB gagal diunggah: $error');
+        if (ref.mounted) {
+          ref.read(syncStatusProvider.notifier).set(SyncStatus.tertunda);
+        }
       } finally {
         _uploading.remove(local);
       }
+    }
+  }
+
+  /// Mencoba lagi semua yang belum sampai ke server: perubahan tertunda,
+  /// foto yang belum terunggah, lalu memuat ulang data dari server.
+  Future<void> retrySync() async {
+    await pushPending();
+    await _uploadPhotos();
+    await reloadFromServer();
+    final pb = state.pb;
+    final unsent =
+        pb != null &&
+        (isUnsentPhoto(pb.logoPath) || pb.photoPaths.any(isUnsentPhoto));
+    if (ref.mounted && _pending.isEmpty && !unsent) {
+      ref.read(syncStatusProvider.notifier).set(SyncStatus.tersimpan);
     }
   }
 

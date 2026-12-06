@@ -180,7 +180,20 @@ class DashboardPage extends ConsumerWidget {
                       title: 'Perubahan belum terkirim',
                       message: 'Tersimpan di HP ini. Ketuk untuk mencoba kirim lagi.',
                       onTap: () =>
-                          ref.read(manageProvider.notifier).pushPending(),
+                          ref.read(manageProvider.notifier).retrySync(),
+                    ),
+                  ],
+                  if (ref.watch(manageLoadErrorProvider) case final error?) ...[
+                    const SizedBox(height: 14),
+                    _Alert(
+                      icon: Icons.sync_problem_outlined,
+                      title: 'Data PB belum termuat dari server',
+                      message:
+                          'Yang tampil data terakhir di HP ini. Ketuk untuk '
+                          'mencoba lagi. Kalau tetap gagal, kirim pesan ini ke '
+                          'tim: $error',
+                      onTap: () =>
+                          ref.read(manageProvider.notifier).retrySync(),
                     ),
                   ],
                   if (state.proofsToCheck > 0) ...[

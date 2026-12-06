@@ -315,6 +315,14 @@ void main() {
           ),
           findsOneWidget,
         );
+        // Kartu lomba berposter menampilkan posternya.
+        expect(
+          find.descendant(
+            of: find.byType(CompetitionCard),
+            matching: find.byType(YbPhoto),
+          ),
+          findsOneWidget,
+        );
       },
     );
 

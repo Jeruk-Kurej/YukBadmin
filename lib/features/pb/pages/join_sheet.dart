@@ -3,9 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
+import '../../club/state/club_providers.dart' show membershipProvider;
 import '../../manage/data/manage_models.dart' show normalizeWhatsapp;
 import '../../manage/pages/manage_widgets.dart'
     show LabeledField, confirmDestructive;
+import '../../manage/state/manage_providers.dart' show manageProvider;
 import '../data/join_request.dart';
 import '../data/pb_models.dart';
 import '../state/join_request_providers.dart';
@@ -34,14 +36,31 @@ class JoinBar extends ConsumerWidget {
       icon: const Icon(Icons.chat_bubble_outline, size: 20),
       label: const Text('Tanya pengurus'),
     );
-    if (!accepts || !signedIn) return ask;
+    if (!signedIn) return ask;
+
+    // Pengurus PB ini tidak perlu gabung: langsung ke Kelola PB.
+    final manages = ref.watch(manageProvider.select((s) => s.pb?.id)) == pb.id;
+    if (manages) {
+      return FilledButton.icon(
+        onPressed: () => context.go('/kelola/beranda'),
+        icon: const Icon(Icons.dashboard_outlined, size: 20),
+        label: const Text('Kelola PB'),
+      );
+    }
+    // Sudah member (termasuk yang ditambahkan langsung oleh pengurus).
+    final member = ref.watch(
+      membershipProvider.select((list) => list.any((m) => m.pbId == pb.id)),
+    );
+    final openClub = FilledButton.icon(
+      onPressed: () => context.push('/pb-ku'),
+      icon: const Icon(Icons.check_circle_outline, size: 20),
+      label: const Text('Buka di PB-ku'),
+    );
+    if (member) return openClub;
+    if (!accepts) return ask;
 
     return switch (mine?.status) {
-      JoinRequestStatus.diterima => FilledButton.icon(
-        onPressed: () => context.push('/pb-ku'),
-        icon: const Icon(Icons.check_circle_outline, size: 20),
-        label: const Text('Buka di PB-ku'),
-      ),
+      JoinRequestStatus.diterima => openClub,
       JoinRequestStatus.menunggu => OutlinedButton.icon(
         onPressed: () => _cancel(context, ref, mine!),
         icon: const Icon(Icons.hourglass_top_rounded, size: 20),

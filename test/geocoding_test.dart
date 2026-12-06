@@ -103,6 +103,22 @@ void main() {
       ]);
     });
 
+    test('Plus Code Google di depan nama tempat dibuang', () {
+      expect(
+        mapsAddressParts('MQ59+Q8J Oranges Badminton, Surabaya').first,
+        'Oranges Badminton',
+      );
+      expect(
+        mapsAddressParts('MQ59 Q8J, Jl. Raya Darmo, Surabaya').first,
+        'Jl. Raya Darmo',
+      );
+      // Nama biasa tidak tersentuh.
+      expect(
+        mapsAddressParts('GOR Kertajaya, Surabaya').first,
+        'GOR Kertajaya',
+      );
+    });
+
     test('singkatan gelar di nama jalan dilengkapi', () {
       const gor =
           'GOR AMERTA, Jl. Kol. Sukardi III No.3, Kompleks Kenjeran, Bulak, '

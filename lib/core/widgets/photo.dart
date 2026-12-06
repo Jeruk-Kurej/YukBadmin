@@ -158,11 +158,15 @@ class YbPhoto extends StatelessWidget {
     required this.path,
     required this.fallback,
     this.fit = BoxFit.cover,
+    this.alignment = Alignment.center,
   });
 
   final String? path;
   final Widget fallback;
   final BoxFit fit;
+
+  /// Bagian foto yang tetap terlihat saat dipotong [fit].
+  final Alignment alignment;
 
   @override
   Widget build(BuildContext context) {
@@ -171,6 +175,7 @@ class YbPhoto extends StatelessWidget {
     Widget network(String url) => Image.network(
       url,
       fit: fit,
+      alignment: alignment,
       width: double.infinity,
       height: double.infinity,
       errorBuilder: (_, _, _) => fallback,
@@ -189,6 +194,7 @@ class YbPhoto extends StatelessWidget {
     return Image.file(
       File(resolvePhotoPath(path!, photoDocumentsDir)),
       fit: fit,
+      alignment: alignment,
       width: double.infinity,
       height: double.infinity,
       errorBuilder: (_, _, _) => fallback,

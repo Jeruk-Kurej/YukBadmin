@@ -227,8 +227,10 @@ void main() {
       find.descendant(of: hero, matching: find.byType(CourtArt)),
       findsOneWidget,
     );
-    // Bar bawah tinggal satu tombol utama: Gabung.
-    expect(find.text('Gabung'), findsOneWidget);
+    // Akun contoh sudah member PB ini: bar bawah membuka PB-ku, bukan
+    // mengajak gabung lagi.
+    expect(find.text('Buka di PB-ku'), findsOneWidget);
+    expect(find.text('Gabung'), findsNothing);
     expect(find.byTooltip('Simpan PB'), findsOneWidget);
     // Strip angka papan skor.
     expect(find.text('tempat terisi'), findsOneWidget);
@@ -301,6 +303,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('PB Smash Surabaya'));
     await tester.pumpAndSettle();
-    expect(find.text('Gabung'), findsOneWidget);
+    expect(find.text('Buka di PB-ku'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

@@ -164,7 +164,8 @@ void main() {
       await tester.pumpAndSettle();
       // Membuka Detail PB, bukan lembar penanda status.
       expect(find.text('Hubungi lagi lewat WhatsApp'), findsNothing);
-      expect(find.text('Menunggu diterima'), findsOneWidget);
+      // Akun contoh sudah member PB Smash, jadi bar bawah membuka PB-ku.
+      expect(find.text('Buka di PB-ku'), findsOneWidget);
     });
 
     testWidgets('layar kecil dan teks besar tidak meluber', (tester) async {
