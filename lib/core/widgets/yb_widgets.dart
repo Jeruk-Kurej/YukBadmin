@@ -203,7 +203,8 @@ class YbChoiceChip extends StatelessWidget {
   }
 }
 
-/// Kartu putih bersudut besar, wadah dasar hampir semua isi.
+/// Kartu putih bersudut besar, wadah dasar hampir semua isi. Bergaris
+/// rambut dan sedikit terangkat ([YbDepth]).
 class YbCard extends StatelessWidget {
   const YbCard({
     super.key,
@@ -222,25 +223,32 @@ class YbCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: YbColors.surface,
-      shape: RoundedRectangleBorder(
+    // Bayangan di luar Material supaya tidak ikut terpotong sudutnya.
+    return DecoratedBox(
+      decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(YbRadius.lg),
-        side: highlight
-            ? BorderSide(color: YbColors.primary, width: 1.5)
-            : BorderSide.none,
+        boxShadow: YbDepth.card,
       ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(padding: padding, child: child),
+      child: Material(
+        color: YbColors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(YbRadius.lg),
+          side: highlight
+              ? BorderSide(color: YbColors.primary, width: 1.5)
+              : YbDepth.hairline,
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(padding: padding, child: child),
+        ),
       ),
     );
   }
 }
 
 /// Kelompok baris seperti daftar pengaturan iOS: satu kartu, baris dipisah
-/// garis tipis.
+/// garis tipis. Bergaris rambut tetapi datar, tanpa bayangan.
 class YbGroup extends StatelessWidget {
   const YbGroup({super.key, required this.children});
 
@@ -252,6 +260,7 @@ class YbGroup extends StatelessWidget {
       color: YbColors.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(YbRadius.lg),
+        side: YbDepth.hairline,
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(

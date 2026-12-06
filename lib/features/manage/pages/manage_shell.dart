@@ -502,10 +502,7 @@ class _ImportBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: YbColors.surface,
-        borderRadius: BorderRadius.circular(YbRadius.lg),
-      ),
+      decoration: YbDepth.surface(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

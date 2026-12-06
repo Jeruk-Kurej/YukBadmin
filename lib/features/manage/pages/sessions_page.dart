@@ -564,10 +564,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                   else ...[
                     Container(
                       padding: const EdgeInsets.symmetric(vertical: 12),
-                      decoration: BoxDecoration(
-                        color: YbColors.surface,
-                        borderRadius: BorderRadius.circular(YbRadius.lg),
-                      ),
+                      decoration: YbDepth.surface(raised: false),
                       child: IntrinsicHeight(
                         child: Row(
                           children: [

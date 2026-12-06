@@ -1,6 +1,8 @@
 import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 
+import 'slider_shapes.dart';
+
 /// Satu set warna YukBadmin, mengikuti koleksi variabel "YukBadmin Warna v3"
 /// di Figma (halaman Final Design v4). Ada versi terang dan gelap.
 ///
@@ -197,6 +199,40 @@ abstract final class GoogleBrand {
       YbColors.isDark ? const Color(0xFF8E918F) : const Color(0xFF747775);
   static Color get text =>
       YbColors.isDark ? const Color(0xFFE3E3E3) : const Color(0xFF1F1F1F);
+}
+
+/// Kedalaman kartu (5 Desember 2026): garis rambut `line` di tepi supaya
+/// kartu putih tidak melebur ke latar krem, plus bayangan lembut berwarna
+/// biru malam (bukan hitam) untuk kartu konten. Daftar berkelompok cukup
+/// garis tepi, seperti Settings iOS. Di mode gelap bayangan tidak terlihat,
+/// jadi ditiadakan.
+abstract final class YbDepth {
+  /// Garis rambut di tepi kartu dan daftar berkelompok.
+  static BorderSide get hairline => BorderSide(color: YbColors.line, width: 1);
+
+  /// Bayangan kartu konten: kontak tipis ditambah sebaran lembut.
+  static List<BoxShadow> get card => YbColors.isDark
+      ? const []
+      : const [
+          BoxShadow(
+            color: Color(0x0A13283F),
+            blurRadius: 2,
+            offset: Offset(0, 1),
+          ),
+          BoxShadow(
+            color: Color(0x1013283F),
+            blurRadius: 16,
+            offset: Offset(0, 6),
+          ),
+        ];
+
+  /// Hiasan kartu siap pakai untuk `Container` yang bukan [YbCard].
+  static BoxDecoration surface({bool raised = true}) => BoxDecoration(
+    color: YbColors.surface,
+    borderRadius: BorderRadius.circular(YbRadius.lg),
+    border: Border.fromBorderSide(hairline),
+    boxShadow: raised ? card : null,
+  );
 }
 
 abstract final class YbRadius {
@@ -431,6 +467,7 @@ ThemeData buildYbTheme() {
         textStyle: YbText.body(size: 15, weight: FontWeight.w600),
       ),
     ),
+    sliderTheme: ybSliderTheme(),
     switchTheme: SwitchThemeData(
       thumbColor: WidgetStatePropertyAll(YbColors.surface),
       trackColor: WidgetStateProperty.resolveWith(
