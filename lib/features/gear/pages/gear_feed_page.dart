@@ -1,4 +1,5 @@
-import '../../content/data/content_models.dart' show ArticleKind;
+import '../../content/data/content_models.dart'
+    show ArticleKind, gearArticleTopics;
 import '../../content/widgets/article_card.dart' show ArticleCarouselSection;
 
 import 'package:flutter/material.dart';
@@ -295,7 +296,10 @@ class _GearFeedPageState extends ConsumerState<GearFeedPage> {
             // menyaring.
             if (q.isEmpty && _category == null) ...[
               const SizedBox(height: 28),
-              const ArticleCarouselSection(kind: ArticleKind.edukasi),
+              const ArticleCarouselSection(
+                kind: ArticleKind.edukasi,
+                topics: gearArticleTopics,
+              ),
             ],
           ],
         ),

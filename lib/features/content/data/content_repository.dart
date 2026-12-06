@@ -54,6 +54,9 @@ class LocalContentRepository implements ContentRepository {
             personRole: article.personRole,
             photoPath: article.photoPath,
             photoCredit: article.photoCredit,
+            coverPath: article.coverPath,
+            itemsTitle: article.itemsTitle,
+            items: article.items,
           )
         : article;
     final exists = list.any((a) => a.id == saved.id);

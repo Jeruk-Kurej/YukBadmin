@@ -6,6 +6,7 @@ import '../../../app/theme.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../data/content_models.dart';
 import '../state/content_providers.dart';
+import 'fact_card.dart';
 import 'legend_card.dart';
 
 /// Kartu artikel: topik, judul, ringkasan, lalu sumber atau penulis.
@@ -26,6 +27,9 @@ class ArticleCard extends StatelessWidget {
       return width == null
           ? LegendTipRow(article: a)
           : LegendTipCard(article: a, width: width!);
+    }
+    if (a.kind == ArticleKind.edukasi) {
+      return FactCard(article: a, width: width);
     }
     final card = YbCard(
       onTap: () => context.push('/artikel/${a.id}'),
@@ -83,22 +87,27 @@ class ArticleCard extends StatelessWidget {
 /// Seksi Beranda untuk satu jenis artikel: judul dengan "Lihat semua" dan
 /// satu baris kartu yang digeser. Tidak tampil kalau belum ada isinya.
 class ArticleCarouselSection extends ConsumerWidget {
-  const ArticleCarouselSection({super.key, required this.kind});
+  const ArticleCarouselSection({super.key, required this.kind, this.topics});
 
   final ArticleKind kind;
+
+  /// Kalau diisi, hanya artikel dengan topik ini yang tampil.
+  final Set<ArticleTopic>? topics;
 
   static const _max = 6;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final list = ref.watch(visibleArticlesProvider(kind)).value ?? const [];
+    final list = (ref.watch(visibleArticlesProvider(kind)).value ?? const [])
+        .where((a) => topics == null || topics!.contains(a.topic))
+        .toList();
     if (list.isEmpty) return const SizedBox.shrink();
     final shown = list.take(_max).toList();
     // Kartu legenda lebih ramping dan tinggi, seperti kartu pemain.
     final screen = MediaQuery.sizeOf(context).width;
     final cardWidth = kind == ArticleKind.tips
         ? (screen * 0.56).clamp(190.0, 230.0)
-        : (screen * 0.72).clamp(220.0, 300.0);
+        : (screen * 0.6).clamp(200.0, 250.0);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

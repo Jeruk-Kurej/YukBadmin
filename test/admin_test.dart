@@ -75,7 +75,7 @@ void main() {
     );
     expect(location(c), '/admin/konten');
     expect(find.text('Konten'), findsWidgets);
-    expect(find.textContaining('tips ·'), findsOneWidget);
+    expect(find.textContaining('tips legenda ·'), findsOneWidget);
   });
 
   testWidgets('admin menulis tips baru lalu terbit', (tester) async {
@@ -133,6 +133,127 @@ void main() {
     expect(saved.photoCredit, 'Foto: PBSI');
   });
 
+  Future<void> fillFact(WidgetTester tester) async {
+    await tester.tap(find.text('Pilih topik'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Raket').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(field('Judul'), 'Macam-macam raket');
+    await tester.enterText(field('Ringkasan'), 'Tiga jenis keseimbangan.');
+    await tester.enterText(field('Isi'), 'Keseimbangan menentukan rasa.');
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> pickFromGallery(WidgetTester tester, Finder button) async {
+    await tapVisible(tester, button);
+    await tester.tap(find.text('Pilih dari galeri'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('admin menambah sampul dan jenis lalu tersimpan', (tester) async {
+    final c = await start(tester);
+    await c.read(articlesProvider.future);
+    c.read(routerProvider).push('/admin/konten/baru?jenis=edukasi');
+    await tester.pumpAndSettle();
+    await fillFact(tester);
+    await pickFromGallery(tester, find.text('Tambah sampul'));
+    await tester.enterText(
+      field('Judul daftar (opsional)'),
+      'Macam-macam raket',
+    );
+    await tapVisible(tester, find.text('Tambah jenis'));
+    await tester.enterText(field('Nama jenis'), 'Head heavy');
+    await tester.pumpAndSettle();
+    await pickFromGallery(tester, find.text('Tambah gambar'));
+    await tester.tap(find.text('Terbitkan'));
+    await tester.pumpAndSettle();
+
+    final saved = c
+        .read(articlesProvider)
+        .value!
+        .firstWhere((a) => a.title == 'Macam-macam raket');
+    expect(saved.coverPath, '/tmp/legenda-uji.jpg');
+    expect(saved.itemsTitle, 'Macam-macam raket');
+    expect(saved.items.single.name, 'Head heavy');
+    expect(saved.items.single.imagePath, '/tmp/legenda-uji.jpg');
+  });
+
+  testWidgets('nama jenis kosong ditolak', (tester) async {
+    final c = await start(tester);
+    final before = (await c.read(articlesProvider.future)).length;
+    c.read(routerProvider).push('/admin/konten/baru?jenis=edukasi');
+    await tester.pumpAndSettle();
+    await fillFact(tester);
+    await tapVisible(tester, find.text('Tambah jenis'));
+    await tester.tap(find.text('Terbitkan'));
+    await tester.pumpAndSettle();
+    final error = find.textContaining('Isi nama jenisnya');
+    expect(error, findsOneWidget);
+    expect(error.hitTestable(), findsOneWidget);
+    expect(c.read(articlesProvider).value!.length, before);
+  });
+
+  testWidgets('hapus jenis minta konfirmasi', (tester) async {
+    await start(tester);
+    final c = ProviderScope.containerOf(
+      tester.element(find.byType(YukBadminApp)),
+    );
+    c.read(routerProvider).push('/admin/konten/baru?jenis=edukasi');
+    await tester.pumpAndSettle();
+    await tapVisible(tester, find.text('Tambah jenis'));
+    await tester.enterText(field('Nama jenis'), 'Head heavy');
+    await tester.pumpAndSettle();
+    await tapVisible(tester, find.byTooltip('Hapus jenis'));
+    expect(find.text('Hapus jenis ini?'), findsOneWidget);
+    await tester.tap(find.text('Hapus').last);
+    await tester.pumpAndSettle();
+    expect(field('Nama jenis'), findsNothing);
+  });
+
+  testWidgets('ganti ke Tips tidak membawa sampul dan jenis', (tester) async {
+    final c = await start(tester);
+    await c.read(articlesProvider.future);
+    c.read(routerProvider).push('/admin/konten/baru?jenis=edukasi');
+    await tester.pumpAndSettle();
+    await pickFromGallery(tester, find.text('Tambah sampul'));
+    await tapVisible(tester, find.text('Tambah jenis'));
+    await tester.enterText(field('Nama jenis'), 'Head heavy');
+    await tester.pumpAndSettle();
+    await tapVisible(tester, find.text('Tips Legenda'));
+    await tester.tap(find.text('Pilih topik'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mental').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(field('Judul'), 'Fokus satu poin');
+    await tester.enterText(field('Ringkasan'), 'Lupakan poin yang lewat.');
+    await tester.enterText(field('Isi'), 'Tarik napas.');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Terbitkan'));
+    await tester.pumpAndSettle();
+    final saved = c
+        .read(articlesProvider)
+        .value!
+        .firstWhere((a) => a.title == 'Fokus satu poin');
+    expect(saved.coverPath, isNull);
+    expect(saved.items, isEmpty);
+  });
+
+  testWidgets('form Tahukah Kamu? di layar kecil dan teks besar', (
+    tester,
+  ) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final c = await start(tester, size: const Size(320, 640));
+    c.read(routerProvider).push('/admin/konten/baru?jenis=edukasi');
+    await tester.pumpAndSettle();
+    await pickFromGallery(tester, find.text('Tambah sampul'));
+    await tapVisible(tester, find.text('Tambah jenis'));
+    await pickFromGallery(tester, find.text('Tambah gambar'));
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -3000));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('formulir menolak isian kosong dan sumber setengah', (
     tester,
   ) async {
@@ -140,7 +261,7 @@ void main() {
     final before = (await c.read(articlesProvider.future)).length;
     c.read(routerProvider).push('/admin/konten/baru?jenis=edukasi');
     await tester.pumpAndSettle();
-    expect(find.text('Tulis edukasi'), findsOneWidget);
+    expect(find.text('Tulis artikel Tahukah Kamu?'), findsOneWidget);
 
     await tester.tap(find.text('Terbitkan'));
     await tester.pumpAndSettle();

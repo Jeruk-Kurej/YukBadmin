@@ -2,11 +2,14 @@ import 'package:flutter/material.dart';
 
 /// Jenis konten komunitas di Beranda.
 enum ArticleKind {
-  tips('Tips Legenda'),
-  edukasi('Edukasi');
+  tips('Tips Legenda', 'tips legenda'),
+  edukasi('Tahukah Kamu?', 'artikel Tahukah Kamu?');
 
-  const ArticleKind(this.label);
+  const ArticleKind(this.label, this.phrase);
   final String label;
+
+  /// Bentuk di tengah kalimat, misalnya "Belum ada tips legenda".
+  final String phrase;
 }
 
 /// Topik artikel. Tiap topik milik satu jenis.
@@ -20,7 +23,10 @@ enum ArticleTopic {
   senar(ArticleKind.edukasi, 'Senar', Icons.blur_circular),
   grip(ArticleKind.edukasi, 'Grip', Icons.back_hand_outlined),
   // Kode 'kok' tersimpan di server; yang tampil hanya labelnya.
-  kok(ArticleKind.edukasi, 'Shuttlecock', Icons.air_rounded);
+  kok(ArticleKind.edukasi, 'Shuttlecock', Icons.air_rounded),
+  aturan(ArticleKind.edukasi, 'Aturan', Icons.gavel_rounded),
+  skor(ArticleKind.edukasi, 'Skor', Icons.scoreboard_outlined),
+  lapangan(ArticleKind.edukasi, 'Lapangan', Icons.grid_on_rounded);
 
   const ArticleTopic(this.kind, this.label, this.icon);
   final ArticleKind kind;
@@ -29,6 +35,69 @@ enum ArticleTopic {
 
   static List<ArticleTopic> of(ArticleKind kind) =>
       values.where((t) => t.kind == kind).toList();
+}
+
+/// Topik Tahukah Kamu? yang berkaitan dengan barang di Perlengkapan.
+const gearArticleTopics = {
+  ArticleTopic.raket,
+  ArticleTopic.sepatu,
+  ArticleTopic.senar,
+  ArticleTopic.grip,
+  ArticleTopic.kok,
+};
+
+/// Batas jenis dalam satu artikel Tahukah Kamu?.
+const maxArticleItems = 8;
+
+/// Satu jenis dalam daftar artikel Tahukah Kamu?, misalnya "Head heavy".
+class ArticleItem {
+  const ArticleItem({required this.name, this.description, this.imagePath});
+
+  final String name;
+  final String? description;
+
+  /// Gambar jenis ini, diunggah admin.
+  final String? imagePath;
+}
+
+/// Nama jenis wajib diisi.
+String? articleItemError(String name) =>
+    name.trim().isEmpty ? 'Isi nama jenisnya, misalnya "Head heavy".' : null;
+
+Map<String, Object?> _itemToJson(ArticleItem i) => {
+  'name': i.name,
+  'description': i.description,
+  'imagePath': i.imagePath,
+};
+
+ArticleItem _itemFromJson(Object? json) {
+  final m = json! as Map<String, Object?>;
+  return ArticleItem(
+    name: m['name']! as String,
+    description: m['description'] as String?,
+    imagePath: m['imagePath'] as String?,
+  );
+}
+
+Map<String, Object?> _itemToRow(ArticleItem i) => {
+  'name': i.name,
+  'description': i.description,
+  'image_url': i.imagePath,
+};
+
+/// Null kalau isinya rusak (bukan objek atau tanpa nama), supaya satu
+/// jenis yang salah tidak menggagalkan seluruh artikel.
+ArticleItem? _itemFromRow(Object? json) {
+  if (json is! Map) return null;
+  final name = json['name'];
+  if (name is! String || name.trim().isEmpty) return null;
+  final description = json['description'];
+  final image = json['image_url'];
+  return ArticleItem(
+    name: name,
+    description: description is String ? description : null,
+    imagePath: image is String ? image : null,
+  );
 }
 
 /// Tips atau edukasi yang ditulis admin. Kalau mengutip orang atau berita,
@@ -49,6 +118,9 @@ class Article {
     this.personRole,
     this.photoPath,
     this.photoCredit,
+    this.coverPath,
+    this.itemsTitle,
+    this.items = const [],
   });
 
   static const defaultAuthor = 'Tim YukBadmin';
@@ -80,12 +152,45 @@ class Article {
   /// Asal foto, wajib kalau ada foto, misalnya "Foto: Antara".
   final String? photoCredit;
 
+  /// Gambar sampul artikel Tahukah Kamu?.
+  final String? coverPath;
+
+  /// Judul daftar jenis, misalnya "Macam-macam raket".
+  final String? itemsTitle;
+  final List<ArticleItem> items;
+
   ArticleKind get kind => topic.kind;
+  bool get hasCover => coverPath != null && coverPath!.isNotEmpty;
 
   /// Tips dari seorang legenda: tampil sebagai kartu berfoto.
   bool get isLegend => personName != null && personName!.trim().isNotEmpty;
   bool get hasPhoto => photoPath != null && photoPath!.isNotEmpty;
   bool get hasSource => sourceName != null && sourceUrl != null;
+
+  /// Salinan dengan alamat gambar baru (setelah diunggah).
+  Article withMedia({
+    String? photoPath,
+    String? coverPath,
+    List<ArticleItem>? items,
+  }) => Article(
+    id: id,
+    topic: topic,
+    title: title,
+    summary: summary,
+    body: body,
+    publishedAt: publishedAt,
+    sourceName: sourceName,
+    sourceUrl: sourceUrl,
+    author: author,
+    hidden: hidden,
+    personName: personName,
+    personRole: personRole,
+    photoPath: photoPath ?? this.photoPath,
+    photoCredit: photoCredit,
+    coverPath: coverPath ?? this.coverPath,
+    itemsTitle: itemsTitle,
+    items: items ?? this.items,
+  );
 
   Article copyWith({bool? hidden}) => Article(
     id: id,
@@ -102,6 +207,9 @@ class Article {
     personRole: personRole,
     photoPath: photoPath,
     photoCredit: photoCredit,
+    coverPath: coverPath,
+    itemsTitle: itemsTitle,
+    items: items,
   );
 }
 
@@ -153,6 +261,9 @@ Map<String, Object?> articleToJson(Article a) => {
   'personRole': a.personRole,
   'photoPath': a.photoPath,
   'photoCredit': a.photoCredit,
+  'coverPath': a.coverPath,
+  'itemsTitle': a.itemsTitle,
+  'items': [for (final i in a.items) _itemToJson(i)],
 };
 
 Article articleFromJson(Object? json) {
@@ -172,6 +283,11 @@ Article articleFromJson(Object? json) {
     personRole: m['personRole'] as String?,
     photoPath: m['photoPath'] as String?,
     photoCredit: m['photoCredit'] as String?,
+    coverPath: m['coverPath'] as String?,
+    itemsTitle: m['itemsTitle'] as String?,
+    items: [
+      for (final i in (m['items'] as List?) ?? const []) _itemFromJson(i),
+    ],
   );
 }
 
@@ -191,7 +307,25 @@ Article articleFromRow(Map<String, dynamic> r) => Article(
   personRole: r['person_role'] as String?,
   photoPath: r['photo_url'] as String?,
   photoCredit: r['photo_credit'] as String?,
+  coverPath: r['cover_url'] as String?,
+  itemsTitle: r['items_title'] as String?,
+  items: [for (final i in (r['items'] as List?) ?? const []) ?_itemFromRow(i)],
 );
+
+/// Baris `articles` dari server. Baris yang tidak bisa dibaca (misalnya
+/// topik dari versi app yang lebih baru) dilewati, bukan menggagalkan
+/// seluruh daftar.
+List<Article> articlesFromRows(List<Map<String, dynamic>> rows) {
+  final list = <Article>[];
+  for (final r in rows) {
+    try {
+      list.add(articleFromRow(r));
+    } on Object catch (e) {
+      debugPrint('Artikel ${r['id']} dilewati: $e');
+    }
+  }
+  return list;
+}
 
 Map<String, Object?> articleToRow(Article a) => {
   'kind': a.kind.name,
@@ -208,6 +342,9 @@ Map<String, Object?> articleToRow(Article a) => {
   'person_role': a.personRole,
   'photo_url': a.photoPath,
   'photo_credit': a.photoCredit,
+  'cover_url': a.coverPath,
+  'items_title': a.itemsTitle,
+  'items': [for (final i in a.items) _itemToRow(i)],
 };
 
 const _monthShort = [

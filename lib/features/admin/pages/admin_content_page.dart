@@ -39,8 +39,8 @@ class _AdminContentPageState extends ConsumerState<AdminContentPage> {
         ),
         bottom: articles.hasValue
             ? Text(
-                '${count(ArticleKind.tips)} tips · '
-                '${count(ArticleKind.edukasi)} edukasi',
+                '${count(ArticleKind.tips)} tips legenda · '
+                '${count(ArticleKind.edukasi)} Tahukah Kamu?',
               )
             : null,
       ),
@@ -68,10 +68,10 @@ class _AdminContentPageState extends ConsumerState<AdminContentPage> {
             else if (shown.isEmpty)
               YbEmptyState(
                 icon: Icons.article_outlined,
-                title: 'Belum ada ${_kind.label.toLowerCase()}',
+                title: 'Belum ada ${_kind.phrase}',
                 message:
                     'Tulis yang pertama. Pemain akan melihatnya di Beranda.',
-                actionLabel: 'Tulis ${_kind.label.toLowerCase()}',
+                actionLabel: 'Tulis ${_kind.phrase}',
                 onAction: () =>
                     context.push('/admin/konten/baru?jenis=${_kind.name}'),
               )
