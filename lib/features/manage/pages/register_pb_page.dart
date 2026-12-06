@@ -69,7 +69,7 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
       context,
       ref,
       title: 'Logo PB',
-      hasPhoto: _logoPath != null,
+      current: _logoPath,
     );
     if (change != null) setState(() => _logoPath = change.path);
   }

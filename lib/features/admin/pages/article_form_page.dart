@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
+import '../../../core/data/photo_upload.dart';
+import '../../../core/widgets/photo.dart';
 import '../../../core/widgets/pull_down.dart';
 import '../../../core/widgets/yb_brand.dart';
 import '../../../core/widgets/yb_widgets.dart';
@@ -43,6 +45,16 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
   late final _sourceUrl = TextEditingController(
     text: _original?.sourceUrl ?? '',
   );
+  late final _personName = TextEditingController(
+    text: _original?.personName ?? '',
+  );
+  late final _personRole = TextEditingController(
+    text: _original?.personRole ?? '',
+  );
+  late final _photoCredit = TextEditingController(
+    text: _original?.photoCredit ?? '',
+  );
+  late String? _photo = _original?.photoPath;
   bool _topicMissing = false;
   bool _busy = false;
 
@@ -50,7 +62,16 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
 
   @override
   void dispose() {
-    for (final c in [_title, _summary, _body, _sourceName, _sourceUrl]) {
+    for (final c in [
+      _title,
+      _summary,
+      _body,
+      _sourceName,
+      _sourceUrl,
+      _personName,
+      _personRole,
+      _photoCredit,
+    ]) {
       c.dispose();
     }
     super.dispose();
@@ -65,6 +86,16 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
     return error.startsWith('Isi nama') == forName ? error : null;
   }
 
+  String? _personError(bool forName) {
+    final error = articlePersonError(
+      name: _personName.text,
+      photoPath: _photo,
+      credit: _photoCredit.text,
+    );
+    if (error == null) return null;
+    return error.startsWith('Isi nama') == forName ? error : null;
+  }
+
   /// Menjalankan [action]; [done] ditampilkan kalau berhasil (null: tidak
   /// perlu pesan, misalnya karena status sudah terlihat di layar).
   Future<void> _run(Future<void> Function() action, String? done) async {
@@ -73,7 +104,7 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
       await action();
       if (!mounted || done == null) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(done)));
-    } on Exception {
+    } on Object {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -91,6 +122,7 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
     if (!valid || _topic == null) return;
     String? opt(TextEditingController c) =>
         c.text.trim().isEmpty ? null : c.text.trim();
+    final legend = _kind == ArticleKind.tips;
     final article = Article(
       id: _original?.id ?? '',
       topic: _topic!,
@@ -102,9 +134,39 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
       sourceUrl: opt(_sourceUrl),
       author: _original?.author ?? Article.defaultAuthor,
       hidden: _original?.hidden ?? false,
+      personName: legend ? opt(_personName) : null,
+      personRole: legend ? opt(_personRole) : null,
+      photoPath: legend ? _photo : null,
+      photoCredit: legend && _photo != null ? opt(_photoCredit) : null,
     );
     await _run(() async {
-      await ref.read(articlesProvider.notifier).save(article);
+      var toSave = article;
+      // Foto legenda diunggah dulu (mode Supabase) supaya terlihat di HP lain.
+      final uploader = ref.read(photoUploaderProvider);
+      if (uploader != null && isLocalPhoto(article.photoPath)) {
+        final url = await uploader.upload(
+          bucket: 'artikel-media',
+          folder: 'legenda',
+          localPath: article.photoPath!,
+        );
+        toSave = Article(
+          id: article.id,
+          topic: article.topic,
+          title: article.title,
+          summary: article.summary,
+          body: article.body,
+          publishedAt: article.publishedAt,
+          sourceName: article.sourceName,
+          sourceUrl: article.sourceUrl,
+          author: article.author,
+          hidden: article.hidden,
+          personName: article.personName,
+          personRole: article.personRole,
+          photoPath: url,
+          photoCredit: article.photoCredit,
+        );
+      }
+      await ref.read(articlesProvider.notifier).save(toSave);
       if (mounted) context.pop();
       // Hasilnya terlihat di daftar Konten; pesan mengambang malah
       // menutupi tombol bawah halaman berikutnya.
@@ -244,6 +306,84 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
                   ],
                 ),
               ),
+              if (_kind == ArticleKind.tips) ...[
+                LabeledField(
+                  label: 'Nama legenda (opsional)',
+                  helper:
+                      'Diisi kalau tips ini pesan seorang atlet atau pelatih.',
+                  child: TextFormField(
+                    controller: _personName,
+                    maxLength: 80,
+                    textCapitalization: TextCapitalization.words,
+                    textInputAction: TextInputAction.next,
+                    onChanged: (_) => setState(() {}),
+                    validator: (_) => _personError(true),
+                  ),
+                ),
+                LabeledField(
+                  label: 'Prestasi (opsional)',
+                  helper: 'Singkat, misalnya "Emas Olimpiade Barcelona 1992".',
+                  child: TextFormField(
+                    controller: _personRole,
+                    maxLength: 80,
+                    textCapitalization: TextCapitalization.sentences,
+                    textInputAction: TextInputAction.next,
+                  ),
+                ),
+                LabeledField(
+                  label: 'Foto legenda (opsional)',
+                  helper: 'Foto wajah, tegak lebih bagus. Pakai foto yang boleh dipakai ulang.',
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (_photo != null) ...[
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(YbRadius.md),
+                          child: SizedBox(
+                            height: 200,
+                            child: YbPhoto(
+                              path: _photo,
+                              alignment: Alignment.topCenter,
+                              fallback: ColoredBox(color: YbColors.line),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                      ],
+                      OutlinedButton.icon(
+                        onPressed: _busy
+                            ? null
+                            : () async {
+                                final change = await changePhoto(
+                                  context,
+                                  ref,
+                                  title: 'Foto legenda',
+                                  current: _photo,
+                                );
+                                if (change != null) {
+                                  setState(() => _photo = change.path);
+                                }
+                              },
+                        icon: const Icon(Icons.add_a_photo_outlined),
+                        label: Text(
+                          _photo == null ? 'Tambah foto' : 'Ganti foto',
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (_photo != null)
+                  LabeledField(
+                    label: 'Asal foto',
+                    helper: 'Tampil di bawah foto, misalnya "Foto: PBSI".',
+                    child: TextFormField(
+                      controller: _photoCredit,
+                      maxLength: 80,
+                      textInputAction: TextInputAction.next,
+                      validator: (_) => _personError(false),
+                    ),
+                  ),
+              ],
               LabeledField(
                 label: 'Judul',
                 child: TextFormField(

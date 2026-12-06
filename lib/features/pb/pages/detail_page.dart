@@ -414,6 +414,15 @@ class _Hero extends StatelessWidget {
       children: [
         PbCover(pb: pb, showLamps: false),
         const PbCoverShade(),
+        if (pb.photoPaths.isNotEmpty)
+          Positioned.fill(
+            child: ZoomablePhoto(
+              key: const ValueKey('sampul-pb'),
+              paths: pb.photoPaths,
+              label: 'Perbesar foto ${pb.name}',
+              child: const SizedBox.expand(),
+            ),
+          ),
         Positioned(
           right: 16,
           top: top,
@@ -458,6 +467,7 @@ class _Hero extends StatelessWidget {
                       initialsOf(pb.name),
                       size: 44,
                       photoPath: pb.logoPath,
+                      zoomable: true,
                     ),
                     const SizedBox(width: 10),
                   ],

@@ -138,7 +138,7 @@ class _PbProfilePageState extends ConsumerState<PbProfilePage> {
       context,
       ref,
       title: 'Foto sampul PB',
-      hasPhoto: _photos.isNotEmpty,
+      current: _photos.firstOrNull,
     );
     if (change == null) return;
     final path = change.path;
@@ -228,7 +228,7 @@ class _PbProfilePageState extends ConsumerState<PbProfilePage> {
                             context,
                             ref,
                             title: 'Logo PB',
-                            hasPhoto: _logoPath != null,
+                            current: _logoPath,
                           );
                           if (change != null) {
                             setState(() => _logoPath = change.path);

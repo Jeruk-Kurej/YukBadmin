@@ -102,7 +102,7 @@ class SessionTicket extends ConsumerWidget {
   /// Lebar tetap di deretan; null berarti mengikuti lebar layar.
   final double? width;
 
-  static const _notch = 16.0;
+  static const _notch = 18.0;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -145,15 +145,17 @@ class SessionTicket extends ConsumerWidget {
         child: Material(
           color: Colors.transparent,
           child: InkWell(
-            borderRadius: BorderRadius.circular(YbRadius.lg),
             onTap: () => context.push('/pb-ku/${pb.id}'),
+            customBorder: _TicketShape(stub: stub, notch: _notch),
             child: Stack(
-              clipBehavior: Clip.none,
               children: [
+                // Lubang tiket dipotong langsung dari bentuk kartu, jadi
+                // tepinya rapi dan bayangannya ikut melengkung.
                 DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(YbRadius.lg),
-                    boxShadow: [
+                  decoration: ShapeDecoration(
+                    color: YbColors.night,
+                    shape: _TicketShape(stub: stub, notch: _notch),
+                    shadows: [
                       BoxShadow(
                         color: YbColors.night.withValues(alpha: 0.18),
                         blurRadius: 18,
@@ -161,8 +163,10 @@ class SessionTicket extends ConsumerWidget {
                       ),
                     ],
                   ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(YbRadius.lg),
+                  child: ClipPath(
+                    clipper: ShapeBorderClipper(
+                      shape: _TicketShape(stub: stub, notch: _notch),
+                    ),
                     child: IntrinsicHeight(
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -188,27 +192,13 @@ class SessionTicket extends ConsumerWidget {
                     ),
                   ),
                 ),
-                // Garis sobekan dan dua lubang di antara potongan dan badan.
+                // Garis sobekan di antara potongan tanggal dan badan tiket.
                 Positioned(
                   left: stub - 1,
-                  top: 10,
-                  bottom: 10,
+                  top: _notch / 2 + 6,
+                  bottom: _notch / 2 + 6,
                   child: const ExcludeSemantics(child: _Perforation()),
                 ),
-                for (final top in [true, false])
-                  Positioned(
-                    left: stub - _notch / 2,
-                    top: top ? -_notch / 2 : null,
-                    bottom: top ? null : -_notch / 2,
-                    child: Container(
-                      width: _notch,
-                      height: _notch,
-                      decoration: BoxDecoration(
-                        color: YbColors.bg,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                  ),
               ],
             ),
           ),
@@ -216,6 +206,42 @@ class SessionTicket extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Bentuk tiket: persegi panjang membulat dengan dua lekukan setengah
+/// lingkaran di tepi atas dan bawah, tepat di garis sobekan.
+class _TicketShape extends ShapeBorder {
+  const _TicketShape({required this.stub, required this.notch});
+
+  final double stub;
+  final double notch;
+
+  @override
+  EdgeInsetsGeometry get dimensions => EdgeInsets.zero;
+
+  @override
+  Path getInnerPath(Rect rect, {TextDirection? textDirection}) =>
+      getOuterPath(rect, textDirection: textDirection);
+
+  @override
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) {
+    final card = Path()
+      ..addRRect(
+        RRect.fromRectAndRadius(rect, const Radius.circular(YbRadius.lg)),
+      );
+    final x = rect.left + stub;
+    final r = notch / 2;
+    final holes = Path()
+      ..addOval(Rect.fromCircle(center: Offset(x, rect.top), radius: r))
+      ..addOval(Rect.fromCircle(center: Offset(x, rect.bottom), radius: r));
+    return Path.combine(PathOperation.difference, card, holes);
+  }
+
+  @override
+  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {}
+
+  @override
+  ShapeBorder scale(double t) => _TicketShape(stub: stub * t, notch: notch * t);
 }
 
 class _DateStub extends StatelessWidget {

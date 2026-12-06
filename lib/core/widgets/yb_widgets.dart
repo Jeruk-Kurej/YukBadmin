@@ -804,11 +804,15 @@ class YbAvatar extends StatelessWidget {
     this.size = 44,
     this.accent = false,
     this.photoPath,
+    this.zoomable = false,
   });
 
   final String initials;
   final double size;
   final bool accent;
+
+  /// Kalau true dan ada foto, ketuk avatar untuk melihat fotonya lebih besar.
+  final bool zoomable;
 
   /// Foto di perangkat. Kalau ada, inisial diganti foto.
   final String? photoPath;
@@ -817,12 +821,18 @@ class YbAvatar extends StatelessWidget {
   Widget build(BuildContext context) {
     final initialsCircle = _initialsCircle();
     if (photoPath == null) return initialsCircle;
-    return ClipOval(
+    final photo = ClipOval(
       child: SizedBox(
         width: size,
         height: size,
         child: YbPhoto(path: photoPath, fallback: initialsCircle),
       ),
+    );
+    if (!zoomable) return photo;
+    return ZoomablePhoto(
+      paths: [photoPath],
+      label: 'Perbesar foto',
+      child: photo,
     );
   }
 

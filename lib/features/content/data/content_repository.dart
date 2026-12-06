@@ -50,6 +50,10 @@ class LocalContentRepository implements ContentRepository {
             sourceUrl: article.sourceUrl,
             author: article.author,
             hidden: article.hidden,
+            personName: article.personName,
+            personRole: article.personRole,
+            photoPath: article.photoPath,
+            photoCredit: article.photoCredit,
           )
         : article;
     final exists = list.any((a) => a.id == saved.id);
@@ -67,7 +71,7 @@ class LocalContentRepository implements ContentRepository {
 }
 
 /// Isi awal Tips dan Edukasi, ditulis tim YukBadmin dengan kata sendiri.
-/// Tips: pesan atlet, nama atletnya di judul. Edukasi: fakta perlengkapan
+/// Tips Legenda: pesan atlet, dengan nama dan prestasinya. Edukasi: fakta perlengkapan
 /// dan permainan. Setiap sumber sudah dicek isinya (Desember 2026).
 /// Isi yang sama dipasang ke server lewat supabase/isi_artikel.sql.
 final seedArticles = <Article>[
@@ -87,6 +91,8 @@ final seedArticles = <Article>[
     publishedAt: DateTime(2026, 12, 4),
     sourceName: 'CNN Indonesia',
     sourceUrl: 'https://www.cnnindonesia.com/olahraga/20260131120049-170-1323080/nasihat-susy-susanti-pemain-jangan-selalu-andalkan-pelatih',
+    personName: 'Susy Susanti',
+    personRole: 'Emas Olimpiade Barcelona 1992',
   ),
   Article(
     id: 'a-2',
@@ -103,6 +109,8 @@ final seedArticles = <Article>[
     publishedAt: DateTime(2026, 12, 3),
     sourceName: 'Antara Jogja',
     sourceUrl: 'https://jogja.antaranews.com/berita/390940/ini-kunci-sukses-ahsanhendra',
+    personName: 'Hendra Setiawan',
+    personRole: 'Emas Olimpiade Beijing 2008',
   ),
   Article(
     id: 'a-3',
@@ -119,6 +127,8 @@ final seedArticles = <Article>[
     publishedAt: DateTime(2026, 12, 2),
     sourceName: 'Antara Kalbar',
     sourceUrl: 'https://kalbar.antaranews.com/berita/568638/apri-fadia-berada-dalam-kondisi-mental-yang-siap-jelang-olimpiade-2024-paris',
+    personName: 'Greysia Polii',
+    personRole: 'Emas Olimpiade Tokyo 2020',
   ),
   Article(
     id: 'a-4',
@@ -135,6 +145,8 @@ final seedArticles = <Article>[
     publishedAt: DateTime(2026, 12, 1),
     sourceName: 'The Star',
     sourceUrl: 'https://thestar.com.my/sport/badminton/2024/11/02/viktor-offers-tips-for-youngsters-to-achieve-smashing-success',
+    personName: 'Viktor Axelsen',
+    personRole: 'Emas Olimpiade Tokyo 2020 dan Paris 2024',
   ),
   Article(
     id: 'a-5',
@@ -150,6 +162,8 @@ final seedArticles = <Article>[
     publishedAt: DateTime(2026, 11, 30),
     sourceName: 'iNews',
     sourceUrl: 'https://www.inews.id/sport/all-sport/hendra-setiawan-beri-wejangan-ke-leobagas-harus-lebih-fokus-lagi/all',
+    personName: 'Hendra Setiawan',
+    personRole: 'Emas Olimpiade Beijing 2008',
   ),
   Article(
     id: 'a-6',
@@ -167,6 +181,8 @@ final seedArticles = <Article>[
     publishedAt: DateTime(2026, 11, 29),
     sourceName: 'The Star',
     sourceUrl: 'https://thestar.com.my/sport/badminton/2024/11/02/viktor-offers-tips-for-youngsters-to-achieve-smashing-success',
+    personName: 'Viktor Axelsen',
+    personRole: 'Emas Olimpiade Tokyo 2020 dan Paris 2024',
   ),
   Article(
     id: 'a-7',
@@ -184,6 +200,8 @@ final seedArticles = <Article>[
     publishedAt: DateTime(2026, 11, 28),
     sourceName: 'The Star',
     sourceUrl: 'https://thestar.com.my/sport/badminton/2024/11/02/viktor-offers-tips-for-youngsters-to-achieve-smashing-success',
+    personName: 'Viktor Axelsen',
+    personRole: 'Emas Olimpiade Tokyo 2020 dan Paris 2024',
   ),
   // ------------------------------------------------------------- Edukasi
   Article(

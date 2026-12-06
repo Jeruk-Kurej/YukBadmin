@@ -165,7 +165,12 @@ class _UsageRow extends StatelessWidget {
         children: [
           Row(
             children: [
-              YbAvatar(member.initials, size: 36, photoPath: member.photoPath),
+              YbAvatar(
+                member.initials,
+                size: 36,
+                photoPath: member.photoPath,
+                zoomable: true,
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(

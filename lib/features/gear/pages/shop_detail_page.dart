@@ -85,6 +85,14 @@ class _ShopDetailPageState extends ConsumerState<ShopDetailPage> {
                         ),
                       ),
                     ),
+                  if (shop.coverPath != null)
+                    Positioned.fill(
+                      child: ZoomablePhoto(
+                        paths: [shop.coverPath],
+                        label: 'Perbesar sampul ${shop.name}',
+                        child: const SizedBox.expand(),
+                      ),
+                    ),
                   Padding(
                     padding: EdgeInsets.fromLTRB(16, top + 8, 16, 24),
                     child: Column(
@@ -96,6 +104,7 @@ class _ShopDetailPageState extends ConsumerState<ShopDetailPage> {
                           shop.initials,
                           size: 64,
                           photoPath: shop.logoPath,
+                          zoomable: true,
                         ),
                         const SizedBox(height: 12),
                         Text(
