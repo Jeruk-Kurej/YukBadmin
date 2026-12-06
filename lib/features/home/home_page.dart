@@ -258,29 +258,29 @@ class _WeekScheduleState extends ConsumerState<_WeekSchedule> {
               '${later.event.start.day}/${later.event.start.month}.'
         : 'Tidak ada sesi di hari ${dayNames[selected.weekday]}.';
 
+    final strip = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: Row(
+        children: [
+          for (final (i, day) in days.indexed)
+            Expanded(
+              child: _DayCell(
+                day: day,
+                today: i == 0,
+                count: on(day).length,
+                selected: _sameDay(day, selected),
+                onTap: () => setState(() => _picked = day),
+              ),
+            ),
+        ],
+      ),
+    );
+
+    // Tiket jadi sorotan utama; deretan hari yang ringkas di bawahnya
+    // untuk melihat hari lain minggu ini.
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Row(
-            children: [
-              for (final (i, day) in days.indexed) ...[
-                if (i > 0) const SizedBox(width: 4),
-                Expanded(
-                  child: _DayCell(
-                    day: day,
-                    today: i == 0,
-                    count: on(day).length,
-                    selected: _sameDay(day, selected),
-                    onTap: () => setState(() => _picked = day),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
         if (shown.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -304,9 +304,11 @@ class _WeekScheduleState extends ConsumerState<_WeekSchedule> {
             if (i > 0) const SizedBox(height: 12),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: SessionTicket(entry: t),
+              child: SessionTicket(entry: t, large: true),
             ),
           ],
+        const SizedBox(height: 14),
+        strip,
       ],
     );
   }
@@ -330,7 +332,6 @@ class _DayCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = selected ? YbColors.onPrimary : YbColors.ink;
     final name = today ? 'Hari ini' : dayNames[day.weekday]!;
     return Semantics(
       button: true,
@@ -338,59 +339,66 @@ class _DayCell extends StatelessWidget {
       label:
           '$name ${day.day}, ${count == 0 ? 'tidak ada sesi' : '$count sesi'}',
       excludeSemantics: true,
-      child: Material(
-        color: selected ? YbColors.primary : YbColors.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(YbRadius.md),
-          side: today && !selected
-              ? BorderSide(color: YbColors.primary)
-              : BorderSide.none,
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 68),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      dayShort[day.weekday]!,
-                      style: YbText.body(
-                        size: 12,
-                        weight: FontWeight.w600,
-                        color: selected ? fg : YbColors.muted,
-                      ),
-                    ),
+      child: InkResponse(
+        onTap: onTap,
+        radius: 26,
+        child: ConstrainedBox(
+          // Tetap 44 pt lebih supaya mudah diketuk walau tampil ringkas.
+          constraints: const BoxConstraints(minHeight: 60),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  dayShort[day.weekday]!,
+                  style: YbText.body(
+                    size: 11,
+                    weight: FontWeight.w600,
+                    color: today ? YbColors.primary : YbColors.muted,
                   ),
-                  const SizedBox(height: 2),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      '${day.day}',
-                      style: YbText.score(size: 18, color: fg),
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Container(
-                    width: 5,
-                    height: 5,
-                    decoration: BoxDecoration(
-                      color: count == 0
-                          ? Colors.transparent
-                          : selected
-                          ? YbColors.onPrimary
-                          : YbColors.primary,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                ],
+                ),
               ),
-            ),
+              const SizedBox(height: 4),
+              // Gaya kalender iOS: tanggal dalam lingkaran, terisi saat
+              // dipilih, bergaris saat hari ini.
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                width: 34,
+                height: 34,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: selected ? YbColors.primary : Colors.transparent,
+                  shape: BoxShape.circle,
+                  border: today && !selected
+                      ? Border.all(color: YbColors.primary, width: 1.5)
+                      : null,
+                ),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    '${day.day}',
+                    style: YbText.score(
+                      size: 16,
+                      color: selected
+                          ? YbColors.onPrimary
+                          : today
+                          ? YbColors.primary
+                          : YbColors.ink,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Container(
+                width: 5,
+                height: 5,
+                decoration: BoxDecoration(
+                  color: count == 0 ? Colors.transparent : YbColors.primary,
+                  shape: BoxShape.circle,
+                ),
+              ),
+            ],
           ),
         ),
       ),

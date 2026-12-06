@@ -141,12 +141,6 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                     min: PbFilter.feeFloor.toDouble(),
                     max: PbFilter.feeCeiling.toDouble(),
                     divisions: PbFilter.feeCeiling ~/ 25000,
-                    activeColor: YbColors.primary,
-                    inactiveColor: YbColors.line,
-                    labels: RangeLabels(
-                      formatRupiahShort(_draft.minFee),
-                      formatRupiahShort(_draft.maxFee),
-                    ),
                     values: RangeValues(
                       _draft.minFee.toDouble(),
                       _draft.maxFee.toDouble(),

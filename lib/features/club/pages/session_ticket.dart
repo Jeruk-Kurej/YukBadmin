@@ -43,10 +43,7 @@ class ScheduleRail extends ConsumerWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: Container(
           padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            color: YbColors.surface,
-            borderRadius: BorderRadius.circular(YbRadius.lg),
-          ),
+          decoration: YbDepth.surface(),
           child: Row(
             children: [
               Icon(Icons.event_busy_outlined, color: YbColors.muted),
@@ -89,14 +86,22 @@ class ScheduleRail extends ConsumerWidget {
 /// Tiket sesi: potongan tanggal limau, garis sobekan, lalu badan biru malam
 /// berisi foto PB yang sangat tipis supaya teks tetap mudah dibaca.
 class SessionTicket extends ConsumerWidget {
-  const SessionTicket({super.key, required this.entry, this.width});
+  const SessionTicket({
+    super.key,
+    required this.entry,
+    this.width,
+    this.large = false,
+  });
 
   final TicketEntry entry;
+
+  /// Ukuran besar untuk sorotan di Beranda: potongan tanggal lebih lebar,
+  /// jam lebih besar, dan kartu lebih tinggi.
+  final bool large;
 
   /// Lebar tetap di deretan; null berarti mengikuti lebar layar.
   final double? width;
 
-  static const _stub = 72.0;
   static const _notch = 16.0;
 
   @override
@@ -109,6 +114,7 @@ class SessionTicket extends ConsumerWidget {
     final screen = MediaQuery.sizeOf(context).width;
     final w = width == null ? screen - 32 : width!.clamp(0, screen - 56);
     final shortPb = pb.name.replaceFirst(' Surabaya', '');
+    final stub = large ? 92.0 : 72.0;
 
     // Belum menjawab: tanpa tombol. Seluruh tiket bisa diketuk untuk
     // menjawab ikut atau tidak di halaman PB-ku.
@@ -161,9 +167,14 @@ class SessionTicket extends ConsumerWidget {
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          _DateStub(date: event.start, width: _stub),
+                          _DateStub(
+                            date: event.start,
+                            width: stub,
+                            large: large,
+                          ),
                           Expanded(
                             child: _TicketBody(
+                              large: large,
                               pb: pb,
                               kicker: '${event.title} · $shortPb',
                               time: event.timeRange,
@@ -179,14 +190,14 @@ class SessionTicket extends ConsumerWidget {
                 ),
                 // Garis sobekan dan dua lubang di antara potongan dan badan.
                 Positioned(
-                  left: _stub - 1,
+                  left: stub - 1,
                   top: 10,
                   bottom: 10,
                   child: const ExcludeSemantics(child: _Perforation()),
                 ),
                 for (final top in [true, false])
                   Positioned(
-                    left: _stub - _notch / 2,
+                    left: stub - _notch / 2,
                     top: top ? -_notch / 2 : null,
                     bottom: top ? null : -_notch / 2,
                     child: Container(
@@ -208,22 +219,27 @@ class SessionTicket extends ConsumerWidget {
 }
 
 class _DateStub extends StatelessWidget {
-  const _DateStub({required this.date, required this.width});
+  const _DateStub({
+    required this.date,
+    required this.width,
+    this.large = false,
+  });
 
   final DateTime date;
   final double width;
+  final bool large;
 
   @override
   Widget build(BuildContext context) {
     final label = YbText.body(
-      size: 11,
+      size: large ? 12 : 11,
       weight: FontWeight.w800,
       color: YbColors.onAccent,
     ).copyWith(letterSpacing: 1.2);
     return Container(
       width: width,
       color: YbColors.accent,
-      padding: const EdgeInsets.symmetric(vertical: 14),
+      padding: EdgeInsets.symmetric(vertical: large ? 20 : 14),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
@@ -232,7 +248,10 @@ class _DateStub extends StatelessWidget {
             fit: BoxFit.scaleDown,
             child: Text(
               '${date.day}',
-              style: YbText.score(size: 34, color: YbColors.onAccent),
+              style: YbText.score(
+                size: large ? 44 : 34,
+                color: YbColors.onAccent,
+              ),
             ),
           ),
           Text(
@@ -247,6 +266,7 @@ class _DateStub extends StatelessWidget {
 
 class _TicketBody extends StatelessWidget {
   const _TicketBody({
+    this.large = false,
     required this.pb,
     required this.kicker,
     required this.time,
@@ -255,6 +275,7 @@ class _TicketBody extends StatelessWidget {
     required this.status,
   });
 
+  final bool large;
   final Pb pb;
   final String kicker;
   final String time;
@@ -293,7 +314,9 @@ class _TicketBody extends StatelessWidget {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+          padding: large
+              ? const EdgeInsets.fromLTRB(20, 20, 16, 20)
+              : const EdgeInsets.fromLTRB(16, 14, 12, 14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
@@ -314,16 +337,19 @@ class _TicketBody extends StatelessWidget {
                 alignment: Alignment.centerLeft,
                 child: Text(
                   time,
-                  style: YbText.score(size: 26, color: YbColors.onNight),
+                  style: YbText.score(
+                    size: large ? 36 : 26,
+                    color: YbColors.onNight,
+                  ),
                 ),
               ),
               Text(
                 venue,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: YbText.body(size: 13, color: soft),
+                style: YbText.body(size: large ? 15 : 13, color: soft),
               ),
-              const SizedBox(height: 10),
+              SizedBox(height: large ? 16 : 10),
               Wrap(
                 spacing: 8,
                 runSpacing: 6,

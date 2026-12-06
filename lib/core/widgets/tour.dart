@@ -338,10 +338,7 @@ class TourBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 6, 6, 14),
-      decoration: BoxDecoration(
-        color: YbColors.surface,
-        borderRadius: BorderRadius.circular(YbRadius.lg),
-      ),
+      decoration: YbDepth.surface(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

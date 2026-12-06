@@ -499,10 +499,7 @@ class _ScoreStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 14),
-      decoration: BoxDecoration(
-        color: YbColors.surface,
-        borderRadius: BorderRadius.circular(YbRadius.lg),
-      ),
+      decoration: YbDepth.surface(raised: false),
       child: IntrinsicHeight(
         child: Row(
           children: [

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yukbadmin/app/router.dart';
+import 'package:yukbadmin/app/theme.dart';
 import 'package:yukbadmin/core/data/local_store.dart';
 import 'package:yukbadmin/core/widgets/yb_widgets.dart';
 import 'package:yukbadmin/features/admin/state/admin_providers.dart';
@@ -251,6 +252,24 @@ void main() {
         c.read(routerProvider).routeInformationProvider.value.uri.path,
         '/beranda',
       );
+    });
+
+    testWidgets('tombol mode di panel biru malam tidak berlatar putih', (
+      tester,
+    ) async {
+      final c = await start(tester, size: const Size(390, 844));
+      c.read(routerProvider).go('/akun');
+      await tester.pumpAndSettle();
+      final button = tester.widget<OutlinedButton>(
+        find.ancestor(
+          of: find.byIcon(Icons.arrow_drop_down_rounded),
+          matching: find.byType(OutlinedButton),
+        ),
+      );
+      final bg = button.style!.backgroundColor!.resolve({});
+      // Teksnya putih (onNight); latar putih membuat teksnya hilang.
+      expect(bg, isNot(YbColors.surface));
+      expect(bg!.a, lessThan(0.5));
     });
 
     testWidgets('admin melihat mode Admin di dropdown', (tester) async {

@@ -715,6 +715,9 @@ class _ModePanel extends StatelessWidget {
             child: OutlinedButton(
               style: OutlinedButton.styleFrom(
                 foregroundColor: YbColors.onNight,
+                // Tema bawaan memberi latar putih; di panel biru malam
+                // tombol ini kapsul kaca supaya teks putihnya terbaca.
+                backgroundColor: Colors.white.withValues(alpha: 0.1),
                 side: BorderSide(color: Colors.white.withValues(alpha: 0.3)),
                 minimumSize: const Size(0, 44),
                 padding: const EdgeInsets.fromLTRB(14, 0, 8, 0),

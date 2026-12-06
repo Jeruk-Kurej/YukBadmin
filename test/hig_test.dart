@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yukbadmin/app/router.dart';
+import 'package:yukbadmin/app/slider_shapes.dart';
 import 'package:yukbadmin/app/theme.dart';
 import 'package:yukbadmin/core/widgets/yb_widgets.dart';
 import 'package:yukbadmin/features/manage/pages/manage_widgets.dart';
@@ -135,6 +136,107 @@ void main() {
       await tester.pumpWidget(wrap(const YbSectionTitle('Tips')));
       expect(find.byKey(const Key('yb-section-marker')), findsNothing);
       expect(find.bySemanticsLabel('Tips'), findsOneWidget);
+    });
+
+    for (final brightness in Brightness.values) {
+      testWidgets('kartu bergaris rambut; bayangan hanya di mode terang '
+          '(${brightness.name})', (tester) async {
+        YbColors.use(brightness);
+        addTearDown(() => YbColors.use(Brightness.light));
+        await tester.pumpWidget(
+          wrap(
+            const Column(
+              children: [
+                YbCard(child: Text('Kartu')),
+                YbGroup(children: [Text('Baris')]),
+              ],
+            ),
+          ),
+        );
+        BorderSide side(Finder of) =>
+            ((tester
+                        .widget<Material>(
+                          find
+                              .descendant(
+                                of: of,
+                                matching: find.byType(Material),
+                              )
+                              .first,
+                        )
+                        .shape!)
+                    as RoundedRectangleBorder)
+                .side;
+        expect(side(find.byType(YbCard)).color, YbColors.line);
+        expect(side(find.byType(YbGroup)).color, YbColors.line);
+
+        final box = tester.widget<DecoratedBox>(
+          find
+              .descendant(
+                of: find.byType(YbCard),
+                matching: find.byType(DecoratedBox),
+              )
+              .first,
+        );
+        final shadows = (box.decoration as BoxDecoration).boxShadow ?? [];
+        expect(shadows.isEmpty, brightness == Brightness.dark);
+        // Daftar berkelompok tetap datar seperti Settings iOS.
+        final groupShadows = tester
+            .widgetList<DecoratedBox>(
+              find.descendant(
+                of: find.byType(YbGroup),
+                matching: find.byType(DecoratedBox),
+              ),
+            )
+            .map((w) => w.decoration)
+            .whereType<BoxDecoration>()
+            .where((d) => d.boxShadow?.isNotEmpty ?? false);
+        expect(groupShadows, isEmpty);
+      });
+    }
+
+    testWidgets('slider gaya iOS: pegangan kapsul, tanpa label melayang', (
+      tester,
+    ) async {
+      var value = 10.0;
+      var range = const RangeValues(0, 100);
+      await tester.pumpWidget(
+        wrap(
+          StatefulBuilder(
+            builder: (context, setState) => Column(
+              children: [
+                Slider(
+                  max: 80,
+                  divisions: 8,
+                  value: value,
+                  onChanged: (v) => setState(() => value = v),
+                ),
+                RangeSlider(
+                  max: 100,
+                  divisions: 4,
+                  values: range,
+                  onChanged: (v) => setState(() => range = v),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      final theme = SliderTheme.of(tester.element(find.byType(Slider)));
+      expect(theme.thumbShape, isA<YbCapsuleThumb>());
+      expect(theme.rangeThumbShape, isA<YbCapsuleRangeThumb>());
+      expect(theme.showValueIndicator, ShowValueIndicator.never);
+      final thumb = theme.thumbShape!.getPreferredSize(true, true);
+      expect(thumb.width, greaterThan(thumb.height));
+      // Area sentuh tetap 44 pt walau pegangannya 24 pt.
+      expect(
+        tester.getSize(find.byType(Slider)).height,
+        greaterThanOrEqualTo(44),
+      );
+
+      await tester.drag(find.byType(Slider), const Offset(120, 0));
+      await tester.pumpAndSettle();
+      expect(value, greaterThan(10));
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('layar kecil dan teks besar: judul seksi panjang tidak '

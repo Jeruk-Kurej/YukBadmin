@@ -102,6 +102,16 @@ void main() {
         find.bySemanticsLabel(RegExp('${busy.day}, $count sesi\$')),
       );
       expect(find.byType(SessionTicket), findsNWidgets(count));
+
+      // Tiket jadi sorotan di atas; deretan hari ringkas di bawahnya.
+      final dayCell = find.bySemanticsLabel(
+        RegExp('${busy.day}, $count sesi\$'),
+      );
+      expect(
+        tester.getTopLeft(find.byType(SessionTicket).first).dy,
+        lessThan(tester.getTopLeft(dayCell).dy),
+      );
+      expect(tester.getSize(dayCell).height, lessThan(72));
     });
 
     testWidgets('pintasan PB-ku membuka halaman PB itu', (tester) async {
