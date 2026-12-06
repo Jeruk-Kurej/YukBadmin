@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../features/account/account_page.dart';
+import '../features/account/edit_name_page.dart';
 import '../features/account/activity_pages.dart';
 import '../features/account/help_page.dart';
 import '../features/admin/pages/admin_competitions_page.dart';
@@ -107,6 +108,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(path: '/tersimpan', builder: (_, _) => const SavedPage()),
       GoRoute(path: '/bantuan', builder: (_, _) => const HelpPage()),
+      GoRoute(path: '/akun/nama', builder: (_, _) => const EditNamePage()),
       GoRoute(path: '/riwayat', builder: (_, _) => const TransactionsPage()),
       GoRoute(
         path: '/notifikasi',
@@ -443,7 +445,12 @@ final routerProvider = Provider<GoRouter>((ref) {
   );
 
   // Masuk atau keluar memicu pengecekan ulang redirect.
-  ref.listen(sessionProvider, (_, _) => router.refresh());
+  // Hanya masuk atau keluar yang mengubah arah; perubahan lain di sesi
+  // (misalnya ganti nama) tidak boleh menyusun ulang rute yang sedang dibuka.
+  ref.listen(
+    sessionProvider.select((user) => user != null),
+    (_, _) => router.refresh(),
+  );
   ref.listen(pendingPreferencesProvider, (_, _) => router.refresh());
   ref.listen(isAdminProvider, (_, _) => router.refresh());
   // Menyalakan pendengar masuk (termasuk tautan balik Google dan verifikasi).

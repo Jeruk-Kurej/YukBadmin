@@ -93,6 +93,18 @@ abstract interface class AuthService {
   /// Halaman preferensi selesai (diisi atau dilewati): tidak muncul lagi.
   Future<void> completePreferences(PlayerPreferences prefs);
   Future<void> signOut();
+
+  /// Mengganti nama pengguna yang sedang masuk. [name] sudah lolos
+  /// [nameError].
+  Future<void> updateName(String name);
+}
+
+/// Pesan galat nama orang, atau null kalau sah. Dipakai saat mengubah nama.
+String? nameError(String raw) {
+  final name = raw.trim();
+  if (name.length < 2) return 'Isi namamu, minimal 2 huruf.';
+  if (name.length > 80) return 'Nama paling panjang 80 huruf.';
+  return null;
 }
 
 /// Akun yang tersimpan di HP (dipakai saat Supabase belum dikonfigurasi dan
@@ -143,6 +155,14 @@ class LocalAuthService implements AuthService {
 
   @override
   Future<void> signOut() async => ref.read(sessionProvider.notifier).signOut();
+
+  @override
+  Future<void> updateName(String name) async {
+    final email = ref.read(sessionProvider)?.email;
+    if (email == null) return;
+    _accounts.rename(email, name.trim());
+    ref.read(sessionProvider.notifier).rename(name.trim());
+  }
 }
 
 /// Supabase Auth. Profil (nama, preferensi, tanda preferensi selesai) ada di
@@ -233,6 +253,18 @@ class SupabaseAuthService implements AuthService {
     } on Exception {
       return const AuthOutcome.failed(AuthError.network);
     }
+  }
+
+  /// Nama ada di dua tempat: metadata akun (dibaca sesi) dan `profiles`
+  /// (dibaca orang lain, misalnya pengurus saat menerima permintaan gabung).
+  @override
+  Future<void> updateName(String name) async {
+    final id = client.auth.currentUser?.id;
+    if (id == null) return;
+    final trimmed = name.trim();
+    await client.from('profiles').update({'name': trimmed}).eq('id', id);
+    await client.auth.updateUser(UserAttributes(data: {'name': trimmed}));
+    ref.read(sessionProvider.notifier).rename(trimmed);
   }
 }
 
@@ -381,6 +413,13 @@ class AccountsNotifier extends Notifier<Map<String, LocalAccount>> {
     final account = state[key];
     if (account == null || account.preferencesDone) return;
     state = {...state, key: account.copyWith(preferencesDone: true)};
+  }
+
+  void rename(String email, String name) {
+    final key = normalizeEmail(email);
+    final account = state[key];
+    if (account == null) return;
+    state = {...state, key: account.copyWith(name: name)};
   }
 
   bool preferencesDone(String email) =>

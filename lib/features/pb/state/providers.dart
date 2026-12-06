@@ -124,8 +124,21 @@ class SessionNotifier extends Notifier<SessionUser?> {
   }) =>
       state = SessionUser(name: name, email: email, emailVerified: !newAccount);
 
+  /// Nama baru untuk sesi yang sedang berjalan (lihat
+  /// `AuthService.updateName`, yang juga menyimpannya ke akun).
+  void rename(String name) {
+    final user = state;
+    if (user == null) return;
+    state = SessionUser(
+      name: name,
+      email: user.email,
+      emailVerified: user.emailVerified,
+    );
+  }
+
   void signOut() {
     state = null;
+
     ref.read(supabaseClientProvider)?.auth.signOut();
   }
 }

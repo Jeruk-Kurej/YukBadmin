@@ -2,7 +2,7 @@
     <!-- Gambar peta OpenStreetMap dan font Google diunduh dari internet. -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <application
-        android:label="yukbadmin"
+        android:label="YukBadmin"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
