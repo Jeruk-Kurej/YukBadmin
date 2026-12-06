@@ -46,6 +46,7 @@ dependencies:
   path: ^1.9.1
   crypto: ^3.0.6
   supabase_flutter: ^2.18.3
+  image_cropper: ^14.0.0
 
 dev_dependencies:
   flutter_test:
