@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -31,6 +32,8 @@ class DevicePhotoPicker implements PhotoPicker {
       imageQuality: 85,
     );
     if (file == null) return null;
+    final cropped = await cropPhoto(file.path);
+    if (cropped == null) return null;
     // Berkas dari picker bisa dihapus sistem, jadi salin ke folder app.
     final dir = Directory(
       p.join((await getApplicationDocumentsDirectory()).path, 'foto'),
@@ -38,10 +41,63 @@ class DevicePhotoPicker implements PhotoPicker {
     await dir.create(recursive: true);
     final target = p.join(
       dir.path,
-      '${DateTime.now().microsecondsSinceEpoch}${p.extension(file.path)}',
+      '${DateTime.now().microsecondsSinceEpoch}${p.extension(cropped)}',
     );
-    await File(file.path).copy(target);
+    await File(cropped).copy(target);
     return target;
+  }
+}
+
+/// Rasio potong tegak 3:4, untuk foto orang dan poster.
+class _Portrait3x4 implements CropAspectRatioPresetData {
+  const _Portrait3x4();
+  @override
+  String get name => '3x4';
+  @override
+  (int, int)? get data => (3, 4);
+}
+
+/// Membuka layar potong bawaan sistem (di iOS sama dengan app Foto) dengan
+/// pilihan rasio Asli, Persegi, 4:3, 3:4, dan 16:9, ditambah bingkai bebas
+/// dan putar. Mengembalikan path hasil potongan, atau null kalau batal.
+/// Kalau layar potong gagal dibuka, foto asli dipakai apa adanya.
+Future<String?> cropPhoto(String path) async {
+  const presets = <CropAspectRatioPresetData>[
+    CropAspectRatioPreset.original,
+    CropAspectRatioPreset.square,
+    CropAspectRatioPreset.ratio4x3,
+    _Portrait3x4(),
+    CropAspectRatioPreset.ratio16x9,
+  ];
+  try {
+    final result = await ImageCropper().cropImage(
+      sourcePath: path,
+      maxWidth: 1600,
+      maxHeight: 1600,
+      compressQuality: 85,
+      uiSettings: [
+        AndroidUiSettings(
+          toolbarTitle: 'Potong foto',
+          toolbarColor: YbColors.surface,
+          toolbarWidgetColor: YbColors.ink,
+          statusBarLight: !YbColors.isDark,
+          navBarLight: !YbColors.isDark,
+          backgroundColor: YbColors.bg,
+          activeControlsWidgetColor: YbColors.primary,
+          initAspectRatio: CropAspectRatioPreset.original,
+          lockAspectRatio: false,
+          aspectRatioPresets: presets,
+        ),
+        IOSUiSettings(
+          doneButtonTitle: 'Selesai',
+          cancelButtonTitle: 'Batal',
+          aspectRatioPresets: presets,
+        ),
+      ],
+    );
+    return result?.path;
+  } catch (_) {
+    return path;
   }
 }
 
