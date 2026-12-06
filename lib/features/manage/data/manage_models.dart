@@ -107,7 +107,10 @@ class Member {
 /// Jawaban member atas undangan sesi.
 enum Rsvp {
   ikut('Ikut'),
-  tidak('Tidak ikut');
+  tidak('Tidak ikut'),
+
+  /// Mau ikut tapi kuota sesi penuh: menunggu ada yang batal.
+  tunggu('Daftar tunggu');
 
   const Rsvp(this.label);
   final String label;
@@ -427,6 +430,9 @@ class SessionEvent {
     this.usage = const {},
     this.matches = const [],
     this.billsSent = false,
+    this.quota,
+    this.waitlist = const [],
+    this.promoted = const {},
   });
 
   final String id;
@@ -456,6 +462,27 @@ class SessionEvent {
 
   /// Tagihan per orang sudah dikirim ke pemain.
   final bool billsSent;
+
+  /// Batas pemain yang ikut. Null berarti tanpa batas.
+  final int? quota;
+
+  /// Id member di daftar tunggu, urut dari yang paling dulu mendaftar.
+  /// Jawaban mereka [Rsvp.tunggu].
+  final List<String> waitlist;
+
+  /// Member yang otomatis masuk dari daftar tunggu, untuk pemberitahuan.
+  final Set<String> promoted;
+
+  /// Kuota terisi penuh.
+  bool get isFull => quota != null && goingCount >= quota!;
+
+  int get waitingCount => waitlist.length;
+
+  /// Urutan di daftar tunggu, mulai dari 1. Null kalau tidak menunggu.
+  int? waitPosition(String memberId) {
+    final i = waitlist.indexOf(memberId);
+    return i < 0 ? null : i + 1;
+  }
 
   /// Iuran yang sedang dalam urusan pengembalian.
   Iterable<MapEntry<String, Due>> get refunds =>
@@ -504,7 +531,23 @@ class SessionEvent {
 
   /// Konfirmasi ikut. Kalau iuran dibayar sebelum main, tagihan dibuat saat
   /// itu juga.
+  ///
+  /// Kalau kuota penuh, member masuk daftar tunggu tanpa tagihan.
   SessionEvent confirm(String memberId, DuesSystem sys, int fee) {
+    if (rsvps[memberId] == Rsvp.ikut) return this;
+    if (isFull) {
+      return copyWith(
+        rsvps: {...rsvps, memberId: Rsvp.tunggu},
+        waitlist: waitlist.contains(memberId)
+            ? waitlist
+            : [...waitlist, memberId],
+      );
+    }
+    return _admit(memberId, sys, fee);
+  }
+
+  /// Memasukkan member sebagai yang ikut dan membuat tagihannya.
+  SessionEvent _admit(String memberId, DuesSystem sys, int fee) {
     final dues = {...this.dues};
     final old = dues[memberId];
     final before = sys.timing == DuesTiming.sebelum;
@@ -516,8 +559,35 @@ class SessionEvent {
     } else {
       dues[memberId] = rejoin(old, fee);
     }
-    return copyWith(rsvps: {...rsvps, memberId: Rsvp.ikut}, dues: dues);
+    return copyWith(
+      rsvps: {...rsvps, memberId: Rsvp.ikut},
+      dues: dues,
+      waitlist: [...waitlist]..remove(memberId),
+    );
   }
+
+  /// Memasukkan antrean terdepan selama kuota masih ada.
+  SessionEvent fillFromWaitlist(DuesSystem sys, int fee) {
+    var e = this;
+    while (e.waitlist.isNotEmpty && !e.isFull) {
+      final next = e.waitlist.first;
+      e = e._admit(next, sys, fee);
+      e = e.copyWith(promoted: {...e.promoted, next});
+    }
+    return e;
+  }
+
+  /// Mengganti kuota lalu memasukkan antrean kalau kuotanya bertambah. Yang
+  /// sudah ikut tidak dikeluarkan walaupun kuota diturunkan.
+  SessionEvent withQuota(int? quota, DuesSystem sys, int fee) =>
+      copyWith(quota: () => quota).fillFromWaitlist(sys, fee);
+
+  /// Menghapus jawaban member. Kalau dia tadinya ikut, antrean terdepan
+  /// masuk.
+  SessionEvent clearRsvp(String memberId, DuesSystem sys, int fee) => copyWith(
+    rsvps: {...rsvps}..remove(memberId),
+    waitlist: [...waitlist]..remove(memberId),
+  ).fillFromWaitlist(sys, fee);
 
   /// Iuran member yang batal lalu ikut lagi. Kalau uangnya sudah dikembalikan,
   /// ditagih dari awal. Kalau belum, uang masih di pengurus, jadi urusan
@@ -531,7 +601,16 @@ class SessionEvent {
   /// menunggu dicek. Sudah bayar: uang kembali kalau batal paling lambat
   /// [DuesSystem.cancelHours] jam sebelumnya, kalau lebih mepet tidak kembali
   /// kecuali member mengajukan. Pengembalian yang sudah berjalan tidak diubah.
-  SessionEvent cancel(String memberId, DateTime now, DuesSystem sys) {
+  ///
+  /// Yang batal dari daftar tunggu cukup keluar antrean. Yang batal ikut
+  /// digantikan antrean terdepan, yang ditagih sebesar [fee].
+  SessionEvent cancel(String memberId, DateTime now, DuesSystem sys, int fee) {
+    if (rsvps[memberId] == Rsvp.tunggu) {
+      return copyWith(
+        rsvps: {...rsvps, memberId: Rsvp.tidak},
+        waitlist: [...waitlist]..remove(memberId),
+      );
+    }
     final dues = {...this.dues};
     final due = dues[memberId];
     if (due != null && due.refund == null) {
@@ -543,7 +622,10 @@ class SessionEvent {
         dues.remove(memberId);
       }
     }
-    return copyWith(rsvps: {...rsvps, memberId: Rsvp.tidak}, dues: dues);
+    return copyWith(
+      rsvps: {...rsvps, memberId: Rsvp.tidak},
+      dues: dues,
+    ).fillFromWaitlist(sys, fee);
   }
 
   /// Menyesuaikan pengembalian setelah status bayar member yang sudah batal
@@ -654,6 +736,9 @@ class SessionEvent {
     Map<String, Usage>? usage,
     List<MatchRecord>? matches,
     bool? billsSent,
+    int? Function()? quota,
+    List<String>? waitlist,
+    Set<String>? promoted,
   }) => SessionEvent(
     id: id,
     title: title,
@@ -668,6 +753,9 @@ class SessionEvent {
     usage: usage ?? this.usage,
     matches: matches ?? this.matches,
     billsSent: billsSent ?? this.billsSent,
+    quota: quota == null ? this.quota : quota(),
+    waitlist: waitlist ?? this.waitlist,
+    promoted: promoted ?? this.promoted,
   );
 }
 

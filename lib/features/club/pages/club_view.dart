@@ -185,6 +185,7 @@ class ClubMemberView extends ConsumerWidget {
           _NextSessionCard(
             event: next,
             mine: next.rsvps[memberId],
+            waitPosition: next.waitPosition(memberId),
             now: now,
             onIkut: () => onRsvp(next.id, Rsvp.ikut),
             onTidak: () => next.rsvps[memberId] == Rsvp.ikut
@@ -196,6 +197,7 @@ class ClubMemberView extends ConsumerWidget {
           _NextSessionCard(
             event: e,
             mine: e.rsvps[memberId],
+            waitPosition: e.waitPosition(memberId),
             now: now,
             compact: true,
             onIkut: () => onRsvp(e.id, Rsvp.ikut),
@@ -319,11 +321,15 @@ class _NextSessionCard extends StatelessWidget {
     required this.now,
     required this.onIkut,
     required this.onTidak,
+    this.waitPosition,
     this.compact = false,
   });
 
   final SessionEvent event;
   final Rsvp? mine;
+
+  /// Urutan di daftar tunggu kalau [mine] adalah [Rsvp.tunggu].
+  final int? waitPosition;
   final DateTime now;
   final VoidCallback onIkut;
   final VoidCallback onTidak;
@@ -333,13 +339,26 @@ class _NextSessionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final started = !event.start.isAfter(now);
     final going = event.goingCount;
-    final peopleLine = mine == Rsvp.ikut
-        ? '$going pemain ikut, termasuk kamu'
-        : mine == Rsvp.tidak
-        ? 'Kamu batal ikut'
-        : going == 0
-        ? 'Belum ada yang konfirmasi'
-        : '$going pemain ikut';
+    final quota = event.quota;
+    final count = quota == null ? '$going' : '$going/$quota';
+    final peopleLine = switch (mine) {
+      Rsvp.ikut => '$count pemain ikut, termasuk kamu',
+      Rsvp.tidak => 'Kamu batal ikut',
+      Rsvp.tunggu => 'Kuota penuh ($count pemain ikut)',
+      null when event.isFull => 'Kuota penuh ($count pemain ikut)',
+      null when going == 0 => 'Belum ada yang konfirmasi',
+      null => '$count pemain ikut',
+    };
+    // Keterangan di bawah sakelar.
+    final String? hint = switch (mine) {
+      Rsvp.tunggu =>
+        'Daftar tunggu ke-${waitPosition ?? 1}. Kamu otomatis ikut kalau ada '
+            'yang batal.',
+      null || Rsvp.tidak when event.isFull =>
+        'Kuota penuh. Kalau dinyalakan, kamu masuk daftar tunggu.',
+      null => 'Belum menjawab',
+      _ => null,
+    };
     return YbCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -370,16 +389,20 @@ class _NextSessionCard extends StatelessWidget {
               style: YbText.body(size: 14, color: YbColors.muted),
             )
           else
-            YbSegmented<Rsvp>(
-              options: const [
-                (Rsvp.ikut, 'Ikut', Icons.check_rounded),
-                (Rsvp.tidak, 'Tidak ikut', null),
-              ],
-              selected: mine,
-              onChanged: (r) {
-                if (r == mine) return;
-                r == Rsvp.ikut ? onIkut() : onTidak();
-              },
+            // Sakelar: menyala berarti ikut. Mematikannya berarti batal ikut.
+            YbSwitchTile(
+              title: Text(
+                'Ikut sesi ini',
+                style: YbText.body(size: 15, weight: FontWeight.w600),
+              ),
+              subtitle: hint == null
+                  ? null
+                  : Text(
+                      hint,
+                      style: YbText.body(size: 13, color: YbColors.muted),
+                    ),
+              value: mine == Rsvp.ikut || mine == Rsvp.tunggu,
+              onChanged: (on) => on ? onIkut() : onTidak(),
             ),
         ],
       ),

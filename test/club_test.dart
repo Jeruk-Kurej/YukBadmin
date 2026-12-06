@@ -318,7 +318,7 @@ void main() {
       expect(find.widgetWithText(FilledButton, 'Ikut'), findsNothing);
       await tap(tester, find.byType(SessionTicket).first);
       expect(find.byType(SessionTicket), findsNothing);
-      await tap(tester, find.text('Ikut').first);
+      await tap(tester, find.text('Ikut sesi ini').first);
 
       final pbId = c.read(membershipProvider).single.pbId;
       c.read(routerProvider).go('/beranda');
@@ -385,7 +385,7 @@ void main() {
         await tap(tester, find.text('Andi Pratama'));
         expect(find.text('Sebagai Andi'), findsOneWidget);
         expect(find.text('Transfer BCA 1234567890 a.n. Bryan'), findsOneWidget);
-        await tap(tester, find.text('Ikut'));
+        await tap(tester, find.text('Ikut sesi ini'));
         expect(c.read(manageProvider).events.single.rsvps[andi.id], Rsvp.ikut);
 
         // Jadwal menampilkan jumlah konfirmasi, kehadiran sudah dicentang.

@@ -95,6 +95,7 @@ TableRows manageRows(ManageState s) {
       'courts': e.courts,
       'attendance_saved': e.attendanceSaved,
       'bills_sent': e.billsSent,
+      'quota': e.quota,
       'usage': json['usage'],
       'matches': json['matches'],
     };
@@ -243,9 +244,12 @@ List<SyncOp> diffManage(ManageState before, ManageState after) {
   return [
     ...upserts,
     if (after.pb != null && (sessionsChanged || newPb))
-      SyncOp('pb_sessions', SyncKind.update, {'pb_id': after.pb!.id}, {
-        'rows': _sessionRows(after.pb!),
-      }),
+      SyncOp(
+        'pb_sessions',
+        SyncKind.update,
+        {'pb_id': after.pb!.id},
+        {'rows': _sessionRows(after.pb!)},
+      ),
     ...deletes.reversed,
   ];
 }
@@ -293,7 +297,10 @@ Future<void> pushOps(SupabaseClient client, List<SyncOp> ops) async {
   }
 }
 
-Future<void> _match(PostgrestFilterBuilder<dynamic> q, Map<String, Object?> key) {
+Future<void> _match(
+  PostgrestFilterBuilder<dynamic> q,
+  Map<String, Object?> key,
+) {
   var query = q;
   for (final k in key.entries) {
     query = query.eq(k.key, k.value!);
@@ -335,7 +342,9 @@ Future<ManageState?> loadManage(SupabaseClient client) async {
       .order('created_at');
   final events = await client
       .from('session_events')
-      .select('*, attendance(member_id), rsvps(member_id, status), dues(*)')
+      .select(
+        '*, attendance(member_id), rsvps(member_id, status, queued_at, promoted_at), dues(*)',
+      )
       .eq('pb_id', pbId)
       .order('start_at');
   final managers = await client
@@ -404,9 +413,21 @@ Member memberFromRow(Map<String, dynamic> r) => Member(
   account: r['user_id'] as String?,
 );
 
-DateTime? _time(Object? v) => v == null ? null : DateTime.parse(v as String).toLocal();
+DateTime? _time(Object? v) =>
+    v == null ? null : DateTime.parse(v as String).toLocal();
 
 SessionEvent eventFromRow(Map<String, dynamic> r) {
+  final rsvpRows = [
+    for (final x in (r['rsvps'] as List? ?? const []))
+      (x as Map).cast<String, dynamic>(),
+  ];
+  // Antrean diurutkan menurut waktu masuk daftar tunggu di server.
+  final waiting = rsvpRows.where((x) => x['status'] == 'tunggu').toList()
+    ..sort(
+      (a, b) => ((a['queued_at'] as String?) ?? '').compareTo(
+        (b['queued_at'] as String?) ?? '',
+      ),
+    );
   final usage = eventFromJson({
     'id': r['id'],
     'title': r['title'],
@@ -434,11 +455,16 @@ SessionEvent eventFromRow(Map<String, dynamic> r) {
       for (final a in (r['attendance'] as List? ?? const []))
         (a as Map)['member_id'] as String,
     },
+    quota: r['quota'] as int?,
     rsvps: {
-      for (final x in (r['rsvps'] as List? ?? const []))
-        (x as Map)['member_id'] as String: Rsvp.values.byName(
-          x['status'] as String,
-        ),
+      for (final x in rsvpRows)
+        x['member_id'] as String: Rsvp.values.byName(x['status'] as String),
+    },
+    waitlist: [for (final x in waiting) x['member_id'] as String],
+    promoted: {
+      for (final x in rsvpRows)
+        if (x['status'] == 'ikut' && x['promoted_at'] != null)
+          x['member_id'] as String,
     },
     dues: {
       for (final d in (r['dues'] as List? ?? const []))
@@ -457,7 +483,8 @@ Due dueFromRow(Map<String, dynamic> d) => Due(
   proof: d['proof_path'] == null
       ? null
       : PaymentProof(
-          path: '$storagePrefix'
+          path:
+              '$storagePrefix'
               'bukti-transfer/${d['proof_path']}',
           sentAt: _time(d['proof_sent_at']) ?? DateTime.now(),
           status: ProofStatus.values.byName(

@@ -110,9 +110,9 @@ class MembershipNotifier extends Notifier<List<Membership>> {
       pbId,
       eventId,
       (e, me) => switch (rsvp) {
-        Rsvp.ikut => e.confirm(me, m.duesSystem, m.fee),
-        Rsvp.tidak => e.cancel(me, now, m.duesSystem),
-        null => e.copyWith(rsvps: {...e.rsvps}..remove(me)),
+        Rsvp.ikut || Rsvp.tunggu => e.confirm(me, m.duesSystem, m.fee),
+        Rsvp.tidak => e.cancel(me, now, m.duesSystem, m.fee),
+        null => e.clearRsvp(me, m.duesSystem, m.fee),
       },
     );
   }
@@ -146,3 +146,45 @@ final membershipProvider =
     NotifierProvider<MembershipNotifier, List<Membership>>(
       MembershipNotifier.new,
     );
+
+/// Pemberitahuan "kamu masuk dari daftar tunggu" yang sudah ditutup, dengan
+/// kunci `pbId|eventId`. Disimpan per akun.
+class SeenPromotionsNotifier extends Notifier<Set<String>> {
+  @override
+  Set<String> build() {
+    final store = ref.watch(localStoreProvider);
+    final key = accountCacheKey(ref, CacheKeys.seenPromotions);
+    listenSelf((_, next) => writeCached(store, key, next.toList()));
+    return readCached<Set<String>>(
+      store,
+      key,
+      (json) => {for (final k in json! as List) k as String},
+      const {},
+    );
+  }
+
+  void dismiss(String pbId, String eventId) =>
+      state = {...state, '$pbId|$eventId'};
+}
+
+final seenPromotionsProvider =
+    NotifierProvider<SeenPromotionsNotifier, Set<String>>(
+      SeenPromotionsNotifier.new,
+    );
+
+/// Sesi mendatang tempat pengguna otomatis masuk dari daftar tunggu dan
+/// pemberitahuannya belum ditutup.
+final promotionNoticesProvider =
+    Provider<List<({String pbId, SessionEvent event})>>((ref) {
+      final now = ref.watch(nowProvider)();
+      final seen = ref.watch(seenPromotionsProvider);
+      return [
+        for (final m in ref.watch(membershipProvider))
+          for (final e in m.events)
+            if (e.start.isAfter(now) &&
+                e.rsvps[m.memberId] == Rsvp.ikut &&
+                e.promoted.contains(m.memberId) &&
+                !seen.contains('${m.pbId}|${e.id}'))
+              (pbId: m.pbId, event: e),
+      ];
+    });

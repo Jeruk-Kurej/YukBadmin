@@ -372,15 +372,19 @@ class ManageNotifier extends Notifier<ManageState> {
     state = state.copyWith(
       events: [
         for (final e in state.events)
-          e.copyWith(
-            attendees: {...e.attendees}..remove(memberId),
-            dues: {...e.dues}
-              ..removeWhere(
-                (id, d) => id == memberId && !d.paid && d.refund == null,
-              ),
-            usage: {...e.usage}..remove(memberId),
-            rsvps: {...e.rsvps}..remove(memberId),
-          ),
+          e
+              .copyWith(
+                attendees: {...e.attendees}..remove(memberId),
+                dues: {...e.dues}
+                  ..removeWhere(
+                    (id, d) => id == memberId && !d.paid && d.refund == null,
+                  ),
+                usage: {...e.usage}..remove(memberId),
+                rsvps: {...e.rsvps}..remove(memberId),
+                waitlist: [...e.waitlist]..remove(memberId),
+                promoted: {...e.promoted}..remove(memberId),
+              )
+              .fillFromWaitlist(state.duesSystem, state.pb?.feePerSession ?? 0),
       ],
     );
     _setMembers(state.members.where((m) => m.id != memberId).toList());
@@ -391,6 +395,7 @@ class ManageNotifier extends Notifier<ManageState> {
     required DateTime start,
     required int durationMinutes,
     required String venue,
+    int? quota,
   }) {
     final event = SessionEvent(
       id: _id('s'),
@@ -398,9 +403,19 @@ class ManageNotifier extends Notifier<ManageState> {
       start: start,
       durationMinutes: durationMinutes,
       venue: venue.trim(),
+      quota: quota,
     );
     state = state.copyWith(events: [...state.events, event]);
     return event;
+  }
+
+  /// Mengganti kuota pemain sesi. Kalau bertambah, antrean terdepan masuk.
+  void setQuota(String eventId, int? quota) {
+    final event = state.eventById(eventId);
+    if (event == null) return;
+    _replaceEvent(
+      event.withQuota(quota, state.duesSystem, state.pb?.feePerSession ?? 0),
+    );
   }
 
   void removeEvent(String eventId) => state = state.copyWith(
@@ -583,14 +598,17 @@ class ManageNotifier extends Notifier<ManageState> {
     final event = state.eventById(eventId);
     final pb = state.pb;
     if (event == null || pb == null) return;
+    final fee = pb.feePerSession;
     final next = switch (rsvp) {
-      Rsvp.ikut => event.confirm(memberId, state.duesSystem, pb.feePerSession),
+      Rsvp.ikut ||
+      Rsvp.tunggu => event.confirm(memberId, state.duesSystem, fee),
       Rsvp.tidak => event.cancel(
         memberId,
         ref.read(nowProvider)(),
         state.duesSystem,
+        fee,
       ),
-      null => event.copyWith(rsvps: {...event.rsvps}..remove(memberId)),
+      null => event.clearRsvp(memberId, state.duesSystem, fee),
     };
     _replaceEvent(next);
   }

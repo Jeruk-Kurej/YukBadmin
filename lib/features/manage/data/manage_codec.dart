@@ -86,6 +86,9 @@ Map<String, Object?> eventToJson(SessionEvent e) => {
       {'court': x.court, 'players': x.players, 'shuttles': x.shuttles},
   ],
   'billsSent': e.billsSent,
+  'quota': e.quota,
+  'waitlist': e.waitlist,
+  'promoted': e.promoted.toList(),
 };
 
 SessionEvent eventFromJson(Object? json) {
@@ -125,6 +128,9 @@ SessionEvent eventFromJson(Object? json) {
           ),
     ],
     billsSent: (m['billsSent'] as bool?) ?? false,
+    quota: m['quota'] as int?,
+    waitlist: [for (final w in (m['waitlist'] as List?) ?? []) w as String],
+    promoted: {for (final p in (m['promoted'] as List?) ?? []) p as String},
   );
 }
 

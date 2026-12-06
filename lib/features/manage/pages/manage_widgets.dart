@@ -542,6 +542,19 @@ String? foundedYearError(String input, int thisYear) {
   return null;
 }
 
+/// Kuota pemain sesi: boleh kosong (tanpa batas), selain itu 1 sampai 200.
+String? quotaError(String? text) {
+  final v = (text ?? '').trim();
+  if (v.isEmpty) return null;
+  final n = int.tryParse(v);
+  if (n == null || n < 1) return 'Isi angka minimal 1, atau kosongkan.';
+  if (n > 200) return 'Maksimal 200 pemain. Kosongkan kalau tanpa batas.';
+  return null;
+}
+
+/// Kuota dari isian yang sudah lolos [quotaError]. Kosong berarti null.
+int? parseQuota(String text) => int.tryParse(text.trim());
+
 /// Memegang satu [TextEditingController] untuk dialog atau sheet. Controller
 /// baru dibuang setelah animasi tutupnya selesai; membuangnya tepat setelah
 /// `showDialog` kembali membuat app galat.

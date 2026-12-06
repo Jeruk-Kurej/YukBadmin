@@ -14,6 +14,7 @@ import '../competition/widgets/competition_card.dart';
 import '../content/data/content_models.dart';
 import '../content/state/content_providers.dart';
 import '../content/widgets/article_card.dart';
+import '../manage/data/manage_models.dart' show SessionEvent, monthNames;
 import '../manage/state/manage_providers.dart' show manageProvider, nowProvider;
 import '../pb/data/pb_models.dart';
 import '../pb/pages/pb_card.dart';
@@ -85,6 +86,7 @@ class HomePage extends ConsumerWidget {
               gap,
             ],
             if (isMember) ...[
+              const _PromotionNotices(),
               pad(
                 YbSectionTitle(
                   'Jadwalmu',
@@ -452,6 +454,92 @@ class _MyPbSection extends ConsumerWidget {
           : 'Berikutnya ${next.shortLabel}',
       if (unanswered > 0) '$unanswered sesi belum dijawab',
     ].join(' · ');
+  }
+}
+
+/// Pemberitahuan untuk member yang otomatis masuk dari daftar tunggu.
+/// Ketuk untuk membuka PB-nya; tombol silang menutupnya.
+class _PromotionNotices extends ConsumerWidget {
+  const _PromotionNotices();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final notices = ref.watch(promotionNoticesProvider);
+    if (notices.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (i, n) in notices.indexed) ...[
+            if (i > 0) const SizedBox(height: 10),
+            _PromotionCard(pbId: n.pbId, event: n.event),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _PromotionCard extends ConsumerWidget {
+  const _PromotionCard({required this.pbId, required this.event});
+
+  final String pbId;
+  final SessionEvent event;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final d = event.start;
+    final day =
+        '${dayNames[d.weekday]}, ${d.day} ${monthNames[d.month - 1].substring(0, 3)}';
+    final message =
+        'Kamu telah tergabung dalam ${event.title} hari $day. Ada yang batal, '
+        'jadi kamu otomatis masuk dari daftar tunggu.';
+    return Material(
+      color: YbColors.successSoft,
+      borderRadius: BorderRadius.circular(YbRadius.lg),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => context.push('/pb-ku/$pbId'),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 4, 12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Icon(
+                  Icons.celebration_outlined,
+                  size: 22,
+                  color: YbColors.success,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    message,
+                    style: YbText.body(size: 14, weight: FontWeight.w500),
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Tutup pemberitahuan',
+                onPressed: () => ref
+                    .read(seenPromotionsProvider.notifier)
+                    .dismiss(pbId, event.id),
+                icon: Icon(
+                  Icons.close_rounded,
+                  size: 20,
+                  color: YbColors.muted,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 

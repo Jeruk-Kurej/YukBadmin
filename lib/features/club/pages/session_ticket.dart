@@ -132,6 +132,11 @@ class SessionTicket extends ConsumerWidget {
         text: 'Kamu ikut',
       ),
       Rsvp.tidak => const _StatusChip(text: 'Tidak ikut', muted: true),
+      Rsvp.tunggu => _StatusChip(
+        icon: Icons.hourglass_top_rounded,
+        text: 'Daftar tunggu ke-${event.waitPosition(memberId) ?? 1}',
+        muted: true,
+      ),
     };
 
     return Semantics(
