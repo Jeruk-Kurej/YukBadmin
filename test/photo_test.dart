@@ -200,6 +200,9 @@ void main() {
     final c = await start(tester);
     c.read(routerProvider).go('/pb/pb-milikku');
     await tester.pumpAndSettle();
+    // Pengurus tidak diajak gabung ke PB-nya sendiri.
+    expect(find.text('Gabung'), findsNothing);
+    expect(find.text('Kelola PB'), findsOneWidget);
     await tap(tester, find.byTooltip('Ubah profil PB'));
     expect(find.text('Pasang sampul'), findsOneWidget);
 

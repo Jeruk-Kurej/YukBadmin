@@ -22,10 +22,12 @@ final pbRepositoryProvider = Provider<PbRepository>((ref) {
 final mapTilesEnabledProvider = Provider<bool>((ref) => true);
 
 /// Semua PB yang terdaftar, termasuk PB yang didaftarkan pengguna sendiri.
+/// PB sendiri diambil dari data pengurus (paling baru di HP ini) dan
+/// salinannya dari server tidak ikut, supaya tidak tampil dua kali.
 final pbListProvider = FutureProvider<List<Pb>>((ref) async {
   final own = ref.watch(manageProvider.select((s) => s.pb));
   final list = await ref.watch(pbRepositoryProvider).fetchAll();
-  return [?own, ...list];
+  return [?own, ...list.where((pb) => pb.id != own?.id)];
 });
 
 final pbByIdProvider = Provider.family<AsyncValue<Pb?>, String>((ref, id) {

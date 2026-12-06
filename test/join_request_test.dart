@@ -224,7 +224,8 @@ void main() {
       await tester.pumpAndSettle();
       c.read(routerProvider).go('/beranda');
       await tester.pumpAndSettle();
-      c.read(routerProvider).push('/pb/pb-smash-surabaya');
+      // Akun contoh sudah member PB Smash, jadi pakai PB lain.
+      c.read(routerProvider).push('/pb/pb-rajawali');
       await tester.pumpAndSettle();
       await tester.tap(find.text('Gabung'));
       await tester.pumpAndSettle();
