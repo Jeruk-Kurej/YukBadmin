@@ -7,7 +7,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
 
-/// Logo YukBadmin: kok dengan lima bulu (biru malam, dua biru, dua limau),
+/// Logo YukBadmin: shuttlecock dengan lima bulu (biru malam, dua biru, dua limau),
 /// sama dengan komponen "V5 / Logo" di Figma Final Design V5.
 class YbLogoMark extends StatelessWidget {
   const YbLogoMark({super.key, this.width = 40, this.onDark = false});
@@ -102,7 +102,7 @@ class _LogoPainter extends CustomPainter {
 class YbLogo extends StatelessWidget {
   const YbLogo({super.key, this.size = 44, this.onDark = false});
 
-  /// Lebar tanda kok. Tulisan mengikuti ukurannya.
+  /// Lebar tanda shuttlecock. Tulisan mengikuti ukurannya.
   final double size;
   final bool onDark;
 

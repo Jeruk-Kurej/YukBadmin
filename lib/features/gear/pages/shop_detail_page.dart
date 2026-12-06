@@ -7,6 +7,7 @@ import '../../../core/widgets/photo.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../data/gear_models.dart';
 import '../state/gear_providers.dart';
+import '../../manage/state/manage_providers.dart' show nowProvider;
 import 'gear_feed_page.dart' show ProductGrid;
 import '../../manage/pages/manage_widgets.dart' show openExternal, webUri;
 import 'product_detail_page.dart' show MissingGear, contactShop;
@@ -157,11 +158,7 @@ class _ShopDetailPageState extends ConsumerState<ShopDetailPage> {
                         subtitle: shop.address,
                         onTap: () => openShopMap(context, shop),
                       ),
-                      YbListRow(
-                        icon: Icons.schedule_rounded,
-                        title: shop.hours,
-                        subtitle: shop.description,
-                      ),
+                      _HoursRow(shop: shop),
                     ],
                   ),
                   const SizedBox(height: 24),
@@ -202,6 +199,32 @@ class _ShopDetailPageState extends ConsumerState<ShopDetailPage> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Jam buka toko: status sekarang (buka atau tutup) dan ringkasan seminggu.
+/// Toko lama tanpa jam per hari hanya menampilkan teks jam bukanya.
+class _HoursRow extends ConsumerWidget {
+  const _HoursRow({required this.shop});
+
+  final Shop shop;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final hours = shop.openingHours;
+    final status = hours?.statusAt(ref.watch(nowProvider)());
+    final lines = [
+      if (hours != null) hours.summary,
+      if (shop.description.isNotEmpty) shop.description,
+    ];
+    return YbListRow(
+      icon: Icons.schedule_rounded,
+      iconTone: status == null
+          ? YbTagTone.primarySoft
+          : (status.isOpen ? YbTagTone.success : YbTagTone.neutral),
+      title: status?.text ?? shop.hours,
+      subtitle: lines.isEmpty ? null : lines.join('\n'),
     );
   }
 }

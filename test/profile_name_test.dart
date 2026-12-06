@@ -38,10 +38,14 @@ void main() {
 
   Finder nameField() => find.byType(TextFormField);
 
-  testWidgets('ubah nama dari Akun tersimpan di sesi dan akun', (tester) async {
+  testWidgets('ubah nama langsung di Akun, tersimpan di sesi dan akun', (
+    tester,
+  ) async {
     final c = await start(tester);
     await tester.tap(find.byTooltip('Ubah nama'));
     await tester.pumpAndSettle();
+    // Tetap di halaman Akun, tanpa pindah layar.
+    expect(c.read(routerProvider).state.uri.path, '/akun');
     expect(
       tester.widget<TextFormField>(nameField()).controller!.text,
       demoName,
@@ -54,9 +58,8 @@ void main() {
 
     expect(c.read(sessionProvider)!.name, 'Bryan C.');
     expect(c.read(accountsProvider)[demoEmail]!.name, 'Bryan C.');
-    // Kembali ke Akun dengan nama baru.
     expect(find.text('Bryan C.'), findsOneWidget);
-    expect(find.byType(TextFormField), findsNothing);
+    expect(nameField(), findsNothing);
   });
 
   testWidgets('nama kosong tidak disimpan dan diberi tahu caranya', (
@@ -74,11 +77,27 @@ void main() {
     expect(c.read(sessionProvider)!.name, demoName);
   });
 
+  testWidgets('Batal mengembalikan nama lama', (tester) async {
+    final c = await start(tester);
+    await tester.tap(find.byTooltip('Ubah nama'));
+    await tester.pumpAndSettle();
+    await tester.enterText(nameField(), 'Nama Lain');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Batal'));
+    await tester.pumpAndSettle();
+
+    expect(c.read(sessionProvider)!.name, demoName);
+    expect(find.text(demoName), findsOneWidget);
+    expect(nameField(), findsNothing);
+  });
+
   testWidgets('layar kecil dan teks besar tidak meluber', (tester) async {
     tester.platformDispatcher.textScaleFactorTestValue = 1.3;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await start(tester, size: const Size(320, 640));
     await tester.tap(find.byTooltip('Ubah nama'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Simpan'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });

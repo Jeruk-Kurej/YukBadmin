@@ -447,7 +447,7 @@ class SessionDuesPage extends ConsumerWidget {
                                 : 'Catat pemakaian',
                             subtitle: event.billsSent
                                 ? 'Tagihan sudah dikirim ke pemain'
-                                : 'Match dan kok tiap pemain, lalu kirim tagihan',
+                                : 'Match dan shuttlecock tiap pemain, lalu kirim tagihan',
                             onTap: () =>
                                 context.push('/sesi/${event.id}/pemakaian'),
                           ),

@@ -65,6 +65,7 @@ Map<String, Object?> shopToRow(Shop s) => {
   'address': s.address,
   'district': s.district,
   'hours': s.hours,
+  if (s.openingHours != null) 'opening_hours': s.openingHours!.toJson(),
   'description': s.description,
   'maps_url': s.mapsUrl,
   // Foto yang belum terunggah tidak menimpa foto di server.
@@ -103,7 +104,7 @@ class SupabaseShopBackend implements ShopBackend {
   @override
   Future<String> apply(Shop shop) async {
     try {
-      return await client.rpc<String>(
+      final id = await client.rpc<String>(
         'apply_partner',
         params: {
           'p_name': shop.name,
@@ -115,6 +116,14 @@ class SupabaseShopBackend implements ShopBackend {
           'p_maps_url': shop.mapsUrl,
         },
       );
+      // Jam per hari tidak lewat fungsi pengajuan; disimpan sesudahnya.
+      if (shop.openingHours != null) {
+        await client
+            .from('shops')
+            .update({'opening_hours': shop.openingHours!.toJson()})
+            .eq('id', id);
+      }
+      return id;
     } on PostgrestException catch (e) {
       _fail(e);
     }

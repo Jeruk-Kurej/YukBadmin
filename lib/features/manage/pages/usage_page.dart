@@ -64,8 +64,8 @@ class UsagePage extends ConsumerWidget {
           title: perMatch ? 'Catat per match' : 'Catat pemakaian',
           bottom: Text(
             perMatch
-                ? '$date · Pilih 4 pemain dan jumlah kok.'
-                : '$date · Match ${formatRupiah(sys.matchPrice)} · Kok ${formatRupiah(sys.shuttlePrice)}',
+                ? '$date · Pilih 4 pemain dan jumlah shuttlecock.'
+                : '$date · Match ${formatRupiah(sys.matchPrice)} · Shuttlecock ${formatRupiah(sys.shuttlePrice)}',
           ),
         ),
         body: SafeArea(
@@ -192,7 +192,7 @@ class _UsageRow extends StatelessWidget {
                 onChanged: (v) => onChanged(usage.copyWith(matches: v)),
               ),
               _Stepper(
-                label: 'Kok',
+                label: 'Shuttlecock',
                 value: usage.shuttles,
                 onChanged: (v) => onChanged(usage.copyWith(shuttles: v)),
               ),
@@ -257,7 +257,7 @@ class _Stepper extends StatelessWidget {
   }
 }
 
-/// K23b: daftar match, tiap match empat pemain dan jumlah kok.
+/// K23b: daftar match, tiap match empat pemain dan jumlah shuttlecock.
 class _MatchList extends ConsumerWidget {
   const _MatchList({required this.event, required this.players});
 
@@ -287,7 +287,7 @@ class _MatchList extends ConsumerWidget {
                   title: 'Match ${i + 1} · Lapangan ${m.court}',
                   subtitle: m.players.map(first).join(', '),
                   trailing: Text(
-                    '${m.shuttles} kok',
+                    '${m.shuttles} shuttlecock',
                     style: YbText.body(size: 14, color: YbColors.muted),
                   ),
                   onTap: () async {
@@ -410,7 +410,7 @@ class _MatchSheetState extends State<_MatchSheet> {
               Row(
                 children: [
                   _Stepper(
-                    label: 'Kok',
+                    label: 'Shuttlecock',
                     value: _shuttles,
                     onChanged: (v) => setState(() => _shuttles = v),
                   ),
@@ -507,7 +507,7 @@ class BillSummaryPage extends ConsumerWidget {
                   YbEmptyState(
                     icon: Icons.receipt_long_outlined,
                     title: 'Belum ada pemakaian',
-                    message: 'Isi match dan kok tiap pemain dulu.',
+                    message: 'Isi match dan shuttlecock tiap pemain dulu.',
                     actionLabel: 'Kembali',
                     onAction: () => context.pop(),
                   )
@@ -522,7 +522,8 @@ class BillSummaryPage extends ConsumerWidget {
                             photoPath: m.photoPath,
                           ),
                           title: m.name,
-                          subtitle: '${u.matches} match · ${u.shuttles} kok',
+                          subtitle:
+                              '${u.matches} match · ${u.shuttles} shuttlecock',
                           trailing: Text(
                             formatRupiah(bill),
                             style: YbText.body(

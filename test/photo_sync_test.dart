@@ -449,7 +449,6 @@ void main() {
       await type('0821 5555 0101', '0821 9999 0000');
       await type('Jl. Raya Nginden No. 12, Surabaya', 'Jl. Uji 1, Surabaya');
       await pickLocation(tester, 'Toko Uji');
-      await type('Senin–Sabtu 09.00–20.00', 'Setiap hari');
       await tester.tap(find.text('Ajukan kerja sama'));
       await tester.pumpAndSettle();
       expect(find.text('Akun ini sudah punya toko.'), findsOneWidget);

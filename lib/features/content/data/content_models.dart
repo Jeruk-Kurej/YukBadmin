@@ -19,7 +19,8 @@ enum ArticleTopic {
   sepatu(ArticleKind.edukasi, 'Sepatu', Icons.directions_run),
   senar(ArticleKind.edukasi, 'Senar', Icons.blur_circular),
   grip(ArticleKind.edukasi, 'Grip', Icons.back_hand_outlined),
-  kok(ArticleKind.edukasi, 'Kok', Icons.air_rounded);
+  // Kode 'kok' tersimpan di server; yang tampil hanya labelnya.
+  kok(ArticleKind.edukasi, 'Shuttlecock', Icons.air_rounded);
 
   const ArticleTopic(this.kind, this.label, this.icon);
   final ArticleKind kind;

@@ -224,6 +224,9 @@ class _GearFeedPageState extends ConsumerState<GearFeedPage> {
                     (GearCategory.sepatu, Icons.directions_run),
                     (GearCategory.senar, Icons.blur_circular),
                     (GearCategory.grip, Icons.back_hand_outlined),
+                    (GearCategory.shuttlecock, Icons.sports_cricket_outlined),
+                    (GearCategory.pakaian, Icons.checkroom_outlined),
+                    (GearCategory.lainnya, Icons.category_outlined),
                     (GearCategory.jasa, Icons.handyman_outlined),
                   ].indexed) ...[
                     if (i > 0) const SizedBox(width: 8),

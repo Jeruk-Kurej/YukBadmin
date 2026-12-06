@@ -1,8 +1,20 @@
+import 'opening_hours.dart';
+
+export 'opening_hours.dart';
+
 enum GearCategory {
   raket('Raket'),
   sepatu('Sepatu'),
   senar('Senar'),
   grip('Grip'),
+  shuttlecock('Shuttlecock'),
+
+  /// Baju, celana, kaus kaki, dan tas.
+  pakaian('Pakaian & tas'),
+
+  /// Barang yang jarang dicari, misalnya grommet atau pelindung lutut.
+  /// Jenisnya ditulis di nama produk.
+  lainnya('Lainnya'),
 
   /// Layanan toko, misalnya pasang senar atau ganti grip. Tidak punya
   /// spesifikasi dan tidak ikut saran perlengkapan.
@@ -12,6 +24,9 @@ enum GearCategory {
   final String label;
 
   bool get isService => this == jasa;
+
+  /// Hanya raket, sepatu, dan senar yang punya spesifikasi untuk saran.
+  bool get hasSpec => this == raket || this == sepatu || this == senar;
 }
 
 /// Berat raket. Makin besar angkanya, makin ringan raketnya.
@@ -185,6 +200,7 @@ class Shop {
     required this.whatsapp,
     required this.hours,
     required this.description,
+    this.openingHours,
     this.mapsUrl,
     this.logoPath,
     this.coverPath,
@@ -229,7 +245,12 @@ class Shop {
 
   /// Nomor ternormalisasi (62...).
   final String whatsapp;
+
+  /// Ringkasan jam buka (teks). Toko lama hanya punya ini.
   final String hours;
+
+  /// Jam buka per hari. Null untuk toko lama yang belum mengisinya.
+  final OpeningHours? openingHours;
   final String description;
   final String? mapsUrl;
 
@@ -259,6 +280,7 @@ class Shop {
     String? district,
     String? whatsapp,
     String? hours,
+    OpeningHours? openingHours,
     String? description,
     String? mapsUrl,
     String? logoPath,
@@ -278,6 +300,7 @@ class Shop {
     district: district ?? this.district,
     whatsapp: whatsapp ?? this.whatsapp,
     hours: hours ?? this.hours,
+    openingHours: openingHours ?? this.openingHours,
     description: description ?? this.description,
     mapsUrl: mapsUrl ?? this.mapsUrl,
     logoPath: clearLogo ? null : (logoPath ?? this.logoPath),

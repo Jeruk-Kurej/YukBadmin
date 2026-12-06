@@ -29,6 +29,40 @@ void main() {
     expect(GearCategory.senar.isService, isFalse);
   });
 
+  test('kategori baru tersimpan, tanpa spesifikasi, dan bukan jasa', () {
+    expect(GearCategory.values.map((c) => c.label), [
+      'Raket',
+      'Sepatu',
+      'Senar',
+      'Grip',
+      'Shuttlecock',
+      'Pakaian & tas',
+      'Lainnya',
+      'Jasa',
+    ]);
+    for (final c in [
+      GearCategory.shuttlecock,
+      GearCategory.pakaian,
+      GearCategory.lainnya,
+    ]) {
+      final p = Product(
+        id: 'x-${c.name}',
+        shopId: 't1',
+        name: 'Barang',
+        category: c,
+        price: 10000,
+        inStock: true,
+        description: '',
+      );
+      final back = productFromJson(productToJson(p));
+      expect(back.category, c);
+      expect(c.isService, isFalse);
+      expect(c.hasSpec, isFalse);
+    }
+    expect(GearCategory.raket.hasSpec, isTrue);
+    expect(GearCategory.grip.hasSpec, isFalse);
+  });
+
   late List<Product> products;
   const advisor = GearAdvisor();
 
@@ -194,6 +228,7 @@ void main() {
 
       await tapVisible(tester, find.text('Toko Gesit Sport'));
       expect(find.text('Buka di Google Maps'), findsOneWidget);
+      expect(find.textContaining(RegExp(r'^(Buka|Tutup) · ')), findsOneWidget);
       expect(find.textContaining('Jl. Raya Nginden No. 12'), findsOneWidget);
     });
 
@@ -279,11 +314,45 @@ void main() {
         'Jl. Uji Coba No. 1, Surabaya',
       );
       await pickLocation(tester, 'Toko Uji');
-      await type('Senin–Sabtu 09.00–20.00', 'Setiap hari 09.00–21.00');
+      // Jam buka per hari: Minggu awalnya tutup, lalu dibuka.
+      await tester.ensureVisible(find.text('Minggu'));
+      await tester.pumpAndSettle();
+      expect(find.text('Tutup'), findsOneWidget);
+      await tester.tap(find.byType(Switch).last);
+      await tester.pumpAndSettle();
+      expect(find.text('Tutup'), findsNothing);
+      expect(find.byKey(const ValueKey('buka-Minggu')), findsOneWidget);
+
+      // Jam tutup Minggu diubah lewat roda jam iOS: 20.00 jadi 21.00.
+      await tester.ensureVisible(find.byKey(const ValueKey('tutup-Minggu')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('tutup-Minggu')));
+      await tester.pumpAndSettle();
+      expect(find.text('Tutup Minggu'), findsOneWidget);
+      // Kolom pertama roda adalah jam (kolom menit juga punya "20").
+      await tester.drag(find.text('20').first, const Offset(0, -32));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Selesai'));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('tutup-Minggu')),
+          matching: find.text('21.00'),
+        ),
+        findsOneWidget,
+      );
       await tapVisible(tester, find.text('Ajukan kerja sama'));
       await tester.pumpAndSettle();
 
       expect(find.text('Pengajuan sedang ditinjau'), findsOneWidget);
+      final applied = ProviderScope.containerOf(
+        tester.element(find.byType(YukBadminApp)),
+      ).read(ownShopProvider).shop!;
+      expect(
+        applied.openingHours!.days.last,
+        const DayHours(open: 540, close: 1260),
+      );
+      expect(applied.hours, 'Sen–Sab 09.00–20.00, Min 09.00–21.00');
       expect(find.text('Belum ada produk'), findsOneWidget);
       await tester.tap(find.text('Tambah'));
       await tester.pumpAndSettle();
@@ -321,6 +390,21 @@ void main() {
       await tester.tap(find.text('Simpan produk'));
       await tester.pumpAndSettle();
       expect(find.text('Pasang Senar Uji'), findsOneWidget);
+
+      // Barang jarang masuk Lainnya; jenisnya ditulis di nama produk.
+      await tester.tap(find.text('Tambah'));
+      await tester.pumpAndSettle();
+      await type('Raket Falcon 80', 'Grommet Uji isi 10');
+      await type('1250000', '15000');
+      await tapVisible(tester, find.text('Lainnya'));
+      expect(
+        find.textContaining('Tulis jenis barangnya di nama produk'),
+        findsOneWidget,
+      );
+      expect(find.text('Status stok'), findsOneWidget);
+      await tester.tap(find.text('Simpan produk'));
+      await tester.pumpAndSettle();
+      expect(find.text('Grommet Uji isi 10'), findsOneWidget);
 
       // Tim mengirim penawaran setelah chat WhatsApp, lalu toko membayar
       // (demo).

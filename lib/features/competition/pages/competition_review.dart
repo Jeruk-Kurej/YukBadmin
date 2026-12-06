@@ -38,6 +38,9 @@ Future<void> resubmitCompetition(
       createdBy: c.createdBy,
       createdAt: ref.read(nowProvider)(),
       posterPath: c.posterPath,
+      latitude: c.latitude,
+      longitude: c.longitude,
+      mapsUrl: c.mapsUrl,
     );
     final saved = await ref.read(competitionsProvider.notifier).save(copy);
     if (context.mounted) context.pushReplacement('/info-lomba/${saved.id}');

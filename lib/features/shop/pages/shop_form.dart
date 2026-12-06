@@ -14,6 +14,7 @@ import '../../manage/data/manage_models.dart';
 import '../../manage/pages/location_field.dart';
 import '../../manage/pages/manage_widgets.dart';
 import '../data/shop_backend.dart' show ShopBackendException;
+import 'opening_hours_field.dart';
 
 /// Kolom-kolom profil toko, dipakai bersama oleh T1 (daftar) dan T2 (profil).
 class ShopFields extends ConsumerStatefulWidget {
@@ -57,7 +58,9 @@ class ShopFieldsState extends ConsumerState<ShopFields> {
     );
   }
 
-  late final _hours = TextEditingController(text: widget.initial?.hours ?? '');
+  /// Toko lama tanpa jam per hari mulai dari Senin–Sabtu 09.00–20.00.
+  late OpeningHours _hours =
+      widget.initial?.openingHours ?? OpeningHours.starter;
   late final _description = TextEditingController(
     text: widget.initial?.description ?? '',
   );
@@ -69,7 +72,8 @@ class ShopFieldsState extends ConsumerState<ShopFields> {
     address: _address.text.trim(),
     district: _location?.district ?? '',
     whatsapp: normalizeWhatsapp(_whatsapp.text)!,
-    hours: _hours.text.trim(),
+    hours: _hours.summary,
+    openingHours: _hours,
     description: _description.text.trim(),
     mapsUrl: _location?.mapsLink,
     logoPath: _logoPath,
@@ -98,14 +102,11 @@ class ShopFieldsState extends ConsumerState<ShopFields> {
 
   @override
   void dispose() {
-    for (final c in [_name, _whatsapp, _address, _hours, _description]) {
+    for (final c in [_name, _whatsapp, _address, _description]) {
       c.dispose();
     }
     super.dispose();
   }
-
-  String? _required(String? v, String message) =>
-      (v ?? '').trim().isEmpty ? message : null;
 
   @override
   Widget build(BuildContext context) {
@@ -191,16 +192,26 @@ class ShopFieldsState extends ConsumerState<ShopFields> {
                   : null,
             ),
           ),
-          LabeledField(
-            label: 'Jam buka',
-            child: TextFormField(
-              controller: _hours,
-              decoration: const InputDecoration(
-                hintText: 'Senin–Sabtu 09.00–20.00',
-              ),
-              validator: (v) => _required(v, 'Isi jam buka toko.'),
+          Text('Jam buka', style: YbText.label()),
+          const SizedBox(height: 4),
+          Text(
+            'Pemain melihat toko sedang buka atau tutup dari jam ini.',
+            style: YbText.body(size: 13, color: YbColors.muted),
+          ),
+          const SizedBox(height: 10),
+          FormField<OpeningHours>(
+            initialValue: _hours,
+            validator: (_) => _hours.error,
+            builder: (field) => OpeningHoursField(
+              value: _hours,
+              errorText: field.errorText,
+              onChanged: (v) {
+                setState(() => _hours = v);
+                field.didChange(v);
+              },
             ),
           ),
+          const SizedBox(height: 18),
           LabeledField(
             label: 'Deskripsi toko',
             child: TextFormField(
@@ -235,6 +246,9 @@ class _RegisterShopPageState extends ConsumerState<RegisterShopPage> {
   bool _busy = false;
   String? _error;
 
+  /// Pesan galat tampil tepat di atas tombol kirim, yang selalu terlihat.
+  void _showError(String message) => setState(() => _error = message);
+
   Future<void> _submit() async {
     if (!_form.currentState!.validate()) return;
     setState(() {
@@ -247,13 +261,10 @@ class _RegisterShopPageState extends ConsumerState<RegisterShopPage> {
           .register(_fields.currentState!.read('toko-milikku'));
       if (mounted) context.go('/toko-saya/produk');
     } on ShopBackendException catch (e) {
-      if (mounted) setState(() => _error = e.message);
+      if (mounted) _showError(e.message);
     } on Exception {
       if (mounted) {
-        setState(
-          () => _error =
-              'Pengajuan gagal dikirim. Periksa koneksi, lalu coba lagi.',
-        );
+        _showError('Pengajuan gagal dikirim. Periksa koneksi, lalu coba lagi.');
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -290,16 +301,25 @@ class _RegisterShopPageState extends ConsumerState<RegisterShopPage> {
                   ),
                   const SizedBox(height: 20),
                   ShopFields(key: _fields, formKey: _form),
-                  if (_error != null) FieldError(_error!),
                 ],
               ),
             ),
             bar: BottomActionBar(
               children: [
                 Expanded(
-                  child: FilledButton(
-                    onPressed: _busy ? null : _submit,
-                    child: const Text('Ajukan kerja sama'),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (_error != null) ...[
+                        FieldError(_error!),
+                        const SizedBox(height: 8),
+                      ],
+                      FilledButton(
+                        onPressed: _busy ? null : _submit,
+                        child: const Text('Ajukan kerja sama'),
+                      ),
+                    ],
                   ),
                 ),
               ],

@@ -26,6 +26,14 @@ class _NoMemberships implements MembershipRepository {
   List<Membership> forUser(String email, DateTime now) => const [];
 }
 
+/// Mencatat berapa kali PB-ku meminta data terbaru dari server.
+class _CountingMembership extends MembershipNotifier {
+  var reloads = 0;
+
+  @override
+  Future<void> reload() async => reloads++;
+}
+
 class _FakePicker implements PhotoPicker {
   var _n = 0;
 
@@ -64,6 +72,26 @@ const _pb = Pb(
 );
 
 void main() {
+  testWidgets('PB-ku mengambil ulang data setiap dibuka', (tester) async {
+    final counting = _CountingMembership();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [membershipProvider.overrideWith(() => counting)],
+        child: const YukBadminApp(),
+      ),
+    );
+    final c = ProviderScope.containerOf(
+      tester.element(find.byType(YukBadminApp)),
+    );
+    c.read(sessionProvider.notifier).signInDemo();
+    await tester.pumpAndSettle();
+    c.read(routerProvider).push('/pb-ku');
+    await tester.pumpAndSettle();
+    expect(counting.reloads, 1);
+    // PB yang baru dibuat langsung muncul tanpa menutup app.
+    expect(find.textContaining('termasuk PB yang kamu urus'), findsOneWidget);
+  });
+
   group('keanggotaan contoh', () {
     test('akun demo jadi member PB Smash dengan satu iuran belum dibayar', () {
       final list = const SeedMembershipRepository().forUser(

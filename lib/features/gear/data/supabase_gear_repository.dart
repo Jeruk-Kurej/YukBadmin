@@ -28,6 +28,9 @@ Shop shopFromRow(Map<String, dynamic> r) => Shop(
   district: r['district'] as String,
   whatsapp: r['whatsapp'] as String,
   hours: r['hours'] as String,
+  openingHours: r['opening_hours'] == null
+      ? null
+      : OpeningHours.fromJson(r['opening_hours']),
   description: r['description'] as String? ?? '',
   mapsUrl: r['maps_url'] as String?,
   logoPath: r['logo_url'] as String?,

@@ -11,6 +11,7 @@ import 'app/theme_mode.dart';
 import 'core/data/local_store.dart';
 import 'core/data/supabase_config.dart';
 import 'core/widgets/photo.dart';
+import 'features/auth/intro_page.dart' show introEnabledProvider;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -31,7 +32,10 @@ Future<void> main() async {
   }
   runApp(
     ProviderScope(
-      overrides: [localStoreProvider.overrideWithValue(store)],
+      overrides: [
+        localStoreProvider.overrideWithValue(store),
+        introEnabledProvider.overrideWithValue(true),
+      ],
       child: const YukBadminApp(),
     ),
   );

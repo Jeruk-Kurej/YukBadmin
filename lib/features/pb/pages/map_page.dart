@@ -274,7 +274,7 @@ class _PbMapViewState extends ConsumerState<PbMapView> {
   }
 }
 
-/// Pin PB berbentuk lingkaran berikon kok. Pin terpilih lebih besar,
+/// Pin PB berbentuk lingkaran berikon shuttlecock. Pin terpilih lebih besar,
 /// berwarna merah, dan menampilkan nama PB di atasnya.
 class _PbPin extends StatelessWidget {
   const _PbPin({required this.pb, required this.selected, required this.onTap});

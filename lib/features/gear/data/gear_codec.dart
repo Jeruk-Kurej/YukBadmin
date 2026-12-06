@@ -9,6 +9,7 @@ Map<String, Object?> shopToJson(Shop s) => {
   'district': s.district,
   'whatsapp': s.whatsapp,
   'hours': s.hours,
+  'openingHours': s.openingHours?.toJson(),
   'description': s.description,
   'mapsUrl': s.mapsUrl,
   'logoPath': s.logoPath,
@@ -29,6 +30,9 @@ Shop shopFromJson(Object? json) {
     district: m['district']! as String,
     whatsapp: m['whatsapp']! as String,
     hours: m['hours']! as String,
+    openingHours: m['openingHours'] == null
+        ? null
+        : OpeningHours.fromJson(m['openingHours']),
     description: m['description']! as String,
     mapsUrl: m['mapsUrl'] as String?,
     logoPath: m['logoPath'] as String?,

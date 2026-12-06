@@ -175,7 +175,7 @@ abstract final class YbBrand {
   /// Cahaya biru samar di pojok hero.
   static const nightGlow = Color(0xFF244B76);
 
-  /// Bulu kok di logo, dari atas ke bawah setelah bulu biru malam.
+  /// Bulu shuttlecock di logo, dari atas ke bawah setelah bulu biru malam.
   static const featherBlue = Color(0xFF2F5C9E);
   static const featherBlueLight = Color(0xFF4A78BD);
   static const featherLime = Color(0xFFC6DC6E);

@@ -258,7 +258,7 @@ class DashboardPage extends ConsumerWidget {
                           icon: Icons.sports_tennis,
                           title: 'Catat pemakaian',
                           subtitle:
-                              'Match dan kok sesi ${formatSessionDate(lastPlayed.start, now)}',
+                              'Match dan shuttlecock sesi ${formatSessionDate(lastPlayed.start, now)}',
                           onTap: () =>
                               context.push('/sesi/${lastPlayed.id}/pemakaian'),
                         ),

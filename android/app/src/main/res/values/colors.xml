@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Biru malam YukBadmin, latar layar pembuka. -->
+    <color name="night">#13283F</color>
+</resources>

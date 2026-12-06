@@ -148,6 +148,50 @@ class _ArtPainter extends CustomPainter {
           ),
           fill,
         );
+      case GearCategory.shuttlecock:
+        // Kepala gabus di bawah, bulu melebar ke atas.
+        final cork = Offset(c.dx, c.dy + s * 0.18);
+        final feathers = Path()
+          ..moveTo(cork.dx - s * 0.08, cork.dy - s * 0.04)
+          ..lineTo(c.dx - s * 0.2, c.dy - s * 0.24)
+          ..lineTo(c.dx + s * 0.2, c.dy - s * 0.24)
+          ..lineTo(cork.dx + s * 0.08, cork.dy - s * 0.04)
+          ..close();
+        canvas.drawPath(feathers, Paint()..color = Colors.white);
+        canvas.drawPath(feathers, ink);
+        for (var i = -1; i <= 1; i++) {
+          canvas.drawLine(
+            Offset(cork.dx + i * s * 0.03, cork.dy - s * 0.04),
+            Offset(c.dx + i * s * 0.1, c.dy - s * 0.24),
+            ink,
+          );
+        }
+        canvas.drawCircle(cork, s * 0.09, fill);
+      case GearCategory.pakaian:
+        // Kaus.
+        final w = s * 0.5;
+        final top = c.dy - s * 0.22;
+        final shirt = Path()
+          ..moveTo(c.dx - s * 0.08, top)
+          ..lineTo(c.dx - w / 2, top + s * 0.08)
+          ..lineTo(c.dx - w / 2 + s * 0.06, top + s * 0.2)
+          ..lineTo(c.dx - s * 0.15, top + s * 0.16)
+          ..lineTo(c.dx - s * 0.15, top + s * 0.46)
+          ..lineTo(c.dx + s * 0.15, top + s * 0.46)
+          ..lineTo(c.dx + s * 0.15, top + s * 0.16)
+          ..lineTo(c.dx + w / 2 - s * 0.06, top + s * 0.2)
+          ..lineTo(c.dx + w / 2, top + s * 0.08)
+          ..lineTo(c.dx + s * 0.08, top)
+          ..quadraticBezierTo(c.dx, top + s * 0.07, c.dx - s * 0.08, top)
+          ..close();
+        canvas.drawPath(shirt, fill);
+        canvas.drawPath(shirt, ink);
+      case GearCategory.lainnya:
+        // Cincin grommet: barang kecil pelengkap.
+        canvas.drawCircle(c, s * 0.2, fill);
+        canvas.drawCircle(c, s * 0.2, ink);
+        canvas.drawCircle(c, s * 0.08, Paint()..color = Colors.white);
+        canvas.drawCircle(c, s * 0.08, ink);
       case GearCategory.jasa:
         // Kepala raket dengan anyaman senar: jasa pasang senar dan sejenisnya.
         final head = Rect.fromCenter(

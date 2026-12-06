@@ -73,7 +73,7 @@ Di level PB pun begitu: banyak poin hilang bukan karena pukulan lawan, tetapi ka
 
 Untuk pemula di PB, urutan latihannya bisa seperti ini:
 1. Kuda-kuda: lutut sedikit ditekuk, berat badan di ujung kaki, raket di depan dada.
-2. Langkah kaki: latihan bayangan ke enam sudut lapangan tanpa kok.
+2. Langkah kaki: latihan bayangan ke enam sudut lapangan tanpa shuttlecock.
 3. Bertahan: minta teman melakukan smash pelan, kembalikan ke belakang lapangan.
 4. Serangan dasar: clear, drop, dan smash dari posisi yang sudah siap.
 
@@ -121,7 +121,7 @@ Fakta yang sering keliru: titik keseimbangan bukan janji tenaga lebih besar. Ras
    'Tegangan senar diukur dalam pon (lbs). Panduan Central Sports menyarankan sekitar 22–24 lbs untuk pemain di 12 bulan pertamanya, dan 20–22 lbs untuk anak-anak atau pemain yang sangat baru.
 
 Tegangan yang lebih rendah:
-- lebih memaafkan saat kok tidak kena tengah senar;
+- lebih memaafkan saat shuttlecock tidak kena tengah senar;
 - membuat tenaga lebih mudah keluar;
 - lebih ramah untuk lengan dan bahu.
 
@@ -138,22 +138,22 @@ Tegangan yang lebih tinggi memberi kontrol lebih tajam, tetapi butuh ayunan yang
 Karena overgrip menambah tebal gagang, satu lapis tambahan bisa membantu kalau gagang terasa terlalu kecil di tangan.',
    'Decathlon', 'https://decathlon.com/blogs/sports-advice/how-to-choose-your-badminton-grip-or-overgrip', 'Tim YukBadmin', '2026-12-01 09:00:00+07'),
   ('artikel-12', 'edukasi', 'kok',
-   'Satu kok, sekitar 16 helai bulu',
-   'Kok bulu dibuat dari sekitar 16 helai bulu angsa atau bebek yang ditancapkan pada dasar gabus.',
-   'Kok bulu terdiri dari sekitar 16 helai bulu angsa atau bebek yang saling menumpuk dan ditancapkan pada dasar gabus berbentuk setengah bola. Beratnya hanya sekitar 4,75–5,50 gram.
+   'Satu shuttlecock, sekitar 16 helai bulu',
+   'Shuttlecock bulu dibuat dari sekitar 16 helai bulu angsa atau bebek yang ditancapkan pada dasar gabus.',
+   'Shuttlecock bulu terdiri dari sekitar 16 helai bulu angsa atau bebek yang saling menumpuk dan ditancapkan pada dasar gabus berbentuk setengah bola. Beratnya hanya sekitar 4,75–5,50 gram.
 
-Bulu ini rapuh, sehingga kok bulu cepat rusak kalau sering dipakai. Karena itulah kok sintetis dikembangkan sebagai pilihan yang lebih awet.
+Bulu ini rapuh, sehingga shuttlecock bulu cepat rusak kalau sering dipakai. Karena itulah shuttlecock sintetis dikembangkan sebagai pilihan yang lebih awet.
 
-Fakta kecil: lain kali kamu membuka tabung kok baru, coba hitung bulunya.',
+Fakta kecil: lain kali kamu membuka tabung shuttlecock baru, coba hitung bulunya.',
    'Wikipedia', 'https://en.wikipedia.org/wiki/Shuttlecock', 'Tim YukBadmin', '2026-11-30 09:00:00+07'),
   ('artikel-13', 'edukasi', 'kok',
-   'Arti angka 76–79 di tabung kok',
-   'Angka di tabung kok menunjukkan kecepatannya. Makin kecil angkanya, makin lambat koknya.',
-   'Di tabung kok sering tertulis angka seperti 76, 77, 78, atau 79, kadang juga 1 sampai 4. Angka ini menunjukkan kecepatan kok. Menurut panduan Decathlon, makin kecil angkanya, makin lambat kok tersebut.
+   'Arti angka 76–79 di tabung shuttlecock',
+   'Angka di tabung shuttlecock menunjukkan kecepatannya. Makin kecil angkanya, makin lambat shuttlecock-nya.',
+   'Di tabung shuttlecock sering tertulis angka seperti 76, 77, 78, atau 79, kadang juga 1 sampai 4. Angka ini menunjukkan kecepatan shuttlecock. Menurut panduan Decathlon, makin kecil angkanya, makin lambat shuttlecock tersebut.
 
-Kenapa ada beberapa kecepatan? Udara memengaruhi laju kok. Untuk tempat yang panas, lembap, atau tinggi di atas permukaan laut, disarankan kok dengan angka lebih kecil.
+Kenapa ada beberapa kecepatan? Udara memengaruhi laju shuttlecock. Untuk tempat yang panas, lembap, atau tinggi di atas permukaan laut, disarankan shuttlecock dengan angka lebih kecil.
 
-Jadi kalau kok di GOR-mu terasa terlalu cepat atau terlalu lambat, cek angka di tabungnya.',
+Jadi kalau shuttlecock di GOR-mu terasa terlalu cepat atau terlalu lambat, cek angka di tabungnya.',
    'Decathlon', 'https://www.decathlon.com/blogs/sports-advice/how-to-choose-the-right-shuttlecock', 'Tim YukBadmin', '2026-11-29 09:00:00+07'),
   ('artikel-14', 'edukasi', 'kok',
    'Pukulan tercepat di dunia, 565 km/jam',
@@ -162,7 +162,7 @@ Jadi kalau kok di GOR-mu terasa terlalu cepat atau terlalu lambat, cek angka di 
 
 Kecepatan itu jauh melampaui kecepatan puncak mobil balap Formula 1.
 
-Fakta kecil: kok bisa melesat secepat itu karena sangat ringan, tetapi bulunya juga membuatnya cepat melambat. Itu sebabnya smash sekeras apa pun tetap bisa jatuh di dalam lapangan.',
+Fakta kecil: shuttlecock bisa melesat secepat itu karena sangat ringan, tetapi bulunya juga membuatnya cepat melambat. Itu sebabnya smash sekeras apa pun tetap bisa jatuh di dalam lapangan.',
    'Guinness World Records', 'https://www.guinnessworldrecords.com/world-records/92507-fastest-badminton-hit-male', 'Tim YukBadmin', '2026-11-28 09:00:00+07'),
   ('artikel-15', 'edukasi', 'sepatu',
    'Kenapa sepatu lari tidak cocok untuk badminton',

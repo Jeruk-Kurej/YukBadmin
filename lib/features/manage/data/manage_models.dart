@@ -254,7 +254,10 @@ class Refund {
 enum DuesTiming {
   sebelum('Sebelum main, harga tetap', 'Dibayar setelah konfirmasi ikut.'),
   setelahTetap('Setelah main, harga tetap', 'Ditagih ke yang hadir.'),
-  perOrang('Setelah main, dihitung per orang', 'Match, kok, atau lapangan.');
+  perOrang(
+    'Setelah main, dihitung per orang',
+    'Match, shuttlecock, atau lapangan.',
+  );
 
   const DuesTiming(this.label, this.hint);
   final String label;
@@ -352,7 +355,7 @@ extension DuesSystemLabel on DuesSystem {
     DuesTiming.sebelum => 'Sebelum main · ${_rp(fee)}',
     DuesTiming.setelahTetap => 'Setelah main · ${_rp(fee)}',
     DuesTiming.perOrang =>
-      'Per orang · ${_rp(matchPrice)}/match · ${_rp(shuttlePrice)}/kok',
+      'Per orang · ${_rp(matchPrice)}/match · ${_rp(shuttlePrice)}/shuttlecock',
   };
 
   /// Penjelasan cara bayar untuk pemain (bagian "Cara bayar").
@@ -362,7 +365,7 @@ extension DuesSystemLabel on DuesSystem {
     DuesTiming.setelahTetap =>
       '${_rp(fee)} per sesi, ditagih setelah kamu dicatat hadir.',
     DuesTiming.perOrang =>
-      '${_rp(matchPrice)} per match dan ${_rp(shuttlePrice)} per kok, ditagih setelah main.',
+      '${_rp(matchPrice)} per match dan ${_rp(shuttlePrice)} per shuttlecock, ditagih setelah main.',
   };
 
   String get timingShort => switch (timing) {
@@ -395,7 +398,7 @@ class Usage {
   );
 }
 
-/// Satu match di mode "per match": empat pemain dan kok yang dipakai.
+/// Satu match di mode "per match": empat pemain dan shuttlecock yang dipakai.
 class MatchRecord {
   const MatchRecord({
     required this.court,
@@ -624,7 +627,7 @@ class SessionEvent {
         final u = out[p] ?? const Usage();
         out[p] = Usage(matches: u.matches + 1, shuttles: u.shuttles);
       }
-      // Kok dibagi rata; sisa pembagian dibebankan ke pemain pertama.
+      // Shuttlecock dibagi rata; sisa pembagian dibebankan ke pemain pertama.
       if (m.players.isEmpty) continue;
       final each = m.shuttles ~/ m.players.length;
       final rest = m.shuttles % m.players.length;

@@ -40,7 +40,31 @@ class Competition {
     this.posterPath,
     this.reviewNote,
     this.approvedAt,
+    this.latitude,
+    this.longitude,
+    this.mapsUrl,
   });
+
+  /// Titik lokasi tempat lomba. Null untuk lomba lama yang hanya punya nama
+  /// tempat dan kota.
+  final double? latitude;
+  final double? longitude;
+
+  /// Link Google Maps yang ditempel penyelenggara, kalau ada.
+  final String? mapsUrl;
+
+  /// Link Google Maps untuk tempat lomba: link yang ditempel, titiknya, atau
+  /// pencarian nama tempat dan kota.
+  String get mapsLink {
+    if (mapsUrl != null && mapsUrl!.isNotEmpty) return mapsUrl!;
+    final query = latitude != null && longitude != null
+        ? '$latitude,$longitude'
+        : '$venue, $city';
+    return Uri.https('www.google.com', '/maps/search/', {
+      'api': '1',
+      'query': query,
+    }).toString();
+  }
 
   /// Lama penyelenggara boleh membayar setelah disetujui.
   static const payWindow = Duration(days: 7);
@@ -78,7 +102,8 @@ class Competition {
   final DateTime endDate;
   final DateTime registrationDeadline;
 
-  /// Kategori yang dipertandingkan, teks bebas.
+  /// Kategori yang dipertandingkan, dipisah koma. Lihat
+  /// [joinCompetitionCategories].
   final String categories;
 
   /// Biaya pendaftaran per peserta atau pasangan. 0 berarti gratis.
@@ -135,7 +160,48 @@ class Competition {
     posterPath: posterPath ?? this.posterPath,
     reviewNote: clearReviewNote ? null : (reviewNote ?? this.reviewNote),
     approvedAt: clearApprovedAt ? null : (approvedAt ?? this.approvedAt),
+    latitude: latitude,
+    longitude: longitude,
+    mapsUrl: mapsUrl,
   );
+}
+
+/// Kategori baku yang bisa dipilih. Kategori lain ditulis sendiri.
+const competitionCategoryOptions = [
+  'Tunggal putra',
+  'Tunggal putri',
+  'Ganda putra',
+  'Ganda putri',
+  'Ganda campuran',
+  'Beregu',
+];
+
+/// Menggabungkan pilihan (urut seperti [competitionCategoryOptions]) dan
+/// kategori lain jadi satu teks, misalnya "Ganda putra, Veteran 40+".
+String joinCompetitionCategories(Set<String> picked, String other) => [
+  for (final o in competitionCategoryOptions)
+    if (picked.contains(o)) o,
+  if (other.trim().isNotEmpty) other.trim(),
+].join(', ');
+
+/// Kebalikan [joinCompetitionCategories]: bagian yang cocok dengan pilihan
+/// baku jadi pilihan, sisanya jadi kategori lain.
+(Set<String>, String) splitCompetitionCategories(String text) {
+  final picked = <String>{};
+  final other = <String>[];
+  for (final part in text.split(',')) {
+    final p = part.trim();
+    if (p.isEmpty) continue;
+    final known = competitionCategoryOptions
+        .where((o) => o.toLowerCase() == p.toLowerCase())
+        .firstOrNull;
+    if (known != null) {
+      picked.add(known);
+    } else {
+      other.add(p);
+    }
+  }
+  return (picked, other.join(', '));
 }
 
 /// Memeriksa urutan tanggal lomba. Null kalau masuk akal.
@@ -204,6 +270,9 @@ Map<String, Object?> competitionToJson(Competition c) => {
   'posterPath': c.posterPath,
   'reviewNote': c.reviewNote,
   'approvedAt': c.approvedAt?.toIso8601String(),
+  'latitude': c.latitude,
+  'longitude': c.longitude,
+  'mapsUrl': c.mapsUrl,
 };
 
 Competition competitionFromJson(Object? json) {
@@ -230,6 +299,9 @@ Competition competitionFromJson(Object? json) {
     approvedAt: m['approvedAt'] == null
         ? null
         : DateTime.parse(m['approvedAt']! as String),
+    latitude: (m['latitude'] as num?)?.toDouble(),
+    longitude: (m['longitude'] as num?)?.toDouble(),
+    mapsUrl: m['mapsUrl'] as String?,
   );
 }
 
@@ -256,6 +328,9 @@ Competition competitionFromRow(Map<String, dynamic> r) => Competition(
   approvedAt: r['approved_at'] == null
       ? null
       : DateTime.parse(r['approved_at'] as String).toLocal(),
+  latitude: (r['latitude'] as num?)?.toDouble(),
+  longitude: (r['longitude'] as num?)?.toDouble(),
+  mapsUrl: r['maps_url'] as String?,
 );
 
 /// Kolom yang boleh dikirim app. `promoted`, `created_by`, dan `created_at`
@@ -273,6 +348,9 @@ Map<String, Object?> competitionToRow(Competition c) => {
   'contact_whatsapp': c.contactWhatsapp,
   'registration_url': c.registrationUrl,
   'status': c.status.db,
+  'latitude': c.latitude,
+  'longitude': c.longitude,
+  'maps_url': c.mapsUrl,
   // Poster yang belum terunggah tidak dikirim.
   if (c.posterPath == null || c.posterPath!.startsWith('https://'))
     'poster_url': c.posterPath,
