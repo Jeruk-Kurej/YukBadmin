@@ -9,6 +9,7 @@ import 'package:yukbadmin/features/content/data/content_repository.dart'
     show seedArticles;
 import 'package:yukbadmin/features/content/state/content_providers.dart';
 import 'package:yukbadmin/features/content/widgets/article_card.dart';
+import 'package:yukbadmin/features/content/widgets/fact_card.dart';
 import 'package:yukbadmin/features/content/widgets/legend_card.dart';
 import 'package:yukbadmin/features/pb/state/providers.dart';
 import 'package:yukbadmin/main.dart';
@@ -30,6 +31,114 @@ void main() {
         startsWith('Tautan harus diawali https://'),
       );
       expect(articleSourceError('Tempo', 'https://tempo.co/x'), isNull);
+    });
+  });
+
+  group('tahukah kamu', () {
+    final fact = Article(
+      id: 'a-20',
+      topic: ArticleTopic.raket,
+      title: 'Macam-macam keseimbangan raket',
+      summary: 'Ringkasan',
+      body: 'Isi',
+      publishedAt: DateTime(2026, 12, 10),
+      coverPath: 'https://contoh.id/sampul.png',
+      itemsTitle: 'Macam-macam raket',
+      items: const [
+        ArticleItem(
+          name: 'Head heavy',
+          description: 'Berat di kepala.',
+          imagePath: 'https://contoh.id/hh.png',
+        ),
+        ArticleItem(name: 'Even balance'),
+      ],
+    );
+
+    test('item artikel tersimpan di cache dan baris server', () {
+      final fromJson = articleFromJson(articleToJson(fact));
+      expect(fromJson.coverPath, 'https://contoh.id/sampul.png');
+      expect(fromJson.itemsTitle, 'Macam-macam raket');
+      expect(fromJson.items.map((i) => i.name), ['Head heavy', 'Even balance']);
+      expect(fromJson.items.first.imagePath, 'https://contoh.id/hh.png');
+      expect(fromJson.items.last.imagePath, isNull);
+      final row = articleToRow(fact);
+      expect(row['cover_url'], 'https://contoh.id/sampul.png');
+      final fromRow = articleFromRow({
+        ...row,
+        'id': 'x',
+        'published_at': '2026-12-10T00:00:00Z',
+      });
+      expect(fromRow.items.first.description, 'Berat di kepala.');
+      expect(fromRow.items.first.imagePath, 'https://contoh.id/hh.png');
+      expect(fromRow.hasCover, isTrue);
+    });
+
+    test('artikel lama tanpa items terbaca kosong', () {
+      final old = articleFromRow({
+        'id': 'x',
+        'topic': 'raket',
+        'title': 'Judul',
+        'summary': 'Ringkas',
+        'body': 'Isi',
+        'published_at': '2026-12-10T00:00:00Z',
+      });
+      expect(old.items, isEmpty);
+      expect(old.coverPath, isNull);
+      final cached = articleFromJson({
+        'id': 'a-1',
+        'topic': 'raket',
+        'title': 'Judul',
+        'summary': 'Ringkas',
+        'body': 'Isi',
+        'publishedAt': '2026-12-10T00:00:00.000',
+      });
+      expect(cached.items, isEmpty);
+    });
+
+    test('topik baru milik Tahukah Kamu?', () {
+      expect(
+        ArticleTopic.of(ArticleKind.edukasi),
+        containsAll([
+          ArticleTopic.aturan,
+          ArticleTopic.skor,
+          ArticleTopic.lapangan,
+        ]),
+      );
+      expect(ArticleKind.edukasi.label, 'Tahukah Kamu?');
+    });
+
+    test('baris server yang rusak dilewati, bukan menggagalkan semua', () {
+      Map<String, dynamic> row(String id, String topic, [Object? items]) => {
+        'id': id,
+        'topic': topic,
+        'title': 'Judul',
+        'summary': 'Ringkas',
+        'body': 'Isi',
+        'published_at': '2026-12-10T00:00:00Z',
+        'items': ?items,
+      };
+      final list = articlesFromRows([
+        row('a', 'raket', [
+          {'name': 'Head heavy'},
+          {'description': 'tanpa nama'},
+          'bukan objek',
+        ]),
+        row('b', 'topik_dari_versi_baru'),
+        row('c', 'aturan'),
+      ]);
+      expect(list.map((a) => a.id), ['a', 'c']);
+      expect(list.first.items.map((i) => i.name), ['Head heavy']);
+    });
+
+    test('label jenis dalam kalimat', () {
+      expect(ArticleKind.tips.phrase, 'tips legenda');
+      expect(ArticleKind.edukasi.phrase, 'artikel Tahukah Kamu?');
+    });
+
+    test('nama jenis wajib', () {
+      expect(articleItemError('  '), startsWith('Isi nama jenisnya'));
+      expect(articleItemError('Head heavy'), isNull);
+      expect(maxArticleItems, 8);
     });
   });
 
@@ -200,7 +309,7 @@ void main() {
     ) async {
       final c = await start(tester);
       expect(section('Tips Legenda'), findsOneWidget);
-      expect(section('Edukasi'), findsOneWidget);
+      expect(section('Tahukah Kamu?'), findsOneWidget);
 
       await tapVisible(
         tester,
@@ -239,16 +348,87 @@ void main() {
       expect(find.text(tip.personRole!), findsOneWidget);
     });
 
-    testWidgets('Edukasi juga tampil di Perlengkapan', (tester) async {
+    testWidgets('Tahukah Kamu? juga tampil di Perlengkapan', (tester) async {
       final c = await start(tester);
       c.read(routerProvider).go('/perlengkapan');
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
-        section('Edukasi'),
+        section('Tahukah Kamu?'),
         400,
         scrollable: find.byType(Scrollable).first,
       );
-      expect(section('Edukasi'), findsOneWidget);
+      expect(section('Tahukah Kamu?'), findsOneWidget);
+    });
+
+    Future<Article> saveFact(ProviderContainer c) => c
+        .read(articlesProvider.notifier)
+        .save(
+          Article(
+            id: '',
+            topic: ArticleTopic.raket,
+            title: 'Macam-macam keseimbangan raket',
+            summary: 'Tiga jenis keseimbangan.',
+            body: 'Isi',
+            publishedAt: DateTime(2026, 12, 30),
+            itemsTitle: 'Macam-macam raket',
+            items: const [
+              ArticleItem(name: 'Head heavy', description: 'Berat di kepala.'),
+              ArticleItem(name: 'Even balance'),
+            ],
+          ),
+        );
+
+    testWidgets('kartu Tahukah Kamu? bergambar di Beranda', (tester) async {
+      await start(tester);
+      await tester.scrollUntilVisible(
+        section('Tahukah Kamu?'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.byType(FactCard), findsWidgets);
+    });
+
+    testWidgets('detail menampilkan daftar jenis', (tester) async {
+      final c = await start(tester);
+      final a = await saveFact(c);
+      c.read(routerProvider).push('/artikel/${a.id}');
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Even balance'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Macam-macam raket'), findsOneWidget);
+      expect(find.text('Head heavy'), findsOneWidget);
+      expect(find.text('Berat di kepala.'), findsOneWidget);
+      expect(find.byType(FactItemRow), findsNWidgets(2));
+    });
+
+    testWidgets('Perlengkapan hanya topik perlengkapan', (tester) async {
+      final c = await start(tester);
+      for (final a in c.read(articlesProvider).value!) {
+        if (a.kind == ArticleKind.edukasi) {
+          await c.read(articlesProvider.notifier).remove(a.id);
+        }
+      }
+      await c
+          .read(articlesProvider.notifier)
+          .save(
+            Article(
+              id: '',
+              topic: ArticleTopic.aturan,
+              title: 'Servis harus di bawah pinggang',
+              summary: 'Ringkas',
+              body: 'Isi',
+              publishedAt: DateTime(2026, 12, 1),
+            ),
+          );
+      c.read(routerProvider).go('/perlengkapan');
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -3000));
+      await tester.pumpAndSettle();
+      expect(find.text('Servis harus di bawah pinggang'), findsNothing);
+      expect(section('Tahukah Kamu?'), findsNothing);
     });
 
     testWidgets(
@@ -279,11 +459,19 @@ void main() {
       }
       await tester.pumpAndSettle();
       expect(section('Tips Legenda'), findsNothing);
-      expect(section('Edukasi'), findsOneWidget);
+      expect(section('Tahukah Kamu?'), findsOneWidget);
 
       c.read(routerProvider).push('/artikel?jenis=tips');
       await tester.pumpAndSettle();
       expect(find.text('Belum ada tips legenda'), findsOneWidget);
+
+      for (final a
+          in c.read(visibleArticlesProvider(ArticleKind.edukasi)).value!) {
+        await c.read(articlesProvider.notifier).setHidden(a.id, true);
+      }
+      c.read(routerProvider).push('/artikel?jenis=edukasi');
+      await tester.pumpAndSettle();
+      expect(find.text('Belum ada artikel Tahukah Kamu?'), findsOneWidget);
     });
 
     testWidgets('saring topik tanpa hasil menawarkan Lihat semua', (
@@ -332,10 +520,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
 
-      final a = c
-          .read(visibleArticlesProvider(ArticleKind.edukasi))
-          .value!
-          .first;
+      final a = await saveFact(c);
       c.read(routerProvider).push('/artikel/${a.id}');
       await tester.pumpAndSettle();
       await tester.drag(find.byType(Scrollable).first, const Offset(0, -3000));

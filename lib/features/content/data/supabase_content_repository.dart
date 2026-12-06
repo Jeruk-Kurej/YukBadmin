@@ -15,7 +15,7 @@ class SupabaseContentRepository implements ContentRepository {
         .from('articles')
         .select()
         .order('published_at', ascending: false);
-    return [for (final r in rows) articleFromRow(r)];
+    return articlesFromRows(rows);
   }
 
   @override

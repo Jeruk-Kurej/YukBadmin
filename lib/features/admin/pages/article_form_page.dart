@@ -55,10 +55,19 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
     text: _original?.photoCredit ?? '',
   );
   late String? _photo = _original?.photoPath;
+  late String? _cover = _original?.coverPath;
+  late final _itemsTitle = TextEditingController(
+    text: _original?.itemsTitle ?? '',
+  );
+  late final List<_ItemDraft> _items = [
+    for (final i in _original?.items ?? const <ArticleItem>[]) _ItemDraft(i),
+  ];
   bool _topicMissing = false;
   bool _busy = false;
 
   bool get _editing => widget.articleId != null;
+
+  String get _kindLabel => _kind.phrase;
 
   @override
   void dispose() {
@@ -71,8 +80,12 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
       _personName,
       _personRole,
       _photoCredit,
+      _itemsTitle,
     ]) {
       c.dispose();
+    }
+    for (final i in _items) {
+      i.dispose();
     }
     super.dispose();
   }
@@ -122,6 +135,184 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
     // Tanpa pesan mengambang: pesan itu menutupi tombol Simpan.
   }
 
+  Widget _imageButton({
+    required String? path,
+    required String addLabel,
+    required String changeLabel,
+    required VoidCallback onTap,
+  }) => OutlinedButton.icon(
+    onPressed: _busy ? null : onTap,
+    icon: const Icon(Icons.add_photo_alternate_outlined),
+    label: Text(path == null ? addLabel : changeLabel),
+  );
+
+  /// Isian khusus Tahukah Kamu?: sampul, judul daftar, dan daftar jenis.
+  List<Widget> _factFields() => [
+    LabeledField(
+      label: 'Gambar sampul (opsional)',
+      helper: 'Ilustrasi utuh, latar polos lebih bagus.',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_cover != null) ...[
+            ClipRRect(
+              borderRadius: BorderRadius.circular(YbRadius.md),
+              child: SizedBox(
+                height: 160,
+                child: ColoredBox(
+                  color: YbColors.primarySoft,
+                  child: YbPhoto(
+                    path: _cover,
+                    fit: BoxFit.contain,
+                    fallback: const SizedBox.shrink(),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
+          _imageButton(
+            path: _cover,
+            addLabel: 'Tambah sampul',
+            changeLabel: 'Ganti sampul',
+            onTap: () async {
+              final change = await changePhoto(
+                context,
+                ref,
+                title: 'Gambar sampul',
+                current: _cover,
+              );
+              // path null berarti admin memilih "Hapus foto".
+              if (change != null && mounted) {
+                setState(() => _cover = change.path);
+              }
+            },
+          ),
+        ],
+      ),
+    ),
+    LabeledField(
+      label: 'Judul daftar (opsional)',
+      child: TextFormField(
+        controller: _itemsTitle,
+        maxLength: 80,
+        textCapitalization: TextCapitalization.sentences,
+        decoration: const InputDecoration(hintText: 'Misal: Macam-macam raket'),
+      ),
+    ),
+    for (final (index, item) in _items.indexed)
+      Padding(
+        key: ObjectKey(item),
+        padding: const EdgeInsets.only(bottom: 16),
+        child: YbCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Jenis ${index + 1}',
+                      style: YbText.display(size: 16),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Hapus jenis',
+                    icon: const Icon(Icons.delete_outline),
+                    onPressed: _busy ? null : () => _removeItem(item),
+                  ),
+                ],
+              ),
+              LabeledField(
+                label: 'Nama jenis',
+                child: TextFormField(
+                  controller: item.name,
+                  maxLength: 60,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: const InputDecoration(
+                    hintText: 'Misal: Head heavy',
+                  ),
+                  validator: (v) => articleItemError(v ?? ''),
+                ),
+              ),
+              LabeledField(
+                label: 'Keterangan (opsional)',
+                child: TextFormField(
+                  controller: item.description,
+                  maxLength: 160,
+                  minLines: 1,
+                  maxLines: 3,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: const InputDecoration(
+                    hintText: 'Misal: Berat di kepala, smash lebih bertenaga.',
+                  ),
+                ),
+              ),
+              if (item.image != null) ...[
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(YbRadius.md),
+                  child: SizedBox(
+                    height: 120,
+                    child: ColoredBox(
+                      color: YbColors.primarySoft,
+                      child: YbPhoto(
+                        path: item.image,
+                        fit: BoxFit.contain,
+                        fallback: const SizedBox.shrink(),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+              ],
+              _imageButton(
+                path: item.image,
+                addLabel: 'Tambah gambar',
+                changeLabel: 'Ganti gambar',
+                onTap: () async {
+                  final change = await changePhoto(
+                    context,
+                    ref,
+                    title: 'Gambar jenis',
+                    current: item.image,
+                  );
+                  if (change != null && mounted) {
+                    setState(() => item.image = change.path);
+                  }
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    Padding(
+      padding: const EdgeInsets.only(bottom: 20),
+      child: OutlinedButton.icon(
+        onPressed: _busy || _items.length >= maxArticleItems
+            ? null
+            : () => setState(() => _items.add(_ItemDraft(null))),
+        icon: const Icon(Icons.add_rounded),
+        label: Text(
+          _items.length >= maxArticleItems
+              ? 'Maksimal $maxArticleItems jenis'
+              : 'Tambah jenis',
+        ),
+      ),
+    ),
+  ];
+
+  Future<void> _removeItem(_ItemDraft item) async {
+    final ok = await confirmDestructive(
+      context,
+      title: 'Hapus jenis ini?',
+      message: 'Nama, keterangan, dan gambarnya ikut terhapus dari artikel.',
+      confirmLabel: 'Hapus',
+    );
+    if (!ok || !mounted) return;
+    setState(() => _items.remove(item));
+    item.dispose();
+  }
+
   String? _personError(bool forName) {
     final error = articlePersonError(
       name: _personName.text,
@@ -145,7 +336,7 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'Foto gagal diunggah. Pastikan akunmu admin dan koneksi lancar, lalu coba lagi.',
+            'Gambar gagal diunggah. Pastikan akunmu admin dan koneksi lancar, lalu coba lagi.',
           ),
         ),
       );
@@ -187,40 +378,49 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
       personRole: legend ? opt(_personRole) : null,
       photoPath: legend ? _photo : null,
       photoCredit: legend && _photo != null ? opt(_photoCredit) : null,
+      coverPath: legend ? null : _cover,
+      itemsTitle: legend || _items.isEmpty ? null : opt(_itemsTitle),
+      items: legend
+          ? const []
+          : [
+              for (final i in _items)
+                ArticleItem(
+                  name: i.name.text.trim(),
+                  description: opt(i.description),
+                  imagePath: i.image,
+                ),
+            ],
     );
     await _run(() async {
-      var toSave = article;
-      // Foto legenda diunggah dulu (mode Supabase) supaya terlihat di HP lain.
+      // Gambar yang masih di perangkat diunggah dulu (mode Supabase)
+      // supaya terlihat di HP lain.
       final uploader = ref.read(photoUploaderProvider);
-      if (uploader != null && isLocalPhoto(article.photoPath)) {
-        final String url;
+      Future<String?> upload(String? path, String folder) async {
+        if (uploader == null || !isLocalPhoto(path)) return path;
         try {
-          url = await uploader.upload(
+          return await uploader.upload(
             bucket: 'artikel-media',
-            folder: 'legenda',
-            localPath: article.photoPath!,
+            folder: folder,
+            localPath: path!,
           );
         } on Object catch (e) {
-          debugPrint('Unggah foto legenda gagal: $e');
+          debugPrint('Unggah gambar artikel gagal: $e');
           throw const _PhotoUploadFailed();
         }
-        toSave = Article(
-          id: article.id,
-          topic: article.topic,
-          title: article.title,
-          summary: article.summary,
-          body: article.body,
-          publishedAt: article.publishedAt,
-          sourceName: article.sourceName,
-          sourceUrl: article.sourceUrl,
-          author: article.author,
-          hidden: article.hidden,
-          personName: article.personName,
-          personRole: article.personRole,
-          photoPath: url,
-          photoCredit: article.photoCredit,
-        );
       }
+
+      final toSave = article.withMedia(
+        photoPath: await upload(article.photoPath, 'legenda'),
+        coverPath: await upload(article.coverPath, 'fakta'),
+        items: [
+          for (final item in article.items)
+            ArticleItem(
+              name: item.name,
+              description: item.description,
+              imagePath: await upload(item.imagePath, 'fakta'),
+            ),
+        ],
+      );
       await ref.read(articlesProvider.notifier).save(toSave);
       if (mounted) context.pop();
       // Hasilnya terlihat di daftar Konten; pesan mengambang malah
@@ -297,7 +497,7 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
             children: [
               if (!_editing) ...[
                 YbFormHeader(
-                  title: 'Tulis ${_kind.label.toLowerCase()}',
+                  title: 'Tulis $_kindLabel',
                   icon: Icons.edit_note_rounded,
                 ),
                 const SizedBox(height: 16),
@@ -482,6 +682,7 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
                   validator: (v) => _required(v, 'Isi artikelnya.'),
                 ),
               ),
+              if (_kind == ArticleKind.edukasi) ..._factFields(),
               LabeledField(
                 label: 'Nama sumber (opsional)',
                 helper: 'Wajib kalau mengutip atlet, pelatih, atau berita.',
@@ -541,7 +742,7 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
       body: _editing
           ? YbNightLayout(
               header: YbNightHeader(
-                title: 'Ubah ${_kind.label.toLowerCase()}',
+                title: 'Ubah $_kindLabel',
                 trailing: current == null
                     ? null
                     : YbNightIconButton(
@@ -553,7 +754,7 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
               body: content,
             )
           : YbCollapsingTitle(
-              title: 'Tulis ${_kind.label.toLowerCase()}',
+              title: 'Tulis $_kindLabel',
               back: true,
               child: content,
             ),
@@ -564,4 +765,21 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
 /// Unggah foto legenda gagal; pesannya berbeda dari gagal menyimpan.
 class _PhotoUploadFailed implements Exception {
   const _PhotoUploadFailed();
+}
+
+/// Isian satu jenis di form.
+class _ItemDraft {
+  _ItemDraft(ArticleItem? item)
+    : name = TextEditingController(text: item?.name ?? ''),
+      description = TextEditingController(text: item?.description ?? ''),
+      image = item?.imagePath;
+
+  final TextEditingController name;
+  final TextEditingController description;
+  String? image;
+
+  void dispose() {
+    name.dispose();
+    description.dispose();
+  }
 }

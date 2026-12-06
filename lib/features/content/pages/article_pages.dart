@@ -11,6 +11,7 @@ import '../../manage/pages/manage_widgets.dart' show PageHeader;
 import '../data/content_models.dart';
 import '../state/content_providers.dart';
 import '../widgets/article_card.dart';
+import '../widgets/fact_card.dart';
 import '../widgets/legend_card.dart';
 
 /// Semua Tips atau Edukasi yang tayang, bisa disaring per topik.
@@ -40,7 +41,7 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
           bottom: Text(switch (widget.kind) {
             ArticleKind.tips =>
               'Pesan para legenda, diringkas untuk latihanmu.',
-            ArticleKind.edukasi => 'Kenali aturan, teknik, dan perlengkapan.',
+            ArticleKind.edukasi => 'Fakta singkat seputar badminton.',
           }),
         ),
         body: SafeArea(
@@ -82,7 +83,7 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
                 YbEmptyState(
                   icon: Icons.article_outlined,
                   title: _topic == null
-                      ? 'Belum ada ${widget.kind.label.toLowerCase()}'
+                      ? 'Belum ada ${widget.kind.phrase}'
                       : 'Belum ada artikel ${_topic!.label.toLowerCase()}',
                   message: _topic == null
                       ? 'Tim YukBadmin sedang menyiapkannya. Cek lagi nanti.'
@@ -162,6 +163,10 @@ class ArticleDetailPage extends ConsumerWidget {
           if (article.isLegend) ...[
             LegendHero(article: article),
             const SizedBox(height: 16),
+          ] else if (article.kind == ArticleKind.edukasi &&
+              article.hasCover) ...[
+            FactCover(article: article),
+            const SizedBox(height: 16),
           ],
           YbTag(article.topic.label, icon: article.topic.icon),
           const SizedBox(height: 12),
@@ -179,6 +184,10 @@ class ArticleDetailPage extends ConsumerWidget {
             article.body,
             style: YbText.body(size: 16).copyWith(height: 1.55),
           ),
+          if (article.items.isNotEmpty) ...[
+            const SizedBox(height: 24),
+            FactItemsSection(article: article),
+          ],
           if (article.hasSource) ...[
             const SizedBox(height: 24),
             YbGroup(
