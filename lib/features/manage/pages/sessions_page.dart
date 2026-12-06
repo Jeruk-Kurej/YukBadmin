@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show FilteringTextInputFormatter;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -139,6 +140,7 @@ class _SessionCard extends ConsumerWidget {
                       status,
                       style: YbText.body(size: 13, weight: FontWeight.w500),
                     ),
+                    if (!event.start.isBefore(now)) _QuotaLink(event: event),
                   ],
                 ),
               ),
@@ -212,6 +214,103 @@ class _SessionCard extends ConsumerWidget {
   }
 }
 
+/// "Kuota 16 · Ubah" atau "Atur kuota" di kartu sesi mendatang.
+class _QuotaLink extends ConsumerWidget {
+  const _QuotaLink({required this.event});
+
+  final SessionEvent event;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final quota = event.quota;
+    return Semantics(
+      button: true,
+      label: quota == null
+          ? 'Atur kuota pemain'
+          : 'Ubah kuota pemain, sekarang $quota',
+      excludeSemantics: true,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(YbRadius.sm),
+        onTap: () => _editQuota(context, ref),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 36),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.groups_outlined, size: 16, color: YbColors.primary),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  quota == null ? 'Atur kuota' : 'Kuota $quota · Ubah',
+                  style: YbText.body(
+                    size: 13,
+                    weight: FontWeight.w600,
+                    color: YbColors.primary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _editQuota(BuildContext context, WidgetRef ref) async {
+    final formKey = GlobalKey<FormState>();
+    final result = await showDialog<({int? quota})>(
+      context: context,
+      builder: (_) => TextControllerScope(
+        initialText: event.quota?.toString() ?? '',
+        builder: (context, controller) => YbAlertCard(
+          title: Text('Kuota pemain', style: YbText.display(size: 18)),
+          content: Form(
+            key: formKey,
+            child: TextFormField(
+              controller: controller,
+              autofocus: true,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              decoration: const InputDecoration(
+                hintText: 'Misal: 16. Kosongkan kalau tanpa batas',
+                helperText:
+                    'Kalau ditambah, daftar tunggu otomatis masuk. Yang sudah '
+                    'ikut tidak dikeluarkan walaupun kuota dikurangi.',
+                helperMaxLines: 3,
+              ),
+              validator: quotaError,
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text('Batal', style: YbText.body(weight: FontWeight.w700)),
+            ),
+            TextButton(
+              onPressed: () {
+                if (formKey.currentState!.validate()) {
+                  Navigator.of(context)
+                      .pop((quota: parseQuota(controller.text)));
+                }
+              },
+              child: Text(
+                'Simpan',
+                style: YbText.body(
+                  color: YbColors.primary,
+                  weight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (result != null) {
+      ref.read(manageProvider.notifier).setQuota(event.id, result.quota);
+    }
+  }
+}
+
 /// Kotak tanggal hijau limau seperti di kartu sesi Beranda.
 class _DateTile extends StatelessWidget {
   const _DateTile({required this.date});
@@ -274,6 +373,7 @@ class _CreateSessionSheetState extends ConsumerState<_CreateSessionSheet> {
   late final _venue = TextEditingController(
     text: ref.read(manageProvider).pb?.venue ?? '',
   );
+  final _quota = TextEditingController();
   late DateTime _date = _today.add(const Duration(days: 1));
   var _start = const TimeOfDay(hour: 19, minute: 0);
   var _end = const TimeOfDay(hour: 21, minute: 0);
@@ -288,6 +388,7 @@ class _CreateSessionSheetState extends ConsumerState<_CreateSessionSheet> {
   void dispose() {
     _title.dispose();
     _venue.dispose();
+    _quota.dispose();
     super.dispose();
   }
 
@@ -341,6 +442,7 @@ class _CreateSessionSheetState extends ConsumerState<_CreateSessionSheet> {
           ),
           durationMinutes: minutes,
           venue: _venue.text,
+          quota: parseQuota(_quota.text),
         );
     Navigator.of(context).pop();
   }
@@ -445,6 +547,22 @@ class _CreateSessionSheetState extends ConsumerState<_CreateSessionSheet> {
                   textCapitalization: TextCapitalization.words,
                   validator: (v) =>
                       (v ?? '').trim().isEmpty ? 'Isi tempat sesi.' : null,
+                ),
+              ),
+              LabeledField(
+                label: 'Kuota pemain (opsional)',
+                child: TextFormField(
+                  controller: _quota,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  decoration: const InputDecoration(
+                    hintText: 'Misal: 16. Kosongkan kalau tanpa batas',
+                    helperText:
+                        'Kalau penuh, yang mau ikut masuk daftar tunggu dan '
+                        'otomatis masuk saat ada yang batal.',
+                    helperMaxLines: 3,
+                  ),
+                  validator: quotaError,
                 ),
               ),
               FilledButton(onPressed: _save, child: const Text('Simpan sesi')),

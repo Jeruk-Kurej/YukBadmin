@@ -474,9 +474,11 @@ class _Alert extends StatelessWidget {
   }
 }
 
-/// "6 ikut · 1 tidak ikut" untuk kartu sesi pengurus.
+/// "6 ikut · 1 tidak ikut" untuk kartu sesi pengurus, atau
+/// "16/16 ikut · 3 menunggu · 1 tidak ikut" kalau sesinya berkuota.
 String rsvpSummary(SessionEvent e) => [
-  '${e.goingCount} ikut',
+  e.quota == null ? '${e.goingCount} ikut' : '${e.goingCount}/${e.quota} ikut',
+  if (e.waitingCount > 0) '${e.waitingCount} menunggu',
   if (e.notGoingCount > 0) '${e.notGoingCount} tidak ikut',
 ].join(' · ');
 

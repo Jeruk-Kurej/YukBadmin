@@ -30,7 +30,9 @@ class SupabaseMembership {
       final pb = m['pbs'] as Map<String, dynamic>?;
       final events = await client
           .from('session_events')
-          .select('*, attendance(member_id), rsvps(member_id, status), dues(*)')
+          .select(
+            '*, attendance(member_id), rsvps(member_id, status, queued_at, promoted_at), dues(*)',
+          )
           .eq('pb_id', pbId)
           .order('start_at');
       final list = <SessionEvent>[];
@@ -44,11 +46,24 @@ class SupabaseMembership {
           );
           final mineIkut = e.rsvps[memberId] == Rsvp.ikut ? 1 : 0;
           final others = ((going as int?) ?? 0) - mineIkut;
+          // Urutan di daftar tunggu, juga tanpa nama yang di depannya.
+          var waitlist = const <String>[];
+          if (e.rsvps[memberId] == Rsvp.tunggu) {
+            final pos = await client.rpc(
+              'event_wait_position',
+              params: {'p_event': e.id},
+            );
+            final ahead = ((pos as int?) ?? 1) - 1;
+            waitlist = [for (var i = 1; i <= ahead; i++) 'antre-$i', memberId];
+          }
           e = e.copyWith(
             rsvps: {
               ...e.rsvps,
               for (var i = 1; i <= others; i++) 'lain-$i': Rsvp.ikut,
+              for (final w in waitlist)
+                if (w != memberId) w: Rsvp.tunggu,
             },
+            waitlist: waitlist,
           );
         }
         list.add(e);
@@ -79,13 +94,16 @@ class SupabaseMembership {
 
   /// Mengunggah foto bukti ke `bukti-transfer/<pb>/<sesi>/<akun>/` lalu
   /// mencatatnya di iuran.
-  Future<void> submitProof(String pbId, String eventId, String localPath) async {
+  Future<void> submitProof(
+    String pbId,
+    String eventId,
+    String localPath,
+  ) async {
     final uid = client.auth.currentUser!.id;
     final name = localPath.split(Platform.pathSeparator).last;
-    final path = '$pbId/$eventId/$uid/${DateTime.now().millisecondsSinceEpoch}-$name';
-    await client.storage
-        .from('bukti-transfer')
-        .upload(path, File(localPath));
+    final path =
+        '$pbId/$eventId/$uid/${DateTime.now().millisecondsSinceEpoch}-$name';
+    await client.storage.from('bukti-transfer').upload(path, File(localPath));
     await client.rpc(
       'member_submit_proof',
       params: {'p_event': eventId, 'p_path': path},
