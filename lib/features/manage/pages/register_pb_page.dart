@@ -383,7 +383,7 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
                 textCapitalization: TextCapitalization.words,
                 textInputAction: TextInputAction.next,
                 decoration: const InputDecoration(
-                  hintText: 'PB Smash Surabaya',
+                  hintText: 'Misal: PB Smash Surabaya',
                 ),
                 validator: (v) => (v ?? '').trim().length < 3
                     ? 'Isi nama PB, minimal 3 huruf.'
@@ -397,7 +397,7 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
                 textCapitalization: TextCapitalization.words,
                 textInputAction: TextInputAction.next,
                 decoration: InputDecoration(
-                  hintText: 'GOR Kertajaya',
+                  hintText: 'Misal: GOR Kertajaya',
                   prefixIcon: Icon(Icons.place_outlined, color: YbColors.ink),
                 ),
                 validator: (v) => (v ?? '').trim().isEmpty
@@ -407,7 +407,6 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
             ),
             LabeledField(
               label: 'Lokasi GOR',
-              helper: 'Ketik nama GOR atau alamatnya, atau tempel link dari Google Maps.',
               child: FormField<PbLocation>(
                 initialValue: _location,
                 validator: (_) =>
@@ -433,7 +432,9 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
                 inputFormatters: [
                   FilteringTextInputFormatter.allow(RegExp(r'[0-9+ -]')),
                 ],
-                decoration: const InputDecoration(hintText: '0812 3456 7890'),
+                decoration: const InputDecoration(
+                  hintText: 'Misal: 0812 3456 7890',
+                ),
                 validator: (v) => normalizeWhatsapp(v ?? '') == null
                     ? 'Isi nomor ponsel yang benar, misalnya 0812 3456 7890.'
                     : null,
@@ -448,7 +449,7 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
                   FilteringTextInputFormatter.digitsOnly,
                   LengthLimitingTextInputFormatter(4),
                 ],
-                decoration: const InputDecoration(hintText: '2019'),
+                decoration: const InputDecoration(hintText: 'Misal: 2019'),
                 validator: (v) =>
                     foundedYearError(v ?? '', DateTime.now().year),
               ),
@@ -554,7 +555,7 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
                 inputFormatters: [RupiahInputFormatter()],
                 decoration: const InputDecoration(
                   prefixText: 'Rp ',
-                  hintText: '150000',
+                  hintText: 'Misal: 150000',
                 ),
                 validator: (v) {
                   final amount = parseRupiah(v ?? '');
@@ -577,7 +578,7 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
                   inputFormatters: [RupiahInputFormatter()],
                   decoration: const InputDecoration(
                     prefixText: 'Rp ',
-                    hintText: '300000',
+                    hintText: 'Misal: 300000',
                   ),
                   validator: (v) => (parseRupiah(v ?? '') ?? 0) > 50000000
                       ? 'Nominal terlalu besar, cek lagi.'

@@ -139,7 +139,7 @@ void main() {
         findsOneWidget,
       );
       await tester.enterText(
-        find.widgetWithText(TextFormField, '0812 3456 7890'),
+        find.widgetWithText(TextFormField, 'Misal: 0812 3456 7890'),
         '0822 2222 2222',
       );
       await tester.pumpAndSettle();

@@ -385,9 +385,11 @@ class _CreateSessionSheetState extends ConsumerState<_CreateSessionSheet> {
               ),
               LabeledField(
                 label: 'Nama sesi',
-                helper: 'Pilih jenis di atas, atau tulis nama sendiri.',
                 child: TextFormField(
                   controller: _title,
+                  decoration: const InputDecoration(
+                    hintText: 'Pilih jenis di atas, atau tulis sendiri',
+                  ),
                   textCapitalization: TextCapitalization.sentences,
                   onChanged: (_) => setState(() {}),
                   validator: (v) =>

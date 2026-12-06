@@ -307,10 +307,10 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      await type('Toko Gesit Sport', 'Toko Uji Raket');
-      await type('0821 5555 0101', '0821 9999 0000');
+      await type('Misal: Toko Gesit Sport', 'Toko Uji Raket');
+      await type('Misal: 0821 5555 0101', '0821 9999 0000');
       await type(
-        'Jl. Raya Nginden No. 12, Surabaya',
+        'Misal: Jl. Raya Nginden No. 12, Surabaya',
         'Jl. Uji Coba No. 1, Surabaya',
       );
       await pickLocation(tester, 'Toko Uji');
@@ -356,8 +356,8 @@ void main() {
       expect(find.text('Belum ada produk'), findsOneWidget);
       await tester.tap(find.text('Tambah'));
       await tester.pumpAndSettle();
-      await type('Raket Falcon 80', 'Raket Uji Ringan');
-      await type('1250000', '500000');
+      await type('Misal: Raket Falcon 80', 'Raket Uji Ringan');
+      await type('Misal: 1250000', '500000');
 
       // Raket tanpa spesifikasi ditolak.
       await tester.tap(find.text('Simpan produk'));
@@ -382,8 +382,8 @@ void main() {
       // Jasa (misalnya pasang senar) tanpa spesifikasi.
       await tester.tap(find.text('Tambah'));
       await tester.pumpAndSettle();
-      await type('Raket Falcon 80', 'Pasang Senar Uji');
-      await type('1250000', '35000');
+      await type('Misal: Raket Falcon 80', 'Pasang Senar Uji');
+      await type('Misal: 1250000', '35000');
       await tapVisible(tester, find.text('Jasa'));
       expect(find.text('Ketersediaan'), findsOneWidget);
       expect(find.text('Penuh'), findsOneWidget);
@@ -394,8 +394,8 @@ void main() {
       // Barang jarang masuk Lainnya; jenisnya ditulis di nama produk.
       await tester.tap(find.text('Tambah'));
       await tester.pumpAndSettle();
-      await type('Raket Falcon 80', 'Grommet Uji isi 10');
-      await type('1250000', '15000');
+      await type('Misal: Raket Falcon 80', 'Grommet Uji isi 10');
+      await type('Misal: 1250000', '15000');
       await tapVisible(tester, find.text('Lainnya'));
       expect(
         find.textContaining('Tulis jenis barangnya di nama produk'),
