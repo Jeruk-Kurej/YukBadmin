@@ -483,15 +483,14 @@ class _CompetitionFormPageState extends ConsumerState<CompetitionFormPage> {
                   maxLength: 100,
                   textCapitalization: TextCapitalization.words,
                   textInputAction: TextInputAction.next,
-                  decoration: const InputDecoration(hintText: 'GOR Kertajaya'),
+                  decoration: const InputDecoration(
+                    hintText: 'Misal: GOR Kertajaya',
+                  ),
                   validator: (v) => _required(v, 'Isi nama tempat lombanya.'),
                 ),
               ),
               LabeledField(
                 label: 'Lokasi',
-                helper:
-                    'Ketik nama GOR atau alamatnya, atau tempel link dari '
-                    'Google Maps. Kota terisi sendiri.',
                 child: FormField<PbLocation>(
                   initialValue: _location,
                   validator: (_) =>
@@ -573,9 +572,12 @@ class _CompetitionFormPageState extends ConsumerState<CompetitionFormPage> {
                 const SizedBox(height: 12),
                 LabeledField(
                   label: 'Kategori lain',
-                  helper: 'Pisahkan dengan koma, misalnya: Veteran 40+, U-15.',
                   child: TextFormField(
                     controller: _otherCategory,
+                    decoration: const InputDecoration(
+                      hintText:
+                          'Misal: Veteran 40+, U-15 (pisahkan dengan koma)',
+                    ),
                     maxLength: 150,
                     textCapitalization: TextCapitalization.sentences,
                     onChanged: (_) {
@@ -593,12 +595,14 @@ class _CompetitionFormPageState extends ConsumerState<CompetitionFormPage> {
               ],
               LabeledField(
                 label: 'Biaya pendaftaran',
-                helper: 'Kosongkan kalau gratis.',
                 child: TextFormField(
                   controller: _fee,
                   keyboardType: TextInputType.number,
                   inputFormatters: [RupiahInputFormatter()],
-                  decoration: const InputDecoration(prefixText: 'Rp '),
+                  decoration: const InputDecoration(
+                    prefixText: 'Rp ',
+                    hintText: 'Kosongkan kalau gratis',
+                  ),
                 ),
               ),
               LabeledField(

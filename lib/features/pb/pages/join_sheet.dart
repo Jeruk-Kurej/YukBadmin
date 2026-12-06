@@ -242,7 +242,9 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
                   controller: _whatsapp,
                   keyboardType: TextInputType.phone,
                   autofillHints: const [AutofillHints.telephoneNumber],
-                  decoration: const InputDecoration(hintText: '0812 3456 7890'),
+                  decoration: const InputDecoration(
+                    hintText: 'Misal: 0812 3456 7890',
+                  ),
                   validator: (v) => normalizeWhatsapp(v ?? '') == null
                       ? 'Isi nomor WhatsApp yang aktif, misalnya 0812 3456 7890.'
                       : null,

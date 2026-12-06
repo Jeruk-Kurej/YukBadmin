@@ -86,6 +86,42 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
     return error.startsWith('Isi nama') == forName ? error : null;
   }
 
+  /// Menggulir ke isian pertama yang salah, supaya pesannya terlihat dan
+  /// tidak tertutup tombol bawah.
+  void _showFirstError() {
+    FormFieldState<Object?>? first;
+    void visit(Element e) {
+      if (first != null) return;
+      if (e is StatefulElement) {
+        final state = e.state;
+        if (state is FormFieldState<Object?> && state.hasError) {
+          first = state;
+          return;
+        }
+      }
+      e.visitChildren(visit);
+    }
+
+    _form.currentContext?.visitChildElements(visit);
+    final target = first;
+    if (target != null) {
+      Scrollable.ensureVisible(
+        target.context,
+        alignment: 0.3,
+        duration: const Duration(milliseconds: 250),
+      );
+    } else if (_topicMissing) {
+      // Topik ada di paling atas; gulir ke sana.
+      final scroll = Scrollable.maybeOf(_form.currentContext!);
+      scroll?.position.animateTo(
+        0,
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOut,
+      );
+    }
+    // Tanpa pesan mengambang: pesan itu menutupi tombol Simpan.
+  }
+
   String? _personError(bool forName) {
     final error = articlePersonError(
       name: _personName.text,
@@ -104,7 +140,17 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
       await action();
       if (!mounted || done == null) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(done)));
-    } on Object {
+    } on _PhotoUploadFailed {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Foto gagal diunggah. Pastikan akunmu admin dan koneksi lancar, lalu coba lagi.',
+          ),
+        ),
+      );
+    } on Object catch (e) {
+      debugPrint('Simpan artikel gagal: $e');
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -119,7 +165,10 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
   Future<void> _save() async {
     setState(() => _topicMissing = _topic == null);
     final valid = _form.currentState!.validate();
-    if (!valid || _topic == null) return;
+    if (!valid || _topic == null) {
+      _showFirstError();
+      return;
+    }
     String? opt(TextEditingController c) =>
         c.text.trim().isEmpty ? null : c.text.trim();
     final legend = _kind == ArticleKind.tips;
@@ -144,11 +193,17 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
       // Foto legenda diunggah dulu (mode Supabase) supaya terlihat di HP lain.
       final uploader = ref.read(photoUploaderProvider);
       if (uploader != null && isLocalPhoto(article.photoPath)) {
-        final url = await uploader.upload(
-          bucket: 'artikel-media',
-          folder: 'legenda',
-          localPath: article.photoPath!,
-        );
+        final String url;
+        try {
+          url = await uploader.upload(
+            bucket: 'artikel-media',
+            folder: 'legenda',
+            localPath: article.photoPath!,
+          );
+        } on Object catch (e) {
+          debugPrint('Unggah foto legenda gagal: $e');
+          throw const _PhotoUploadFailed();
+        }
         toSave = Article(
           id: article.id,
           topic: article.topic,
@@ -309,10 +364,11 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
               if (_kind == ArticleKind.tips) ...[
                 LabeledField(
                   label: 'Nama legenda (opsional)',
-                  helper:
-                      'Diisi kalau tips ini pesan seorang atlet atau pelatih.',
                   child: TextFormField(
                     controller: _personName,
+                    decoration: const InputDecoration(
+                      hintText: 'Misal: Susy Susanti',
+                    ),
                     maxLength: 80,
                     textCapitalization: TextCapitalization.words,
                     textInputAction: TextInputAction.next,
@@ -322,9 +378,11 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
                 ),
                 LabeledField(
                   label: 'Prestasi (opsional)',
-                  helper: 'Singkat, misalnya "Emas Olimpiade Barcelona 1992".',
                   child: TextFormField(
                     controller: _personRole,
+                    decoration: const InputDecoration(
+                      hintText: 'Misal: Emas Olimpiade Barcelona 1992',
+                    ),
                     maxLength: 80,
                     textCapitalization: TextCapitalization.sentences,
                     textInputAction: TextInputAction.next,
@@ -375,9 +433,11 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
                 if (_photo != null)
                   LabeledField(
                     label: 'Asal foto',
-                    helper: 'Tampil di bawah foto, misalnya "Foto: PBSI".',
                     child: TextFormField(
                       controller: _photoCredit,
+                      decoration: const InputDecoration(
+                        hintText: 'Misal: Foto: PBSI',
+                      ),
                       maxLength: 80,
                       textInputAction: TextInputAction.next,
                       validator: (_) => _personError(false),
@@ -396,9 +456,11 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
               ),
               LabeledField(
                 label: 'Ringkasan',
-                helper: 'Satu dua kalimat yang tampil di kartu Beranda.',
                 child: TextFormField(
                   controller: _summary,
+                  decoration: const InputDecoration(
+                    hintText: 'Satu dua kalimat untuk kartu di Beranda',
+                  ),
                   maxLength: 160,
                   minLines: 2,
                   maxLines: 3,
@@ -435,6 +497,9 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
                 label: 'Tautan sumber (opsional)',
                 child: TextFormField(
                   controller: _sourceUrl,
+                  decoration: const InputDecoration(
+                    hintText: 'Misal: https://www.antaranews.com/...',
+                  ),
                   keyboardType: TextInputType.url,
                   autocorrect: false,
                   onChanged: (_) => _form.currentState?.validate(),
@@ -494,4 +559,9 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
             ),
     );
   }
+}
+
+/// Unggah foto legenda gagal; pesannya berbeda dari gagal menyimpan.
+class _PhotoUploadFailed implements Exception {
+  const _PhotoUploadFailed();
 }

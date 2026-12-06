@@ -281,7 +281,6 @@ class _PbProfilePageState extends ConsumerState<PbProfilePage> {
                   ),
                   LabeledField(
                     label: 'Lokasi GOR',
-                    helper: 'Cari ulang atau tempel link Google Maps kalau PB pindah tempat.',
                     child: LocationField(
                       value: _location,
                       onChanged: (v) {
@@ -291,9 +290,11 @@ class _PbProfilePageState extends ConsumerState<PbProfilePage> {
                   ),
                   LabeledField(
                     label: 'Deskripsi',
-                    helper: 'Ceritakan suasana dan cara mainnya. Ini dibaca calon member.',
                     child: TextFormField(
                       controller: _about,
+                      decoration: const InputDecoration(
+                        hintText: 'Misal: Main santai tiap Rabu malam, cocok untuk pemula yang ingin rutin.',
+                      ),
                       minLines: 3,
                       maxLines: 6,
                       maxLength: 300,
@@ -302,15 +303,13 @@ class _PbProfilePageState extends ConsumerState<PbProfilePage> {
                   ),
                   LabeledField(
                     label: 'Aturan main',
-                    helper: 'Satu aturan per baris.',
                     child: TextFormField(
                       controller: _rules,
                       minLines: 3,
                       maxLines: 6,
                       textCapitalization: TextCapitalization.sentences,
                       decoration: const InputDecoration(
-                        hintText:
-                            'Bawa raket sendiri\nDatang 10 menit sebelum sesi',
+                        hintText: 'Satu aturan per baris, misal:\nBawa raket sendiri\nDatang 10 menit sebelum sesi',
                       ),
                     ),
                   ),
@@ -341,7 +340,7 @@ class _PbProfilePageState extends ConsumerState<PbProfilePage> {
                       maxLength: 200,
                       textCapitalization: TextCapitalization.sentences,
                       decoration: const InputDecoration(
-                        hintText: 'Transfer BCA 1234567890 a.n. Bryan, atau tunai saat sesi',
+                        hintText: 'Misal: Transfer BCA 1234567890 a.n. Bryan, atau tunai saat sesi',
                       ),
                     ),
                   ),
@@ -367,7 +366,9 @@ class _PbProfilePageState extends ConsumerState<PbProfilePage> {
                         FilteringTextInputFormatter.digitsOnly,
                         LengthLimitingTextInputFormatter(4),
                       ],
-                      decoration: const InputDecoration(hintText: '2019'),
+                      decoration: const InputDecoration(
+                        hintText: 'Misal: 2019',
+                      ),
                       validator: (v) =>
                           foundedYearError(v ?? '', DateTime.now().year),
                     ),

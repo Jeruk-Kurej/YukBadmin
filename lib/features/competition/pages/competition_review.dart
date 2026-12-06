@@ -184,7 +184,7 @@ class _AdminReviewCardState extends ConsumerState<AdminReviewCard> {
       reason = await askReason(
         context,
         title: 'Tolak pengajuan lomba?',
-        hint: 'Contoh: poster belum memuat tanggal dan lokasi.',
+        hint: 'Misal: poster belum memuat tanggal dan lokasi.',
       );
       if (reason == null) return;
     }

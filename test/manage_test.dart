@@ -304,16 +304,16 @@ void main() {
       await tapVisible(tester, find.text('Daftarkan').first);
 
       Finder field(String hint) => find.widgetWithText(TextFormField, hint);
-      await tester.enterText(field('PB Smash Surabaya'), 'PB Uji Coba');
-      await tester.enterText(field('GOR Kertajaya'), 'GOR Uji');
+      await tester.enterText(field('Misal: PB Smash Surabaya'), 'PB Uji Coba');
+      await tester.enterText(field('Misal: GOR Kertajaya'), 'GOR Uji');
       await pickLocation(tester);
       await tester.scrollUntilVisible(
-        field('0812 3456 7890'),
+        field('Misal: 0812 3456 7890'),
         120,
         scrollable: find.byType(Scrollable).first,
       );
       await tester.pumpAndSettle();
-      await tester.enterText(field('0812 3456 7890'), '0812 3456 7890');
+      await tester.enterText(field('Misal: 0812 3456 7890'), '0812 3456 7890');
       await tester.tap(find.text('Lanjut'));
       await tester.pumpAndSettle();
 
@@ -327,12 +327,12 @@ void main() {
       await tester.tap(find.text('B'));
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
-        field('150000'),
+        field('Misal: 150000'),
         120,
         scrollable: find.byType(Scrollable).first,
       );
       await tester.pumpAndSettle();
-      await tester.enterText(field('150000'), '150000');
+      await tester.enterText(field('Misal: 150000'), '150000');
       await tester.pumpAndSettle();
       await tester.tap(find.text('Lanjut'));
       await tester.pumpAndSettle();

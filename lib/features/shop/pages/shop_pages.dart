@@ -486,7 +486,7 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
                           controller: _name,
                           textCapitalization: TextCapitalization.words,
                           decoration: const InputDecoration(
-                            hintText: 'Raket Falcon 80',
+                            hintText: 'Misal: Raket Falcon 80',
                           ),
                           validator: (v) => (v ?? '').trim().length < 3
                               ? 'Isi nama produk.'
@@ -501,7 +501,7 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
                           inputFormatters: [RupiahInputFormatter()],
                           decoration: const InputDecoration(
                             prefixText: 'Rp ',
-                            hintText: '1250000',
+                            hintText: 'Misal: 1250000',
                           ),
                           validator: (v) {
                             final price = parseRupiah(v ?? '');

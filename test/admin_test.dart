@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yukbadmin/app/router.dart';
+import 'package:yukbadmin/core/widgets/photo.dart';
 import 'package:yukbadmin/core/widgets/yb_widgets.dart';
 import 'package:yukbadmin/features/admin/state/admin_providers.dart';
 import 'package:yukbadmin/features/content/state/content_providers.dart';
@@ -22,6 +23,7 @@ void main() {
       ProviderScope(
         overrides: [
           if (admin) adminEmailsProvider.overrideWithValue({'bryan@contoh.id'}),
+          photoPickerProvider.overrideWithValue(const _LegendPicker()),
         ],
         child: const YukBadminApp(),
       ),
@@ -100,6 +102,37 @@ void main() {
     expect(location(c), '/admin/konten');
   });
 
+  testWidgets('foto legenda tanpa asal foto: pesan terlihat, lalu tersimpan', (
+    tester,
+  ) async {
+    final c = await start(tester);
+    await c.read(articlesProvider.future);
+    c.read(routerProvider).push('/admin/konten/a-1');
+    await tester.pumpAndSettle();
+    await tapVisible(tester, find.text('Tambah foto'));
+    await tester.tap(find.text('Pilih dari galeri'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Simpan'));
+    await tester.pumpAndSettle();
+    // Isian asal foto digulir ke atas tombol, pesannya bisa dibaca.
+    final error = find.textContaining('Isi asal fotonya');
+    expect(error, findsOneWidget);
+    expect(error.hitTestable(), findsOneWidget);
+    expect(c.read(articlesProvider).value!.first.photoPath, isNull);
+
+    await tester.enterText(field('Asal foto'), 'Foto: PBSI');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Simpan'));
+    await tester.pumpAndSettle();
+    final saved = c
+        .read(articlesProvider)
+        .value!
+        .firstWhere((a) => a.id == 'a-1');
+    expect(saved.photoPath, '/tmp/legenda-uji.jpg');
+    expect(saved.photoCredit, 'Foto: PBSI');
+  });
+
   testWidgets('formulir menolak isian kosong dan sumber setengah', (
     tester,
   ) async {
@@ -176,4 +209,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
+}
+
+class _LegendPicker implements PhotoPicker {
+  const _LegendPicker();
+
+  @override
+  Future<String?> pick(PhotoSource source) async => '/tmp/legenda-uji.jpg';
 }

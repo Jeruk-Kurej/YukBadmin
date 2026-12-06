@@ -357,7 +357,7 @@ class _MemberFormPageState extends ConsumerState<MemberFormPage> {
                         FilteringTextInputFormatter.allow(RegExp(r'[0-9+ -]')),
                       ],
                       decoration: const InputDecoration(
-                        hintText: '0813 1111 2222',
+                        hintText: 'Misal: 0813 1111 2222',
                       ),
                       validator: (v) =>
                           (v ?? '').trim().isNotEmpty &&

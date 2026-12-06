@@ -351,7 +351,9 @@ class _InviteSheetState extends ConsumerState<_InviteSheet> {
                   inputFormatters: [
                     FilteringTextInputFormatter.allow(RegExp(r'[0-9+ -]')),
                   ],
-                  decoration: const InputDecoration(hintText: '0812 3456 7890'),
+                  decoration: const InputDecoration(
+                    hintText: 'Misal: 0812 3456 7890',
+                  ),
                   validator: _whatsappError,
                 ),
               ),

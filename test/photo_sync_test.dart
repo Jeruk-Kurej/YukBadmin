@@ -409,9 +409,9 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Grip'));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(field('Raket Falcon 80'));
-      await tester.enterText(field('Raket Falcon 80'), 'Grip Dua Foto');
-      await tester.enterText(field('1250000'), '30000');
+      await tester.ensureVisible(field('Misal: Raket Falcon 80'));
+      await tester.enterText(field('Misal: Raket Falcon 80'), 'Grip Dua Foto');
+      await tester.enterText(field('Misal: 1250000'), '30000');
       await tester.pumpAndSettle();
       await tester.tap(find.text('Simpan produk'));
       await tester.pumpAndSettle();
@@ -445,9 +445,12 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      await type('Toko Gesit Sport', 'Toko Uji');
-      await type('0821 5555 0101', '0821 9999 0000');
-      await type('Jl. Raya Nginden No. 12, Surabaya', 'Jl. Uji 1, Surabaya');
+      await type('Misal: Toko Gesit Sport', 'Toko Uji');
+      await type('Misal: 0821 5555 0101', '0821 9999 0000');
+      await type(
+        'Misal: Jl. Raya Nginden No. 12, Surabaya',
+        'Jl. Uji 1, Surabaya',
+      );
       await pickLocation(tester, 'Toko Uji');
       await tester.tap(find.text('Ajukan kerja sama'));
       await tester.pumpAndSettle();

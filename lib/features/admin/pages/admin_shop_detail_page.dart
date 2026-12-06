@@ -87,7 +87,7 @@ class _AdminShopDetailPageState extends ConsumerState<AdminShopDetailPage> {
     final reason = await askReason(
       context,
       title: 'Tolak pengajuan ${shop.name}?',
-      hint: 'Contoh: alamat toko belum lengkap.',
+      hint: 'Misal: alamat toko belum lengkap.',
     );
     if (reason == null || !mounted) return;
     final backend = ref.read(shopBackendProvider);
@@ -523,7 +523,7 @@ class _OfferSheetState extends State<_OfferSheet> {
                 maxLength: 300,
                 decoration: const InputDecoration(
                   labelText: 'Catatan untuk toko (opsional)',
-                  hintText: 'Contoh: bulan pertama gratis sesuai obrolan.',
+                  hintText: 'Misal: bulan pertama gratis sesuai obrolan.',
                 ),
               ),
               const SizedBox(height: 8),

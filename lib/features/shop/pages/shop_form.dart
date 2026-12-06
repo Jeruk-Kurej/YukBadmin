@@ -129,7 +129,9 @@ class ShopFieldsState extends ConsumerState<ShopFields> {
               controller: _name,
               textCapitalization: TextCapitalization.words,
               textInputAction: TextInputAction.next,
-              decoration: const InputDecoration(hintText: 'Toko Gesit Sport'),
+              decoration: const InputDecoration(
+                hintText: 'Misal: Toko Gesit Sport',
+              ),
               validator: (v) => (v ?? '').trim().length < 3
                   ? 'Isi nama toko, minimal 3 huruf.'
                   : null,
@@ -144,7 +146,9 @@ class ShopFieldsState extends ConsumerState<ShopFields> {
               inputFormatters: [
                 FilteringTextInputFormatter.allow(RegExp(r'[0-9+ -]')),
               ],
-              decoration: const InputDecoration(hintText: '0821 5555 0101'),
+              decoration: const InputDecoration(
+                hintText: 'Misal: 0821 5555 0101',
+              ),
               validator: (v) => normalizeWhatsapp(v ?? '') == null
                   ? 'Isi nomor ponsel yang benar, misalnya 0821 5555 0101.'
                   : null,
@@ -152,7 +156,6 @@ class ShopFieldsState extends ConsumerState<ShopFields> {
           ),
           LabeledField(
             label: 'Lokasi toko',
-            helper: 'Ketik nama toko atau alamatnya, atau tempel link dari Google Maps.',
             child: FormField<PbLocation>(
               initialValue: _location,
               validator: (_) => _location == null || _location!.district.isEmpty
@@ -177,14 +180,13 @@ class ShopFieldsState extends ConsumerState<ShopFields> {
           ),
           LabeledField(
             label: 'Alamat lengkap',
-            helper: 'Tulis nama jalan, nomor, dan kota supaya pemain mudah menemukan.',
             child: TextFormField(
               controller: _address,
               minLines: 2,
               maxLines: 3,
               textCapitalization: TextCapitalization.words,
               decoration: InputDecoration(
-                hintText: 'Jl. Raya Nginden No. 12, Surabaya',
+                hintText: 'Misal: Jl. Raya Nginden No. 12, Surabaya',
                 prefixIcon: Icon(Icons.place_outlined, color: YbColors.ink),
               ),
               validator: (v) => (v ?? '').trim().length < 10
@@ -221,7 +223,7 @@ class ShopFieldsState extends ConsumerState<ShopFields> {
               maxLength: 200,
               textCapitalization: TextCapitalization.sentences,
               decoration: const InputDecoration(
-                hintText: 'Jual raket, sepatu, senar, dan grip. Bisa pasang senar di tempat.',
+                hintText: 'Misal: Jual raket, sepatu, senar, dan grip. Bisa pasang senar di tempat.',
               ),
             ),
           ),
