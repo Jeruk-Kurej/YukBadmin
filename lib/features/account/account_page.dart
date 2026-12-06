@@ -958,7 +958,7 @@ class _AvatarButton extends ConsumerWidget {
         context,
         ref,
         title: 'Foto profil',
-        hasPhoto: avatar != null,
+        current: avatar,
       );
       if (change == null || !context.mounted) return;
       final messenger = ScaffoldMessenger.of(context);

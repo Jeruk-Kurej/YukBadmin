@@ -8,6 +8,8 @@ import '../../../core/widgets/yb_brand.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../../manage/pages/manage_widgets.dart' show PageHeader;
 import '../data/pb_models.dart';
+import '../data/join_request.dart';
+import '../state/join_request_providers.dart';
 import '../state/providers.dart';
 import 'filter_sheet.dart';
 import 'level_guide.dart';
@@ -261,6 +263,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
               sliver: SliverList.list(
                 children: [
+                  const _PendingJoins(),
                   Text(
                     count == null
                         ? 'Memuat PB…'
@@ -449,6 +452,50 @@ class _FilterButton extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// PB yang sudah dimintai gabung dan belum dijawab pengurus, supaya pemain
+/// tahu PB mana saja yang sudah pernah ia ajukan.
+class _PendingJoins extends ConsumerWidget {
+  const _PendingJoins();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(joinRequestsProvider);
+    final pending = ref
+        .read(joinRequestsProvider.notifier)
+        .mine()
+        .where((r) => r.status == JoinRequestStatus.menunggu)
+        .toList();
+    if (pending.isEmpty) return const SizedBox.shrink();
+    final pbs = ref.watch(pbListProvider).value ?? const <Pb>[];
+    final rows = [
+      for (final r in pending)
+        if (pbs.where((pb) => pb.id == r.pbId).firstOrNull case final pb?)
+          YbListRow(
+            icon: Icons.hourglass_top_rounded,
+            iconTone: YbTagTone.pending,
+            title: pb.name,
+            subtitle: 'Menunggu pengurus menerima permintaanmu',
+            onTap: () => context.push('/pb/${pb.id}'),
+          ),
+    ];
+    if (rows.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            header: true,
+            child: Text('Menunggu diterima', style: YbText.display(size: 20)),
+          ),
+          const SizedBox(height: 10),
+          YbGroup(children: rows),
+        ],
       ),
     );
   }

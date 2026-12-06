@@ -85,7 +85,7 @@ class ShopFieldsState extends ConsumerState<ShopFields> {
       context,
       ref,
       title: 'Logo toko',
-      hasPhoto: _logoPath != null,
+      current: _logoPath,
     );
     if (change != null) setState(() => _logoPath = change.path);
   }
@@ -95,7 +95,7 @@ class ShopFieldsState extends ConsumerState<ShopFields> {
       context,
       ref,
       title: 'Foto sampul toko',
-      hasPhoto: _coverPath != null,
+      current: _coverPath,
     );
     if (change != null) setState(() => _coverPath = change.path);
   }

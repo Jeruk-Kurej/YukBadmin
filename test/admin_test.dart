@@ -82,7 +82,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Tulis'));
     await tester.pumpAndSettle();
-    expect(find.text('Tulis tips'), findsOneWidget);
+    expect(find.text('Tulis tips legenda'), findsOneWidget);
 
     await tester.tap(find.text('Pilih topik'));
     await tester.pumpAndSettle();

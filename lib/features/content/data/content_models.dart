@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 /// Jenis konten komunitas di Beranda.
 enum ArticleKind {
-  tips('Tips'),
+  tips('Tips Legenda'),
   edukasi('Edukasi');
 
   const ArticleKind(this.label);
@@ -45,6 +45,10 @@ class Article {
     this.sourceUrl,
     this.author = defaultAuthor,
     this.hidden = false,
+    this.personName,
+    this.personRole,
+    this.photoPath,
+    this.photoCredit,
   });
 
   static const defaultAuthor = 'Tim YukBadmin';
@@ -64,7 +68,23 @@ class Article {
   /// Diturunkan admin: tidak tampil ke pemain, tetapi tidak dihapus.
   final bool hidden;
 
+  /// Legenda atau atlet yang tipsnya diringkas, misalnya "Susy Susanti".
+  final String? personName;
+
+  /// Prestasi singkat di bawah nama, misalnya "Emas Olimpiade 1992".
+  final String? personRole;
+
+  /// Foto wajah legenda, diunggah admin.
+  final String? photoPath;
+
+  /// Asal foto, wajib kalau ada foto, misalnya "Foto: Antara".
+  final String? photoCredit;
+
   ArticleKind get kind => topic.kind;
+
+  /// Tips dari seorang legenda: tampil sebagai kartu berfoto.
+  bool get isLegend => personName != null && personName!.trim().isNotEmpty;
+  bool get hasPhoto => photoPath != null && photoPath!.isNotEmpty;
   bool get hasSource => sourceName != null && sourceUrl != null;
 
   Article copyWith({bool? hidden}) => Article(
@@ -78,6 +98,10 @@ class Article {
     sourceUrl: sourceUrl,
     author: author,
     hidden: hidden ?? this.hidden,
+    personName: personName,
+    personRole: personRole,
+    photoPath: photoPath,
+    photoCredit: photoCredit,
   );
 }
 
@@ -99,6 +123,21 @@ String? articleSourceError(String name, String url) {
   return null;
 }
 
+/// Memeriksa data legenda. Foto butuh nama legenda dan asal fotonya.
+String? articlePersonError({
+  required String name,
+  required String? photoPath,
+  required String credit,
+}) {
+  final hasPhoto = photoPath != null && photoPath.isNotEmpty;
+  if (!hasPhoto) return null;
+  if (name.trim().isEmpty) return 'Isi nama legenda yang ada di foto.';
+  if (credit.trim().isEmpty) {
+    return 'Isi asal fotonya, misalnya "Foto: Antara" atau "Foto: PBSI".';
+  }
+  return null;
+}
+
 Map<String, Object?> articleToJson(Article a) => {
   'id': a.id,
   'topic': a.topic.name,
@@ -110,6 +149,10 @@ Map<String, Object?> articleToJson(Article a) => {
   'sourceUrl': a.sourceUrl,
   'author': a.author,
   'hidden': a.hidden,
+  'personName': a.personName,
+  'personRole': a.personRole,
+  'photoPath': a.photoPath,
+  'photoCredit': a.photoCredit,
 };
 
 Article articleFromJson(Object? json) {
@@ -125,6 +168,10 @@ Article articleFromJson(Object? json) {
     sourceUrl: m['sourceUrl'] as String?,
     author: (m['author'] as String?) ?? Article.defaultAuthor,
     hidden: (m['hidden'] as bool?) ?? false,
+    personName: m['personName'] as String?,
+    personRole: m['personRole'] as String?,
+    photoPath: m['photoPath'] as String?,
+    photoCredit: m['photoCredit'] as String?,
   );
 }
 
@@ -140,6 +187,10 @@ Article articleFromRow(Map<String, dynamic> r) => Article(
   sourceUrl: r['source_url'] as String?,
   author: (r['author'] as String?) ?? Article.defaultAuthor,
   hidden: (r['hidden'] as bool?) ?? false,
+  personName: r['person_name'] as String?,
+  personRole: r['person_role'] as String?,
+  photoPath: r['photo_url'] as String?,
+  photoCredit: r['photo_credit'] as String?,
 );
 
 Map<String, Object?> articleToRow(Article a) => {
@@ -153,6 +204,10 @@ Map<String, Object?> articleToRow(Article a) => {
   'source_url': a.sourceUrl,
   'author': a.author,
   'hidden': a.hidden,
+  'person_name': a.personName,
+  'person_role': a.personRole,
+  'photo_url': a.photoPath,
+  'photo_credit': a.photoCredit,
 };
 
 const _monthShort = [

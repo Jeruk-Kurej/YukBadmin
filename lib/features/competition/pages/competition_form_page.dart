@@ -430,7 +430,7 @@ class _CompetitionFormPageState extends ConsumerState<CompetitionFormPage> {
                                 context,
                                 ref,
                                 title: 'Poster lomba',
-                                hasPhoto: _poster != null,
+                                current: _poster,
                               );
                               if (change != null) {
                                 setState(() {

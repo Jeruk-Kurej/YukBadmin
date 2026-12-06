@@ -307,7 +307,7 @@ class _MemberFormPageState extends ConsumerState<MemberFormPage> {
                               context,
                               ref,
                               title: 'Foto member',
-                              hasPhoto: _photoPath != null,
+                              current: _photoPath,
                             );
                             if (change != null) {
                               setState(() => _photoPath = change.path);

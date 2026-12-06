@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../app/theme.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../data/pb_models.dart';
+import '../state/pb_relation.dart';
 import '../state/providers.dart';
 import '../../../core/widgets/covers.dart';
 
@@ -96,6 +97,41 @@ class PbHighlightTag extends StatelessWidget {
   }
 }
 
+/// Label hubungan akun dengan PB di pojok foto: pengurus, member, atau
+/// menunggu diterima. Warnanya mengikuti arti statusnya.
+class PbRelationTag extends StatelessWidget {
+  const PbRelationTag(this.relation, {super.key});
+
+  final PbRelation relation;
+
+  @override
+  Widget build(BuildContext context) {
+    final (bg, fg) = switch (relation) {
+      PbRelation.pengurus => (YbColors.primarySoft, YbColors.primary),
+      PbRelation.member => (YbColors.successSoft, YbColors.success),
+      PbRelation.menunggu => (YbColors.pendingSoft, YbColors.pending),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(YbRadius.sm),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(relation.icon, size: 14, color: fg),
+          const SizedBox(width: 4),
+          Text(
+            relation.label,
+            style: YbText.body(size: 12, weight: FontWeight.w700, color: fg),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Gradasi biru malam di atas foto PB supaya teks putih tetap terbaca.
 class PbCoverShade extends StatelessWidget {
   const PbCoverShade({super.key});
@@ -122,7 +158,7 @@ class PbCoverShade extends StatelessWidget {
 
 /// Kartu PB berfoto (Final Design v4): nama di atas foto, level di pojok
 /// kanan atas, lalu jadwal, iuran, dan jumlah member di bawah foto.
-class PbPhotoCard extends StatelessWidget {
+class PbPhotoCard extends ConsumerWidget {
   const PbPhotoCard({
     super.key,
     required this.pb,
@@ -137,9 +173,11 @@ class PbPhotoCard extends StatelessWidget {
   final double photoHeight;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final s = pb.firstSession;
     final tag = pbHighlight(pb);
+    // Hubungan akun dengan PB ini lebih penting daripada sorotan kuota.
+    final relation = ref.watch(pbRelationProvider(pb.id));
     final card = YbCard(
       padding: EdgeInsets.zero,
       onTap: () => context.push('/pb/${pb.id}'),
@@ -154,7 +192,9 @@ class PbPhotoCard extends StatelessWidget {
                 // Tanpa lampu: posisinya bertabrakan dengan lencana dan level.
                 PbCover(pb: pb, showLamps: false),
                 const PbCoverShade(),
-                if (tag != null)
+                if (relation != null)
+                  Positioned(left: 12, top: 12, child: PbRelationTag(relation))
+                else if (tag != null)
                   Positioned(left: 12, top: 12, child: PbHighlightTag(tag)),
                 Positioned(
                   right: 14,

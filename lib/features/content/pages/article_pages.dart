@@ -11,6 +11,7 @@ import '../../manage/pages/manage_widgets.dart' show PageHeader;
 import '../data/content_models.dart';
 import '../state/content_providers.dart';
 import '../widgets/article_card.dart';
+import '../widgets/legend_card.dart';
 
 /// Semua Tips atau Edukasi yang tayang, bisa disaring per topik.
 class ArticleListPage extends ConsumerStatefulWidget {
@@ -37,7 +38,8 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
         header: YbNightHeader(
           title: widget.kind.label,
           bottom: Text(switch (widget.kind) {
-            ArticleKind.tips => 'Tips singkat supaya mainmu makin enak.',
+            ArticleKind.tips =>
+              'Pesan para legenda, diringkas untuk latihanmu.',
             ArticleKind.edukasi => 'Kenali aturan, teknik, dan perlengkapan.',
           }),
         ),
@@ -157,6 +159,10 @@ class ArticleDetailPage extends ConsumerWidget {
       body = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (article.isLegend) ...[
+            LegendHero(article: article),
+            const SizedBox(height: 16),
+          ],
           YbTag(article.topic.label, icon: article.topic.icon),
           const SizedBox(height: 12),
           Semantics(

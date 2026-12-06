@@ -163,7 +163,7 @@ void main() {
       'PB-ku': '/pb-ku',
       'Info lomba': '/info-lomba',
       'Lombaku': '/lombaku',
-      'Tips': '/artikel?jenis=tips',
+      'Tips Legenda': '/artikel?jenis=tips',
       'PB tersimpan': '/tersimpan',
     };
 

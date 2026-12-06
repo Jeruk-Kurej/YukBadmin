@@ -1019,11 +1019,15 @@ class _ProofReviewSheetState extends ConsumerState<_ProofReviewSheet> {
               borderRadius: BorderRadius.circular(YbRadius.md),
               child: SizedBox(
                 height: 220,
-                child: YbPhoto(
-                  path: proof.path,
-                  fit: BoxFit.contain,
-                  fallback: const PhotoPlaceholder(
-                    icon: Icons.receipt_long_outlined,
+                child: ZoomablePhoto(
+                  paths: [proof.path],
+                  label: 'Perbesar bukti transfer',
+                  child: YbPhoto(
+                    path: proof.path,
+                    fit: BoxFit.contain,
+                    fallback: const PhotoPlaceholder(
+                      icon: Icons.receipt_long_outlined,
+                    ),
                   ),
                 ),
               ),

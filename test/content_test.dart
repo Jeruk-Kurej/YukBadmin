@@ -5,8 +5,11 @@ import 'package:yukbadmin/app/router.dart';
 import 'package:yukbadmin/core/data/local_store.dart';
 import 'package:yukbadmin/core/widgets/yb_widgets.dart';
 import 'package:yukbadmin/features/content/data/content_models.dart';
+import 'package:yukbadmin/features/content/data/content_repository.dart'
+    show seedArticles;
 import 'package:yukbadmin/features/content/state/content_providers.dart';
 import 'package:yukbadmin/features/content/widgets/article_card.dart';
+import 'package:yukbadmin/features/content/widgets/legend_card.dart';
 import 'package:yukbadmin/features/pb/state/providers.dart';
 import 'package:yukbadmin/main.dart';
 
@@ -27,6 +30,63 @@ void main() {
         startsWith('Tautan harus diawali https://'),
       );
       expect(articleSourceError('Tempo', 'https://tempo.co/x'), isNull);
+    });
+  });
+
+  group('tips legenda', () {
+    final legend = Article(
+      id: 'a-9',
+      topic: ArticleTopic.mental,
+      title: 'Susy Susanti: baca lawan sendiri',
+      summary: 'Ringkasan',
+      body: 'Isi',
+      publishedAt: DateTime(2026, 12, 10),
+      personName: 'Susy Susanti',
+      personRole: 'Emas Olimpiade Barcelona 1992',
+      photoPath: 'https://contoh.id/susy.jpg',
+      photoCredit: 'Foto: PBSI',
+    );
+
+    test('data legenda tersimpan di cache dan baris server', () {
+      final fromJson = articleFromJson(articleToJson(legend));
+      expect(fromJson.personName, 'Susy Susanti');
+      expect(fromJson.personRole, 'Emas Olimpiade Barcelona 1992');
+      expect(fromJson.photoPath, 'https://contoh.id/susy.jpg');
+      expect(fromJson.photoCredit, 'Foto: PBSI');
+      final row = articleToRow(legend);
+      expect(row['photo_url'], 'https://contoh.id/susy.jpg');
+      final fromRow = articleFromRow({
+        ...row,
+        'id': 'x',
+        'published_at': '2026-12-10T00:00:00Z',
+      });
+      expect(fromRow.isLegend, isTrue);
+      expect(fromRow.photoCredit, 'Foto: PBSI');
+    });
+
+    test('kutipan kartu tanpa nama di depan, huruf besar', () {
+      expect(legendQuote(legend), 'Baca lawan sendiri');
+    });
+
+    test('foto butuh nama legenda dan asal foto', () {
+      expect(articlePersonError(name: '', photoPath: null, credit: ''), isNull);
+      expect(
+        articlePersonError(name: '', photoPath: 'a.jpg', credit: 'Foto: X'),
+        startsWith('Isi nama legenda'),
+      );
+      expect(
+        articlePersonError(name: 'Susy', photoPath: 'a.jpg', credit: ' '),
+        startsWith('Isi asal fotonya'),
+      );
+      expect(
+        articlePersonError(name: 'Susy', photoPath: 'a.jpg', credit: 'PBSI'),
+        isNull,
+      );
+    });
+
+    test('tips contoh menyebut legenda dan prestasinya', () {
+      final tips = seedArticles.where((a) => a.kind == ArticleKind.tips);
+      expect(tips.every((a) => a.isLegend && a.personRole != null), isTrue);
     });
   });
 
@@ -139,18 +199,18 @@ void main() {
       tester,
     ) async {
       final c = await start(tester);
-      expect(section('Tips'), findsOneWidget);
+      expect(section('Tips Legenda'), findsOneWidget);
       expect(section('Edukasi'), findsOneWidget);
 
       await tapVisible(
         tester,
         find.descendant(
-          of: section('Tips'),
+          of: section('Tips Legenda'),
           matching: find.text('Lihat semua'),
         ),
       );
       // Setelah push, lokasi router tetap Beranda; cek isi layarnya.
-      expect(section('Tips'), findsNothing);
+      expect(section('Tips Legenda'), findsNothing);
       final tips = c.read(visibleArticlesProvider(ArticleKind.tips)).value!;
       expect(find.text(tips.first.title), findsOneWidget);
       expect(find.text('Semua'), findsOneWidget);
@@ -159,6 +219,36 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text(tips.first.body), findsOneWidget);
       expect(find.byTooltip('Kembali'), findsOneWidget);
+    });
+
+    testWidgets('Tips Legenda berfoto di Beranda dan detail', (tester) async {
+      final c = await start(tester);
+      await tester.scrollUntilVisible(
+        section('Tips Legenda'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.byType(LegendTipCard), findsWidgets);
+      final tip = c
+          .read(visibleArticlesProvider(ArticleKind.tips))
+          .value!
+          .first;
+      c.read(routerProvider).push('/artikel/${tip.id}');
+      await tester.pumpAndSettle();
+      expect(find.byType(LegendHero), findsOneWidget);
+      expect(find.text(tip.personRole!), findsOneWidget);
+    });
+
+    testWidgets('Edukasi juga tampil di Perlengkapan', (tester) async {
+      final c = await start(tester);
+      c.read(routerProvider).go('/perlengkapan');
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        section('Edukasi'),
+        400,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(section('Edukasi'), findsOneWidget);
     });
 
     testWidgets(
@@ -188,12 +278,12 @@ void main() {
         await c.read(articlesProvider.notifier).setHidden(a.id, true);
       }
       await tester.pumpAndSettle();
-      expect(section('Tips'), findsNothing);
+      expect(section('Tips Legenda'), findsNothing);
       expect(section('Edukasi'), findsOneWidget);
 
       c.read(routerProvider).push('/artikel?jenis=tips');
       await tester.pumpAndSettle();
-      expect(find.text('Belum ada tips'), findsOneWidget);
+      expect(find.text('Belum ada tips legenda'), findsOneWidget);
     });
 
     testWidgets('saring topik tanpa hasil menawarkan Lihat semua', (
@@ -228,6 +318,17 @@ void main() {
       expect(tester.takeException(), isNull);
 
       c.read(routerProvider).push('/artikel?jenis=edukasi');
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      c.read(routerProvider).push('/artikel?jenis=tips');
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      final tip = c
+          .read(visibleArticlesProvider(ArticleKind.tips))
+          .value!
+          .first;
+      c.read(routerProvider).push('/artikel/${tip.id}');
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
 

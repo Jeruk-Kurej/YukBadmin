@@ -16,7 +16,7 @@ import '../../payment/payment_log.dart';
 import '../data/competition_models.dart';
 import '../state/competition_providers.dart';
 import '../widgets/competition_card.dart';
-import '../../../core/widgets/photo.dart' show YbPhoto;
+import '../../../core/widgets/photo.dart' show YbPhoto, showPhotoViewer;
 import 'competition_review.dart';
 
 /// Tag status lomba untuk pembuat dan admin.
@@ -254,14 +254,49 @@ class CompetitionDetailPage extends ConsumerWidget {
           ],
           if (c.posterPath != null) ...[
             const SizedBox(height: 16),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(YbRadius.lg),
-              child: AspectRatio(
-                aspectRatio: 3 / 4,
-                child: YbPhoto(
-                  path: c.posterPath,
-                  fit: BoxFit.cover,
-                  fallback: ColoredBox(color: YbColors.line),
+            // Ketuk poster untuk melihat utuh dan memperbesarnya.
+            Semantics(
+              button: true,
+              label: 'Perbesar poster',
+              excludeSemantics: true,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(YbRadius.lg),
+                child: AspectRatio(
+                  aspectRatio: 3 / 4,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      YbPhoto(
+                        path: c.posterPath,
+                        fit: BoxFit.cover,
+                        alignment: Alignment.topCenter,
+                        fallback: ColoredBox(color: YbColors.line),
+                      ),
+                      Positioned(
+                        right: 10,
+                        bottom: 10,
+                        child: Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: YbColors.night.withValues(alpha: 0.6),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            Icons.zoom_out_map_rounded,
+                            size: 20,
+                            color: YbColors.onNight,
+                          ),
+                        ),
+                      ),
+                      Material(
+                        type: MaterialType.transparency,
+                        child: InkWell(
+                          key: const Key('poster-lomba'),
+                          onTap: () => showPhotoViewer(context, [c.posterPath!]),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

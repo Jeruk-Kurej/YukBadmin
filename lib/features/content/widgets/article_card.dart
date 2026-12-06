@@ -6,9 +6,11 @@ import '../../../app/theme.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../data/content_models.dart';
 import '../state/content_providers.dart';
+import 'legend_card.dart';
 
 /// Kartu artikel: topik, judul, ringkasan, lalu sumber atau penulis.
-/// Seluruh kartu diketuk untuk membuka artikel.
+/// Seluruh kartu diketuk untuk membuka artikel. Tips dari legenda memakai
+/// kartu berfoto ([LegendTipCard] atau [LegendTipRow]).
 class ArticleCard extends StatelessWidget {
   const ArticleCard({super.key, required this.article, this.width});
 
@@ -20,6 +22,11 @@ class ArticleCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final a = article;
+    if (a.isLegend) {
+      return width == null
+          ? LegendTipRow(article: a)
+          : LegendTipCard(article: a, width: width!);
+    }
     final card = YbCard(
       onTap: () => context.push('/artikel/${a.id}'),
       child: Column(
@@ -87,10 +94,11 @@ class ArticleCarouselSection extends ConsumerWidget {
     final list = ref.watch(visibleArticlesProvider(kind)).value ?? const [];
     if (list.isEmpty) return const SizedBox.shrink();
     final shown = list.take(_max).toList();
-    final cardWidth = (MediaQuery.sizeOf(context).width * 0.72).clamp(
-      220.0,
-      300.0,
-    );
+    // Kartu legenda lebih ramping dan tinggi, seperti kartu pemain.
+    final screen = MediaQuery.sizeOf(context).width;
+    final cardWidth = kind == ArticleKind.tips
+        ? (screen * 0.56).clamp(190.0, 230.0)
+        : (screen * 0.72).clamp(220.0, 300.0);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

@@ -58,8 +58,9 @@ Future<PhotoChange?> changePhoto(
   BuildContext context,
   WidgetRef ref, {
   required String title,
-  bool hasPhoto = false,
+  String? current,
 }) async {
+  final hasPhoto = current != null && current.isNotEmpty;
   final choice = await showModalBottomSheet<String>(
     context: context,
     useRootNavigator: true,
@@ -73,6 +74,12 @@ Future<PhotoChange?> changePhoto(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
             child: Text(title, style: YbText.display(size: 19)),
           ),
+          if (hasPhoto)
+            ListTile(
+              leading: const Icon(Icons.zoom_out_map_rounded),
+              title: Text('Lihat foto', style: YbText.body(size: 15)),
+              onTap: () => Navigator.of(context).pop('view'),
+            ),
           ListTile(
             leading: const Icon(Icons.photo_camera_outlined),
             title: Text('Ambil foto', style: YbText.body(size: 15)),
@@ -98,6 +105,11 @@ Future<PhotoChange?> changePhoto(
     ),
   );
   if (choice == null || !context.mounted) return null;
+
+  if (choice == 'view') {
+    await showPhotoViewer(context, [current!]);
+    return null;
+  }
 
   if (choice == 'remove') {
     final ok = await confirmDestructive(
@@ -159,11 +171,16 @@ class YbPhoto extends StatelessWidget {
     required this.fallback,
     this.fit = BoxFit.cover,
     this.alignment = Alignment.center,
+    this.expand = true,
   });
 
   final String? path;
   final Widget fallback;
   final BoxFit fit;
+
+  /// Kalau false, foto mengikuti perbandingan ukurannya sendiri dan tidak
+  /// memenuhi ruang yang tersedia (dipakai di jendela foto).
+  final bool expand;
 
   /// Bagian foto yang tetap terlihat saat dipotong [fit].
   final Alignment alignment;
@@ -176,8 +193,8 @@ class YbPhoto extends StatelessWidget {
       url,
       fit: fit,
       alignment: alignment,
-      width: double.infinity,
-      height: double.infinity,
+      width: expand ? double.infinity : null,
+      height: expand ? double.infinity : null,
       errorBuilder: (_, _, _) => fallback,
     );
     if (p.startsWith('http')) return network(p);
@@ -195,8 +212,8 @@ class YbPhoto extends StatelessWidget {
       File(resolvePhotoPath(path!, photoDocumentsDir)),
       fit: fit,
       alignment: alignment,
-      width: double.infinity,
-      height: double.infinity,
+      width: expand ? double.infinity : null,
+      height: expand ? double.infinity : null,
       errorBuilder: (_, _, _) => fallback,
     );
   }
@@ -571,22 +588,72 @@ class _PhotoCarouselState extends State<PhotoCarousel> {
   }
 }
 
-/// Membuka foto layar penuh: geser ke samping untuk foto lain, cubit untuk
-/// memperbesar.
+/// Membuat [child] bisa diketuk untuk membuka [paths] di jendela foto.
+/// Tanpa foto, [child] tampil apa adanya.
+class ZoomablePhoto extends StatelessWidget {
+  const ZoomablePhoto({
+    super.key,
+    required this.paths,
+    required this.child,
+    this.label = 'Perbesar foto',
+    this.circle = false,
+  });
+
+  final List<String?> paths;
+  final Widget child;
+  final String label;
+  final bool circle;
+
+  @override
+  Widget build(BuildContext context) {
+    final list = [
+      for (final p in paths)
+        if (p != null && p.isNotEmpty) p,
+    ];
+    if (list.isEmpty) return child;
+    return Semantics(
+      button: true,
+      label: label,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => showPhotoViewer(context, list),
+        child: child,
+      ),
+    );
+  }
+}
+
+/// Membuka foto dalam jendela di atas layar: geser ke samping untuk foto lain,
+/// cubit untuk memperbesar. Tutup lewat tombol X atau ketuk di luar foto.
 Future<void> showPhotoViewer(
   BuildContext context,
   List<String> paths, {
   int initialIndex = 0,
-}) => Navigator.of(context, rootNavigator: true).push(
-  PageRouteBuilder<void>(
-    opaque: false,
-    barrierColor: Colors.black,
-    pageBuilder: (_, _, _) =>
-        _PhotoViewer(paths: paths, initialIndex: initialIndex),
-    transitionsBuilder: (_, animation, _, child) =>
-        FadeTransition(opacity: animation, child: child),
-  ),
-);
+}) {
+  final list = paths.where((p) => p.isNotEmpty).toList();
+  if (list.isEmpty) return Future.value();
+  return Navigator.of(context, rootNavigator: true).push(
+    PageRouteBuilder<void>(
+      opaque: false,
+      barrierColor: Colors.black87,
+      barrierDismissible: true,
+      barrierLabel: 'Tutup foto',
+      pageBuilder: (_, _, _) => _PhotoViewer(
+        paths: list,
+        initialIndex: initialIndex.clamp(0, list.length - 1),
+      ),
+      transitionsBuilder: (_, animation, _, child) => FadeTransition(
+        opacity: animation,
+        child: ScaleTransition(
+          scale: Tween(begin: 0.94, end: 1.0).animate(
+            CurvedAnimation(parent: animation, curve: Curves.easeOutCubic),
+          ),
+          child: child,
+        ),
+      ),
+    ),
+  );
+}
 
 class _PhotoViewer extends StatefulWidget {
   const _PhotoViewer({required this.paths, required this.initialIndex});
@@ -608,12 +675,14 @@ class _PhotoViewerState extends State<_PhotoViewer> {
     super.dispose();
   }
 
+  void _close() => Navigator.of(context).pop();
+
   @override
   Widget build(BuildContext context) {
     final paths = widget.paths;
-    return Scaffold(
-      backgroundColor: Colors.black,
-      body: Stack(
+    return Material(
+      type: MaterialType.transparency,
+      child: Stack(
         children: [
           PageView.builder(
             controller: _controller,
@@ -621,12 +690,34 @@ class _PhotoViewerState extends State<_PhotoViewer> {
             onPageChanged: (i) => setState(() => _index = i),
             itemBuilder: (_, i) => InteractiveViewer(
               maxScale: 4,
-              child: Center(
-                child: YbPhoto(
-                  path: paths[i],
-                  fit: BoxFit.contain,
-                  fallback: const PhotoPlaceholder(
-                    icon: Icons.broken_image_outlined,
+              // Ketukan di area gelap menutup jendela; ketukan di foto tidak.
+              child: GestureDetector(
+                key: ValueKey('latar-foto-$i'),
+                behavior: HitTestBehavior.opaque,
+                onTap: _close,
+                child: SafeArea(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 64, 16, 32),
+                    child: Center(
+                      child: GestureDetector(
+                        onTap: () {},
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(YbRadius.md),
+                          child: YbPhoto(
+                            path: paths[i],
+                            fit: BoxFit.contain,
+                            expand: false,
+                            fallback: const SizedBox(
+                              width: 220,
+                              height: 220,
+                              child: PhotoPlaceholder(
+                                icon: Icons.broken_image_outlined,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -637,14 +728,14 @@ class _PhotoViewerState extends State<_PhotoViewer> {
               padding: const EdgeInsets.all(12),
               child: Row(
                 children: [
-                  IconButton.filledTonal(
-                    tooltip: 'Tutup foto',
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.close),
-                  ),
-                  const Spacer(),
                   if (paths.length > 1)
                     PhotoCounter(index: _index, count: paths.length),
+                  const Spacer(),
+                  IconButton.filledTonal(
+                    tooltip: 'Tutup foto',
+                    onPressed: _close,
+                    icon: const Icon(Icons.close),
+                  ),
                 ],
               ),
             ),
