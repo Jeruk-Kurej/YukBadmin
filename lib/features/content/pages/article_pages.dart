@@ -188,6 +188,15 @@ class ArticleDetailPage extends ConsumerWidget {
             const SizedBox(height: 24),
             FactItemsSection(article: article),
           ],
+          // Kredit foto Tahukah Kamu? (foto legenda punya kreditnya sendiri).
+          if (!article.isLegend &&
+              (article.photoCredit?.trim().isNotEmpty ?? false)) ...[
+            const SizedBox(height: 12),
+            Text(
+              article.photoCredit!.trim(),
+              style: YbText.body(size: 12, color: YbColors.muted),
+            ),
+          ],
           if (article.hasSource) ...[
             const SizedBox(height: 24),
             YbGroup(
