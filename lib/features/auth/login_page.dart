@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -10,7 +9,8 @@ import '../manage/pages/manage_widgets.dart' show LabeledField, PageHeader;
 import '../pb/state/providers.dart';
 import 'state/auth_providers.dart';
 
-/// P1 Masuk.
+/// P1 Masuk. Penjelasan fitur sudah ada di pengenalan, jadi layar ini
+/// cukup merek, satu kalimat, dan cara masuk.
 class LoginPage extends ConsumerWidget {
   const LoginPage({super.key});
 
@@ -19,108 +19,98 @@ class LoginPage extends ConsumerWidget {
     final pbCount = ref.watch(nearbyPbProvider).value?.length;
     final area = ref.watch(preferencesProvider).area;
 
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      // Hero biru malam, jadi ikon status bar dibuat terang.
-      value: SystemUiOverlayStyle.light,
-      child: Scaffold(
-        body: Column(
+    final hero = YbArcHero(
+      padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
+      child: _HeroContent(pbCount: pbCount, area: area),
+    );
+    final actions = SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(
-              child: ClipPath(
-                clipper: _SlantClipper(),
-                child: ColoredBox(
-                  color: YbColors.night,
-                  child: Stack(
-                    children: [
-                      const Positioned.fill(
-                        child: CustomPaint(painter: _HeroLines()),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(52),
+              ),
+              onPressed: () => context.push('/masuk/email'),
+              icon: const Icon(Icons.mail_outline_rounded),
+              label: const Text('Masuk dengan email'),
+            ),
+            const SizedBox(height: 10),
+            // Tombol Google mengikuti pedoman merek Google: latar
+            // putih (gelap di mode gelap), garis abu-abu, logo "G".
+            OutlinedButton(
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(52),
+                backgroundColor: GoogleBrand.fill,
+                foregroundColor: GoogleBrand.text,
+                side: BorderSide(color: GoogleBrand.stroke),
+              ),
+              // Halaman masuk Google dibuka di browser. Setelah
+              // selesai, app dibuka lagi lewat tautan balik dan router
+              // mengarahkan ke Beranda atau Preferensi. Tanpa Supabase
+              // (mode lokal), yang muncul hanya pesan.
+              onPressed: () async {
+                final messenger = ScaffoldMessenger.of(context);
+                final outcome = await ref
+                    .read(authServiceProvider)
+                    .signInWithGoogle();
+                final error = outcome.error;
+                if (error == null) return;
+                messenger
+                  ..hideCurrentSnackBar()
+                  ..showSnackBar(SnackBar(content: Text(error.message)));
+              },
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const GoogleLogo(size: 20),
+                  const SizedBox(width: 10),
+                  Flexible(
+                    child: Text(
+                      'Lanjut dengan Google',
+                      overflow: TextOverflow.ellipsis,
+                      style: YbText.body(
+                        size: 16,
+                        weight: FontWeight.w600,
+                        color: GoogleBrand.text,
                       ),
-                      Positioned.fill(
-                        child: SafeArea(
-                          bottom: false,
-                          child: Padding(
-                            padding: const EdgeInsets.fromLTRB(24, 16, 24, 72),
-                            child: _HeroContent(pbCount: pbCount, area: area),
-                          ),
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
-                ),
+                ],
               ),
             ),
-            SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-                child: Column(
-                  children: [
-                    FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size.fromHeight(52),
-                      ),
-                      onPressed: () => context.push('/masuk/email'),
-                      icon: const Icon(Icons.mail_outline_rounded),
-                      label: const Text('Masuk dengan email'),
-                    ),
-                    const SizedBox(height: 10),
-                    // Tombol Google mengikuti pedoman merek Google: latar
-                    // putih (gelap di mode gelap), garis abu-abu, logo "G".
-                    OutlinedButton(
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size.fromHeight(52),
-                        backgroundColor: GoogleBrand.fill,
-                        foregroundColor: GoogleBrand.text,
-                        side: BorderSide(color: GoogleBrand.stroke),
-                      ),
-                      // Halaman masuk Google dibuka di browser. Setelah
-                      // selesai, app dibuka lagi lewat tautan balik dan router
-                      // mengarahkan ke Beranda atau Preferensi. Tanpa Supabase
-                      // (mode lokal), yang muncul hanya pesan.
-                      onPressed: () async {
-                        final messenger = ScaffoldMessenger.of(context);
-                        final outcome = await ref
-                            .read(authServiceProvider)
-                            .signInWithGoogle();
-                        final error = outcome.error;
-                        if (error == null) return;
-                        messenger
-                          ..hideCurrentSnackBar()
-                          ..showSnackBar(
-                            SnackBar(content: Text(error.message)),
-                          );
-                      },
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const GoogleLogo(size: 20),
-                          const SizedBox(width: 10),
-                          Flexible(
-                            child: Text(
-                              'Lanjut dengan Google',
-                              overflow: TextOverflow.ellipsis,
-                              style: YbText.body(
-                                size: 16,
-                                weight: FontWeight.w600,
-                                color: GoogleBrand.text,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    Text(
-                      'Dengan masuk, kamu setuju dengan Syarat dan Ketentuan YukBadmin.',
-                      textAlign: TextAlign.center,
-                      style: YbText.label(),
-                    ),
-                  ],
-                ),
-              ),
+            const SizedBox(height: 14),
+            Text(
+              'Dengan masuk, kamu setuju dengan Syarat dan Ketentuan YukBadmin.',
+              textAlign: TextAlign.center,
+              style: YbText.label(),
             ),
           ],
         ),
+      ),
+    );
+    // Layar pendek atau teks besar: hero diberi tinggi tetap dan seluruh
+    // layar bisa digulir, supaya tombol masuk tidak terpotong.
+    return Scaffold(
+      body: LayoutBuilder(
+        builder: (context, box) => box.maxHeight < 700
+            ? ListView(
+                padding: EdgeInsets.zero,
+                children: [
+                  SizedBox(height: 340, child: hero),
+                  actions,
+                ],
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: hero),
+                  actions,
+                ],
+              ),
       ),
     );
   }
@@ -134,91 +124,77 @@ class _HeroContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Isi ditaruh di tengah secara vertikal. Di layar pendek atau teks besar,
-    // isi diperkecil supaya tidak terpotong.
+    // Di layar pendek atau teks besar, isi diperkecil supaya tidak terpotong.
     return LayoutBuilder(
-      builder: (context, box) => SizedBox.expand(
+      builder: (context, box) => Align(
+        alignment: Alignment.bottomLeft,
         child: FittedBox(
           fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
+          alignment: Alignment.bottomLeft,
           child: SizedBox(
             width: box.maxWidth,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const YbLogoMark(width: 96, onDark: true),
-                const SizedBox(height: 12),
-                Text(
-                  'YukBadmin',
-                  style: YbText.display(size: 46, color: Colors.white),
-                ),
-                Text(
-                  'Play. Connect. Grow.',
-                  style: YbText.body(
-                    size: 15,
-                    color: Colors.white.withValues(alpha: 0.75),
+                const YbLogoMark(width: 72, onDark: true),
+                const SizedBox(height: 16),
+                Semantics(
+                  header: true,
+                  child: Text(
+                    'YukBadmin',
+                    style: YbText.hero(size: 44, color: YbColors.onNight),
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 6),
                 Text(
-                  'Temukan PB badminton yang pas, lalu main lebih rutin.',
-                  style: YbText.body(size: 17, color: Colors.white),
+                  'Main badminton bareng PB, lebih rutin.',
+                  style: YbText.body(
+                    size: 17,
+                    color: YbColors.onNight.withValues(alpha: 0.85),
+                  ),
                 ),
-                const SizedBox(height: 16),
-                for (final point in const [
-                  'Cari komunitas badminton (PB) sesuai level dan jadwalmu',
-                  'Kelola member, kehadiran, dan iuran PB-mu',
-                  'Bukan untuk booking lapangan',
-                ])
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
+                if (pbCount != null && pbCount! > 0) ...[
+                  const SizedBox(height: 20),
+                  // Angka asli dari daftar PB, bukan angka karangan.
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: YbBrand.nightRaised,
+                      borderRadius: BorderRadius.circular(YbRadius.pill),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.14),
+                      ),
+                    ),
                     child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(
-                          point.startsWith('Bukan')
-                              ? Icons.do_not_disturb_alt
-                              : Icons.check,
+                          Icons.groups_rounded,
                           size: 18,
                           color: YbColors.accent,
                         ),
                         const SizedBox(width: 8),
-                        Expanded(
+                        Flexible(
                           child: Text(
-                            point,
-                            style: YbText.body(color: Colors.white),
+                            '$pbCount PB aktif di $area',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: YbText.body(
+                              size: 14,
+                              weight: FontWeight.w600,
+                              color: YbColors.onNight,
+                            ),
                           ),
                         ),
                       ],
                     ),
                   ),
-                if (pbCount != null) ...[
-                  const SizedBox(height: 18),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        '$pbCount',
-                        style: YbText.display(
-                          size: 44,
-                          color: YbColors.accent,
-                          height: 1,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Flexible(
-                        child: Padding(
-                          padding: const EdgeInsets.only(bottom: 6),
-                          child: Text(
-                            'PB aktif di $area',
-                            style: YbText.body(color: Colors.white),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
                 ],
+                const SizedBox(height: 28),
               ],
             ),
           ),
@@ -226,58 +202,6 @@ class _HeroContent extends StatelessWidget {
       ),
     );
   }
-}
-
-class _SlantClipper extends CustomClipper<Path> {
-  @override
-  Path getClip(Size size) => Path()
-    ..lineTo(size.width, 0)
-    ..lineTo(size.width, size.height - 48)
-    ..lineTo(0, size.height)
-    ..close();
-
-  @override
-  bool shouldReclip(_SlantClipper oldClipper) => false;
-}
-
-/// Garis lapangan tipis dan satu garis kuning di sisi kanan hero.
-class _HeroLines extends CustomPainter {
-  const _HeroLines();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final thin = Paint()
-      ..color = Colors.white.withValues(alpha: 0.14)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5;
-    final left = size.width * 0.56;
-    canvas.drawRect(
-      Rect.fromLTRB(
-        left,
-        size.height * 0.2,
-        size.width + 2,
-        size.height * 0.62,
-      ),
-      thin,
-    );
-    canvas.drawLine(
-      Offset(left, size.height * 0.34),
-      Offset(size.width, size.height * 0.34),
-      thin,
-    );
-    canvas.drawLine(
-      Offset(left, size.height * 0.46),
-      Offset(size.width, size.height * 0.46),
-      thin,
-    );
-    canvas.drawRect(
-      Rect.fromLTWH(size.width - 10, 0, 4, size.height * 0.6),
-      Paint()..color = YbColors.accent,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_HeroLines oldDelegate) => false;
 }
 
 /// P1a Masuk atau daftar dengan email. Belum tersambung ke server: akun

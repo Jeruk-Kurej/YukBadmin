@@ -207,8 +207,8 @@ void main() {
       }
       c.read(routerProvider).push('/artikel?jenis=edukasi');
       await tester.pumpAndSettle();
-      await tapVisible(tester, find.text('Kok'));
-      expect(find.text('Belum ada artikel kok'), findsOneWidget);
+      await tapVisible(tester, find.text('Shuttlecock'));
+      expect(find.text('Belum ada artikel shuttlecock'), findsOneWidget);
       await tester.tap(find.text('Lihat semua'));
       await tester.pumpAndSettle();
       expect(find.byType(ArticleCard), findsWidgets);

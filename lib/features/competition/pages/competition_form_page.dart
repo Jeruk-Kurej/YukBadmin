@@ -7,6 +7,7 @@ import '../../../core/widgets/yb_brand.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../../manage/data/manage_models.dart'
     show displayWhatsapp, normalizeWhatsapp;
+import '../../manage/pages/location_field.dart';
 import '../../manage/pages/manage_widgets.dart';
 import '../../manage/state/manage_providers.dart' show nowProvider;
 import '../../payment/payment.dart';
@@ -14,6 +15,15 @@ import '../../../core/data/photo_upload.dart';
 import '../../../core/widgets/photo.dart' show YbPhoto, changePhoto;
 import '../data/competition_models.dart';
 import '../state/competition_providers.dart';
+
+/// Kota lomba dari lokasi peta. Wilayah Surabaya (misalnya "Surabaya
+/// Timur") disingkat jadi "Surabaya".
+String cityOf(PbLocation l) {
+  final area = l.area.trim();
+  if (area.startsWith('Surabaya')) return 'Surabaya';
+  final city = area.isNotEmpty ? area : l.label.split(',').last.trim();
+  return city.length > 40 ? city.substring(0, 40).trim() : city;
+}
 
 /// Formulir lomba.
 /// - Penyelenggara (bawaan): lomba baru menunggu pembayaran, lalu dibawa ke
@@ -44,11 +54,26 @@ class _CompetitionFormPageState extends ConsumerState<CompetitionFormPage> {
   late final _organizer = TextEditingController(
     text: _original?.organizer ?? '',
   );
-  late final _city = TextEditingController(text: _original?.city ?? '');
   late final _venue = TextEditingController(text: _original?.venue ?? '');
-  late final _categories = TextEditingController(
-    text: _original?.categories ?? '',
-  );
+
+  /// Lokasi dari peta. Lomba lama tanpa titik tetap dianggap punya lokasi
+  /// (kotanya), supaya bisa diubah tanpa wajib memilih ulang.
+  late PbLocation? _location = _original == null
+      ? null
+      : PbLocation(
+          latitude: _original.latitude ?? 0,
+          longitude: _original.longitude ?? 0,
+          district: '',
+          area: _original.city,
+          label: _original.city,
+          link: _original.mapsUrl,
+        );
+  late final (Set<String>, String) _splitCategories =
+      splitCompetitionCategories(_original?.categories ?? '');
+  late final Set<String> _picked = {..._splitCategories.$1};
+  late bool _otherOn = _splitCategories.$2.isNotEmpty;
+  late final _otherCategory = TextEditingController(text: _splitCategories.$2);
+  String? _categoryError;
   late final _fee = TextEditingController(
     text: _original == null || _original.entryFee == 0
         ? ''
@@ -75,9 +100,8 @@ class _CompetitionFormPageState extends ConsumerState<CompetitionFormPage> {
     for (final c in [
       _title,
       _organizer,
-      _city,
       _venue,
-      _categories,
+      _otherCategory,
       _fee,
       _whatsapp,
       _url,
@@ -124,20 +148,38 @@ class _CompetitionFormPageState extends ConsumerState<CompetitionFormPage> {
     return competitionDatesError(_start!, _end!, _deadline!);
   }
 
+  String? _checkCategories() {
+    if (_picked.isEmpty && !_otherOn) {
+      return 'Pilih minimal satu kategori yang dipertandingkan.';
+    }
+    if (_otherOn && _otherCategory.text.trim().isEmpty) {
+      return 'Tulis kategori lainnya, misalnya "Veteran 40+".';
+    }
+    final joined = _joinedCategories;
+    if (joined.length > 300) return 'Kategori terlalu panjang, persingkat.';
+    return null;
+  }
+
+  String get _joinedCategories =>
+      joinCompetitionCategories(_picked, _otherOn ? _otherCategory.text : '');
+
   String? _required(String? v, String message) =>
       (v ?? '').trim().isEmpty ? message : null;
 
   Future<void> _save() async {
     final dates = _checkDates();
+    final categoryError = _checkCategories();
     final posterError = !widget.admin && _poster == null
         ? 'Tambahkan poster supaya tim bisa meninjau lombamu.'
         : null;
     setState(() {
       _dateError = dates;
       _posterError = posterError;
+      _categoryError = categoryError;
     });
     if (!_form.currentState!.validate() ||
         dates != null ||
+        categoryError != null ||
         posterError != null) {
       return;
     }
@@ -174,12 +216,15 @@ class _CompetitionFormPageState extends ConsumerState<CompetitionFormPage> {
       id: _original?.id ?? '',
       title: _title.text.trim(),
       organizer: _organizer.text.trim(),
-      city: _city.text.trim(),
+      city: cityOf(_location!),
       venue: _venue.text.trim(),
+      latitude: _location!.hasPoint ? _location!.latitude : null,
+      longitude: _location!.hasPoint ? _location!.longitude : null,
+      mapsUrl: _location!.link,
       startDate: _start!,
       endDate: _end!,
       registrationDeadline: _deadline!,
-      categories: _categories.text.trim(),
+      categories: _joinedCategories,
       entryFee: parseRupiah(_fee.text) ?? 0,
       contactWhatsapp: normalizeWhatsapp(_whatsapp.text)!,
       registrationUrl: url.isEmpty ? null : webUri(url).toString(),
@@ -432,24 +477,42 @@ class _CompetitionFormPageState extends ConsumerState<CompetitionFormPage> {
                 ),
               ),
               LabeledField(
-                label: 'Kota',
-                child: TextFormField(
-                  controller: _city,
-                  maxLength: 40,
-                  textCapitalization: TextCapitalization.words,
-                  textInputAction: TextInputAction.next,
-                  validator: (v) => _required(v, 'Isi kotanya.'),
-                ),
-              ),
-              LabeledField(
-                label: 'Tempat',
-                helper: 'Nama GOR dan daerahnya.',
+                label: 'Nama tempat',
                 child: TextFormField(
                   controller: _venue,
                   maxLength: 100,
                   textCapitalization: TextCapitalization.words,
                   textInputAction: TextInputAction.next,
-                  validator: (v) => _required(v, 'Isi tempat lombanya.'),
+                  decoration: const InputDecoration(hintText: 'GOR Kertajaya'),
+                  validator: (v) => _required(v, 'Isi nama tempat lombanya.'),
+                ),
+              ),
+              LabeledField(
+                label: 'Lokasi',
+                helper:
+                    'Ketik nama GOR atau alamatnya, atau tempel link dari '
+                    'Google Maps. Kota terisi sendiri.',
+                child: FormField<PbLocation>(
+                  initialValue: _location,
+                  validator: (_) =>
+                      _location == null || cityOf(_location!).isEmpty
+                      ? 'Cari lokasi tempat lomba atau tempel link Google '
+                            'Maps, lalu pilih hasilnya.'
+                      : null,
+                  builder: (field) => LocationField(
+                    value: _location,
+                    errorText: field.errorText,
+                    onChanged: (v) {
+                      setState(() {
+                        // Nama tempat diisi dari lokasi kalau masih kosong.
+                        if (v != null && _venue.text.trim().isEmpty) {
+                          _venue.text = v.label.split(',').first.trim();
+                        }
+                        _location = v;
+                      });
+                      field.didChange(v);
+                    },
+                  ),
                 ),
               ),
               _dateField(
@@ -474,19 +537,60 @@ class _CompetitionFormPageState extends ConsumerState<CompetitionFormPage> {
                 FieldError(_dateError!),
                 const SizedBox(height: 16),
               ],
-              LabeledField(
-                label: 'Kategori',
-                helper: 'Misalnya: ganda putra umum, tunggal putri U-15.',
-                child: TextFormField(
-                  controller: _categories,
-                  maxLength: 300,
-                  minLines: 2,
-                  maxLines: 4,
-                  textCapitalization: TextCapitalization.sentences,
-                  validator: (v) =>
-                      _required(v, 'Isi kategori yang dipertandingkan.'),
-                ),
+              Text('Kategori', style: YbText.label()),
+              const SizedBox(height: 4),
+              Text(
+                'Pilih semua yang dipertandingkan.',
+                style: YbText.body(size: 13, color: YbColors.muted),
               ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final o in competitionCategoryOptions)
+                    YbChoiceChip(
+                      label: o,
+                      selected: _picked.contains(o),
+                      onTap: () => setState(() {
+                        _picked.contains(o)
+                            ? _picked.remove(o)
+                            : _picked.add(o);
+                        _categoryError = null;
+                      }),
+                    ),
+                  YbChoiceChip(
+                    label: 'Lainnya',
+                    selected: _otherOn,
+                    onTap: () => setState(() {
+                      _otherOn = !_otherOn;
+                      _categoryError = null;
+                    }),
+                  ),
+                ],
+              ),
+              if (_otherOn) ...[
+                const SizedBox(height: 12),
+                LabeledField(
+                  label: 'Kategori lain',
+                  helper: 'Pisahkan dengan koma, misalnya: Veteran 40+, U-15.',
+                  child: TextFormField(
+                    controller: _otherCategory,
+                    maxLength: 150,
+                    textCapitalization: TextCapitalization.sentences,
+                    onChanged: (_) {
+                      if (_categoryError != null) {
+                        setState(() => _categoryError = null);
+                      }
+                    },
+                  ),
+                ),
+              ] else
+                const SizedBox(height: 18),
+              if (_categoryError != null) ...[
+                FieldError(_categoryError!),
+                const SizedBox(height: 16),
+              ],
               LabeledField(
                 label: 'Biaya pendaftaran',
                 helper: 'Kosongkan kalau gratis.',

@@ -9,6 +9,7 @@ import '../../manage/data/manage_models.dart' show displayWhatsapp;
 import '../../manage/pages/manage_widgets.dart';
 import '../data/gear_models.dart';
 import '../state/gear_providers.dart';
+import '../../manage/state/manage_providers.dart' show nowProvider;
 import '../../../core/widgets/covers.dart';
 import '../../../core/widgets/photo.dart' show PhotoCarousel;
 
@@ -44,19 +45,23 @@ class MissingGear extends StatelessWidget {
 }
 
 /// Kartu toko yang bisa diketuk, dipakai di detail produk dan hasil saran.
-class ShopTile extends StatelessWidget {
+class ShopTile extends ConsumerWidget {
   const ShopTile({super.key, required this.shop});
 
   final Shop shop;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Pemain langsung tahu toko sedang buka sebelum datang atau menghubungi.
+    final status = shop.openingHours?.statusAt(ref.watch(nowProvider)());
     return YbGroup(
       children: [
         YbListRow(
           leading: YbAvatar(shop.initials, size: 40, photoPath: shop.logoPath),
           title: shop.name,
-          subtitle: shop.address,
+          subtitle: status == null
+              ? shop.address
+              : '${status.text}\n${shop.address}',
           onTap: () => context.push('/toko/${shop.id}'),
         ),
       ],

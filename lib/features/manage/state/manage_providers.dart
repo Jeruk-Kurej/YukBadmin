@@ -205,7 +205,9 @@ class ManageNotifier extends Notifier<ManageState> {
   /// Mendaftarkan PB baru dan menyiapkan sesi untuk tiap jadwal rutinnya.
   void registerPb(Pb pb) {
     final now = ref.read(nowProvider)();
-    if (ref.read(supabaseClientProvider) != null) pb = copyPb(pb, id: _id('pb'));
+    if (ref.read(supabaseClientProvider) != null) {
+      pb = copyPb(pb, id: _id('pb'));
+    }
     state = ManageState(
       pb: pb,
       events: [
@@ -296,8 +298,8 @@ class ManageNotifier extends Notifier<ManageState> {
 
   /// Menghapus member beserta kehadiran, konfirmasi, pemakaian, dan tagihannya.
   /// Iuran yang sudah dibayar atau sedang dikembalikan tetap disimpan supaya
-  /// catatan uang tidak berubah. Daftar match lama dibiarkan agar pembagian kok
-  /// pemain lain tetap sama.
+  /// catatan uang tidak berubah. Daftar match lama dibiarkan agar pembagian
+  /// shuttlecock pemain lain tetap sama.
   void removeMember(String memberId) {
     state = state.copyWith(
       events: [

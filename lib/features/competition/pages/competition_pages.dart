@@ -8,7 +8,8 @@ import '../../../core/widgets/yb_brand.dart'
     show YbCollapsingTitle, YbNightHeader, YbNightLayout;
 import '../../../core/widgets/yb_widgets.dart';
 import '../../admin/state/admin_providers.dart';
-import '../../manage/pages/manage_widgets.dart' show PageHeader, openWhatsApp;
+import '../../manage/pages/manage_widgets.dart'
+    show PageHeader, openExternal, openWhatsApp, webUri;
 import '../../manage/state/manage_providers.dart' show nowProvider;
 import '../../payment/payment.dart';
 import '../../payment/payment_log.dart';
@@ -144,6 +145,17 @@ class CompetitionDetailPage extends ConsumerWidget {
     }
   }
 
+  Future<void> _openMap(BuildContext context, Competition c) async {
+    final ok = await openExternal(webUri(c.mapsLink));
+    if (!ok && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Google Maps tidak bisa dibuka di perangkat ini.'),
+        ),
+      );
+    }
+  }
+
   Future<void> _contact(BuildContext context, Competition c) async {
     final ok = await openWhatsApp(
       c.contactWhatsapp,
@@ -265,7 +277,8 @@ class CompetitionDetailPage extends ConsumerWidget {
               YbListRow(
                 icon: Icons.place_outlined,
                 title: c.venue,
-                subtitle: c.city,
+                subtitle: '${c.city} · Buka di Google Maps',
+                onTap: () => _openMap(context, c),
               ),
               YbListRow(
                 icon: Icons.how_to_reg_outlined,

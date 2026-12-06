@@ -586,8 +586,16 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
                           (t) => setState(() => _stringType = t),
                         ),
                       ],
-                      if (_category != GearCategory.grip &&
-                          !_category.isService)
+                      if (_category == GearCategory.lainnya)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Text(
+                            'Tulis jenis barangnya di nama produk, misalnya '
+                            '"Grommet mata itik isi 10".',
+                            style: YbText.label(),
+                          ),
+                        ),
+                      if (_category.hasSpec)
                         Padding(
                           padding: const EdgeInsets.only(top: 6),
                           child: Text(

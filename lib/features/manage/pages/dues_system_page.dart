@@ -127,7 +127,7 @@ class _DuesSystemPageState extends ConsumerState<DuesSystemPage> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Per orang: catat match dan kok tiap pemain. Per match: catat 4 pemain tiap match.',
+                  'Per orang: catat match dan shuttlecock tiap pemain. Per match: catat 4 pemain tiap match.',
                   style: YbText.body(size: 13, color: YbColors.muted),
                 ),
                 const SizedBox(height: 24),
@@ -149,11 +149,11 @@ class _DuesSystemPageState extends ConsumerState<DuesSystemPage> {
                       },
                     ),
                     valueRow(
-                      'Kok',
+                      'Shuttlecock',
                       '${formatRupiah(sys.shuttlePrice)} / buah',
                       onTap: () async {
                         final v = await _editNumber(
-                          title: 'Harga per kok',
+                          title: 'Harga per shuttlecock',
                           value: sys.shuttlePrice,
                         );
                         if (v != null) {
@@ -226,7 +226,7 @@ class _DuesSystemPageState extends ConsumerState<DuesSystemPage> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Pemain melihat: ${formatRupiahShort(range.$1 ~/ 1000 * 1000)}–${formatRupiahShort(range.$2 ~/ 1000 * 1000).replaceFirst('Rp', '')} per orang, ditambah match dan kok.',
+                  'Pemain melihat: ${formatRupiahShort(range.$1 ~/ 1000 * 1000)}–${formatRupiahShort(range.$2 ~/ 1000 * 1000).replaceFirst('Rp', '')} per orang, ditambah match dan shuttlecock.',
                   style: YbText.body(size: 13, color: YbColors.muted),
                 ),
               ] else ...[

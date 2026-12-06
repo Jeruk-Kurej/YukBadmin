@@ -75,6 +75,9 @@ class LocalCompetitionRepository implements CompetitionRepository {
             posterPath: c.posterPath,
             reviewNote: c.reviewNote,
             approvedAt: c.approvedAt,
+            latitude: c.latitude,
+            longitude: c.longitude,
+            mapsUrl: c.mapsUrl,
           )
         : c;
     final exists = list.any((x) => x.id == saved.id);

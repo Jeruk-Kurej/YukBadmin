@@ -14,10 +14,31 @@ import 'package:yukbadmin/features/competition/data/competition_models.dart';
 import 'package:yukbadmin/features/competition/state/competition_providers.dart';
 import 'package:yukbadmin/features/manage/state/manage_providers.dart';
 import 'package:yukbadmin/features/pb/state/providers.dart';
+import 'package:yukbadmin/features/manage/pages/location_field.dart';
+
+import 'test_helpers.dart';
 
 final _now = DateTime(2026, 12, 2, 10);
 
 void main() {
+  group('kategori lomba', () {
+    test('pilihan baku dan kategori lain digabung jadi satu teks', () {
+      expect(
+        joinCompetitionCategories({'Beregu', 'Ganda putra'}, ' Veteran 40+ '),
+        'Ganda putra, Beregu, Veteran 40+',
+      );
+      expect(joinCompetitionCategories({'Tunggal putri'}, ''), 'Tunggal putri');
+    });
+
+    test('teks lama dipisah lagi jadi pilihan dan kategori lain', () {
+      final (picked, other) = splitCompetitionCategories(
+        'ganda putra, Ganda campuran, U-15 putri',
+      );
+      expect(picked, {'Ganda putra', 'Ganda campuran'});
+      expect(other, 'U-15 putri');
+    });
+  });
+
   group('tanggal lomba', () {
     test('urutan tanggal diperiksa', () {
       final start = DateTime(2026, 12, 20);
@@ -156,6 +177,7 @@ void main() {
             if (gateway != null)
               paymentGatewayProvider.overrideWithValue(gateway),
             photoPickerProvider.overrideWithValue(const _PosterPicker()),
+            geocodingProvider.overrideWithValue(const FakeGeocoding()),
           ],
           child: const YukBadminApp(),
         ),
@@ -208,12 +230,14 @@ void main() {
     }) async {
       await type(tester, 'Nama lomba', title);
       await type(tester, 'Penyelenggara', 'Panitia Uji');
-      await type(tester, 'Kota', 'Surabaya');
-      await type(tester, 'Tempat', 'GOR Uji');
+      await type(tester, 'Nama tempat', 'GOR Uji');
+      await pickLocation(tester);
       await pickDay(tester, 'Tanggal mulai', 20);
       await pickDay(tester, 'Tanggal selesai', 21);
       await pickDay(tester, 'Batas pendaftaran', 15);
-      await type(tester, 'Kategori', 'Ganda putra umum');
+      await tapVisible(tester, find.text('Ganda putra'));
+      await tapVisible(tester, find.text('Lainnya').last);
+      await type(tester, 'Kategori lain', 'Veteran 40+');
       await type(tester, 'Biaya pendaftaran', '50000');
       await type(tester, 'WhatsApp penyelenggara', '081234567890');
       if (poster) {
@@ -268,6 +292,10 @@ void main() {
         expect(mine.status, CompetitionStatus.menungguTinjauan);
         expect(mine.entryFee, 50000);
         expect(mine.posterPath, isNotNull);
+        expect(mine.categories, 'Ganda putra, Veteran 40+');
+        expect(mine.city, 'Surabaya');
+        expect(mine.venue, 'GOR Uji');
+        expect(mine.latitude, FakeGeocoding.place.latitude);
 
         await approve(c, mine.id);
         await tester.pumpAndSettle();
@@ -552,6 +580,32 @@ void main() {
           .firstWhere((x) => x.title == 'Lomba Pengajuan');
       expect(c1.status, CompetitionStatus.menungguBayar);
       expect(c1.approvedAt, isNotNull);
+    });
+
+    testWidgets('kategori wajib dipilih, Lainnya wajib diisi', (tester) async {
+      final c = await start(tester);
+      c.read(routerProvider).push('/info-lomba/promosi');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Ajukan untuk ditinjau'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Pilih minimal satu kategori yang dipertandingkan.'),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          'Cari lokasi tempat lomba atau tempel link Google Maps, lalu pilih hasilnya.',
+        ),
+        findsOneWidget,
+      );
+
+      await tapVisible(tester, find.text('Lainnya'));
+      await tester.tap(find.text('Ajukan untuk ditinjau'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Tulis kategori lainnya, misalnya "Veteran 40+".'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('layar kecil dan teks besar: Info Lomba', (tester) async {

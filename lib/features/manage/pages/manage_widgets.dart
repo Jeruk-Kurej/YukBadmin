@@ -270,33 +270,23 @@ class PageHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!back) return YbPageTitle(title, trailing: trailing);
+    // Tata letak bilah navigasi iOS: kembali di kiri, judul di tengah,
+    // tombol aksi rapat ke kanan.
     return SizedBox(
       height: 52,
-      child: Row(
-        children: [
-          const YbBackButton(),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Semantics(
-              header: true,
-              child: Text(
-                title,
-                style: YbText.body(size: 17, weight: FontWeight.w600),
-                textAlign: trailing == null
-                    ? TextAlign.center
-                    : TextAlign.start,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
+      child: NavigationToolbar(
+        leading: const YbBackButton(),
+        middle: Semantics(
+          header: true,
+          child: Text(
+            title,
+            style: YbText.body(size: 17, weight: FontWeight.w600),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
-          const SizedBox(width: 8),
-          // Di layar sempit atau teks besar, tombol kanan ikut menyempit.
-          if (trailing != null)
-            Flexible(child: trailing!)
-          else
-            const SizedBox(width: 44),
-        ],
+        ),
+        trailing: trailing,
+        middleSpacing: 8,
       ),
     );
   }

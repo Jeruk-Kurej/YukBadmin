@@ -174,11 +174,24 @@ class _ClubSummary extends StatelessWidget {
 }
 
 /// P18 PB-ku: daftar PB tempat pengguna tercatat sebagai member.
-class ClubListPage extends ConsumerWidget {
+class ClubListPage extends ConsumerStatefulWidget {
   const ClubListPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ClubListPage> createState() => _ClubListPageState();
+}
+
+class _ClubListPageState extends ConsumerState<ClubListPage> {
+  @override
+  void initState() {
+    super.initState();
+    // Ambil ulang dari server tiap dibuka, supaya PB yang baru dibuat atau
+    // baru menerima kita langsung muncul. Di mode lokal tidak berbuat apa-apa.
+    Future.microtask(() => ref.read(membershipProvider.notifier).reload());
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final memberships = ref.watch(membershipProvider);
     final pbs = ref.watch(pbListProvider);
     final now = ref.watch(nowProvider)();
@@ -188,7 +201,7 @@ class ClubListPage extends ConsumerWidget {
         header: const YbNightHeader(
           title: 'PB-ku',
           bottom: Text(
-            'PB tempat kamu tercatat sebagai member. Pengurus yang menambahkanmu setelah kamu bergabung.',
+            'PB tempat kamu tercatat sebagai member, termasuk PB yang kamu urus.',
           ),
         ),
         body: SafeArea(

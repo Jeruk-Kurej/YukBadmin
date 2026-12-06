@@ -506,9 +506,9 @@ class _BillCard extends StatelessWidget {
               '${formatRupiah(system.matchPrice)} per match',
             ),
             _Line(
-              '${u.shuttles} kok',
+              '${u.shuttles} shuttlecock',
               formatRupiah(u.shuttles * system.shuttlePrice),
-              '${formatRupiah(system.shuttlePrice)} per kok',
+              '${formatRupiah(system.shuttlePrice)} per shuttlecock',
             ),
           ],
           if (note != null) ...[

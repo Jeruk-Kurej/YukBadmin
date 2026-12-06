@@ -31,7 +31,8 @@ const _shops = [
     address: 'Jl. Raya Nginden No. 12, Nginden Jangkungan, Sukolilo, Surabaya',
     district: 'Sukolilo',
     whatsapp: '6282155550101',
-    hours: 'Senin–Sabtu 09.00–20.00',
+    hours: 'Sen–Sab 09.00–20.00, Min tutup',
+    openingHours: OpeningHours.starter,
     description: 'Jual raket, sepatu, senar, dan grip. Bisa pasang senar di tempat, tunggu sekitar 30 menit.',
   ),
   Shop(
@@ -41,6 +42,15 @@ const _shops = [
     district: 'Mulyorejo',
     whatsapp: '6282155550202',
     hours: 'Setiap hari 10.00–21.00',
+    openingHours: OpeningHours([
+      _tenToNine,
+      _tenToNine,
+      _tenToNine,
+      _tenToNine,
+      _tenToNine,
+      _tenToNine,
+      _tenToNine,
+    ]),
     description: 'Spesialis raket dan senar. Melayani konsultasi pilih raket untuk pemula.',
   ),
 ];
@@ -155,3 +165,5 @@ const _products = [
     description: 'Pegangan tetap kesat walau tangan berkeringat.',
   ),
 ];
+
+const _tenToNine = DayHours(open: 600, close: 1260);

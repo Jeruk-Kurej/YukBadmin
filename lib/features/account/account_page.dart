@@ -19,7 +19,8 @@ import '../manage/pages/manage_widgets.dart'
 import '../manage/state/manage_providers.dart';
 import '../pb/data/pb_models.dart';
 import '../pb/pages/level_guide.dart';
-import '../auth/state/auth_providers.dart' show signInMethodsProvider;
+import '../auth/state/auth_providers.dart'
+    show authServiceProvider, nameError, signInMethodsProvider;
 import '../pb/state/providers.dart';
 
 /// Mode akun yang sedang dipakai. Halaman Akun sama untuk ketiganya, hanya
@@ -198,40 +199,11 @@ class AccountPage extends ConsumerWidget {
                       _AvatarButton(initials: user?.initials ?? '?'),
                       const SizedBox(width: 14),
                       Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              user?.name ?? '-',
-                              style: YbText.display(
-                                size: 21,
-                                color: YbColors.onNight,
-                              ),
-                            ),
-                            Text(
-                              user?.email ?? '-',
-                              style: YbText.body(
-                                size: 14,
-                                color: YbColors.onNight.withValues(alpha: 0.75),
-                              ),
-                            ),
-                            Text(
-                              modeLine,
-                              style: YbText.body(
-                                size: 12,
-                                weight: FontWeight.w600,
-                                color: YbColors.onNight.withValues(alpha: 0.75),
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
+                        child: _NameBlock(
+                          name: user?.name ?? '-',
+                          email: user?.email ?? '-',
+                          modeLine: modeLine,
                         ),
-                      ),
-                      YbNightIconButton(
-                        icon: Icons.edit_outlined,
-                        tooltip: 'Ubah nama',
-                        onPressed: () => context.push('/akun/nama'),
                       ),
                     ],
                   ),
@@ -287,7 +259,7 @@ class AccountPage extends ConsumerWidget {
                             icon: Icons.calendar_today_outlined,
                             title: 'PB-ku',
                             subtitle: clubCount == 0
-                                ? 'PB tempat kamu jadi member'
+                                ? 'PB tempat kamu jadi member atau pengurus'
                                 : 'Jadwal dan iuran di $clubCount PB',
                             onTap: () => context.push('/pb-ku'),
                           ),
@@ -596,6 +568,162 @@ typedef _ModeOption = ({
 /// Kartu di kepala Akun: identitas mode sekarang (level, PB, toko) dan
 /// tombol mode berbentuk dropdown. Mode jarang diganti, jadi cukup satu
 /// tombol yang membuka daftar, bukan tab yang makan tempat.
+/// Nama, email, dan mode di kepala Akun. Tombol pensil mengubah nama di
+/// tempat: nama berganti jadi kolom isian dengan tombol Batal dan Simpan.
+class _NameBlock extends ConsumerStatefulWidget {
+  const _NameBlock({
+    required this.name,
+    required this.email,
+    required this.modeLine,
+  });
+
+  final String name;
+  final String email;
+  final String modeLine;
+
+  @override
+  ConsumerState<_NameBlock> createState() => _NameBlockState();
+}
+
+class _NameBlockState extends ConsumerState<_NameBlock> {
+  final _form = GlobalKey<FormState>();
+  final _controller = TextEditingController();
+  var _editing = false;
+  var _saving = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _start() => setState(() {
+    _controller.text = widget.name;
+    _editing = true;
+  });
+
+  void _cancel() => setState(() => _editing = false);
+
+  Future<void> _save() async {
+    if (_saving || !_form.currentState!.validate()) return;
+    final name = _controller.text.trim();
+    if (name == widget.name) return _cancel();
+    setState(() => _saving = true);
+    try {
+      await ref.read(authServiceProvider).updateName(name);
+      if (mounted) setState(() => _editing = _saving = false);
+    } on Object {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Nama gagal disimpan. Periksa koneksi, lalu coba lagi.',
+          ),
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final soft = YbColors.onNight.withValues(alpha: 0.75);
+    final details = [
+      Text(widget.email, style: YbText.body(size: 14, color: soft)),
+      Text(
+        widget.modeLine,
+        style: YbText.body(size: 12, weight: FontWeight.w600, color: soft),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+    ];
+    if (!_editing) {
+      return Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  widget.name,
+                  style: YbText.display(size: 21, color: YbColors.onNight),
+                ),
+                ...details,
+              ],
+            ),
+          ),
+          YbNightIconButton(
+            icon: Icons.edit_outlined,
+            tooltip: 'Ubah nama',
+            onPressed: _start,
+          ),
+        ],
+      );
+    }
+    // Mode ubah gaya iOS: kolom isian, lalu aksi teks "Batal" dan "Simpan"
+    // (aksi utama ditebalkan), bukan ikon yang mudah disalahartikan.
+    final onNightButton = TextButton.styleFrom(
+      foregroundColor: YbColors.onNight,
+      minimumSize: const Size(44, 44),
+      textStyle: YbText.body(size: 16),
+    );
+    return Form(
+      key: _form,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TextFormField(
+            controller: _controller,
+            autofocus: true,
+            enabled: !_saving,
+            textCapitalization: TextCapitalization.words,
+            autofillHints: const [AutofillHints.name],
+            textInputAction: TextInputAction.done,
+            maxLength: 80,
+            style: YbText.body(size: 16),
+            decoration: InputDecoration(
+              hintText: 'Namamu',
+              counterText: '',
+              isDense: true,
+              // Pesan galat di atas latar biru malam harus terbaca.
+              errorStyle: YbText.body(
+                size: 13,
+                weight: FontWeight.w600,
+                color: YbColors.onNight,
+              ),
+            ),
+            validator: (v) => nameError(v ?? ''),
+            onFieldSubmitted: (_) => _save(),
+          ),
+          // Di layar sempit dengan teks besar, tombol bertumpuk ke bawah.
+          OverflowBar(
+            alignment: MainAxisAlignment.end,
+            overflowAlignment: OverflowBarAlignment.end,
+            spacing: 4,
+            children: [
+              TextButton(
+                style: onNightButton,
+                onPressed: _saving ? null : _cancel,
+                child: const Text('Batal'),
+              ),
+              TextButton(
+                style: onNightButton.copyWith(
+                  textStyle: WidgetStatePropertyAll(
+                    YbText.body(size: 16, weight: FontWeight.w700),
+                  ),
+                ),
+                onPressed: _saving ? null : _save,
+                child: const Text('Simpan'),
+              ),
+            ],
+          ),
+          ...details,
+        ],
+      ),
+    );
+  }
+}
+
 class _ModePanel extends StatelessWidget {
   const _ModePanel({
     required this.label,

@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../features/account/account_page.dart';
-import '../features/account/edit_name_page.dart';
 import '../features/account/activity_pages.dart';
 import '../features/account/help_page.dart';
 import '../features/admin/pages/admin_competitions_page.dart';
@@ -13,6 +12,7 @@ import '../features/admin/pages/admin_summary.dart';
 import '../features/admin/pages/admin_shell.dart';
 import '../features/admin/pages/article_form_page.dart';
 import '../features/admin/state/admin_providers.dart';
+import '../features/auth/intro_page.dart';
 import '../features/auth/login_page.dart';
 import '../features/auth/state/auth_providers.dart'
     show signInLandingProvider, pendingPreferencesProvider;
@@ -60,8 +60,14 @@ final routerProvider = Provider<GoRouter>((ref) {
     redirect: (context, state) {
       final location = state.matchedLocation;
       final signedIn = ref.read(sessionProvider) != null;
-      final atLogin = location.startsWith('/masuk');
-      if (!signedIn) return atLogin ? null : '/masuk';
+      final atIntro = location.startsWith('/kenalan');
+      final atLogin = location.startsWith('/masuk') || atIntro;
+      if (!signedIn) {
+        // Pengenalan tampil sekali, sebelum layar Masuk yang pertama.
+        if (!ref.read(introSeenProvider)) return atIntro ? null : '/kenalan';
+        if (atIntro) return '/masuk';
+        return atLogin ? null : '/masuk';
+      }
       // Baru masuk (misalnya lewat Google) dan belum pernah mengisi
       // preferensi: tampilkan halaman preferensi sekali.
       if (ref.read(pendingPreferencesProvider) &&
@@ -90,6 +96,16 @@ final routerProvider = Provider<GoRouter>((ref) {
     },
     routes: [
       GoRoute(
+        path: '/kenalan',
+        builder: (_, _) => const IntroPage(),
+        routes: [
+          GoRoute(
+            path: 'sekilas',
+            builder: (_, _) => const IntroOverviewPage(),
+          ),
+        ],
+      ),
+      GoRoute(
         path: '/masuk',
         builder: (_, _) => const LoginPage(),
         routes: [
@@ -108,7 +124,6 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(path: '/tersimpan', builder: (_, _) => const SavedPage()),
       GoRoute(path: '/bantuan', builder: (_, _) => const HelpPage()),
-      GoRoute(path: '/akun/nama', builder: (_, _) => const EditNamePage()),
       GoRoute(path: '/riwayat', builder: (_, _) => const TransactionsPage()),
       GoRoute(
         path: '/notifikasi',
