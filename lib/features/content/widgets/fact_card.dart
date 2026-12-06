@@ -6,8 +6,8 @@ import '../../../core/widgets/photo.dart' show YbPhoto, ZoomablePhoto;
 import '../../../core/widgets/yb_widgets.dart';
 import '../data/content_models.dart';
 
-/// Gambar ilustrasi utuh (tidak dipotong) di latar lembut. Tanpa gambar:
-/// ikon topik besar.
+/// Foto atau ilustrasi yang memenuhi kotaknya (ketuk untuk melihat utuh).
+/// Tanpa gambar: ikon topik besar di latar lembut.
 class _Illustration extends StatelessWidget {
   const _Illustration({
     required this.path,
@@ -28,10 +28,7 @@ class _Illustration extends StatelessWidget {
       color: YbColors.primarySoft,
       child: path == null || path!.isEmpty
           ? icon
-          : Padding(
-              padding: const EdgeInsets.all(10),
-              child: YbPhoto(path: path, fit: BoxFit.contain, fallback: icon),
-            ),
+          : YbPhoto(path: path, fallback: icon),
     );
   }
 }

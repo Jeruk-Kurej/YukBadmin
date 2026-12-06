@@ -222,6 +222,18 @@ final seedArticles = <Article>[
     publishedAt: DateTime(2026, 12, 4),
     sourceName: 'Central Sports',
     sourceUrl: 'https://centralsports.co.uk/blogs/badminton-blog/badminton-racket-weight-guide-uk-3u-vs-4u-vs-5u',
+    itemsTitle: 'Kelas berat raket',
+    items: [
+      ArticleItem(
+        name: '3U',
+        description: '85–89 gram. Paling berat di antara ketiganya.',
+      ),
+      ArticleItem(name: '4U', description: '80–84 gram.'),
+      ArticleItem(
+        name: '5U',
+        description: '75–79 gram. Paling ringan, paling mudah diayun cepat.',
+      ),
+    ],
   ),
   Article(
     id: 'a-9',
@@ -237,6 +249,22 @@ final seedArticles = <Article>[
     publishedAt: DateTime(2026, 12, 3),
     sourceName: 'Badminton Warehouse',
     sourceUrl: 'https://www.badmintonwarehouse.com/blogs/news/badminton-racket-balance-point-explained',
+    itemsTitle: 'Titik keseimbangan',
+    items: [
+      ArticleItem(
+        name: 'Head heavy',
+        description: 'Berat lebih banyak di kepala raket.',
+      ),
+      ArticleItem(
+        name: 'Even balance',
+        description: 'Seimbang, jalan tengah di antara keduanya.',
+      ),
+      ArticleItem(
+        name: 'Head light',
+        description:
+            'Berat lebih dekat ke gagang, ganti arah terasa lebih mudah.',
+      ),
+    ],
   ),
   Article(
     id: 'a-10',
@@ -254,6 +282,18 @@ final seedArticles = <Article>[
     sourceName: 'Central Sports',
     sourceUrl:
         'https://centralsports.co.uk/pages/badminton-string-tension-guide',
+    itemsTitle: 'Tegangan senar',
+    items: [
+      ArticleItem(
+        name: 'Lebih kendur',
+        description: 'Sekitar 20–24 lbs. Lebih memaafkan dan ramah untuk lengan, disarankan untuk pemain baru.',
+      ),
+      ArticleItem(
+        name: 'Lebih kencang',
+        description:
+            'Kontrol lebih tajam, tetapi butuh ayunan yang sudah terlatih.',
+      ),
+    ],
   ),
   Article(
     id: 'a-11',
@@ -268,6 +308,18 @@ final seedArticles = <Article>[
     publishedAt: DateTime(2026, 12, 1),
     sourceName: 'Decathlon',
     sourceUrl: 'https://decathlon.com/blogs/sports-advice/how-to-choose-your-badminton-grip-or-overgrip',
+    itemsTitle: 'Jenis grip',
+    items: [
+      ArticleItem(
+        name: 'Grip handuk',
+        description: 'Bahan katun, unggul menyerap keringat.',
+      ),
+      ArticleItem(
+        name: 'Overgrip',
+        description:
+            'Lapisan tipis di atas grip bawaan yang menambah tebal gagang.',
+      ),
+    ],
   ),
   Article(
     id: 'a-12',
@@ -281,6 +333,18 @@ final seedArticles = <Article>[
     publishedAt: DateTime(2026, 11, 30),
     sourceName: 'Wikipedia',
     sourceUrl: 'https://en.wikipedia.org/wiki/Shuttlecock',
+    itemsTitle: 'Jenis shuttlecock',
+    items: [
+      ArticleItem(
+        name: 'Shuttlecock bulu',
+        description:
+            'Sekitar 16 helai bulu angsa atau bebek. Rapuh, jadi cepat rusak.',
+      ),
+      ArticleItem(
+        name: 'Shuttlecock sintetis',
+        description: 'Dikembangkan sebagai pilihan yang lebih awet.',
+      ),
+    ],
   ),
   Article(
     id: 'a-13',
@@ -294,6 +358,20 @@ final seedArticles = <Article>[
     publishedAt: DateTime(2026, 11, 29),
     sourceName: 'Decathlon',
     sourceUrl: 'https://www.decathlon.com/blogs/sports-advice/how-to-choose-the-right-shuttlecock',
+    itemsTitle: 'Angka kecepatan',
+    items: [
+      ArticleItem(
+        name: '76',
+        description:
+            'Paling lambat. Cocok untuk tempat panas, lembap, atau tinggi.',
+      ),
+      ArticleItem(name: '77', description: 'Sedikit lebih cepat dari 76.'),
+      ArticleItem(name: '78', description: 'Lebih cepat lagi.'),
+      ArticleItem(
+        name: '79',
+        description: 'Paling cepat di antara keempatnya.',
+      ),
+    ],
   ),
   Article(
     id: 'a-14',
@@ -320,5 +398,19 @@ final seedArticles = <Article>[
     publishedAt: DateTime(2026, 11, 27),
     sourceName: 'Victor Indonesia',
     sourceUrl: 'https://id.victorsport.com/blog/article/why-are-badminton-shoes-a-must',
+    photoCredit:
+        'Foto: E. Setyawardani, P. Milošević, G. Capron (CC BY-SA), Wikimedia',
+    itemsTitle: 'Bedanya',
+    items: [
+      ArticleItem(
+        name: 'Sepatu lari',
+        description: 'Banyak jaring, tumit lebih tinggi, dan bantalan empuk. Kurang stabil untuk gerak ke samping.',
+      ),
+      ArticleItem(
+        name: 'Sepatu badminton',
+        description:
+            'Sol karet anti-selip yang tetap mencengkeram saat bergerak cepat.',
+      ),
+    ],
   ),
 ];
