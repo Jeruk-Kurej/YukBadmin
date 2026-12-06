@@ -383,7 +383,8 @@ void main() {
     testWidgets('Midtrans belum lunas: Cek status, status tetap menunggu', (
       tester,
     ) async {
-      final c = await start(tester, gateway: _PendingGateway());
+      final gateway = _PendingGateway();
+      final c = await start(tester, gateway: gateway);
       c.read(routerProvider).push('/info-lomba/promosi');
       await tester.pumpAndSettle();
       await fillForm(tester);
@@ -396,6 +397,14 @@ void main() {
       await tapVisible(tester, find.text('Bayar Rp25.000'));
       expect(find.text('Cek status'), findsOneWidget);
       await tapVisible(tester, find.text('Cek status'));
+      // Cek status bertanya ke Midtrans lewat server, bukan hanya membaca
+      // ulang data (notifikasi Midtrans bisa tidak sampai).
+      expect(gateway.checked, [
+        (
+          PaymentKind.promosiLomba,
+          c.read(myCompetitionsProvider).value!.single.id,
+        ),
+      ]);
       expect(
         find.textContaining('Pembayaran belum kami terima'),
         findsOneWidget,
@@ -584,9 +593,15 @@ class _PendingGateway implements PaymentGateway {
   @override
   bool get isDemo => false;
 
+  final checked = <(PaymentKind, String)>[];
+
   @override
   Future<PaymentOutcome> start(PaymentKind kind, String refId) async =>
       const PaymentPending('YB-uji');
+
+  @override
+  Future<void> check(PaymentKind kind, String refId) async =>
+      checked.add((kind, refId));
 }
 
 /// Pemilih foto tiruan: poster langsung terpilih tanpa galeri.

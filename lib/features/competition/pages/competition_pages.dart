@@ -376,6 +376,9 @@ class _PromoPayCardState extends ConsumerState<PromoPayCard> {
   Future<void> _check() async {
     setState(() => _busy = true);
     try {
+      await ref
+          .read(paymentGatewayProvider)
+          .check(PaymentKind.promosiLomba, widget.competition.id);
       await ref.read(competitionsProvider.notifier).reload();
       ref.invalidate(paymentLogProvider);
       final c = ref.read(competitionByIdProvider(widget.competition.id)).value;

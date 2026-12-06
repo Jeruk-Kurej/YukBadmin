@@ -31,8 +31,8 @@ class LocalAccount {
   bool checkPassword(String password) =>
       hashPassword(password, salt) == passwordHash;
 
-  LocalAccount copyWith({bool? preferencesDone}) => LocalAccount(
-    name: name,
+  LocalAccount copyWith({String? name, bool? preferencesDone}) => LocalAccount(
+    name: name ?? this.name,
     email: email,
     salt: salt,
     passwordHash: passwordHash,

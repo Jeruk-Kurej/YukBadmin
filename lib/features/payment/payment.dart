@@ -61,6 +61,12 @@ abstract interface class PaymentGateway {
   bool get isDemo;
 
   Future<PaymentOutcome> start(PaymentKind kind, String refId);
+
+  /// Meminta server menanyakan status pembayaran [refId] ke Midtrans dan
+  /// menandai lunas kalau sudah dibayar. Dipanggil tombol "Cek status",
+  /// supaya pembayaran tetap tercatat walau notifikasi Midtrans tidak
+  /// sampai. Setelah ini, baca ulang data dari server.
+  Future<void> check(PaymentKind kind, String refId);
 }
 
 /// Mode lokal: langsung lunas, tanpa uang dan tanpa jaringan. [onPaid]
@@ -79,6 +85,10 @@ class DemoPaymentGateway implements PaymentGateway {
     await onPaid?.call(kind, refId);
     return const PaymentPaid();
   }
+
+  /// Mode demo langsung lunas saat [start], jadi tidak ada yang dicek.
+  @override
+  Future<void> check(PaymentKind kind, String refId) async {}
 }
 
 /// Gerbang demo yang mencatat ke [paymentLogProvider].
@@ -132,6 +142,20 @@ class MidtransPaymentGateway implements PaymentGateway {
       return const PaymentFailed('Halaman pembayaran tidak bisa dibuka.');
     }
     return PaymentPending(orderId);
+  }
+
+  @override
+  Future<void> check(PaymentKind kind, String refId) async {
+    try {
+      await client.functions.invoke(
+        'cek-pembayaran',
+        body: {'kind': kind.db, 'ref_id': refId},
+      );
+    } on FunctionException catch (e) {
+      // 404: fungsi belum di-deploy. Tetap baca ulang data dari server,
+      // yang mungkin sudah lunas lewat notifikasi Midtrans.
+      if (e.status != 404) rethrow;
+    }
   }
 }
 

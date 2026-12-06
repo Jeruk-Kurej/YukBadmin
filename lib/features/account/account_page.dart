@@ -228,6 +228,11 @@ class AccountPage extends ConsumerWidget {
                           ],
                         ),
                       ),
+                      YbNightIconButton(
+                        icon: Icons.edit_outlined,
+                        tooltip: 'Ubah nama',
+                        onPressed: () => context.push('/akun/nama'),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 14),

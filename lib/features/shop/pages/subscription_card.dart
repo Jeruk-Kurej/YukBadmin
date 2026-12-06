@@ -123,7 +123,10 @@ class _ShopSubscriptionCardState extends ConsumerState<ShopSubscriptionCard> {
     }
   }
 
-  Future<void> _check() => _run(() async {
+  Future<void> _check(ShopOffer offer) => _run(() async {
+    await ref
+        .read(shopPaymentGatewayProvider)
+        .check(PaymentKind.penawaranToko, offer.id);
     await ref.read(ownShopProvider.notifier).reloadFromServer();
     if (!mounted) return;
     if (ref.read(ownShopProvider).openOffer == null) {
@@ -224,7 +227,7 @@ class _ShopSubscriptionCardState extends ConsumerState<ShopSubscriptionCard> {
       ),
       const SizedBox(height: 12),
       FilledButton(
-        onPressed: _busy ? null : _check,
+        onPressed: _busy ? null : () => _check(offer),
         child: const Text('Cek status'),
       ),
       const SizedBox(height: 8),
