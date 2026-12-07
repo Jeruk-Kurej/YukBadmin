@@ -471,7 +471,7 @@ class SessionDuesPage extends ConsumerWidget {
                     const SizedBox(height: 14),
                     if (rows.isNotEmpty) ...[
                       Text(
-                        'Ketuk nominal untuk mengubahnya per orang.',
+                        'Tekan nominal untuk mengubahnya per orang.',
                         style: YbText.label(),
                       ),
                       const SizedBox(height: 8),

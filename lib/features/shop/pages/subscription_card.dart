@@ -222,7 +222,7 @@ class _ShopSubscriptionCardState extends ConsumerState<ShopSubscriptionCard> {
     const SizedBox(height: 12),
     if (_waiting) ...[
       Text(
-        'Selesaikan pembayaran di halaman Midtrans, lalu ketuk Cek status.',
+        'Selesaikan pembayaran di halaman Midtrans, lalu tekan Cek status.',
         style: YbText.body(size: 13, color: YbColors.muted),
       ),
       const SizedBox(height: 12),

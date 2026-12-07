@@ -46,7 +46,7 @@ class CompetitionDateBox extends StatelessWidget {
   }
 }
 
-/// Kartu lomba. Seluruh kartu diketuk untuk membuka detail.
+/// Kartu lomba. Seluruh kartu ditekan untuk membuka detail.
 class CompetitionCard extends ConsumerWidget {
   const CompetitionCard({super.key, required this.competition, this.width});
 

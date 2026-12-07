@@ -99,7 +99,7 @@ void main() {
     expect(c.read(manageProvider).hasPb, isFalse);
   });
 
-  testWidgets('sakelar memakai CupertinoSwitch dan baris bisa diketuk', (
+  testWidgets('sakelar memakai CupertinoSwitch dan baris bisa ditekan', (
     tester,
   ) async {
     final c = await start(tester);

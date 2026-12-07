@@ -150,7 +150,7 @@ void main() {
     expect(lastLink.bottom, lessThanOrEqualTo(barTop));
   });
 
-  testWidgets('kepala biru malam menutup saat kolom teks diketuk, '
+  testWidgets('kepala biru malam menutup saat kolom teks ditekan, '
       'tapi tidak saat layar dibuka', (tester) async {
     final c = await start(tester);
     c.read(routerProvider).push('/kelola/profil');

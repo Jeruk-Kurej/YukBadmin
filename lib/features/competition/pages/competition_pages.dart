@@ -254,7 +254,7 @@ class CompetitionDetailPage extends ConsumerWidget {
           ],
           if (c.posterPath != null) ...[
             const SizedBox(height: 16),
-            // Ketuk poster untuk melihat utuh dan memperbesarnya.
+            // Tekan poster untuk melihat utuh dan memperbesarnya.
             Semantics(
               button: true,
               label: 'Perbesar poster',
@@ -458,7 +458,7 @@ class _PromoPayCardState extends ConsumerState<PromoPayCard> {
           const SizedBox(height: 6),
           Text(
             _waiting
-                ? 'Selesaikan pembayaran di halaman Midtrans, lalu ketuk '
+                ? 'Selesaikan pembayaran di halaman Midtrans, lalu tekan '
                       'Cek status.'
                 : 'Lombamu tampil di Info lomba dan Beranda pemain setelah '
                       'biaya promosi $price diterima.',

@@ -666,7 +666,7 @@ class _YbCollapsingTitleState extends State<YbCollapsingTitle> {
             left: 0,
             right: 0,
             top: 0,
-            // Bilah hanya berisi judul, jadi ketukan diteruskan ke isi di
+            // Bilah hanya berisi judul, jadi sentuhan diteruskan ke isi di
             // bawahnya. Tombol kembali dipasang terpisah di atasnya.
             child: IgnorePointer(
               child: AnimatedOpacity(

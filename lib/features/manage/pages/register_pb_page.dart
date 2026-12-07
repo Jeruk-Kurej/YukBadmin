@@ -35,7 +35,7 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
   static const _stepHints = [
     'Isi data yang dilihat calon member di Cari PB. Nomor WhatsApp dipakai pemain untuk bertanya, jadi pakai nomor yang aktif.',
     'Tulis jadwal rutin dan iuran yang biasa kamu tagih. Semua bisa diubah lagi nanti di Profil PB.',
-    'Cek sekali lagi. Ketuk baris untuk mengubah. Setelah didaftarkan, PB-mu langsung muncul di Cari PB.',
+    'Cek sekali lagi. Tekan baris untuk mengubah. Setelah didaftarkan, PB-mu langsung muncul di Cari PB.',
   ];
 
   final _basicForm = GlobalKey<FormState>();
@@ -827,7 +827,7 @@ class _ReviewRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      hint: 'Ketuk untuk mengubah $label',
+      hint: 'Tekan untuk mengubah $label',
       child: YbListRow(title: label, subtitle: value, onTap: onEdit),
     );
   }

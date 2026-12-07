@@ -116,7 +116,7 @@ class SessionTicket extends ConsumerWidget {
     final shortPb = pb.name.replaceFirst(' Surabaya', '');
     final stub = large ? 92.0 : 72.0;
 
-    // Belum menjawab: tanpa tombol. Seluruh tiket bisa diketuk untuk
+    // Belum menjawab: tanpa tombol. Seluruh tiket bisa ditekan untuk
     // menjawab ikut atau tidak di halaman PB-ku.
     final Widget? status = switch (rsvp) {
       null => null,

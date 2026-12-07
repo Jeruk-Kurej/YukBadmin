@@ -345,7 +345,7 @@ class _DayCell extends StatelessWidget {
         onTap: onTap,
         radius: 26,
         child: ConstrainedBox(
-          // Tetap 44 pt lebih supaya mudah diketuk walau tampil ringkas.
+          // Tetap 44 pt lebih supaya mudah ditekan walau tampil ringkas.
           constraints: const BoxConstraints(minHeight: 60),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -458,7 +458,7 @@ class _MyPbSection extends ConsumerWidget {
 }
 
 /// Pemberitahuan untuk member yang otomatis masuk dari daftar tunggu.
-/// Ketuk untuk membuka PB-nya; tombol silang menutupnya.
+/// Tekan untuk membuka PB-nya; tombol silang menutupnya.
 class _PromotionNotices extends ConsumerWidget {
   const _PromotionNotices();
 
@@ -653,7 +653,7 @@ class _GettingStarted extends ConsumerWidget {
       (
         done: saved.isNotEmpty,
         title: 'Simpan PB yang cocok',
-        hint: 'Ketuk ikon simpan di halaman PB supaya mudah dibandingkan.',
+        hint: 'Tekan ikon simpan di halaman PB supaya mudah dibandingkan.',
         onTap: () => context.go('/cari'),
       ),
       (

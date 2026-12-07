@@ -228,7 +228,7 @@ class LegendTipRow extends StatelessWidget {
 }
 
 /// Foto besar di Detail tips legenda, dengan nama, prestasi, dan asal foto.
-/// Ketuk foto untuk melihatnya penuh.
+/// Tekan foto untuk melihatnya penuh.
 class LegendHero extends StatelessWidget {
   const LegendHero({super.key, required this.article});
 

@@ -200,8 +200,8 @@ class _PbMapViewState extends ConsumerState<PbMapView> {
                   : _area != null && shown.isEmpty
                   ? 'Tidak ada PB di area ini. Geser peta atau tampilkan semua area.'
                   : unlocated > 0
-                  ? 'Ketuk pin untuk melihat PB. $unlocated PB lain belum punya titik lokasi, cek di daftar.'
-                  : 'Ketuk pin untuk melihat PB.',
+                  ? 'Tekan pin untuk melihat PB. $unlocated PB lain belum punya titik lokasi, cek di daftar.'
+                  : 'Tekan pin untuk melihat PB.',
               tilesFailed: _tilesFailed,
             ),
           ],
@@ -434,7 +434,7 @@ class _BottomPanel extends StatelessWidget {
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    'Gambar peta tidak termuat. Periksa koneksimu; pin PB tetap bisa diketuk.',
+                    'Gambar peta tidak termuat. Periksa koneksimu; pin PB tetap bisa ditekan.',
                     style: YbText.body(size: 12, color: YbColors.primaryDark),
                   ),
                 ),

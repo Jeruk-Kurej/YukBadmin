@@ -447,7 +447,7 @@ class PhotoStrip extends ConsumerWidget {
                   button: i > 0,
                   label: i == 0
                       ? 'Foto ${i + 1}, $coverLabel'
-                      : 'Foto ${i + 1}. Ketuk untuk menjadikan '
+                      : 'Foto ${i + 1}. Tekan untuk menjadikan '
                             '${coverLabel.toLowerCase()}.',
                   excludeSemantics: true,
                   child: GestureDetector(
@@ -509,7 +509,7 @@ class PhotoStrip extends ConsumerWidget {
   }
 }
 
-/// Galeri foto untuk dilihat pemain. Ketuk foto untuk memperbesar.
+/// Galeri foto untuk dilihat pemain. Tekan foto untuk memperbesar.
 class PhotoGallery extends StatelessWidget {
   const PhotoGallery({super.key, required this.paths});
 
@@ -525,7 +525,7 @@ class PhotoGallery extends StatelessWidget {
         separatorBuilder: (_, _) => const SizedBox(width: 8),
         itemBuilder: (_, i) => Semantics(
           button: true,
-          label: 'Foto ${i + 1} dari ${paths.length}. Ketuk untuk memperbesar.',
+          label: 'Foto ${i + 1} dari ${paths.length}. Tekan untuk memperbesar.',
           excludeSemantics: true,
           child: InkWell(
             borderRadius: BorderRadius.circular(YbRadius.sm),
@@ -581,7 +581,7 @@ class PhotoCounter extends StatelessWidget {
 }
 
 /// Foto yang digeser sendiri ke samping (seperti halaman produk di toko
-/// online), dengan penanda "2/5". Ketuk untuk melihat layar penuh. Tanpa
+/// online), dengan penanda "2/5". Tekan untuk melihat layar penuh. Tanpa
 /// foto, [fallback] yang tampil. Tidak bergeser otomatis.
 class PhotoCarousel extends StatefulWidget {
   const PhotoCarousel({
@@ -625,7 +625,7 @@ class _PhotoCarouselState extends State<PhotoCarousel> {
             button: true,
             label:
                 '${widget.semanticLabel ?? 'Foto'}, ${i + 1} dari '
-                '${paths.length}. Ketuk untuk memperbesar.',
+                '${paths.length}. Tekan untuk memperbesar.',
             excludeSemantics: true,
             child: GestureDetector(
               onTap: () => showPhotoViewer(context, paths, initialIndex: i),
@@ -644,7 +644,7 @@ class _PhotoCarouselState extends State<PhotoCarousel> {
   }
 }
 
-/// Membuat [child] bisa diketuk untuk membuka [paths] di jendela foto.
+/// Membuat [child] bisa ditekan untuk membuka [paths] di jendela foto.
 /// Tanpa foto, [child] tampil apa adanya.
 class ZoomablePhoto extends StatelessWidget {
   const ZoomablePhoto({
@@ -680,7 +680,7 @@ class ZoomablePhoto extends StatelessWidget {
 }
 
 /// Membuka foto dalam jendela di atas layar: geser ke samping untuk foto lain,
-/// cubit untuk memperbesar. Tutup lewat tombol X atau ketuk di luar foto.
+/// cubit untuk memperbesar. Tutup lewat tombol X atau tekan di luar foto.
 Future<void> showPhotoViewer(
   BuildContext context,
   List<String> paths, {
@@ -746,7 +746,7 @@ class _PhotoViewerState extends State<_PhotoViewer> {
             onPageChanged: (i) => setState(() => _index = i),
             itemBuilder: (_, i) => InteractiveViewer(
               maxScale: 4,
-              // Ketukan di area gelap menutup jendela; ketukan di foto tidak.
+              // Sentuhan di area gelap menutup jendela; sentuhan di foto tidak.
               child: GestureDetector(
                 key: ValueKey('latar-foto-$i'),
                 behavior: HitTestBehavior.opaque,

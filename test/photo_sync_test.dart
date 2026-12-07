@@ -397,7 +397,7 @@ void main() {
       }
       expect(find.text('Utama'), findsOneWidget);
       await tester.tap(
-        find.bySemanticsLabel(RegExp('^Foto 2. Ketuk untuk menjadikan')),
+        find.bySemanticsLabel(RegExp('^Foto 2. Tekan untuk menjadikan')),
       );
       await tester.pumpAndSettle();
       expect(find.text('Jadikan utama?'), findsOneWidget);

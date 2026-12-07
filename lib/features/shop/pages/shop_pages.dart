@@ -261,7 +261,7 @@ class _ShopProductsPageState extends ConsumerState<ShopProductsPage> {
                                       ? 'Tersedia'
                                       : p.category.isService
                                       ? 'Penuh'
-                                      : 'Habis'}. Ketuk untuk mengubah stok.',
+                                      : 'Habis'}. Tekan untuk mengubah stok.',
                               excludeSemantics: true,
                               child: InkWell(
                                 borderRadius: BorderRadius.circular(
@@ -301,7 +301,7 @@ class _ShopProductsPageState extends ConsumerState<ShopProductsPage> {
                 const SizedBox(height: 10),
               ],
               Text(
-                'Ketuk label Tersedia atau Habis untuk mengubah stok.',
+                'Tekan label Tersedia atau Habis untuk mengubah stok.',
                 style: YbText.label(),
               ),
             ],
@@ -467,7 +467,7 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
                         label: 'Foto produk',
                         helper:
                             'Opsional, maksimal ${Product.maxPhotos} foto. Foto '
-                            'pertama jadi foto utama di Perlengkapan; ketuk foto '
+                            'pertama jadi foto utama di Perlengkapan; tekan foto '
                             'lain untuk menjadikannya utama. Tanpa foto, gambar '
                             'contoh sesuai kategori yang dipakai.',
                         child: PhotoStrip(

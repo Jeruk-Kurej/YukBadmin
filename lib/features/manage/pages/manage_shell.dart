@@ -178,7 +178,7 @@ class DashboardPage extends ConsumerWidget {
                     _Alert(
                       icon: Icons.cloud_off_outlined,
                       title: 'Perubahan belum terkirim',
-                      message: 'Tersimpan di HP ini. Ketuk untuk mencoba kirim lagi.',
+                      message: 'Tersimpan di HP ini. Tekan untuk mencoba kirim lagi.',
                       onTap: () =>
                           ref.read(manageProvider.notifier).retrySync(),
                     ),
@@ -189,7 +189,7 @@ class DashboardPage extends ConsumerWidget {
                       icon: Icons.sync_problem_outlined,
                       title: 'Data PB belum termuat dari server',
                       message:
-                          'Yang tampil data terakhir di HP ini. Ketuk untuk '
+                          'Yang tampil data terakhir di HP ini. Tekan untuk '
                           'mencoba lagi. Kalau tetap gagal, kirim pesan ini ke '
                           'tim: $error',
                       onTap: () =>

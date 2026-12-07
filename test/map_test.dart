@@ -89,19 +89,19 @@ void main() {
       );
     }
 
-    testWidgets('ketuk pin menampilkan PB, lalu buka detailnya', (
+    testWidgets('tekan pin menampilkan PB, lalu buka detailnya', (
       tester,
     ) async {
       await openMap(tester);
       expect(find.text('Peta PB'), findsOneWidget);
-      expect(find.textContaining('Ketuk pin'), findsOneWidget);
+      expect(find.textContaining('Tekan pin'), findsOneWidget);
       expect(pin('PB Rajawali'), findsOneWidget);
 
       await tester.tap(pin('PB Rajawali'));
       await tester.pumpAndSettle();
       // Nama muncul di label pin dan di kartu bawah.
       expect(find.text('PB Rajawali'), findsNWidgets(2));
-      expect(find.textContaining('Ketuk pin'), findsNothing);
+      expect(find.textContaining('Tekan pin'), findsNothing);
 
       await tester.tap(find.text('PB Rajawali').last);
       await tester.pumpAndSettle();
