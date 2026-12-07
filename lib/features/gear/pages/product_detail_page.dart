@@ -330,19 +330,13 @@ class _StockPill extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(color: fg, shape: BoxShape.circle),
-          ),
-          const SizedBox(width: 6),
           Flexible(
             child: Text(
               inStock
-                  ? 'Tersedia menurut toko'
+                  ? 'Tersedia'
                   : service
-                  ? 'Penuh menurut toko'
-                  : 'Habis menurut toko',
+                  ? 'Penuh'
+                  : 'Habis',
               style: YbText.body(size: 13, weight: FontWeight.w600, color: fg),
             ),
           ),

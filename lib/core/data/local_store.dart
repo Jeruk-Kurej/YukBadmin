@@ -75,6 +75,7 @@ abstract final class CacheKeys {
   static const avatar = 'v1.avatar';
   static const introSeen = 'v1.introSeen';
   static const seenPromotions = 'v1.seenPromotions';
+  static const shownAlerts = 'v1.shownAlerts';
 }
 
 /// Membaca nilai JSON dari cache. Data rusak atau versi lama diabaikan

@@ -8,6 +8,7 @@ import 'package:yukbadmin/features/content/data/content_models.dart';
 import 'package:yukbadmin/features/content/data/content_repository.dart'
     show seedArticles;
 import 'package:yukbadmin/features/content/state/content_providers.dart';
+import 'package:yukbadmin/features/content/widgets/article_body.dart';
 import 'package:yukbadmin/features/content/widgets/article_card.dart';
 import 'package:yukbadmin/features/content/widgets/fact_card.dart';
 import 'package:yukbadmin/features/content/widgets/legend_card.dart';
@@ -352,7 +353,9 @@ void main() {
 
       await tester.tap(quote);
       await tester.pumpAndSettle();
-      expect(find.text(tips.first.body), findsOneWidget);
+      final firstPara =
+          (parseArticleBody(tips.first.body).first as ArticleParagraph).text;
+      expect(find.text(firstPara), findsOneWidget);
       expect(find.byTooltip('Kembali'), findsOneWidget);
     });
 

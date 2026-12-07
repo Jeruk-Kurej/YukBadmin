@@ -152,12 +152,15 @@ void main() {
       await tester.tap(find.byTooltip('Kembali'));
       await tester.pumpAndSettle();
 
-      await tester.ensureVisible(find.text('Notifikasi'));
+      // Notifikasi tidak lagi di Akun; dibuka dari lonceng di Beranda.
+      expect(find.text('Notifikasi'), findsNothing);
+      expect(find.text('Cara masuk'), findsNothing);
+      c.read(routerProvider).go('/beranda');
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Notifikasi'));
+      await tester.tap(find.byTooltip(RegExp('^Notifikasi')));
       await tester.pumpAndSettle();
       expect(find.text('Perlu tindakan'), findsWidgets);
-      expect(find.textContaining('Notifikasi ke HP menyusul'), findsOneWidget);
+      expect(find.textContaining('muncul di HP'), findsOneWidget);
     });
 
     testWidgets('layar kecil dan teks besar tidak meluber', (tester) async {

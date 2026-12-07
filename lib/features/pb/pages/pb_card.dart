@@ -60,12 +60,12 @@ class SaveStar extends ConsumerWidget {
   }
 }
 
-/// Label sorotan di pojok foto PB: kuota hampir penuh, kuota penuh, atau
-/// ramah pemula. Kosong kalau tidak ada yang perlu disorot.
+/// Label sorotan di pojok foto PB: sisa kuota member hampir habis, kuota
+/// penuh, atau ramah pemula. Kosong kalau tidak ada yang perlu disorot.
 String? pbHighlight(Pb pb) {
   final left = pb.quota - pb.memberCount;
   if (!pb.openForNewMembers) return 'Kuota penuh';
-  if (left > 0 && left <= 8) return '$left tempat lagi';
+  if (left > 0 && left <= 8) return 'Kuota tinggal $left';
   if (pb.minLevel.index <= Level.e.index) return 'Ramah pemula';
   return null;
 }

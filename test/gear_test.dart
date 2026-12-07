@@ -223,7 +223,7 @@ void main() {
       await tester.tap(find.text('Senar Lincah 66'));
       await tester.pumpAndSettle();
       expect(find.text('Senar Lincah 66'), findsOneWidget);
-      expect(find.text('Habis menurut toko'), findsOneWidget);
+      expect(find.text('Habis'), findsOneWidget);
       expect(find.text('Tanya kapan ada lagi'), findsOneWidget);
 
       await tapVisible(tester, find.text('Toko Gesit Sport'));
@@ -241,16 +241,16 @@ void main() {
       await tester.tap(find.text('Bingung pilih raket atau sepatu?'));
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
-        find.text('Kenapa saran ini?'),
+        find.text('Bagaimana saran dipilih?'),
         300,
         scrollable: find.byType(Scrollable).first,
       );
-      await tester.ensureVisible(find.text('Kenapa saran ini?'));
+      await tester.ensureVisible(find.text('Bagaimana saran dipilih?'));
       await tester.pumpAndSettle();
       // Penjelasan dibuka di sheet, tidak memenuhi halaman.
-      await tester.tap(find.text('Kenapa saran ini?'));
+      await tester.tap(find.text('Bagaimana saran dipilih?'));
       await tester.pumpAndSettle();
-      expect(find.text('Cara saran ini dibuat'), findsOneWidget);
+      expect(find.text('Cara kami memilih saran'), findsOneWidget);
       expect(find.text('Titik berat'), findsOneWidget);
       await tester.tapAt(const Offset(20, 20));
       await tester.pumpAndSettle();

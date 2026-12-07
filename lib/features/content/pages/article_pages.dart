@@ -10,6 +10,7 @@ import '../../../core/widgets/yb_widgets.dart';
 import '../../manage/pages/manage_widgets.dart' show PageHeader;
 import '../data/content_models.dart';
 import '../state/content_providers.dart';
+import '../widgets/article_body.dart';
 import '../widgets/article_card.dart';
 import '../widgets/fact_card.dart';
 import '../widgets/legend_card.dart';
@@ -226,10 +227,7 @@ class ArticleDetailPage extends ConsumerWidget {
             style: YbText.body(size: 13, color: YbColors.muted),
           ),
           const SizedBox(height: 20),
-          SelectableText(
-            article.body,
-            style: YbText.body(size: 16).copyWith(height: 1.55),
-          ),
+          ArticleBody(article.body),
           if (article.items.isNotEmpty) ...[
             const SizedBox(height: 24),
             FactItemsSection(article: article),

@@ -8,6 +8,8 @@ import '../../app/tours.dart';
 import '../../core/widgets/yb_brand.dart';
 import '../../core/widgets/yb_widgets.dart';
 import '../../core/widgets/photo.dart' show YbPhoto, changePhoto;
+import '../../core/widgets/pull_down.dart'
+    show ybPullDownDivider, ybPullDownMenuStyle;
 import '../admin/pages/admin_summary.dart';
 import '../admin/state/admin_providers.dart';
 import 'state/avatar.dart';
@@ -19,8 +21,7 @@ import '../manage/pages/manage_widgets.dart'
 import '../manage/state/manage_providers.dart';
 import '../pb/data/pb_models.dart';
 import '../pb/pages/level_guide.dart';
-import '../auth/state/auth_providers.dart'
-    show authServiceProvider, nameError, signInMethodsProvider;
+import '../auth/state/auth_providers.dart' show authServiceProvider, nameError;
 import '../pb/state/providers.dart';
 
 /// Mode akun yang sedang dipakai. Halaman Akun sama untuk ketiganya, hanya
@@ -276,12 +277,6 @@ class AccountPage extends ConsumerWidget {
                             onTap: () => context.push('/lombaku'),
                           ),
                           YbListRow(
-                            icon: Icons.notifications_none_rounded,
-                            title: 'Notifikasi',
-                            subtitle: 'Pengingat sesi dan status iuran',
-                            onTap: () => context.push('/notifikasi'),
-                          ),
-                          YbListRow(
                             icon: Icons.star_outline_rounded,
                             title: 'PB tersimpan',
                             subtitle: savedCount == 0
@@ -294,11 +289,6 @@ class AccountPage extends ConsumerWidget {
                             title: 'Preferensi main',
                             subtitle: '$levelText · ${prefs.area} · $dayText',
                             onTap: () => context.push('/preferensi/ubah'),
-                          ),
-                          YbListRow(
-                            icon: Icons.login_rounded,
-                            title: 'Cara masuk',
-                            subtitle: ref.watch(signInMethodsProvider),
                           ),
                           YbListRow(
                             icon: Icons.play_circle_outline,
@@ -741,62 +731,67 @@ class _ModePanel extends StatelessWidget {
   final AccountMode selected;
   final ValueChanged<AccountMode> onSelect;
 
-  Future<void> _pick(BuildContext context) async {
-    final picked = await showModalBottomSheet<AccountMode>(
-      context: context,
-      useRootNavigator: true,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (context) => SafeArea(
-        child: SingleChildScrollView(
+  /// Pilihan mode di menu yang menempel di tombolnya (pull-down gaya iOS),
+  /// lengkap dengan ikon dan keterangan singkat tiap mode.
+  List<Widget> _menuItems() => [
+    for (final (i, o) in options.indexed) ...[
+      if (i > 0) ybPullDownDivider(),
+      Semantics(
+        selected: o.mode == selected,
+        child: MenuItemButton(
+          onPressed: () {
+            if (o.mode != selected) onSelect(o.mode);
+          },
+          style: ButtonStyle(
+            minimumSize: const WidgetStatePropertyAll(Size(280, 60)),
+            maximumSize: const WidgetStatePropertyAll(
+              Size(320, double.infinity),
+            ),
+            padding: const WidgetStatePropertyAll(
+              EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            ),
+            foregroundColor: WidgetStatePropertyAll(YbColors.ink),
+            overlayColor: WidgetStatePropertyAll(
+              YbColors.ink.withValues(alpha: 0.06),
+            ),
+          ),
+          // Ruang centang selalu ada supaya teks tetap sejajar.
+          leadingIcon: SizedBox(
+            width: 20,
+            child: o.mode == selected
+                ? Icon(Icons.check_rounded, size: 18, color: YbColors.ink)
+                : null,
+          ),
+          trailingIcon: Icon(
+            o.icon,
+            size: 22,
+            color: o.mode == selected ? YbColors.primary : YbColors.muted,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-                child: Text('Ganti mode', style: YbText.display(size: 19)),
-              ),
-              for (final o in options)
-                Semantics(
-                  selected: o.mode == selected,
-                  child: ListTile(
-                    minTileHeight: 60,
-                    leading: Icon(
-                      o.icon,
-                      color: o.mode == selected
-                          ? YbColors.primary
-                          : YbColors.muted,
-                    ),
-                    title: Text(
-                      o.title,
-                      style: YbText.body(
-                        size: 16,
-                        weight: o.mode == selected
-                            ? FontWeight.w700
-                            : FontWeight.w500,
-                      ),
-                    ),
-                    subtitle: Text(
-                      o.subtitle,
-                      style: YbText.body(size: 13, color: YbColors.muted),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    trailing: o.mode == selected
-                        ? Icon(Icons.check_rounded, color: YbColors.primary)
-                        : null,
-                    onTap: () => Navigator.of(context).pop(o.mode),
-                  ),
+              Text(
+                o.title,
+                style: YbText.body(
+                  size: 16,
+                  weight: o.mode == selected
+                      ? FontWeight.w700
+                      : FontWeight.w500,
                 ),
-              const SizedBox(height: 8),
+              ),
+              Text(
+                o.subtitle,
+                style: YbText.body(size: 13, color: YbColors.muted),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ],
           ),
         ),
       ),
-    );
-    if (picked != null && picked != selected) onSelect(picked);
-  }
+    ],
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -841,41 +836,46 @@ class _ModePanel extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 12),
-          Semantics(
-            button: true,
-            label: 'Ganti mode, sekarang ${current?.title ?? '-'}',
-            excludeSemantics: true,
-            child: OutlinedButton(
-              style: OutlinedButton.styleFrom(
-                foregroundColor: YbColors.onNight,
-                // Tema bawaan memberi latar putih; di panel biru malam
-                // tombol ini kapsul kaca supaya teks putihnya terbaca.
-                backgroundColor: Colors.white.withValues(alpha: 0.1),
-                side: BorderSide(color: Colors.white.withValues(alpha: 0.3)),
-                minimumSize: const Size(0, 44),
-                padding: const EdgeInsets.fromLTRB(14, 0, 8, 0),
-              ),
-              onPressed: () => _pick(context),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(current?.icon ?? Icons.swap_horiz, size: 18),
-                  const SizedBox(width: 6),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 110),
-                    child: Text(
-                      current?.title ?? 'Mode',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: YbText.body(
-                        size: 14,
-                        weight: FontWeight.w600,
-                        color: YbColors.onNight,
+          MenuAnchor(
+            alignmentOffset: const Offset(0, 6),
+            style: ybPullDownMenuStyle(),
+            menuChildren: _menuItems(),
+            builder: (context, menu, _) => Semantics(
+              button: true,
+              label: 'Ganti mode, sekarang ${current?.title ?? '-'}',
+              excludeSemantics: true,
+              child: OutlinedButton(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: YbColors.onNight,
+                  // Tema bawaan memberi latar putih; di panel biru malam
+                  // tombol ini kapsul kaca supaya teks putihnya terbaca.
+                  backgroundColor: Colors.white.withValues(alpha: 0.1),
+                  side: BorderSide(color: Colors.white.withValues(alpha: 0.3)),
+                  minimumSize: const Size(0, 44),
+                  padding: const EdgeInsets.fromLTRB(14, 0, 8, 0),
+                ),
+                onPressed: () => menu.isOpen ? menu.close() : menu.open(),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(current?.icon ?? Icons.swap_horiz, size: 18),
+                    const SizedBox(width: 6),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 110),
+                      child: Text(
+                        current?.title ?? 'Mode',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: YbText.body(
+                          size: 14,
+                          weight: FontWeight.w600,
+                          color: YbColors.onNight,
+                        ),
                       ),
                     ),
-                  ),
-                  const Icon(Icons.arrow_drop_down_rounded, size: 22),
-                ],
+                    const Icon(Icons.arrow_drop_down_rounded, size: 22),
+                  ],
+                ),
               ),
             ),
           ),

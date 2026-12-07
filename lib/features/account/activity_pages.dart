@@ -7,10 +7,9 @@ import '../../core/widgets/yb_brand.dart';
 import '../../core/widgets/yb_widgets.dart';
 import '../club/state/club_providers.dart';
 import '../manage/data/manage_models.dart';
-import '../manage/state/manage_providers.dart' show nowProvider;
 import '../pb/data/pb_models.dart' show Pb;
 import 'data/activity_feed.dart';
-import '../pb/state/my_joins.dart';
+import 'state/notices.dart';
 import '../pb/state/providers.dart';
 
 /// Riwayat transaksi pemain: iuran per sesi dari semua PB-ku.
@@ -387,8 +386,8 @@ class _NightSegmented<T> extends StatelessWidget {
   }
 }
 
-/// Notifikasi pemain. Selama belum ada server, notifikasi hanya tampil di
-/// halaman ini, belum dikirim sebagai notifikasi HP.
+/// Notifikasi pemain. Notifikasi baru juga muncul di HP; mengetuknya
+/// membuka halaman ini.
 class NotificationsPage extends ConsumerStatefulWidget {
   const NotificationsPage({super.key});
 
@@ -401,22 +400,7 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final names = {
-      for (final pb in ref.watch(pbListProvider).value ?? const <Pb>[])
-        pb.id: pb.name,
-    };
-    final now = ref.watch(nowProvider)();
-    final all = playerNotices(
-      ref.watch(membershipProvider),
-      now,
-      names,
-      // Hanya PB yang dihubungi lewat WhatsApp; permintaan di app dijawab
-      // pengurus langsung di app.
-      followUps: [
-        for (final j in ref.watch(myJoinsProvider))
-          if (j.followUp) (j.pb.id, j.at),
-      ],
-    );
+    final all = ref.watch(playerNoticesProvider);
     final shown = _actionOnly ? all.where((n) => n.needsAction).toList() : all;
     final action = shown.where((n) => n.needsAction).toList();
     final info = shown.where((n) => !n.needsAction).toList();
@@ -476,7 +460,7 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
                     ],
                   const _InfoNote(
                     icon: Icons.info_outline,
-                    text: 'Notifikasi ke HP menyusul setelah app tersambung ke server. Untuk sekarang, cek halaman ini.',
+                    text: 'Notifikasi baru juga muncul di HP selama YukBadmin terbuka atau masih berjalan di latar.',
                   ),
                 ],
               ),
