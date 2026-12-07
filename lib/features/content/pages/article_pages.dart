@@ -94,14 +94,60 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
                       : () => setState(() => _topic = null),
                 )
               else
-                for (final (i, a) in shown.indexed) ...[
-                  if (i > 0) const SizedBox(height: 12),
-                  ArticleCard(article: a),
-                ],
+                _ArticleGrid(articles: shown),
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Kartu yang sama dengan di Beranda, disusun dua kolom. Di layar sempit
+/// atau dengan huruf besar, satu kolom supaya judul tidak terpotong.
+class _ArticleGrid extends StatelessWidget {
+  const _ArticleGrid({required this.articles});
+
+  final List<Article> articles;
+
+  static const _gap = 12.0;
+
+  /// Lebar kolom terkecil yang masih nyaman untuk judul tiga baris.
+  static const _minColumn = 150.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.2;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final full = constraints.maxWidth;
+        final twoColumns = !largeText && (full - _gap) / 2 >= _minColumn;
+        final columns = twoColumns ? 2 : 1;
+        final width = twoColumns ? (full - _gap) / 2 : full;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var i = 0; i < articles.length; i += columns) ...[
+              if (i > 0) const SizedBox(height: _gap),
+              // Kartu sebaris sama tinggi.
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var j = 0; j < columns; j++) ...[
+                      if (j > 0) const SizedBox(width: _gap),
+                      if (i + j < articles.length)
+                        ArticleCard(article: articles[i + j], width: width)
+                      else
+                        SizedBox(width: width),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ],
+        );
+      },
     );
   }
 }

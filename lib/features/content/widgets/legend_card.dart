@@ -179,47 +179,48 @@ class LegendTipRow extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: () => context.push('/artikel/${a.id}'),
-          child: IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 124),
-                  child: SizedBox(
-                    width: 96,
-                    child: LegendPortrait(article: a, initialsSize: 36),
+          // Tinggi kartu mengikuti teks (minimal 124); foto mengisi sisi
+          // kiri setinggi kartu. Tanpa IntrinsicHeight, karena foto yang
+          // memenuhi ruang tidak punya tinggi bawaan.
+          child: Stack(
+            children: [
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 124),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(96 + 14, 14, 14, 14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _TopicPill(topic: a.topic),
+                      const SizedBox(height: 8),
+                      Text(
+                        a.title,
+                        style: YbText.display(
+                          size: 16,
+                          color: YbColors.onNight,
+                        ),
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        [a.personName, a.personRole].nonNulls.join(' · '),
+                        style: YbText.body(size: 12, color: soft),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
                   ),
                 ),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _TopicPill(topic: a.topic),
-                        const SizedBox(height: 8),
-                        Text(
-                          a.title,
-                          style: YbText.display(
-                            size: 16,
-                            color: YbColors.onNight,
-                          ),
-                          maxLines: 3,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          [a.personName, a.personRole].nonNulls.join(' · '),
-                          style: YbText.body(size: 12, color: soft),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
+              ),
+              Positioned(
+                left: 0,
+                top: 0,
+                bottom: 0,
+                width: 96,
+                child: LegendPortrait(article: a, initialsSize: 36),
+              ),
+            ],
           ),
         ),
       ),

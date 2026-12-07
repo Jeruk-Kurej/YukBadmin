@@ -173,6 +173,23 @@ void main() {
       expect(fromRow.photoCredit, 'Foto: PBSI');
     });
 
+    testWidgets('baris legenda berfoto tampil di daftar Tips Legenda', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ListView(children: [LegendTipRow(article: legend)]),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.text('Susy Susanti: baca lawan sendiri'), findsOneWidget);
+      final size = tester.getSize(find.byType(LegendTipRow));
+      expect(size.height, greaterThanOrEqualTo(124));
+      expect(size.height, lessThan(400));
+    });
+
     test('kutipan kartu tanpa nama di depan, huruf besar', () {
       expect(legendQuote(legend), 'Baca lawan sendiri');
     });
@@ -321,10 +338,19 @@ void main() {
       // Setelah push, lokasi router tetap Beranda; cek isi layarnya.
       expect(section('Tips Legenda'), findsNothing);
       final tips = c.read(visibleArticlesProvider(ArticleKind.tips)).value!;
-      expect(find.text(tips.first.title), findsOneWidget);
+      // Daftar memakai kartu Beranda yang sama, disusun dua kolom.
+      final quote = find.text(legendQuote(tips.first));
+      expect(quote, findsOneWidget);
+      expect(find.byType(LegendTipCard), findsWidgets);
       expect(find.text('Semua'), findsOneWidget);
+      if (tips.length > 1) {
+        expect(
+          tester.getTopLeft(find.text(legendQuote(tips[1]))).dy,
+          tester.getTopLeft(quote).dy,
+        );
+      }
 
-      await tester.tap(find.text(tips.first.title));
+      await tester.tap(quote);
       await tester.pumpAndSettle();
       expect(find.text(tips.first.body), findsOneWidget);
       expect(find.byTooltip('Kembali'), findsOneWidget);
@@ -512,6 +538,11 @@ void main() {
       c.read(routerProvider).push('/artikel?jenis=tips');
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
+      // Layar sempit dan huruf besar: satu kolom selebar layar.
+      expect(
+        tester.getSize(find.byType(LegendTipCard).first).width,
+        greaterThan(250),
+      );
       final tip = c
           .read(visibleArticlesProvider(ArticleKind.tips))
           .value!
