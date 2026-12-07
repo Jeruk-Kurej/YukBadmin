@@ -6,7 +6,7 @@ import '../../../core/widgets/photo.dart' show YbPhoto, ZoomablePhoto;
 import '../../../core/widgets/yb_widgets.dart';
 import '../data/content_models.dart';
 
-/// Foto atau ilustrasi yang memenuhi kotaknya (ketuk untuk melihat utuh).
+/// Foto atau ilustrasi yang memenuhi kotaknya (tekan untuk melihat utuh).
 /// Tanpa gambar: ikon topik besar di latar lembut.
 class _Illustration extends StatelessWidget {
   const _Illustration({
@@ -101,7 +101,7 @@ class FactCard extends StatelessWidget {
   }
 }
 
-/// Sampul di Detail; ketuk untuk memperbesar.
+/// Sampul di Detail; tekan untuk memperbesar.
 class FactCover extends StatelessWidget {
   const FactCover({super.key, required this.article});
 
@@ -159,7 +159,7 @@ class FactItemsSection extends StatelessWidget {
   }
 }
 
-/// Satu jenis: gambar kecil (ketuk untuk memperbesar), nama, keterangan.
+/// Satu jenis: gambar kecil (tekan untuk memperbesar), nama, keterangan.
 class FactItemRow extends StatelessWidget {
   const FactItemRow({super.key, required this.item, required this.topic});
 

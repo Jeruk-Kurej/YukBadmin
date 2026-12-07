@@ -86,11 +86,11 @@ Dicek langsung di dashboard Supabase, Midtrans Sandbox, dan Google Cloud:
   - **Catatan:** toko yang dulu dibuat di HP dalam mode Supabase tidak ada di server, jadi harus didaftarkan ulang. Kode `MITRA-YB-2026` di server hanya sekali pakai; buat kode baru di tabel `partner_invites` lewat SQL Editor.
 - **Langganan toko memakai Midtrans** kalau toko ada di server; ada tombol "Cek status" setelah membayar. Mode lokal tetap demo.
 - **Beberapa foto per produk (1–5), seperti toko online:**
-  - formulir memakai `PhotoStrip` (ketuk foto lain untuk menjadikannya "Utama");
+  - formulir memakai `PhotoStrip` (tekan foto lain untuk menjadikannya "Utama");
   - halaman produk memakai `PhotoCarousel` yang digeser sendiri, dengan penanda "2/5" dan layar penuh yang bisa diperbesar;
   - kartu Perlengkapan menampilkan foto utama dan "1/5", tanpa bergeser otomatis (sesuai DESIGN.md dan HIG).
   - Data lama dengan satu foto tetap terbaca.
-- **Foto profil untuk semua akun:** diketuk di hero Akun (kamera, galeri, hapus). Mode Supabase mengunggah ke bucket baru `profil-media/<id akun>/` dan menyimpan `profiles.avatar_url`.
+- **Foto profil untuk semua akun:** ditekan di hero Akun (kamera, galeri, hapus). Mode Supabase mengunggah ke bucket baru `profil-media/<id akun>/` dan menyimpan `profiles.avatar_url`.
 - **Migrasi baru** `20261204090000_foto_produk_dan_profil.sql` (**belum diterapkan**):
   - `products.photo_urls` (maks. 5);
   - `profiles.avatar_url`;
@@ -396,7 +396,7 @@ Acuan tampilan sekarang halaman Figma **"Final Design v4"** (node `654:3932`). A
   - Preferensi (P2): tanpa titik progres, "Lewati" berupa teks, hari berupa kotak, label level memakai rentang ("Menengah · D–C"). Rentang mengikuti pembagian di Saran, bukan "D–B"/"A–S" di Figma, supaya sama di semua layar.
   - Filter (P6): kotak level F–S sama lebar, jenis member tiga tombol sama lebar, "Waktu dan hari" digabung, Reset berupa teks.
   - PB tersimpan (P7): bagian baru **"Sudah kamu hubungi"**. App mencatat PB yang dibuka lewat "Buka WhatsApp" (`contactedProvider`, tersimpan di HP). Status balasan pengurus tidak ditampilkan karena tidak bisa diketahui tanpa server.
-  - Daftarkan PB (K1–K3): judul besar, bilah progres tiga bagian, langkah 3 menampilkan pratinjau kartu seperti di Cari PB lalu ringkasan yang bisa diketuk untuk mengubah.
+  - Daftarkan PB (K1–K3): judul besar, bilah progres tiga bagian, langkah 3 menampilkan pratinjau kartu seperti di Cari PB lalu ringkasan yang bisa ditekan untuk mengubah.
   - Kehadiran (K8): ringkasan Dicek hadir / Bilang ikut / Member, daftar berkelompok dengan avatar, tombol "Simpan N hadir" (nonaktif kalau belum ada yang dicentang).
   - Impor catatan (K11, K13): pilihan Chat atau teks / Foto (segera), kartu tips, hasil dalam daftar berkelompok dengan ikon peringatan, "Ulangi dari awal". Pilihan "Poster" digabung ke "Foto (segera)".
   - Saran (P11, P12): pertanyaan bernomor, kotak info, kartu "Paling cocok" dengan skor 3/3, lalu "Pilihan lain". Pertanyaan anggaran dan tinggi/berat di Figma belum dibuat karena aturan saran belum memakainya.
@@ -410,7 +410,7 @@ Acuan tampilan sekarang halaman Figma **"Final Design v4"** (node `654:3932`). A
 
 ### Pembaruan front end 20–21 November 2026 (menunggu persetujuan tim)
 
-Dikerjakan Hanzelius dengan Claude Code. Fokusnya alur penuh tanpa backend, disesuaikan dengan Figma "Final Design" (`170:2`). Sudah dicoba di simulator iPhone 17 (21 November 2026): peta, pilih pin, "Cari di area ini", Akun, mode gelap, pilih foto dari galeri iOS, dan data tetap ada setelah app dibuka ulang. Layar pengurus dan toko dicek lewat render tes dalam mode terang dan gelap, belum diketuk satu per satu di simulator.
+Dikerjakan Hanzelius dengan Claude Code. Fokusnya alur penuh tanpa backend, disesuaikan dengan Figma "Final Design" (`170:2`). Sudah dicoba di simulator iPhone 17 (21 November 2026): peta, pilih pin, "Cari di area ini", Akun, mode gelap, pilih foto dari galeri iOS, dan data tetap ada setelah app dibuka ulang. Layar pengurus dan toko dicek lewat render tes dalam mode terang dan gelap, belum ditekan satu per satu di simulator.
 
 - **Peta PB (P5)**, `pb/pages/map_page.dart` (`PbMapView`). Mengikuti Figma: peta adalah tampilan di tab Cari PB (tombol "Peta" dan "Daftar"), dengan kolom cari dan chip filter yang sama. Pin berikon kok; pin terpilih merah dengan label nama, dan kartu PB muncul di bawah. Setelah peta digeser, tombol "Cari di area ini" menyaring PB di area yang terlihat. Ubin OpenStreetMap lewat `flutter_map`, tanpa kunci API. Tes mematikan ubin lewat `mapTilesEnabledProvider`.
   - Izin `INTERNET` ditambahkan ke manifest Android utama (sebelumnya hanya di debug, jadi build rilis tidak bisa memuat peta dan font Google).
@@ -429,7 +429,7 @@ Dikerjakan Hanzelius dengan Claude Code. Fokusnya alur penuh tanpa backend, dise
 - **Hasil saran (P12)**. "Berdasarkan" jadi chip, tombol jadi "Ubah", dan kotak penjelasan panjang diganti satu baris "Kenapa saran ini?" yang membuka sheet berisi poin bernomor (judul + satu kalimat). Isi aturannya di `racketMethod`/`shoeMethod` (`gear/data/advisor.dart`), sekarang berbentuk judul dan isi. Keputusan "alasan saran ditampilkan" tetap dipegang.
 - **Tur di halaman asli** (`core/widgets/tour.dart`, `app/tours.dart`). Layar digelapkan kecuali bagian yang disorot, balon berisi langkah, judul, satu kalimat, dan tombol Lewati/Lanjut. Tur pindah tab sendiri.
   - **Tur pemain**, dimulai dari kotak "Baru di YukBadmin?" di Beranda atau Akun → "Tur aplikasi": cari PB → filter → saran perlengkapan → PB-ku → berhenti di "Peran lain" dengan ajakan "Punya PB? Daftarkan PB" (atau "Kamu juga pengurus" kalau sudah punya PB).
-  - **Tur pengurus**, hanya jalan kalau kotak "Baru jadi pengurus?" di dashboard (atau tombol tanda tanya) diketuk: member → catat kehadiran (atau Buat sesi kalau belum ada sesi) → tab Iuran (tandai lunas, cek bukti, pengingat) → Pengurus PB → Lihat halaman.
+  - **Tur pengurus**, hanya jalan kalau kotak "Baru jadi pengurus?" di dashboard (atau tombol tanda tanya) ditekan: member → catat kehadiran (atau Buat sesi kalau belum ada sesi) → tab Iuran (tandai lunas, cek bukti, pengingat) → Pengurus PB → Lihat halaman.
   - Status kedua tur disimpan terpisah di cache. Akun dan Profil PB memakai `SingleChildScrollView` (bukan `ListView`) supaya bagian bawahnya bisa disorot.
   - Halaman `ManagerGuidePage` dan rute `/kelola/panduan` dihapus.
 
@@ -460,8 +460,8 @@ Di file Figma tim ada halaman baru "Implementasi Nov 2026" (node `430:4`) yang m
 - Baris baru "Member dan pengurus" (y=6000), dibuat 21 November 2026 sesuai app: P18 PB-ku, P19 PB-ku atas dan bawah, P20 bukti terkirim, K17 Pengurus PB, K18 Undang pengurus (sheet), K19 Cek bukti transfer (sheet) dan versi menolak, K20 Lihat sebagai member, K21 Pratinjau, K14 Profil PB bagian bawah (cara bayar dan pintu ke Pengurus PB). Layar lama yang ikut berubah: P3 (kartu PB-ku), P14 (menu PB-ku), K4 (kartu bukti transfer, menu Pengurus dan Lihat sebagai member; kartu impor disembunyikan karena PB sudah punya member), K7 (jumlah konfirmasi), K8 (sudah dicentang), K9 (tombol Cek bukti). Set gelap dibuat ulang dari set terang setiap kali set terang berubah.
 - Masuk dan daftar, dibuat 21 November 2026 di Figma saja (**app belum**). P1 Masuk punya "Lanjut dengan Google" (gaya resmi Google), "Masuk dengan email", dan tautan "Daftar".
   - **Google (G1–G4, y=8000):** pilih akun → izin (pertama kali saja) → "Masuk…" (pindah otomatis setelah 1,2 detik ke Preferensi) → atau "dibatalkan" kembali ke P1. Ini hanya gambaran alur: di app sungguhan layar pilih akun dan izin dibuat oleh Google, tidak perlu didesain tim (ada catatan di bawah tiap frame).
-  - **Masuk dengan email per ketukan (M1–M5, y=8000):** kosong → ketik email (dengan keyboard) → ketik kata sandi → terisi (tombol aktif) → memuat → Beranda. Prototype Figma tidak bisa menerima ketikan sungguhan, jadi mengetik disimulasikan dengan ketukan.
-  - **Daftar per ketukan (D1–D8, y=9000):** kosong → nama → email → kata sandi → galat isian ("Format email belum benar", "Kata sandi minimal 8 karakter") → diperbaiki → centang syarat → memuat → Preferensi.
+  - **Masuk dengan email per sentuhan (M1–M5, y=8000):** kosong → ketik email (dengan keyboard) → ketik kata sandi → terisi (tombol aktif) → memuat → Beranda. Prototype Figma tidak bisa menerima ketikan sungguhan, jadi mengetik disimulasikan dengan sentuhan.
+  - **Daftar per sentuhan (D1–D8, y=9000):** kosong → nama → email → kata sandi → galat isian ("Format email belum benar", "Kata sandi minimal 8 karakter") → diperbaiki → centang syarat → memuat → Preferensi.
   - **Lainnya (y=7000):** galat "Email atau kata sandi salah", "Email ini sudah terdaftar", Lupa kata sandi, "Cek email kamu", Buat kata sandi baru, dan Akun dengan pengingat "Email belum diverifikasi".
   - Komponen **Keyboard** (properti teks "Aksi": Lanjut/Masuk/Selesai) dipakai di semua layar yang sedang mengetik.
 - Catatan perawatan Figma: set gelap dibuat ulang dari set terang (salin, mode "Gelap", petakan warna, sambung ulang link). Setelah itu, lapisan "Latar redup" di set gelap harus diikat ke `night`, bukan `ink`, supaya sheet tetap menggelapkan layar.

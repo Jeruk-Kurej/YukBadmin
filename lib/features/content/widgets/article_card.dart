@@ -10,7 +10,7 @@ import 'fact_card.dart';
 import 'legend_card.dart';
 
 /// Kartu artikel: topik, judul, ringkasan, lalu sumber atau penulis.
-/// Seluruh kartu diketuk untuk membuka artikel. Tips dari legenda memakai
+/// Seluruh kartu ditekan untuk membuka artikel. Tips dari legenda memakai
 /// kartu berfoto ([LegendTipCard] atau [LegendTipRow]).
 class ArticleCard extends StatelessWidget {
   const ArticleCard({super.key, required this.article, this.width});

@@ -221,7 +221,7 @@ void main() {
     }
   });
 
-  testWidgets('kapsul tab bar bergeser ke tab yang diketuk', (tester) async {
+  testWidgets('kapsul tab bar bergeser ke tab yang ditekan', (tester) async {
     await start(tester);
     double x() => tester
         .widget<AnimatedAlign>(

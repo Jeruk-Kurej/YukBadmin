@@ -44,7 +44,7 @@ class MissingGear extends StatelessWidget {
   }
 }
 
-/// Kartu toko yang bisa diketuk, dipakai di detail produk dan hasil saran.
+/// Kartu toko yang bisa ditekan, dipakai di detail produk dan hasil saran.
 class ShopTile extends ConsumerWidget {
   const ShopTile({super.key, required this.shop});
 
@@ -122,7 +122,7 @@ class ProductDetailPage extends ConsumerWidget {
                   child: Stack(
                     children: [
                       // Beberapa foto: digeser sendiri ke samping, penanda "2/5",
-                      // ketuk untuk layar penuh.
+                      // tekan untuk layar penuh.
                       Positioned.fill(
                         child: PhotoCarousel(
                           paths: product.photoPaths,

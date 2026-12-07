@@ -308,7 +308,7 @@ class YbListRow extends StatelessWidget {
   final Widget? trailing;
   final VoidCallback? onTap;
 
-  /// Panah ke kanan. Bawaan: tampil kalau baris bisa diketuk dan tidak ada
+  /// Panah ke kanan. Bawaan: tampil kalau baris bisa ditekan dan tidak ada
   /// [trailing].
   final bool? chevron;
 
@@ -811,7 +811,7 @@ class YbAvatar extends StatelessWidget {
   final double size;
   final bool accent;
 
-  /// Kalau true dan ada foto, ketuk avatar untuk melihat fotonya lebih besar.
+  /// Kalau true dan ada foto, tekan avatar untuk melihat fotonya lebih besar.
   final bool zoomable;
 
   /// Foto di perangkat. Kalau ada, inisial diganti foto.

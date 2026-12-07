@@ -45,7 +45,7 @@ class LevelHelpButton extends StatelessWidget {
   }
 }
 
-/// Judul "Level" dengan ikon tanda tanya tepat di sampingnya. Ketuk ikon
+/// Judul "Level" dengan ikon tanda tanya tepat di sampingnya. Tekan ikon
 /// untuk membuka penjelasan level dalam lembar setengah layar.
 class LevelHeading extends StatelessWidget {
   const LevelHeading({super.key, this.color, this.iconColor});

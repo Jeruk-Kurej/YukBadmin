@@ -10,7 +10,7 @@ import '../../pb/state/providers.dart' show mapTilesEnabledProvider;
 const _surabaya = LatLng(-7.2900, 112.7500);
 
 /// Peta kecil untuk menandai lokasi GOR (Daftarkan PB dan Profil PB).
-/// Ketuk peta untuk menaruh pin; PB yang punya titik muncul di peta Cari PB.
+/// Tekan peta untuk menaruh pin; PB yang punya titik muncul di peta Cari PB.
 class LocationPicker extends ConsumerStatefulWidget {
   const LocationPicker({
     super.key,
@@ -47,7 +47,7 @@ class _LocationPickerState extends ConsumerState<LocationPicker> {
             height: 180,
             child: Semantics(
               label: point == null
-                  ? 'Peta lokasi GOR. Ketuk untuk menandai.'
+                  ? 'Peta lokasi GOR. Tekan untuk menandai.'
                   : 'Peta lokasi GOR. Titik sudah ditandai.',
               child: FlutterMap(
                 options: MapOptions(
@@ -95,8 +95,8 @@ class _LocationPickerState extends ConsumerState<LocationPicker> {
             Expanded(
               child: Text(
                 point == null
-                    ? 'Ketuk peta di lokasi GOR supaya PB-mu muncul di peta Cari PB.'
-                    : 'Titik sudah ditandai. Ketuk tempat lain untuk memindahkan.',
+                    ? 'Tekan peta di lokasi GOR supaya PB-mu muncul di peta Cari PB.'
+                    : 'Titik sudah ditandai. Tekan tempat lain untuk memindahkan.',
                 style: YbText.body(size: 13, color: YbColors.muted),
               ),
             ),

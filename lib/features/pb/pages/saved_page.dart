@@ -84,8 +84,8 @@ class SavedPage extends ConsumerWidget {
                 const SizedBox(height: 8),
                 Text(
                   hasWhatsapp
-                      ? 'Status permintaan di app diubah pengurus. Untuk PB yang kamu hubungi lewat WhatsApp, ketuk untuk menandai statusnya.'
-                      : 'Status permintaan diubah pengurus. Ketuk PB untuk melihat detailnya.',
+                      ? 'Status permintaan di app diubah pengurus. Untuk PB yang kamu hubungi lewat WhatsApp, tekan untuk menandai statusnya.'
+                      : 'Status permintaan diubah pengurus. Tekan PB untuk melihat detailnya.',
                   style: YbText.body(size: 13, color: YbColors.muted),
                 ),
                 const SizedBox(height: 24),
@@ -111,7 +111,7 @@ class SavedPage extends ConsumerWidget {
                     YbEmptyState(
                       icon: Icons.star_outline_rounded,
                       title: 'Belum ada PB tersimpan',
-                      message: 'Ketuk bintang di kartu PB supaya gampang kamu bandingkan nanti.',
+                      message: 'Tekan bintang di kartu PB supaya gampang kamu bandingkan nanti.',
                       actionLabel: 'Cari PB',
                       onAction: () => context.go('/cari'),
                     )

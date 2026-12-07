@@ -155,7 +155,7 @@ class _TourOverlayState extends State<_TourOverlay> {
 
     return Stack(
       children: [
-        // Menahan ketukan ke layar di bawahnya selama tur berjalan.
+        // Menahan sentuhan ke layar di bawahnya selama tur berjalan.
         Positioned.fill(
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,

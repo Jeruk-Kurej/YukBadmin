@@ -133,6 +133,6 @@ Promosi lomba dibayar lewat Midtrans Snap. App tidak pernah memegang server key 
    - `supabase functions deploy buat-pembayaran`
    - `supabase functions deploy notifikasi-midtrans --no-verify-jwt`. Fungsi ini dipanggil server Midtrans, bukan app; keamanannya dari tanda tangan SHA-512 dan cek ulang status ke API Midtrans.
 5. Di Dashboard Midtrans Sandbox → Settings → Payment → Notification URL, isi `https://nbmssaxkvrobuuvttjlf.supabase.co/functions/v1/notifikasi-midtrans`.
-6. Uji: promosikan lomba dari app (mode Supabase), bayar memakai metode uji Sandbox (misalnya simulator di https://simulator.sandbox.midtrans.com), lalu ketuk "Cek status". Lomba harus berubah jadi Tayang dengan label Promosi.
+6. Uji: promosikan lomba dari app (mode Supabase), bayar memakai metode uji Sandbox (misalnya simulator di https://simulator.sandbox.midtrans.com), lalu tekan "Cek status". Lomba harus berubah jadi Tayang dengan label Promosi.
 
 Tanpa Supabase (mode lokal), pembayaran disimulasikan dan lomba langsung tayang ("Mode demo").

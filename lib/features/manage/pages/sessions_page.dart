@@ -714,7 +714,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                           child: Text(
                             _prefilled
                                 ? 'Yang bilang ikut sudah dicentang. Hapus centang kalau ternyata tidak datang.'
-                                : 'Ketuk nama saat pemain datang.',
+                                : 'Tekan nama saat pemain datang.',
                             style: YbText.body(size: 13, color: YbColors.muted),
                           ),
                         ),

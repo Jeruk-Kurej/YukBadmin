@@ -41,7 +41,7 @@ void main() {
       expect(find.byTooltip('Tutup foto'), findsNothing);
     });
 
-    testWidgets('ketuk foto tidak menutup, ketuk area gelap menutup', (
+    testWidgets('tekan foto tidak menutup, tekan area gelap menutup', (
       tester,
     ) async {
       await open(tester);

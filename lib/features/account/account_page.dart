@@ -930,7 +930,7 @@ class _VerifyBanner extends StatelessWidget {
   }
 }
 
-/// Foto profil di hero Akun. Diketuk untuk mengambil, memilih, atau
+/// Foto profil di hero Akun. Ditekan untuk mengambil, memilih, atau
 /// menghapus foto; tanpa foto tampil inisial.
 class _AvatarButton extends ConsumerWidget {
   const _AvatarButton({required this.initials});

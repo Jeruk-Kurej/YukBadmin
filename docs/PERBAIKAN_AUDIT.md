@@ -74,7 +74,7 @@ Catatan: Figma "Final Design v4" belum disesuaikan dengan perubahan ini.
 
 - Tes otomatis: 120 tes, termasuk tes baru di `dues_regression_test.dart`, `audit_regression_test.dart`, dan `dialog_test.dart`. `player_flow_test.dart` dan `club_test.dart` disesuaikan, `cache_test.dart` diganti untuk data per akun, `photo_test.dart` ditambah satu tes.
 - Dilihat di simulator iPhone 17 Pro: Masuk, Preferensi, Beranda, Cari PB (daftar dan peta), Akun, Daftarkan PB langkah 1, PB-ku, dashboard pengurus, Member, Tambah member, Jadwal, Kehadiran, Iuran sesi, tab Iuran, Pembatalan, Sistem iuran, Profil PB, Pengurus PB, Produk toko, Tambah produk, Detail toko, Perlengkapan, Saran. Mode gelap: dashboard, Iuran sesi, PB-ku.
-- Layar pengurus dan toko dibuka lewat data contoh sementara. Sebagian besar hanya dilihat, tombolnya tidak diketuk satu per satu.
+- Layar pengurus dan toko dibuka lewat data contoh sementara. Sebagian besar hanya dilihat, tombolnya tidak ditekan satu per satu.
 - `flutter analyze` seluruh folder bersih. `pembagian_commit/**` dikecualikan lewat `analysis_options.yaml`. Zip di folder itu masih versi 22 November, jadi tidak memuat v4 maupun perbaikan ini.
 - Build: iOS simulator (debug) dan Android APK (debug) berhasil. APK belum dijalankan di emulator atau HP.
 - Belum dicoba di perangkat atau simulator: kamera dan galeri, membuka WhatsApp, tur, kirim form sampai selesai.
