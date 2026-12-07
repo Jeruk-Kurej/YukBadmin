@@ -142,11 +142,6 @@ class _PreferencesPageState extends ConsumerState<PreferencesPage> {
                   Wrap(
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      Icon(
-                        Icons.info_outline_rounded,
-                        size: 16,
-                        color: YbColors.muted,
-                      ),
                       const SizedBox(width: 6),
                       Text(
                         'Belum tahu levelmu? Pilih F.',
