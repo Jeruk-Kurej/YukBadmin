@@ -11,6 +11,23 @@ enum YbPullDownStyle {
   pill,
 }
 
+/// Gaya menu pull-down bersama: kartu membulat dengan bayangan, tanpa
+/// jarak dalam. Dipakai [YbPullDown] dan menu lain yang menempel di tombol.
+MenuStyle ybPullDownMenuStyle() => MenuStyle(
+  backgroundColor: WidgetStatePropertyAll(YbColors.surface),
+  surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+  elevation: const WidgetStatePropertyAll(12),
+  shadowColor: WidgetStatePropertyAll(Colors.black.withValues(alpha: 0.35)),
+  padding: const WidgetStatePropertyAll(EdgeInsets.zero),
+  shape: WidgetStatePropertyAll(
+    RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+  ),
+);
+
+/// Garis pemisah tipis antarpilihan menu.
+Widget ybPullDownDivider() =>
+    Divider(height: 0.5, thickness: 0.5, color: YbColors.line);
+
 /// Pilihan dari daftar pendek dengan pull-down menu gaya iOS (Apple HIG,
 /// "Pull-down buttons"): menu muncul menempel di tombolnya, bukan lembar dari
 /// bawah, dan pilihan yang aktif ditandai centang di kiri.
@@ -50,27 +67,27 @@ class YbPullDown<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final label = _label;
     final pill = style == YbPullDownStyle.pill;
+    // Gaya kolom: menu selebar kolomnya, supaya tidak tampak terpotong.
+    return LayoutBuilder(
+      builder: (context, constraints) => _menu(
+        label,
+        pill,
+        pill || !constraints.hasBoundedWidth ? 230 : constraints.maxWidth,
+      ),
+    );
+  }
+
+  Widget _menu(String? label, bool pill, double menuWidth) {
     return MenuAnchor(
       alignmentOffset: const Offset(0, 6),
-      style: MenuStyle(
-        backgroundColor: WidgetStatePropertyAll(YbColors.surface),
-        surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
-        elevation: const WidgetStatePropertyAll(12),
-        shadowColor: WidgetStatePropertyAll(
-          Colors.black.withValues(alpha: 0.35),
-        ),
-        padding: const WidgetStatePropertyAll(EdgeInsets.zero),
-        shape: WidgetStatePropertyAll(
-          RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        ),
-      ),
+      style: ybPullDownMenuStyle(),
       menuChildren: [
         for (final (i, (v, l)) in options.indexed) ...[
-          if (i > 0) Divider(height: 0.5, thickness: 0.5, color: YbColors.line),
+          if (i > 0) ybPullDownDivider(),
           MenuItemButton(
             onPressed: () => onChanged(v),
             style: ButtonStyle(
-              minimumSize: const WidgetStatePropertyAll(Size(230, 46)),
+              minimumSize: WidgetStatePropertyAll(Size(menuWidth, 46)),
               padding: const WidgetStatePropertyAll(
                 EdgeInsets.symmetric(horizontal: 14),
               ),

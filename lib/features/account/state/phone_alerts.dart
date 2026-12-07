@@ -1,0 +1,106 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/data/local_store.dart';
+import '../../../core/notifications/phone_notifications.dart';
+import '../../club/state/club_providers.dart';
+import '../../manage/data/manage_models.dart' show monthNames;
+import '../../pb/data/pb_models.dart' show dayNames;
+import '../../pb/state/providers.dart';
+import '../data/activity_feed.dart';
+import 'notices.dart';
+
+/// Satu notifikasi HP. [key] mencegah notifikasi yang sama dikirim dua kali.
+typedef PhoneAlert = ({String key, String title, String body});
+
+/// Kunci tetap untuk satu notifikasi pemain.
+String noticeAlertKey(PlayerNotice n) =>
+    '${n.kind.name}|${n.pbId}|${n.title}|${n.time.toIso8601String()}';
+
+/// Semua yang layak jadi notifikasi HP sekarang: isi halaman Notifikasi dan
+/// kabar masuk dari daftar tunggu.
+final phoneAlertsProvider = Provider<List<PhoneAlert>>((ref) {
+  return [
+    for (final p in ref.watch(promotionNoticesProvider))
+      (
+        key: 'promosi|${p.pbId}|${p.event.id}',
+        title: 'Kamu masuk dari daftar tunggu',
+        body:
+            'Kamu telah tergabung dalam ${p.event.title} hari '
+            '${dayNames[p.event.start.weekday]}, ${p.event.start.day} '
+            '${monthNames[p.event.start.month - 1].substring(0, 3)}.',
+      ),
+    for (final n in ref.watch(playerNoticesProvider))
+      (key: noticeAlertKey(n), title: n.title, body: n.message),
+  ];
+});
+
+/// Kunci notifikasi HP yang sudah dikirim, per akun. Null berarti akun ini
+/// belum pernah dicek, sehingga yang sudah ada tidak dikirim ulang sekaligus.
+class ShownAlertsNotifier extends Notifier<Set<String>?> {
+  /// Batas kunci yang disimpan supaya cache tidak terus membesar.
+  static const maxKeys = 200;
+
+  @override
+  Set<String>? build() {
+    final store = ref.watch(localStoreProvider);
+    final key = accountCacheKey(ref, CacheKeys.shownAlerts);
+    listenSelf((_, next) {
+      if (next != null) writeCached(store, key, next.toList());
+    });
+    return readCached<Set<String>?>(
+      store,
+      key,
+      (json) => {for (final k in json! as List) k as String},
+      null,
+    );
+  }
+
+  void markShown(Iterable<String> keys) {
+    final all = [...?state, ...keys];
+    state = all.skip(all.length > maxKeys ? all.length - maxKeys : 0).toSet();
+  }
+}
+
+final shownAlertsProvider = NotifierProvider<ShownAlertsNotifier, Set<String>?>(
+  ShownAlertsNotifier.new,
+);
+
+/// Notifikasi yang belum pernah dikirim. Pertama kali dicek ([shown] null),
+/// semuanya dianggap sudah terlihat di app sehingga tidak ada yang dikirim.
+List<PhoneAlert> newPhoneAlerts(Set<String>? shown, List<PhoneAlert> current) {
+  if (shown == null) return const [];
+  return [
+    for (final a in current)
+      if (!shown.contains(a.key)) a,
+  ];
+}
+
+/// Mengirim notifikasi baru ke HP setiap daftar notifikasi berubah, lalu
+/// mencatatnya. Diawasi oleh app; hanya bekerja saat ada akun yang masuk.
+final phoneAlertDeliveryProvider = Provider<void>((ref) {
+  ref.listen(phoneAlertsProvider, (_, current) {
+    // Dijalankan setelah pembangunan selesai karena mengubah provider lain.
+    Future.microtask(() => _deliver(ref, current));
+  }, fireImmediately: true);
+});
+
+Future<void> _deliver(Ref ref, List<PhoneAlert> current) async {
+  if (ref.read(sessionProvider) == null) return;
+  final shown = ref.read(shownAlertsProvider);
+  // Data akun belum termuat: jangan jadikan daftar kosong sebagai patokan,
+  // supaya notifikasi lama tidak terkirim sekaligus setelah data tiba.
+  if (shown == null && current.isEmpty) return;
+  final fresh = newPhoneAlerts(shown, current);
+  ref.read(shownAlertsProvider.notifier).markShown([
+    for (final a in current) a.key,
+  ]);
+  final notifier = ref.read(phoneNotifierProvider);
+  if (notifier == null) return;
+  for (final a in fresh) {
+    await notifier.show(
+      id: a.key.hashCode & 0x7fffffff,
+      title: a.title,
+      body: a.body,
+    );
+  }
+}

@@ -6,11 +6,14 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app/realtime_sync.dart';
 import 'app/router.dart';
+import 'app/smash_splash.dart';
 import 'app/theme.dart';
 import 'app/theme_mode.dart';
 import 'core/data/local_store.dart';
 import 'core/data/supabase_config.dart';
+import 'core/notifications/phone_notifications.dart';
 import 'core/widgets/photo.dart';
+import 'features/account/state/phone_alerts.dart';
 import 'features/auth/intro_page.dart' show introEnabledProvider;
 
 Future<void> main() async {
@@ -30,11 +33,14 @@ Future<void> main() async {
           .createSignedUrl(bucketPath.substring(i + 1), 3600);
     };
   }
+  final phone = await LocalPhoneNotifier.create();
   runApp(
     ProviderScope(
       overrides: [
         localStoreProvider.overrideWithValue(store),
+        phoneNotifierProvider.overrideWithValue(phone),
         introEnabledProvider.overrideWithValue(true),
+        splashEnabledProvider.overrideWithValue(true),
       ],
       child: const YukBadminApp(),
     ),
@@ -56,12 +62,24 @@ class _YukBadminAppState extends ConsumerState<YukBadminApp>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    LocalPhoneNotifier.onOpened.addListener(_openNotices);
+    // App dibuka dari notifikasi HP sebelum widget ini ada.
+    if (LocalPhoneNotifier.onOpened.value > 0) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _openNotices());
+    }
   }
 
   @override
   void dispose() {
+    LocalPhoneNotifier.onOpened.removeListener(_openNotices);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  /// Notifikasi HP diketuk: buka halaman Notifikasi.
+  void _openNotices() {
+    if (!mounted) return;
+    ref.read(routerProvider).push('/notifikasi');
   }
 
   Brightness get _wanted => resolveBrightness(
@@ -95,11 +113,14 @@ class _YukBadminAppState extends ConsumerState<YukBadminApp>
     // Perubahan di server (mode Supabase) langsung terlihat tanpa membuka
     // ulang halaman.
     ref.watch(realtimeSyncProvider);
+    // Notifikasi baru juga dikirim ke HP.
+    ref.watch(phoneAlertDeliveryProvider);
     if (_applied == null) {
       _applied = _wanted;
       YbColors.use(_applied!);
     }
     final dark = _applied == Brightness.dark;
+    final splash = ref.watch(splashEnabledProvider);
     return MaterialApp.router(
       title: 'YukBadmin',
       debugShowCheckedModeBanner: false,
@@ -107,10 +128,14 @@ class _YukBadminAppState extends ConsumerState<YukBadminApp>
       routerConfig: ref.watch(routerProvider),
       // Ikon status bar mengikuti latar app. Layar berlatar gelap (Masuk,
       // hero detail PB) menimpanya sendiri.
-      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
-        value: dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
-        child: child!,
-      ),
+      builder: (context, child) {
+        final app = AnnotatedRegion<SystemUiOverlayStyle>(
+          value: dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+          child: child!,
+        );
+        // Pembuka smash melanjutkan layar pembuka bawaan HP, lalu membuka app.
+        return splash ? SmashSplash(child: app) : app;
+      },
     );
   }
 }

@@ -1,4 +1,4 @@
-import 'package:flutter/cupertino.dart' show CupertinoIcons;
+import 'package:flutter/cupertino.dart' show CupertinoIcons, CupertinoSwitch;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -7,7 +7,6 @@ import '../../../app/theme.dart';
 import '../../../core/widgets/yb_brand.dart' show YbCollapsingTitle;
 import '../../../core/widgets/yb_widgets.dart';
 import '../../gear/data/gear_models.dart';
-import '../../gear/pages/gear_feed_page.dart' show stockTag;
 import '../../gear/state/gear_providers.dart';
 import '../../manage/pages/manage_widgets.dart';
 import '../../manage/state/manage_providers.dart' show SyncStatus;
@@ -250,50 +249,25 @@ class _ShopProductsPageState extends ConsumerState<ShopProductsPage> {
                         title: p.name,
                         subtitle: formatRupiah(p.price),
                         onTap: () => context.push('/toko-saya/produk/${p.id}'),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            // Stok paling sering berubah, jadi bisa diganti langsung dari daftar.
-                            Semantics(
-                              button: true,
-                              label:
-                                  '${p.name}: ${p.inStock
-                                      ? 'Tersedia'
-                                      : p.category.isService
-                                      ? 'Penuh'
-                                      : 'Habis'}. Tekan untuk mengubah stok.',
-                              excludeSemantics: true,
-                              child: InkWell(
-                                borderRadius: BorderRadius.circular(
-                                  YbRadius.pill,
-                                ),
-                                onTap: () {
-                                  ref
-                                      .read(ownShopProvider.notifier)
-                                      .setStock(p.id, !p.inStock);
-                                  ScaffoldMessenger.of(context)
-                                    ..hideCurrentSnackBar()
-                                    ..showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                          '${p.name} sekarang ${p.inStock ? (p.category.isService ? 'Penuh' : 'Habis') : 'Tersedia'}',
-                                        ),
-                                        duration: const Duration(seconds: 2),
-                                      ),
-                                    );
-                                },
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 10,
+                        // Stok paling sering berubah, jadi bisa diganti
+                        // langsung dari daftar lewat sakelar.
+                        trailing: _StockSwitch(
+                          product: p,
+                          onChanged: (inStock) {
+                            ref
+                                .read(ownShopProvider.notifier)
+                                .setStock(p.id, inStock);
+                            ScaffoldMessenger.of(context)
+                              ..hideCurrentSnackBar()
+                              ..showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    '${p.name} sekarang ${stockLabel(inStock, service: p.category.isService)}',
                                   ),
-                                  child: stockTag(
-                                    p.inStock,
-                                    service: p.category.isService,
-                                  ),
+                                  duration: const Duration(seconds: 2),
                                 ),
-                              ),
-                            ),
-                          ],
+                              );
+                          },
                         ),
                       ),
                   ],
@@ -301,7 +275,7 @@ class _ShopProductsPageState extends ConsumerState<ShopProductsPage> {
                 const SizedBox(height: 10),
               ],
               Text(
-                'Tekan label Tersedia atau Habis untuk mengubah stok.',
+                'Nyalakan sakelar kalau produk tersedia, matikan kalau habis.',
                 style: YbText.label(),
               ),
             ],
@@ -692,6 +666,60 @@ class _ShopSyncLine extends ConsumerWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Teks stok: "Tersedia", atau "Habis" ("Penuh" untuk jasa).
+String stockLabel(bool inStock, {bool service = false}) => inStock
+    ? 'Tersedia'
+    : service
+    ? 'Penuh'
+    : 'Habis';
+
+/// Sakelar stok di daftar produk, dengan teks keadaannya di bawah.
+class _StockSwitch extends StatelessWidget {
+  const _StockSwitch({required this.product, required this.onChanged});
+
+  final Product product;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = product;
+    final label = stockLabel(p.inStock, service: p.category.isService);
+    return Semantics(
+      label: 'Stok ${p.name}',
+      value: label,
+      toggled: p.inStock,
+      excludeSemantics: true,
+      onTap: () => onChanged(!p.inStock),
+      // Tulisan di bawah sakelar juga bisa ditekan.
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => onChanged(!p.inStock),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CupertinoSwitch(
+              value: p.inStock,
+              activeTrackColor: YbColors.success,
+              inactiveTrackColor: YbColors.ink.withValues(alpha: 0.16),
+              thumbColor: Colors.white,
+              onChanged: onChanged,
+            ),
+            const SizedBox(height: 2),
+            Text(
+              label,
+              style: YbText.body(
+                size: 12,
+                weight: FontWeight.w600,
+                color: p.inStock ? YbColors.success : YbColors.muted,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

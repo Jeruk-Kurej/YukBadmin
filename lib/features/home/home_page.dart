@@ -7,6 +7,7 @@ import '../../app/tours.dart';
 import '../../core/widgets/tour.dart' show TourBanner;
 import '../../core/widgets/yb_brand.dart';
 import '../../core/widgets/yb_widgets.dart';
+import '../account/state/notices.dart';
 import '../club/data/club_models.dart';
 import '../club/pages/session_ticket.dart';
 import '../club/state/club_providers.dart';
@@ -176,8 +177,24 @@ class _HomeHero extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const YbLogo(size: 42, onDark: true),
-          const SizedBox(height: 18),
+          const Row(
+            children: [
+              // Di layar sempit dengan teks besar, logo mengecil supaya
+              // lonceng tetap muat.
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: YbLogo(size: 42, onDark: true),
+                  ),
+                ),
+              ),
+              SizedBox(width: 12),
+              _NoticeBell(),
+            ],
+          ),
+          const SizedBox(height: 14),
           Text(
             'Halo, $name',
             style: YbText.body(
@@ -812,6 +829,34 @@ class _CommunitySection extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsets.only(top: 28),
       child: ArticleCarouselSection(kind: kind),
+    );
+  }
+}
+
+/// Lonceng di kanan atas Beranda menuju Notifikasi. Angkanya jumlah
+/// notifikasi yang perlu tindakan.
+class _NoticeBell extends ConsumerWidget {
+  const _NoticeBell();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final count = ref
+        .watch(playerNoticesProvider)
+        .where((n) => n.needsAction)
+        .length;
+    return Badge(
+      isLabelVisible: count > 0,
+      backgroundColor: YbColors.accent,
+      textColor: YbColors.onAccent,
+      offset: const Offset(-2, 2),
+      label: Text(count > 9 ? '9+' : '$count'),
+      child: YbNightIconButton(
+        icon: count > 0
+            ? Icons.notifications_rounded
+            : Icons.notifications_none_rounded,
+        tooltip: count > 0 ? 'Notifikasi, $count perlu tindakan' : 'Notifikasi',
+        onPressed: () => context.push('/notifikasi'),
+      ),
     );
   }
 }

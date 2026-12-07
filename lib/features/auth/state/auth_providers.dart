@@ -434,24 +434,3 @@ final accountsProvider =
     NotifierProvider<AccountsNotifier, Map<String, LocalAccount>>(
       AccountsNotifier.new,
     );
-
-/// Cara masuk akun ini untuk ditampilkan di Akun, misalnya "Google dan
-/// email". Akun Google dan email dengan alamat yang sama sudah digabung
-/// otomatis oleh Supabase Auth, jadi daftar ini bisa berisi keduanya.
-final signInMethodsProvider = Provider<String>((ref) {
-  ref.watch(sessionProvider);
-  final client = ref.watch(supabaseClientProvider);
-  if (client == null) return 'Email (akun di HP ini)';
-  final providers = {
-    for (final i
-        in client.auth.currentUser?.identities ?? const <UserIdentity>[])
-      i.provider,
-  };
-  final names = [
-    if (providers.contains('google')) 'Google',
-    if (providers.contains('email')) 'email',
-  ];
-  if (names.isEmpty) return 'Email';
-  final text = names.join(' dan ');
-  return text[0].toUpperCase() + text.substring(1);
-});

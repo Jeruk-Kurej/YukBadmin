@@ -167,7 +167,12 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.bySemanticsLabel(RegExp('^Ganti mode')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Pengurus PB').last);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(MenuItemButton),
+          matching: find.text('Pengurus PB'),
+        ),
+      );
       await tester.pumpAndSettle();
     }
 

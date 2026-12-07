@@ -82,13 +82,15 @@ class FactCard extends StatelessWidget {
                       maxLines: 3,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    if (a.items.isNotEmpty) ...[
-                      const SizedBox(height: 6),
-                      Text(
-                        '${a.items.length} jenis',
-                        style: YbText.body(size: 12, color: YbColors.muted),
-                      ),
-                    ],
+                    const SizedBox(height: 6),
+                    Text(
+                      a.items.isNotEmpty
+                          ? '${a.items.length} jenis • ${articleDate(a.publishedAt)}'
+                          : articleDate(a.publishedAt),
+                      style: YbText.body(size: 12, color: YbColors.muted),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ],
                 ),
               ),

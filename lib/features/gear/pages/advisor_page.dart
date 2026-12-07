@@ -487,7 +487,7 @@ class _MethodLink extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              'Kenapa saran ini?',
+              'Bagaimana saran dipilih?',
               style: YbText.body(weight: FontWeight.w700),
             ),
           ),
@@ -512,7 +512,7 @@ class _MethodSheet extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('Cara saran ini dibuat', style: YbText.display(size: 20)),
+            Text('Cara kami memilih saran', style: YbText.display(size: 20)),
             const SizedBox(height: 12),
             for (final (i, rule) in rules.indexed) ...[
               if (i > 0) Divider(height: 24, color: YbColors.line),

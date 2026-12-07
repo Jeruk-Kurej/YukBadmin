@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoSwitch;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -228,11 +229,10 @@ void main() {
 
       await tester.tap(find.bySemanticsLabel('Ganti mode, sekarang Toko'));
       await tester.pumpAndSettle();
-      expect(find.text('Ganti mode'), findsOneWidget);
       for (final title in ['Pemain', 'Pengurus PB', 'Toko']) {
         expect(
           find.descendant(
-            of: find.byType(BottomSheet),
+            of: find.byType(MenuItemButton),
             matching: find.text(title),
           ),
           findsOneWidget,
@@ -243,7 +243,7 @@ void main() {
 
       await tester.tap(
         find.descendant(
-          of: find.byType(BottomSheet),
+          of: find.byType(MenuItemButton),
           matching: find.text('Pemain'),
         ),
       );
@@ -282,7 +282,7 @@ void main() {
       for (final title in ['Pemain', 'Pengurus PB', 'Toko', 'Admin']) {
         expect(
           find.descendant(
-            of: find.byType(BottomSheet),
+            of: find.byType(MenuItemButton),
             matching: find.text(title),
           ),
           findsOneWidget,
@@ -324,6 +324,18 @@ void main() {
       await tester.enterText(find.byType(TextField).first, 'uji lembut');
       await tester.pumpAndSettle();
       expect(find.text('Grip Uji Lembut'), findsOneWidget);
+
+      // Stok diganti dengan sakelar yang jelas bisa ditekan.
+      c.read(routerProvider).go('/toko-saya/produk');
+      await tester.pumpAndSettle();
+      final toggle = find.byType(CupertinoSwitch);
+      await tester.ensureVisible(toggle.first);
+      await tester.pumpAndSettle();
+      expect(find.text('Tersedia'), findsWidgets);
+      await tester.tap(toggle.first);
+      await tester.pumpAndSettle();
+      expect(c.read(ownShopProvider).products.single.inStock, isFalse);
+      expect(find.text('Habis'), findsOneWidget);
     });
 
     testWidgets('toko yang ditolak melihat alasan lalu mengajukan ulang', (
