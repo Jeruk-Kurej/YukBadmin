@@ -12,6 +12,7 @@ import '../../manage/pages/manage_widgets.dart'
     show PageHeader, openExternal, openWhatsApp, webUri;
 import '../../manage/state/manage_providers.dart' show nowProvider;
 import '../../payment/payment.dart';
+import '../../payment/purchase_channel.dart';
 import '../../payment/payment_log.dart';
 import '../data/competition_models.dart';
 import '../state/competition_providers.dart';
@@ -292,7 +293,8 @@ class CompetitionDetailPage extends ConsumerWidget {
                         type: MaterialType.transparency,
                         child: InkWell(
                           key: const Key('poster-lomba'),
-                          onTap: () => showPhotoViewer(context, [c.posterPath!]),
+                          onTap: () =>
+                              showPhotoViewer(context, [c.posterPath!]),
                         ),
                       ),
                     ],
@@ -449,6 +451,36 @@ class _PromoPayCardState extends ConsumerState<PromoPayCard> {
   Widget build(BuildContext context) {
     final demo = ref.watch(paymentGatewayProvider).isDemo;
     final price = formatRupiah(Pricing.competitionPromo);
+    // Rilis App Store di iOS: status saja, tanpa tombol beli dan tanpa
+    // menyebut tempat bayar lain (lihat purchase_channel.dart).
+    final canBuy =
+        ref.watch(purchaseChannelProvider(PaymentKind.promosiLomba)) ==
+        PurchaseChannel.inApp;
+    if (!canBuy) {
+      return YbCard(
+        highlight: true,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Disetujui, menunggu pembayaran',
+              style: YbText.display(size: 17),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Lombamu tampil di Info lomba dan Beranda pemain setelah '
+              'pembayaran diterima.',
+              style: YbText.body(size: 14, color: YbColors.muted),
+            ),
+            const SizedBox(height: 14),
+            FilledButton(
+              onPressed: _busy ? null : _check,
+              child: const Text('Cek status'),
+            ),
+          ],
+        ),
+      );
+    }
     return YbCard(
       highlight: true,
       child: Column(

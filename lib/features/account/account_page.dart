@@ -15,6 +15,7 @@ import '../admin/state/admin_providers.dart';
 import 'state/avatar.dart';
 import '../club/state/club_providers.dart';
 import '../gear/state/gear_providers.dart';
+import '../shop/pages/shop_plan_page.dart' show ShopPlanRow;
 import '../manage/data/manage_models.dart' show DuesSystemLabel;
 import '../manage/pages/manage_widgets.dart'
     show confirmDestructive, confirmProceed;
@@ -409,6 +410,7 @@ class AccountPage extends ConsumerWidget {
                             subtitle: 'Alamat, jam buka, WhatsApp',
                             onTap: () => context.push('/toko-saya/profil'),
                           ),
+                          const ShopPlanRow(),
                           YbListRow(
                             icon: Icons.chat_bubble_outline,
                             title: 'Bantuan',

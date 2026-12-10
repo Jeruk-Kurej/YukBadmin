@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'gear_codec.dart' show shopPlanRequestFrom;
 import 'gear_models.dart';
 import 'gear_repository.dart';
 
@@ -42,6 +43,11 @@ Shop shopFromRow(Map<String, dynamic> r) => Shop(
   status: ShopStatus.fromDb(r['status'] as String?),
   reviewNote: r['review_note'] as String?,
   maxProducts: (r['max_products'] as int?) ?? 25,
+  planRequest: shopPlanRequestFrom(r['plan_request']),
+  planRequestNote: r['plan_request_note'] as String?,
+  planRequestedAt: r['plan_requested_at'] == null
+      ? null
+      : DateTime.parse(r['plan_requested_at'] as String),
 );
 
 Product productFromRow(Map<String, dynamic> r) {

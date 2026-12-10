@@ -1,3 +1,4 @@
+import '../../shop/data/shop_offer.dart' show ShopPlan;
 import 'gear_models.dart';
 
 /// Konversi toko dan produk ke dan dari JSON untuk cache lokal.
@@ -19,6 +20,9 @@ Map<String, Object?> shopToJson(Shop s) => {
   'status': s.status.db,
   'reviewNote': s.reviewNote,
   'maxProducts': s.maxProducts,
+  'planRequest': s.planRequest?.name,
+  'planRequestNote': s.planRequestNote,
+  'planRequestedAt': s.planRequestedAt?.toIso8601String(),
 };
 
 Shop shopFromJson(Object? json) {
@@ -44,8 +48,21 @@ Shop shopFromJson(Object? json) {
     status: ShopStatus.fromDb(m['status'] as String?),
     reviewNote: m['reviewNote'] as String?,
     maxProducts: (m['maxProducts'] as int?) ?? 25,
+    planRequest: shopPlanRequestFrom(m['planRequest']),
+    planRequestNote: m['planRequestNote'] as String?,
+    planRequestedAt: m['planRequestedAt'] == null
+        ? null
+        : DateTime.parse(m['planRequestedAt']! as String),
   );
 }
+
+/// Paket yang boleh diminta toko; nilai lain (termasuk khusus) diabaikan.
+ShopPlan? shopPlanRequestFrom(Object? v) => switch (v) {
+  'basic' => ShopPlan.basic,
+  'plus' => ShopPlan.plus,
+  'pro' => ShopPlan.pro,
+  _ => null,
+};
 
 Map<String, Object?> productToJson(Product p) => {
   'id': p.id,

@@ -17,7 +17,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 /// baris `shop_offers` yang dikirim admin.
 const PRICES: Record<string, { amount: number; name: string }> = {
   promosi_lomba: { amount: 25000, name: "Promosi lomba YukBadmin" },
-  langganan_toko: { amount: 99000, name: "Langganan toko YukBadmin 30 hari" },
+  langganan_toko: { amount: 49000, name: "Langganan toko YukBadmin 30 hari" },
 };
 
 const PLAN_NAMES: Record<string, string> = {

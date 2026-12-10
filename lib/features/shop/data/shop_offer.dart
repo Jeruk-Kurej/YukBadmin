@@ -2,9 +2,9 @@
 /// (`admin_send_offer`); nilai di sini untuk tampilan dan mode lokal, jadi
 /// samakan kalau harga berubah.
 enum ShopPlan {
-  basic('Basic', 49000, 5),
-  plus('Plus', 99000, 10),
-  pro('Pro', 149000, 25),
+  basic('Basic', 29000, 5),
+  plus('Plus', 49000, 10),
+  pro('Pro', 99000, 25),
   khusus('Kesepakatan khusus', 0, 0);
 
   const ShopPlan(this.label, this.monthlyPrice, this.maxProducts);
@@ -81,6 +81,35 @@ class ShopOffer {
     status: status ?? this.status,
     paidAt: paidAt ?? this.paidAt,
   );
+}
+
+/// Penawaran lunas yang paling baru dibayar, atau null kalau belum ada.
+ShopOffer? latestPaidOffer(List<ShopOffer> offers) {
+  ShopOffer? latest;
+  for (final o in offers) {
+    if (o.status != OfferStatus.lunas || o.paidAt == null) continue;
+    if (latest == null || o.paidAt!.isAfter(latest.paidAt!)) latest = o;
+  }
+  return latest;
+}
+
+/// Masa coba: penawaran paket biasa yang lunas dengan total Rp0. Kesepakatan
+/// khusus bertotal Rp0 bukan masa coba.
+bool isTrialOffer(ShopOffer offer) =>
+    offer.status == OfferStatus.lunas &&
+    offer.total == 0 &&
+    offer.plan != ShopPlan.khusus;
+
+/// Masa coba akan berakhir: penawaran lunas terakhir adalah masa coba, masa
+/// berlakunya belum lewat, dan sisanya 7 hari atau kurang.
+bool trialEndingSoon({
+  required DateTime? subscribedUntil,
+  required ShopOffer? latestPaid,
+  required DateTime now,
+}) {
+  if (subscribedUntil == null || latestPaid == null) return false;
+  if (!isTrialOffer(latestPaid) || !subscribedUntil.isAfter(now)) return false;
+  return subscribedUntil.difference(now) <= const Duration(days: 7);
 }
 
 /// Total tagihan: harga per bulan × lama − potongan, tidak kurang dari 0.

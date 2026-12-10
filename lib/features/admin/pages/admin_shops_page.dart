@@ -92,7 +92,8 @@ class _AdminShopsPageState extends ConsumerState<AdminShopsPage> {
         ShopStatus.ditawari => 'Penawaran terkirim',
         ShopStatus.menungguTinjauan => 'Perlu ditinjau',
       };
-      return '${s.district.isEmpty ? s.address : s.district} · $sub';
+      final ask = s.planRequest == null ? '' : ' · Minta ganti paket';
+      return '${s.district.isEmpty ? s.address : s.district} · $sub$ask';
     }
 
     return YbNightLayout(

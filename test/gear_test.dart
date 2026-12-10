@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:yukbadmin/app/router.dart';
 import 'package:yukbadmin/features/gear/data/advisor.dart';
 import 'package:yukbadmin/features/gear/data/gear_codec.dart';
 import 'package:yukbadmin/features/gear/data/gear_models.dart';
@@ -344,7 +345,8 @@ void main() {
       await tapVisible(tester, find.text('Ajukan kerja sama'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Pengajuan sedang ditinjau'), findsOneWidget);
+      expect(find.text('Paket toko'), findsOneWidget);
+      expect(find.text('Belum aktif'), findsOneWidget);
       final applied = ProviderScope.containerOf(
         tester.element(find.byType(YukBadminApp)),
       ).read(ownShopProvider).shop!;
@@ -429,10 +431,15 @@ void main() {
             now,
           );
       await tester.pumpAndSettle();
+      expect(find.text('Penawaran menunggu dibayar'), findsOneWidget);
+      await tapVisible(tester, find.text('Paket toko'));
+      await tester.pumpAndSettle();
       expect(find.text('Penawaran kerja sama'), findsOneWidget);
       await tapVisible(tester, find.text('Bayar Rp49.000'));
       await tester.pumpAndSettle();
       expect(find.text('Kerja sama aktif'), findsOneWidget);
+      c.read(routerProvider).go('/toko-saya/produk');
+      await tester.pumpAndSettle();
 
       // Kembali ke mode pemain dari Akun.
       await tester.tap(find.text('Akun'));
