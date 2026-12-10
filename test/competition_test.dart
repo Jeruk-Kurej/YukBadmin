@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,6 +9,7 @@ import 'package:yukbadmin/features/admin/state/admin_providers.dart';
 import 'package:yukbadmin/features/competition/widgets/competition_card.dart';
 import 'package:yukbadmin/features/manage/pages/manage_widgets.dart';
 import 'package:yukbadmin/features/payment/payment.dart';
+import 'package:yukbadmin/features/payment/purchase_channel.dart';
 import 'package:yukbadmin/main.dart';
 import 'package:yukbadmin/core/data/local_store.dart';
 import 'package:yukbadmin/features/competition/data/competition_models.dart';
@@ -163,6 +165,7 @@ void main() {
       WidgetTester tester, {
       bool admin = false,
       PaymentGateway? gateway,
+      bool appStoreRelease = false,
       Size size = const Size(390, 844),
     }) async {
       tester.view.physicalSize = size;
@@ -176,6 +179,7 @@ void main() {
               adminEmailsProvider.overrideWithValue({'bryan@contoh.id'}),
             if (gateway != null)
               paymentGatewayProvider.overrideWithValue(gateway),
+            appStoreReleaseProvider.overrideWithValue(appStoreRelease),
             photoPickerProvider.overrideWithValue(const _PosterPicker()),
             geocodingProvider.overrideWithValue(const FakeGeocoding()),
           ],
@@ -354,6 +358,53 @@ void main() {
         CompetitionStatus.menungguTinjauan,
       );
     });
+
+    {
+      testWidgets(
+        'rilis App Store: iOS tanpa tombol Bayar, Android tetap',
+        (tester) async {
+          final ios = defaultTargetPlatform == TargetPlatform.iOS;
+          final c = await start(tester, appStoreRelease: true);
+          await c.read(competitionsProvider.future);
+          final saved = await c
+              .read(competitionsProvider.notifier)
+              .save(
+                Competition(
+                  id: '',
+                  title: 'Lomba Rilis',
+                  organizer: 'Panitia',
+                  city: 'Surabaya',
+                  venue: 'GOR',
+                  startDate: DateTime(2026, 12, 20),
+                  endDate: DateTime(2026, 12, 20),
+                  registrationDeadline: DateTime(2026, 12, 15),
+                  categories: 'Ganda',
+                  entryFee: 0,
+                  contactWhatsapp: '6281234567890',
+                  status: CompetitionStatus.menungguBayar,
+                  approvedAt: _now,
+                  createdBy: 'bryan@contoh.id',
+                  createdAt: _now,
+                ),
+              );
+          c.read(routerProvider).push('/info-lomba/${saved.id}');
+          await tester.pumpAndSettle();
+          expect(
+            find.text('Bayar Rp25.000'),
+            ios ? findsNothing : findsOneWidget,
+          );
+          expect(find.text('Buka lagi halaman bayar'), findsNothing);
+          if (ios) {
+            expect(find.text('Disetujui, menunggu pembayaran'), findsOneWidget);
+            expect(find.text('Cek status'), findsOneWidget);
+          }
+        },
+        variant: TargetPlatformVariant({
+          TargetPlatform.iOS,
+          TargetPlatform.android,
+        }),
+      );
+    }
 
     testWidgets('lewat 7 hari setelah disetujui tidak bisa dibayar', (
       tester,

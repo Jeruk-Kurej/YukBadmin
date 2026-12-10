@@ -1,3 +1,4 @@
+import '../../shop/data/shop_offer.dart' show ShopPlan;
 import 'opening_hours.dart';
 
 export 'opening_hours.dart';
@@ -209,7 +210,16 @@ class Shop {
     this.status = ShopStatus.aktif,
     this.reviewNote,
     this.maxProducts = 25,
+    this.planRequest,
+    this.planRequestNote,
+    this.planRequestedAt,
   });
+
+  /// Paket yang diminta pemilik toko lewat "Minta ganti paket". Null kalau
+  /// tidak ada permintaan. Dikosongkan saat admin mengirim penawaran.
+  final ShopPlan? planRequest;
+  final String? planRequestNote;
+  final DateTime? planRequestedAt;
 
   final String id;
   final String name;
@@ -293,6 +303,10 @@ class Shop {
     String? reviewNote,
     bool clearReviewNote = false,
     int? maxProducts,
+    ShopPlan? planRequest,
+    String? planRequestNote,
+    DateTime? planRequestedAt,
+    bool clearPlanRequest = false,
   }) => Shop(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -310,5 +324,12 @@ class Shop {
     status: status ?? this.status,
     reviewNote: clearReviewNote ? null : (reviewNote ?? this.reviewNote),
     maxProducts: maxProducts ?? this.maxProducts,
+    planRequest: clearPlanRequest ? null : (planRequest ?? this.planRequest),
+    planRequestNote: clearPlanRequest
+        ? null
+        : (planRequestNote ?? this.planRequestNote),
+    planRequestedAt: clearPlanRequest
+        ? null
+        : (planRequestedAt ?? this.planRequestedAt),
   );
 }

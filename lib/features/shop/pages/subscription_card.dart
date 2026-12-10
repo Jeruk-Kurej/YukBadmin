@@ -11,6 +11,7 @@ import '../../manage/pages/manage_widgets.dart' show confirmDestructive;
 import '../../manage/state/manage_providers.dart' show nowProvider;
 import '../../payment/payment.dart';
 import '../../payment/payment_log.dart';
+import '../../payment/purchase_channel.dart';
 import '../data/shop_backend.dart' show shopBackendProvider;
 import '../data/shop_offer.dart';
 
@@ -131,6 +132,9 @@ class _ShopSubscriptionCardState extends ConsumerState<ShopSubscriptionCard> {
     if (!mounted) return;
     if (ref.read(ownShopProvider).openOffer == null) {
       setState(() => _waiting = false);
+    } else if (ref.read(purchaseChannelProvider(PaymentKind.penawaranToko)) ==
+        PurchaseChannel.statusOnly) {
+      _say('Penawaran ini belum lunas.');
     } else {
       _say(
         'Pembayaran belum kami terima. Selesaikan di halaman Midtrans, lalu '
@@ -204,49 +208,69 @@ class _ShopSubscriptionCardState extends ConsumerState<ShopSubscriptionCard> {
     ),
   );
 
-  List<Widget> _offerActions(ShopOffer offer, bool demo) => [
-    const SizedBox(height: 12),
-    OfferDetails(offer: offer),
-    if (demo) ...[
-      const SizedBox(height: 8),
-      Text(
-        'Mode demo: pembayaran disimulasikan, tanpa uang sungguhan.',
-        style: YbText.body(size: 12, color: YbColors.muted),
-      ),
-    ],
-    const SizedBox(height: 8),
-    Text(
-      'Bayar sebelum ${shortDate(offer.createdAt.add(ShopOffer.payWindow))}.',
-      style: YbText.body(size: 13, color: YbColors.muted),
-    ),
-    const SizedBox(height: 12),
-    if (_waiting) ...[
-      Text(
-        'Selesaikan pembayaran di halaman Midtrans, lalu tekan Cek status.',
-        style: YbText.body(size: 13, color: YbColors.muted),
-      ),
+  List<Widget> _offerActions(ShopOffer offer, bool demo) {
+    // Rilis App Store di iOS: tanpa tombol beli dan tanpa menyebut tempat
+    // bayar lain (lihat purchase_channel.dart).
+    final canBuy =
+        ref.watch(purchaseChannelProvider(PaymentKind.penawaranToko)) ==
+        PurchaseChannel.inApp;
+    return [
       const SizedBox(height: 12),
-      FilledButton(
-        onPressed: _busy ? null : () => _check(offer),
-        child: const Text('Cek status'),
-      ),
-      const SizedBox(height: 8),
-      OutlinedButton(
-        onPressed: _busy ? null : () => _pay(offer),
-        child: const Text('Buka lagi halaman bayar'),
-      ),
-    ] else ...[
-      FilledButton(
-        onPressed: _busy ? null : () => _pay(offer),
-        child: Text('Bayar ${formatRupiah(offer.total)}'),
-      ),
-      const SizedBox(height: 8),
-      TextButton(
-        onPressed: _busy ? null : () => _decline(offer),
-        child: const Text('Tolak penawaran'),
-      ),
-    ],
-  ];
+      OfferDetails(offer: offer),
+      if (demo) ...[
+        const SizedBox(height: 8),
+        Text(
+          'Mode demo: pembayaran disimulasikan, tanpa uang sungguhan.',
+          style: YbText.body(size: 12, color: YbColors.muted),
+        ),
+      ],
+      if (canBuy) ...[
+        const SizedBox(height: 8),
+        Text(
+          'Bayar sebelum '
+          '${shortDate(offer.createdAt.add(ShopOffer.payWindow))}.',
+          style: YbText.body(size: 13, color: YbColors.muted),
+        ),
+      ],
+      const SizedBox(height: 12),
+      if (!canBuy) ...[
+        FilledButton(
+          onPressed: _busy ? null : () => _check(offer),
+          child: const Text('Cek status'),
+        ),
+        const SizedBox(height: 8),
+        TextButton(
+          onPressed: _busy ? null : () => _decline(offer),
+          child: const Text('Tolak penawaran'),
+        ),
+      ] else if (_waiting) ...[
+        Text(
+          'Selesaikan pembayaran di halaman Midtrans, lalu tekan Cek status.',
+          style: YbText.body(size: 13, color: YbColors.muted),
+        ),
+        const SizedBox(height: 12),
+        FilledButton(
+          onPressed: _busy ? null : () => _check(offer),
+          child: const Text('Cek status'),
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton(
+          onPressed: _busy ? null : () => _pay(offer),
+          child: const Text('Buka lagi halaman bayar'),
+        ),
+      ] else ...[
+        FilledButton(
+          onPressed: _busy ? null : () => _pay(offer),
+          child: Text('Bayar ${formatRupiah(offer.total)}'),
+        ),
+        const SizedBox(height: 8),
+        TextButton(
+          onPressed: _busy ? null : () => _decline(offer),
+          child: const Text('Tolak penawaran'),
+        ),
+      ],
+    ];
+  }
 
   @override
   Widget build(BuildContext context) {

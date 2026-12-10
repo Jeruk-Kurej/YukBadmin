@@ -110,7 +110,7 @@ class _AdminShopDetailPageState extends ConsumerState<AdminShopDetailPage> {
       isScrollControlled: true,
       useRootNavigator: true,
       showDragHandle: true,
-      builder: (_) => const _OfferSheet(),
+      builder: (_) => _OfferSheet(initialPlan: shop.planRequest),
     );
     if (draft == null || !mounted) return;
     final backend = ref.read(shopBackendProvider);
@@ -235,6 +235,35 @@ class _AdminShopDetailPageState extends ConsumerState<AdminShopDetailPage> {
                         : 'Masa kerja sama berakhir',
                     style: YbText.body(size: 14, color: YbColors.muted),
                   ),
+                if (shop.planRequest case final plan?) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: YbColors.warningSoft,
+                      borderRadius: BorderRadius.circular(YbRadius.md),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Minta ganti ke ${plan.label}',
+                          style: YbText.body(size: 15, weight: FontWeight.w600),
+                        ),
+                        if (shop.planRequestedAt case final at?)
+                          Text(
+                            'Dikirim ${shortDate(at)}',
+                            style: YbText.body(size: 13, color: YbColors.muted),
+                          ),
+                        if (shop.planRequestNote case final note?)
+                          Text(
+                            'Catatan toko: $note',
+                            style: YbText.body(size: 13, color: YbColors.muted),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
                 if (shop.status == ShopStatus.ditolak &&
                     shop.reviewNote != null)
                   Text(
@@ -367,14 +396,17 @@ class _AdminShopDetailPageState extends ConsumerState<AdminShopDetailPage> {
 /// catatan, dan pratinjau total. Harga paket yang ditagih tetap dihitung
 /// server.
 class _OfferSheet extends StatefulWidget {
-  const _OfferSheet();
+  const _OfferSheet({this.initialPlan});
+
+  /// Paket yang diminta toko, dipilih lebih dulu.
+  final ShopPlan? initialPlan;
 
   @override
   State<_OfferSheet> createState() => _OfferSheetState();
 }
 
 class _OfferSheetState extends State<_OfferSheet> {
-  var _plan = ShopPlan.basic;
+  late var _plan = widget.initialPlan ?? ShopPlan.basic;
   var _months = 1;
   final _price = TextEditingController();
   final _limit = TextEditingController();
@@ -400,6 +432,16 @@ class _OfferSheetState extends State<_OfferSheet> {
       _plan == ShopPlan.khusus ? _num(_price) : _plan.monthlyPrice;
   int get _maxProducts =>
       _plan == ShopPlan.khusus ? _num(_limit) : _plan.maxProducts;
+
+  /// Masa coba toko: Plus 1 bulan dengan potongan penuh, jadi gratis dan
+  /// langsung aktif.
+  void _fillTrial() => setState(() {
+    _plan = ShopPlan.plus;
+    _months = 1;
+    _discount.text = '${ShopPlan.plus.monthlyPrice}';
+    _discountError = null;
+    if (_note.text.trim().isEmpty) _note.text = 'Masa coba 30 hari.';
+  });
 
   void _submit() {
     final subtotal = _monthly * _months;
@@ -448,7 +490,16 @@ class _OfferSheetState extends State<_OfferSheet> {
                 'dalam 7 hari.',
                 style: YbText.body(size: 14, color: YbColors.muted),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 8),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton.icon(
+                  onPressed: _fillTrial,
+                  icon: const Icon(Icons.card_giftcard_outlined, size: 18),
+                  label: const Text('Masa coba 30 hari'),
+                ),
+              ),
+              const SizedBox(height: 8),
               Text('Paket', style: YbText.body(size: 14)),
               const SizedBox(height: 8),
               Wrap(

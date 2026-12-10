@@ -218,6 +218,7 @@ class OwnShopNotifier extends Notifier<OwnShopState> {
       shop: state.shop?.copyWith(
         status: ShopStatus.ditolak,
         reviewNote: reason,
+        clearPlanRequest: true,
       ),
       offers: [
         for (final o in state.offers)
@@ -228,15 +229,39 @@ class OwnShopNotifier extends Notifier<OwnShopState> {
     );
   }
 
-  /// Mode lokal: admin di HP yang sama mengirim penawaran untuk toko ini.
-  void localSendOffer(ShopOffer offer, DateTime now) {
+  /// Meminta ganti paket ke tim YukBadmin; [plan] null membatalkan
+  /// permintaan. Admin menanggapinya dengan penawaran.
+  Future<void> requestPlanChange(ShopPlan? plan, {String? note}) async {
+    final shop = state.shop;
+    if (shop == null) return;
+    if (plan != null && (shop.status == ShopStatus.ditolak || shop.hidden)) {
+      return;
+    }
+    final trimmed = note?.trim();
+    final cleanNote = trimmed == null || trimmed.isEmpty ? null : trimmed;
+    await _backend?.requestPlanChange(plan, note: cleanNote);
+    if (!ref.mounted) return;
     state = state.copyWith(
-      shop: state.shop!.status == ShopStatus.aktif
-          ? state.shop
-          : state.shop!.copyWith(
-              status: ShopStatus.ditawari,
-              clearReviewNote: true,
-            ),
+      shop: plan == null
+          ? shop.copyWith(clearPlanRequest: true)
+          : shop
+                .copyWith(clearPlanRequest: true)
+                .copyWith(
+                  planRequest: plan,
+                  planRequestNote: cleanNote,
+                  planRequestedAt: ref.read(nowProvider)(),
+                ),
+    );
+  }
+
+  /// Mode lokal: admin di HP yang sama mengirim penawaran untuk toko ini.
+  /// Permintaan ganti paket dianggap sudah ditanggapi.
+  void localSendOffer(ShopOffer offer, DateTime now) {
+    final shop = state.shop!.copyWith(clearPlanRequest: true);
+    state = state.copyWith(
+      shop: shop.status == ShopStatus.aktif
+          ? shop
+          : shop.copyWith(status: ShopStatus.ditawari, clearReviewNote: true),
       offers: [
         offer,
         for (final o in state.offers)
@@ -258,6 +283,9 @@ class OwnShopNotifier extends Notifier<OwnShopState> {
         status: state.shop?.status,
         reviewNote: state.shop?.reviewNote,
         maxProducts: state.shop?.maxProducts,
+        planRequest: state.shop?.planRequest,
+        planRequestNote: state.shop?.planRequestNote,
+        planRequestedAt: state.shop?.planRequestedAt,
       ),
     );
     _shopDirty = true;

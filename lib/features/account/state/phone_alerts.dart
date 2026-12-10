@@ -2,7 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/local_store.dart';
 import '../../../core/notifications/phone_notifications.dart';
+import '../../admin/state/admin_providers.dart';
 import '../../club/state/club_providers.dart';
+import '../../gear/state/gear_providers.dart';
 import '../../manage/data/manage_models.dart' show monthNames;
 import '../../pb/data/pb_models.dart' show dayNames;
 import '../../pb/state/providers.dart';
@@ -31,6 +33,22 @@ final phoneAlertsProvider = Provider<List<PhoneAlert>>((ref) {
       ),
     for (final n in ref.watch(playerNoticesProvider))
       (key: noticeAlertKey(n), title: n.title, body: n.message),
+    ...ref.watch(planRequestAlertsProvider),
+  ];
+});
+
+/// Untuk admin: satu notifikasi per permintaan ganti paket dari toko.
+/// Permintaan baru (waktu berbeda) dari toko yang sama dikirim lagi.
+final planRequestAlertsProvider = Provider<List<PhoneAlert>>((ref) {
+  if (ref.watch(isAdminProvider).value != true) return const [];
+  return [
+    for (final s in ref.watch(allShopsProvider).value ?? const [])
+      if ((s.planRequest, s.planRequestedAt) case (final plan?, final at?))
+        (
+          key: 'ganti-paket|${s.id}|${at.toIso8601String()}',
+          title: 'Toko minta ganti paket',
+          body: '${s.name} ingin ganti ke ${plan.label}.',
+        ),
   ];
 });
 

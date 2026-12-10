@@ -35,6 +35,9 @@ abstract interface class ShopBackend {
   /// Pemilik menolak penawaran; pengajuan kembali ke admin.
   Future<void> declineOffer(String offerId);
 
+  /// Pemilik meminta ganti paket; [plan] null membatalkan permintaan.
+  Future<void> requestPlanChange(ShopPlan? plan, {String? note});
+
   /// Admin: menolak pengajuan dengan alasan.
   Future<void> rejectShop(String shopId, String reason);
 
@@ -146,6 +149,18 @@ class SupabaseShopBackend implements ShopBackend {
         .eq('shop_id', shopId)
         .order('created_at', ascending: false);
     return [for (final r in rows) shopOfferFromRow(r)];
+  }
+
+  @override
+  Future<void> requestPlanChange(ShopPlan? plan, {String? note}) async {
+    try {
+      await client.rpc(
+        'request_plan_change',
+        params: {'p_plan': plan?.name, 'p_note': note},
+      );
+    } on PostgrestException catch (e) {
+      _fail(e);
+    }
   }
 
   @override

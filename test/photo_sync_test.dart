@@ -94,6 +94,9 @@ class _FakeShopBackend implements ShopBackend {
   Future<void> declineOffer(String offerId) async => declined.add(offerId);
 
   @override
+  Future<void> requestPlanChange(ShopPlan? plan, {String? note}) async {}
+
+  @override
   Future<void> rejectShop(String shopId, String reason) async {}
 
   @override

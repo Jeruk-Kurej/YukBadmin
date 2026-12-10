@@ -16,7 +16,7 @@ Widget _app({bool reduceMotion = false}) => MaterialApp(
 );
 
 void main() {
-  testWidgets('pembuka smash berjalan sekitar 2 detik lalu membuka app', (
+  testWidgets('pembuka smash berjalan sekitar 2,4 detik lalu membuka app', (
     tester,
   ) async {
     await tester.pumpWidget(_app());
@@ -26,7 +26,7 @@ void main() {
     expect(find.byType(CustomPaint), findsWidgets);
     expect(tester.takeException(), isNull);
 
-    await tester.pump(const Duration(milliseconds: 1100));
+    await tester.pump(const Duration(milliseconds: 1500));
     await tester.pumpAndSettle();
     expect(find.text('Isi app'), findsOneWidget);
     expect(
@@ -68,5 +68,29 @@ void main() {
       expect(tester.takeException(), isNull);
     }
     await tester.pumpAndSettle();
+  });
+
+  group('garis bakar', () {
+    const size = Size(390, 844);
+    const impactY = 500.0;
+    double at(double y, double p) =>
+        burnFrontX(y: y, p: p, size: size, impactY: impactY, flicker: 3);
+
+    test('belum terbakar: seluruh garis di luar tepi kanan', () {
+      for (var y = 0.0; y <= size.height; y += 20) {
+        expect(at(y, 0), greaterThanOrEqualTo(size.width));
+      }
+    });
+
+    test('habis terbakar: seluruh garis di luar tepi kiri', () {
+      for (var y = 0.0; y <= size.height; y += 20) {
+        expect(at(y, 1), lessThan(0));
+      }
+    });
+
+    test('dekat titik hantaman kok terbakar lebih dulu', () {
+      expect(at(impactY, 0.2), lessThan(at(40, 0.2)));
+      expect(at(impactY, 0.2), lessThan(size.width));
+    });
   });
 }

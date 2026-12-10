@@ -16,6 +16,12 @@ enum PaymentKind {
 
   const PaymentKind(this.db);
   final String db;
+
+  /// Barang atau layanan digital yang dipakai di dalam app. Semua yang
+  /// dijual sekarang termasuk di sini. Iuran sesi main nanti bernilai false,
+  /// karena layanan yang dinikmati di dunia nyata boleh memakai Midtrans di
+  /// iOS (App Review Guidelines 3.1.5).
+  bool get isDigital => true;
 }
 
 /// Harga yang ditampilkan app. Harga yang ditagih ditentukan Edge Function
@@ -23,7 +29,7 @@ enum PaymentKind {
 /// kalau harga berubah. Angka sementara, ditentukan tim.
 abstract final class Pricing {
   static const competitionPromo = 25000;
-  static const shopMonthly = 99000;
+  static const shopMonthly = 49000;
 
   static int of(PaymentKind kind) => switch (kind) {
     PaymentKind.promosiLomba => competitionPromo,
