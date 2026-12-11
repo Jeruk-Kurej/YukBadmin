@@ -19,7 +19,13 @@ const API_URL = production
   : "https://api.sandbox.midtrans.com";
 
 /// Jenis yang bisa dicek. Samakan dengan `PaymentKind` di app.
-const KINDS = new Set(["promosi_lomba", "langganan_toko", "penawaran_toko"]);
+const KINDS = new Set([
+  "promosi_lomba",
+  "langganan_toko",
+  "penawaran_toko",
+  "pb_plus_bulan",
+  "pb_plus_tahun",
+]);
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
