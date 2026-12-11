@@ -25,8 +25,7 @@ class PublicMember {
   String get summary => [
     if (level != null) 'Level ${level!.label}',
     ?area,
-    if (weekdays.isNotEmpty)
-      weekdays.map((d) => dayShort[d] ?? '').join(', '),
+    if (weekdays.isNotEmpty) weekdays.map((d) => dayShort[d] ?? '').join(', '),
   ].join(' · ');
 }
 
@@ -43,12 +42,10 @@ final publicMembersProvider = FutureProvider.family<List<PublicMember>, String>(
   (ref, pbId) async {
     final client = ref.watch(supabaseClientProvider);
     if (client == null) return const [];
-    final rows = await client.rpc(
-      'pb_public_members',
-      params: {'p_pb': pbId},
-    );
+    final rows = await client.rpc('pb_public_members', params: {'p_pb': pbId});
     return [
-      for (final r in rows as List) publicMemberFromRow(r as Map<String, dynamic>),
+      for (final r in rows as List)
+        publicMemberFromRow(r as Map<String, dynamic>),
     ];
   },
 );

@@ -121,46 +121,51 @@ class _AdminShopDetailPageState extends ConsumerState<AdminShopDetailPage> {
     final isTrial =
         draft.plan != ShopPlan.khusus &&
         offerTotal(draft.monthlyPrice, draft.months, draft.discount) == 0;
-    await _run(() async {
-      if (backend != null) {
-        await backend.sendOffer(
-          shopId: shop.id,
-          plan: draft.plan,
-          months: draft.months,
-          discount: draft.discount,
-          note: draft.note,
-          monthlyPrice: draft.plan == ShopPlan.khusus
-              ? draft.monthlyPrice
-              : null,
-          maxProducts: draft.plan == ShopPlan.khusus ? draft.maxProducts : null,
-        );
-      } else {
-        final now = ref.read(nowProvider)();
-        ref
-            .read(ownShopProvider.notifier)
-            .localSendOffer(
-              ShopOffer(
-                id: 'tawar-${now.microsecondsSinceEpoch}',
-                shopId: shop.id,
-                plan: draft.plan,
-                monthlyPrice: draft.monthlyPrice,
-                maxProducts: draft.maxProducts,
-                months: draft.months,
-                discount: draft.discount,
-                total: offerTotal(
-                  draft.monthlyPrice,
-                  draft.months,
-                  draft.discount,
+    await _run(
+      () async {
+        if (backend != null) {
+          await backend.sendOffer(
+            shopId: shop.id,
+            plan: draft.plan,
+            months: draft.months,
+            discount: draft.discount,
+            note: draft.note,
+            monthlyPrice: draft.plan == ShopPlan.khusus
+                ? draft.monthlyPrice
+                : null,
+            maxProducts: draft.plan == ShopPlan.khusus
+                ? draft.maxProducts
+                : null,
+          );
+        } else {
+          final now = ref.read(nowProvider)();
+          ref
+              .read(ownShopProvider.notifier)
+              .localSendOffer(
+                ShopOffer(
+                  id: 'tawar-${now.microsecondsSinceEpoch}',
+                  shopId: shop.id,
+                  plan: draft.plan,
+                  monthlyPrice: draft.monthlyPrice,
+                  maxProducts: draft.maxProducts,
+                  months: draft.months,
+                  discount: draft.discount,
+                  total: offerTotal(
+                    draft.monthlyPrice,
+                    draft.months,
+                    draft.discount,
+                  ),
+                  note: draft.note,
+                  createdAt: now,
                 ),
-                note: draft.note,
-                createdAt: now,
-              ),
-              now,
-            );
-      }
-    }, isTrial
-        ? 'Masa coba dimulai. Toko langsung aktif tanpa pembayaran.'
-        : 'Penawaran terkirim. Toko bisa membayarnya dalam 7 hari.');
+                now,
+              );
+        }
+      },
+      isTrial
+          ? 'Masa coba dimulai. Toko langsung aktif tanpa pembayaran.'
+          : 'Penawaran terkirim. Toko bisa membayarnya dalam 7 hari.',
+    );
   }
 
   @override
