@@ -6,7 +6,8 @@ plugins {
 
 android {
     namespace = "com.oheb.yukbadmin"
-    compileSdk = flutter.compileSdkVersion
+    // Dibutuhkan flutter_local_notifications & androidx.core 1.19.0 (minimal SDK 37).
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
