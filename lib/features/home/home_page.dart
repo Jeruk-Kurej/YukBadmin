@@ -16,7 +16,7 @@ import '../content/data/content_models.dart';
 import '../content/state/content_providers.dart';
 import '../content/widgets/article_card.dart';
 import '../manage/data/manage_models.dart' show SessionEvent, monthNames;
-import '../manage/state/manage_providers.dart' show manageProvider, nowProvider;
+import '../manage/state/manage_providers.dart' show nowProvider;
 import '../pb/data/pb_models.dart';
 import '../pb/pages/pb_card.dart';
 import '../pb/pages/saved_page.dart' show JoinStageTag;
@@ -30,10 +30,10 @@ DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
 /// P3 Beranda: ringkasan pribadi, bukan salinan Cari PB.
 ///
-/// Member melihat jadwal hari ini, kalender mini satu minggu, pintasan ke
-/// tiap PB-ku, dan iuran yang belum dibayar. Yang belum punya PB melihat
-/// langkah memulai, status permintaan gabung, dan PB yang disimpan.
-/// Pengurus juga melihat ringkasan kas PB-nya.
+/// Member melihat jadwal hari ini, kalender mini satu minggu, dan iuran
+/// yang belum dibayar (hanya kalau ada). Yang belum punya PB melihat
+/// langkah memulai, status permintaan gabung, dan PB yang disimpan. Setelah
+/// itu konten komunitas: lomba, tips legenda, dan fakta.
 class HomePage extends ConsumerWidget {
   const HomePage({super.key});
 
@@ -42,14 +42,28 @@ class HomePage extends ConsumerWidget {
     final user = ref.watch(sessionProvider);
     final isMember = ref.watch(membershipProvider).isNotEmpty;
     final tourSeen = ref.watch(playerTourSeenProvider);
-    final hasPb = ref.watch(manageProvider.select((s) => s.hasPb));
     final pbs = ref.watch(pbListProvider);
-
-    const gap = SizedBox(height: 24);
+    const gap = SizedBox(height: 28);
     Widget pad(Widget child) => Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: child,
     );
+
+    // Ajakan tur diletakkan setelah bagian pribadi pertama, supaya hal
+    // terpenting hari ini (tiket atau langkah memulai) tetap di layar pertama.
+    final tour = [
+      if (!tourSeen) ...[
+        gap,
+        pad(
+          TourBanner(
+            title: 'Baru di YukBadmin?',
+            message: 'Ikuti tur singkat: cari PB, saring, dan cara gabung.',
+            onStart: () => startPlayerTour(context, ref),
+            onClose: () => ref.read(playerTourSeenProvider.notifier).markSeen(),
+          ),
+        ),
+      ],
+    ];
 
     // Bukan ListView, supaya semua bagian sudah dibangun dan bisa disorot
     // tur meski berada di bawah hero.
@@ -61,19 +75,6 @@ class HomePage extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _HomeHero(name: user?.firstName ?? 'pemain', member: isMember),
-            if (!tourSeen) ...[
-              const SizedBox(height: 16),
-              pad(
-                TourBanner(
-                  title: 'Baru di YukBadmin?',
-                  message:
-                      'Ikuti tur singkat: cari PB, saring, dan cara gabung.',
-                  onStart: () => startPlayerTour(context, ref),
-                  onClose: () =>
-                      ref.read(playerTourSeenProvider.notifier).markSeen(),
-                ),
-              ),
-            ],
             const SizedBox(height: 20),
             if (pbs.hasError && !pbs.hasValue) ...[
               pad(
@@ -97,16 +98,16 @@ class HomePage extends ConsumerWidget {
               ),
               const SizedBox(height: 8),
               const _WeekSchedule(),
-              gap,
-              pad(const _MyPbSection()),
-              gap,
-              pad(const _MyDuesSection()),
+              ...tour,
+              // Hanya muncul saat ada tagihan; PB-ku ada di tautan judul
+              // Jadwalmu, dan ringkasan kas pengurus ada di dasbor Kelola.
+              const _MyDuesSection(),
             ] else ...[
               pad(const _GettingStarted()),
+              ...tour,
               const _JoinRequestsSection(),
               const _SavedSection(),
             ],
-            if (hasPb) ...[gap, pad(const _ClubCashSection())],
             // Konten komunitas setelah bagian pribadi. Seksi kosong tidak
             // tampil (jaraknya ikut di dalam seksi).
             const CompetitionSection(),
@@ -134,42 +135,32 @@ class _HomeHero extends ConsumerWidget {
     final today = tickets.where((t) => _sameDay(t.event.start, now)).toList();
     final next = tickets.firstOrNull;
 
-    final title = YbText.hero(size: 34, color: YbColors.onNight);
+    // Judul hero sebesar papan skor: dua baris rapat, baris kedua limau.
+    final title = YbText.hero(size: 46, color: YbColors.onNight, height: 1.0);
     final lime = title.copyWith(color: YbColors.accent);
+    TextSpan lines(String first, String second) => TextSpan(
+      children: [
+        TextSpan(text: '$first\n'),
+        TextSpan(text: second, style: lime),
+      ],
+    );
 
-    final (TextSpan headline, String detail) = switch (member) {
+    final (TextSpan headline, String label) = switch (member) {
       false => (
-        TextSpan(
-          children: [
-            const TextSpan(text: 'Yuk cari PB\n'),
-            TextSpan(text: 'pertamamu.', style: lime),
-          ],
-        ),
-        'Ikuti langkah di bawah, mulai dari mencari PB di areamu.',
+        lines('Yuk cari PB', 'pertamamu.'),
+        'Cari PB, simpan, lalu minta gabung',
       ),
       true when today.isNotEmpty => (
-        TextSpan(
-          children: [
-            const TextSpan(text: 'Hari ini\n'),
-            TextSpan(text: 'waktunya main.', style: lime),
-          ],
-        ),
-        [
-          for (final t in today)
-            '${t.pb.name}, ${t.event.timeRange} di ${t.event.venue}',
-        ].join('\n'),
+        lines('Hari ini', 'waktunya main.'),
+        'Hari ini, ${today.first.event.timeRange}',
+      ),
+      true when next != null => (
+        lines('Main lagi', '${dayNames[next.event.start.weekday]}.'),
+        'Sesi berikutnya, ${next.event.timeRange}',
       ),
       true => (
-        TextSpan(
-          children: [
-            const TextSpan(text: 'Hari ini\n'),
-            TextSpan(text: 'tidak ada sesi.', style: lime),
-          ],
-        ),
-        next == null
-            ? 'Belum ada sesi terjadwal di PB-mu.'
-            : 'Sesi berikutnya ${dayNames[next.event.start.weekday]} '
-                  '${next.event.timeRange}, ${next.pb.name}.',
+        lines('Belum ada', 'sesi terjadwal.'),
+        'Jadwal muncul setelah pengurus membuat sesi',
       ),
     };
 
@@ -194,27 +185,32 @@ class _HomeHero extends ConsumerWidget {
               _NoticeBell(),
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 18),
           Text(
             'Halo, $name',
             style: YbText.body(
               size: 15,
+              weight: FontWeight.w600,
+              color: YbColors.onNight.withValues(alpha: 0.8),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Semantics(header: true, child: Text.rich(headline, style: title)),
+          const SizedBox(height: 10),
+          Text(
+            label,
+            style: YbText.body(
+              size: 14,
               weight: FontWeight.w500,
               color: YbColors.onNight.withValues(alpha: 0.8),
             ),
           ),
-          const SizedBox(height: 4),
-          Semantics(header: true, child: Text.rich(headline, style: title)),
-          const SizedBox(height: 8),
-          Text(
-            detail,
-            style: YbText.body(
-              size: 14,
-              color: YbColors.onNight.withValues(alpha: 0.85),
-            ),
-          ),
+          if (member) ...[
+            const SizedBox(height: 18),
+            const _MemberScoreboard(),
+          ],
           if (!member) ...[
-            const SizedBox(height: 14),
+            const SizedBox(height: 16),
             FilledButton.icon(
               key: TourKeys.homeSearch,
               style: FilledButton.styleFrom(
@@ -229,11 +225,162 @@ class _HomeHero extends ConsumerWidget {
               label: const Text('Cari PB'),
             ),
           ],
-          const SizedBox(height: 40),
+          const SizedBox(height: 22),
         ],
       ),
     );
   }
+}
+
+/// Papan skor hero untuk member: sesi minggu ini, sesi yang belum dijawab,
+/// dan iuran yang belum lunas. Tiap angka membuka halaman yang mengurusnya.
+class _MemberScoreboard extends ConsumerWidget {
+  const _MemberScoreboard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final now = ref.watch(nowProvider)();
+    final memberships = ref.watch(membershipProvider);
+    final tickets = ref.watch(upcomingTicketsProvider);
+    final weekEnd = _dateOnly(now).add(const Duration(days: 7));
+    final thisWeek = tickets
+        .where((t) => t.event.start.isBefore(weekEnd))
+        .length;
+    final unanswered = memberships.fold(
+      0,
+      (sum, m) => sum + m.unansweredCount(now),
+    );
+    final unpaid = memberships.fold(
+      0,
+      (sum, m) => sum + m.unpaidDues().fold(0, (s, d) => s + d.$2.amount),
+    );
+    return _Scoreboard(
+      cells: [
+        (
+          value: '$thisWeek',
+          label: 'sesi 7 hari',
+          hot: false,
+          onTap: () => context.push('/pb-ku'),
+        ),
+        (
+          value: '$unanswered',
+          label: 'belum dijawab',
+          hot: unanswered > 0,
+          onTap: () => context.push('/pb-ku'),
+        ),
+        (
+          value: unpaid == 0 ? 'Lunas' : formatRupiahShort(unpaid),
+          label: unpaid == 0 ? 'iuran' : 'belum lunas',
+          hot: unpaid > 0,
+          onTap: () => context.push('/riwayat'),
+        ),
+      ],
+    );
+  }
+}
+
+typedef _ScoreCell = ({
+  String value,
+  String label,
+  bool hot,
+  VoidCallback? onTap,
+});
+
+/// Panel angka di hero, seperti papan skor lapangan: angka besar Barlow
+/// Condensed dipisah garis tipis. Angka yang perlu ditindak berwarna limau.
+class _Scoreboard extends StatelessWidget {
+  const _Scoreboard({required this.cells});
+
+  final List<_ScoreCell> cells;
+
+  @override
+  Widget build(BuildContext context) {
+    final divider = Container(
+      width: 1,
+      margin: const EdgeInsets.symmetric(vertical: 12),
+      color: YbColors.onNight.withValues(alpha: 0.14),
+    );
+    return Material(
+      color: YbBrand.nightRaised,
+      borderRadius: BorderRadius.circular(YbRadius.md),
+      clipBehavior: Clip.antiAlias,
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (i, c) in cells.indexed) ...[
+              if (i > 0) divider,
+              Expanded(child: _ScoreCellView(cell: c)),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ScoreCellView extends StatelessWidget {
+  const _ScoreCellView({required this.cell});
+
+  final _ScoreCell cell;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: cell.onTap != null,
+      label: '${cell.value} ${cell.label}',
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: cell.onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Tinggi tetap: angka yang dikecilkan supaya muat tetap
+              // sejajar dengan angka lain, dan label di bawahnya rata.
+              SizedBox(
+                height: 36,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.bottomLeft,
+                  child: Text(
+                    cell.value,
+                    style: YbText.score(
+                      size: 36,
+                      color: cell.hot ? YbColors.accent : YbColors.onNight,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                cell.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: YbText.body(
+                  size: 12,
+                  weight: FontWeight.w600,
+                  color: YbColors.onNight.withValues(alpha: 0.72),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Status tiga langkah memulai: preferensi, simpan PB, minta gabung.
+List<bool> _startStepsDone(WidgetRef ref) {
+  final prefs = ref.watch(preferencesProvider);
+  return [
+    prefs.level != null || prefs.weekdays.isNotEmpty,
+    ref.watch(savedProvider).isNotEmpty,
+    ref.watch(myJoinsProvider).isNotEmpty,
+  ];
 }
 
 /// Kalender mini tujuh hari mulai hari ini. Hari yang ada sesinya diberi
@@ -425,55 +572,6 @@ class _DayCell extends StatelessWidget {
   }
 }
 
-/// Pintasan ke tiap PB-ku. Jadwal, iuran, dan anggota ada di halamannya.
-class _MyPbSection extends ConsumerWidget {
-  const _MyPbSection();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final memberships = ref.watch(membershipProvider);
-    final pbs = ref.watch(pbListProvider).value ?? const <Pb>[];
-    final now = ref.watch(nowProvider)();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const YbSectionTitle('PB-ku'),
-        const SizedBox(height: 8),
-        YbGroup(
-          children: [
-            for (final m in memberships)
-              if (pbs.where((p) => p.id == m.pbId).firstOrNull case final pb?)
-                YbListRow(
-                  icon: Icons.groups_outlined,
-                  title: pb.name,
-                  subtitle: _summary(m, now),
-                  onTap: () => context.push('/pb-ku/${m.pbId}'),
-                ),
-            YbListRow(
-              key: TourKeys.homeSearch,
-              icon: Icons.search,
-              title: 'Cari PB lain',
-              subtitle: 'Buka tab Cari PB',
-              onTap: () => context.go('/cari'),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  static String _summary(Membership m, DateTime now) {
-    final next = m.upcoming(now).firstOrNull;
-    final unanswered = m.unansweredCount(now);
-    return [
-      next == null
-          ? 'Belum ada sesi terjadwal'
-          : 'Berikutnya ${next.shortLabel}',
-      if (unanswered > 0) '$unanswered sesi belum dijawab',
-    ].join(' · ');
-  }
-}
-
 /// Pemberitahuan untuk member yang otomatis masuk dari daftar tunggu.
 /// Tekan untuk membuka PB-nya; tombol silang menutupnya.
 class _PromotionNotices extends ConsumerWidget {
@@ -560,7 +658,8 @@ class _PromotionCard extends ConsumerWidget {
   }
 }
 
-/// Iuranku: total iuran yang belum lunas di semua PB-ku.
+/// Iuranku: total iuran yang belum lunas di semua PB-ku. Tidak tampil kalau
+/// semua sudah lunas.
 class _MyDuesSection extends ConsumerWidget {
   const _MyDuesSection();
 
@@ -568,85 +667,138 @@ class _MyDuesSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final memberships = ref.watch(membershipProvider);
     final unpaid = [for (final m in memberships) ...m.unpaidDues()];
+    // Kalau semua lunas, papan skor hero sudah menulis "Lunas".
+    if (unpaid.isEmpty) return const SizedBox.shrink();
     final total = unpaid.fold(0, (sum, d) => sum + d.$2.amount);
     final checking = unpaid.where((d) => d.$2.awaitingCheck).length;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        YbSectionTitle(
-          'Iuranku',
-          action: 'Riwayat',
-          onAction: () => context.push('/riwayat'),
-        ),
-        const SizedBox(height: 8),
-        YbGroup(
-          children: [
-            if (unpaid.isEmpty)
-              const YbListRow(
-                icon: Icons.check_circle_outline,
-                iconTone: YbTagTone.success,
-                title: 'Semua iuran lunas',
-                subtitle: 'Tagihan baru muncul di sini setelah kamu ikut sesi.',
-              )
-            else
-              YbListRow(
-                icon: Icons.receipt_long_outlined,
-                iconTone: YbTagTone.warning,
-                title: '${formatRupiah(total)} belum lunas',
-                subtitle: [
-                  '${unpaid.length} sesi',
-                  if (checking > 0) '$checking bukti menunggu dicek',
-                ].join(' · '),
-                onTap: () => context.push('/riwayat'),
-              ),
-          ],
-        ),
-      ],
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 28, 16, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          YbSectionTitle(
+            'Iuranku',
+            action: 'Riwayat',
+            onAction: () => context.push('/riwayat'),
+          ),
+          const SizedBox(height: 8),
+          _BigFigureCard(
+            semanticLabel: '${formatRupiah(total)} belum lunas',
+            label: 'Belum lunas',
+            fill: YbColors.accent,
+            ink: YbColors.onAccent,
+            figure: formatRupiah(total),
+            caption: [
+              '${unpaid.length} sesi',
+              if (checking > 0) '$checking bukti menunggu dicek',
+            ].join(' · '),
+            onTap: () => context.push('/riwayat'),
+          ),
+        ],
+      ),
     );
   }
 }
 
-/// Kas PB-mu: ringkasan iuran PB yang diurus pengguna.
-class _ClubCashSection extends ConsumerWidget {
-  const _ClubCashSection();
+/// Kartu sorotan satu angka besar bergaya stiker ([YbDepth.pop]): isi
+/// berwarna, angka papan skor, keterangan, dan ilustrasi raket serta kok di
+/// kanan. Seluruh kartu ditekan.
+class _BigFigureCard extends StatelessWidget {
+  const _BigFigureCard({
+    required this.semanticLabel,
+    required this.figure,
+    required this.caption,
+    required this.onTap,
+    required this.fill,
+    required this.ink,
+    this.label,
+  });
+
+  final String semanticLabel;
+
+  /// Label status kecil di atas angka, misalnya "Belum lunas".
+  final String? label;
+  final String figure;
+  final String caption;
+  final VoidCallback onTap;
+  final Color fill;
+  final Color ink;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final manage = ref.watch(manageProvider);
-    final pb = manage.pb!;
-    final collected = manage.events.fold(0, (s, e) => s + e.collected);
-    final outstanding = manage.events.fold(0, (s, e) => s + e.outstanding);
-    final percent = manage.paidPercent;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const YbSectionTitle('Kas PB-mu'),
-        const SizedBox(height: 8),
-        YbGroup(
-          children: [
-            YbListRow(
-              icon: Icons.account_balance_wallet_outlined,
-              title: pb.name,
-              subtitle: percent == null
-                  ? 'Belum ada iuran tercatat.'
-                  : 'Terkumpul ${formatRupiah(collected)} · '
-                        'belum dibayar ${formatRupiah(outstanding)}',
-              trailing: percent == null
-                  ? null
-                  : Text(
-                      '$percent% lunas',
-                      style: YbText.body(
-                        size: 13,
-                        weight: FontWeight.w700,
-                        color: YbColors.primary,
+  Widget build(BuildContext context) {
+    final soft = ink.withValues(alpha: 0.72);
+    return Semantics(
+      button: true,
+      label: '$semanticLabel. $caption',
+      excludeSemantics: true,
+      child: Container(
+        // Ruang untuk bayangan padat yang bergeser ke kanan bawah.
+        margin: const EdgeInsets.only(right: 3, bottom: 5),
+        decoration: YbDepth.pop(fill),
+        clipBehavior: Clip.antiAlias,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: onTap,
+            child: Stack(
+              children: [
+                Positioned(
+                  right: -6,
+                  top: 10,
+                  bottom: -24,
+                  width: 120,
+                  child: YbRacketArt(color: ink),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 16, 110, 18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (label != null)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: YbDepth.popEdge,
+                            borderRadius: BorderRadius.circular(YbRadius.pill),
+                          ),
+                          child: Text(
+                            label!,
+                            style: YbText.body(
+                              size: 12,
+                              weight: FontWeight.w700,
+                              color: YbColors.accent,
+                            ),
+                          ),
+                        ),
+                      const SizedBox(height: 8),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          figure,
+                          style: YbText.score(size: 44, color: ink),
+                        ),
                       ),
-                    ),
-              chevron: true,
-              onTap: () => context.go('/kelola/iuran'),
+                      const SizedBox(height: 4),
+                      Text(
+                        caption,
+                        style: YbText.body(
+                          size: 13,
+                          weight: FontWeight.w500,
+                          color: soft,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
-      ],
+      ),
     );
   }
 }
@@ -657,24 +809,22 @@ class _GettingStarted extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final prefs = ref.watch(preferencesProvider);
-    final saved = ref.watch(savedProvider);
-    final joins = ref.watch(myJoinsProvider);
+    final done = _startStepsDone(ref);
     final steps = [
       (
-        done: prefs.level != null || prefs.weekdays.isNotEmpty,
+        done: done[0],
         title: 'Atur preferensi main',
         hint: 'Level, area, dan hari main membantu mencari PB yang cocok.',
         onTap: () => context.push('/preferensi/ubah'),
       ),
       (
-        done: saved.isNotEmpty,
+        done: done[1],
         title: 'Simpan PB yang cocok',
         hint: 'Tekan ikon simpan di halaman PB supaya mudah dibandingkan.',
         onTap: () => context.go('/cari'),
       ),
       (
-        done: joins.isNotEmpty,
+        done: done[2],
         title: 'Minta gabung',
         hint: 'Hubungi pengurus atau kirim permintaan dari halaman PB.',
         onTap: () => context.push('/tersimpan'),
@@ -714,17 +864,24 @@ class _StepMark extends StatelessWidget {
     return Semantics(
       label: done ? 'Langkah $number selesai' : 'Langkah $number',
       excludeSemantics: true,
+      // Cap bulat bergaya stiker: putih bernomor, limau bercentang setelah
+      // selesai. Jarak kanan bawah untuk bayangan padatnya.
       child: Container(
-        width: 32,
-        height: 32,
+        width: 36,
+        height: 36,
         alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: done ? YbColors.primary : YbColors.bg,
-          shape: BoxShape.circle,
+        decoration: YbDepth.pop(
+          done ? YbColors.accent : YbColors.surface,
+          circle: true,
+          offset: Offset.zero,
         ),
         child: done
-            ? Icon(Icons.check_rounded, size: 18, color: YbColors.onPrimary)
-            : Text('$number', style: YbText.body(weight: FontWeight.w700)),
+            ? const Icon(
+                Icons.check_rounded,
+                size: 20,
+                color: YbColors.onAccent,
+              )
+            : Text('$number', style: YbText.score(size: 20)),
       ),
     );
   }

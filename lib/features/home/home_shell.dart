@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/tours.dart' show TourKeys;
 import '../../core/widgets/yb_widgets.dart';
 
 /// Kerangka empat tab pemain: Beranda, Cari PB, Perlengkapan, Akun.
@@ -31,6 +32,7 @@ class HomeShell extends StatelessWidget {
       bottomNavigationBar: YbTabBar(
         tabs: _tabs,
         currentIndex: shell.currentIndex,
+        itemKeys: {1: TourKeys.searchTab},
         onTap: (i) =>
             shell.goBranch(i, initialLocation: i == shell.currentIndex),
       ),

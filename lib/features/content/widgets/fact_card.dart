@@ -49,17 +49,27 @@ class FactCard extends StatelessWidget {
       button: true,
       label: 'Tahukah kamu: ${a.title}',
       excludeSemantics: true,
+      // Kartu bertepi tegas dengan bayangan padat kecil dan garis di bawah
+      // ilustrasi, seperti kartu catatan yang ditempel. Isinya tidak berubah.
       child: Material(
         color: YbColors.surface,
-        borderRadius: BorderRadius.circular(YbRadius.lg),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(YbRadius.lg),
+          side: BorderSide(color: YbDepth.popEdge, width: 1.5),
+        ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: () => context.push('/artikel/${a.id}'),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SizedBox(
+              Container(
                 height: 132,
+                foregroundDecoration: BoxDecoration(
+                  border: Border(
+                    bottom: BorderSide(color: YbDepth.popEdge, width: 1.5),
+                  ),
+                ),
                 child: _Illustration(path: a.coverPath, topic: a.topic),
               ),
               Padding(

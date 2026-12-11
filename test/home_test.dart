@@ -24,6 +24,18 @@ class _NoMemberships implements MembershipRepository {
   List<Membership> forUser(String email, DateTime now) => const [];
 }
 
+/// Member PB contoh tanpa satu pun tagihan, untuk keadaan "semua lunas".
+class _PaidMemberships implements MembershipRepository {
+  @override
+  List<Membership> forUser(String email, DateTime now) => const [
+    Membership(
+      pbId: SeedMembershipRepository.pbId,
+      memberId: SeedMembershipRepository.memberId,
+      type: MemberType.tetap,
+    ),
+  ];
+}
+
 bool _sameDay(DateTime a, DateTime b) =>
     a.year == b.year && a.month == b.month && a.day == b.day;
 
@@ -31,6 +43,7 @@ void main() {
   Future<ProviderContainer> start(
     WidgetTester tester, {
     bool member = true,
+    MembershipRepository? memberships,
     Size size = const Size(390, 844),
   }) async {
     tester.view.physicalSize = size;
@@ -41,7 +54,9 @@ void main() {
         overrides: [
           nowProvider.overrideWithValue(() => _now),
           if (!member)
-            membershipRepositoryProvider.overrideWithValue(_NoMemberships()),
+            membershipRepositoryProvider.overrideWithValue(_NoMemberships())
+          else if (memberships != null)
+            membershipRepositoryProvider.overrideWithValue(memberships),
         ],
         child: const YukBadminApp(),
       ),
@@ -65,12 +80,14 @@ void main() {
   }
 
   group('Beranda member', () {
-    testWidgets('jadwal, kalender mini, PB-ku, dan iuran; tanpa salinan '
-        'Cari PB', (tester) async {
+    testWidgets('jadwal, kalender mini, dan iuran; tanpa salinan Cari PB '
+        'atau daftar PB-ku', (tester) async {
       final c = await start(tester);
       expect(find.text('Halo, Bryan'), findsOneWidget);
       expect(find.text('Jadwalmu'), findsOneWidget);
-      expect(find.text('PB-ku'), findsWidgets);
+      // PB-ku cukup tautan di judul Jadwalmu, bukan seksi sendiri.
+      expect(find.text('PB-ku'), findsOneWidget);
+      expect(find.text('Cari PB lain'), findsNothing);
       expect(find.text('Iuranku'), findsOneWidget);
       // Beranda tidak lagi meniru Cari PB.
       expect(find.text('PB dekat kamu'), findsNothing);
@@ -114,30 +131,74 @@ void main() {
       expect(tester.getSize(dayCell).height, lessThan(72));
     });
 
-    testWidgets('pintasan PB-ku membuka halaman PB itu', (tester) async {
-      final c = await start(tester);
-      final pbId = c.read(membershipProvider).first.pbId;
-      final pb = (await c.read(pbListProvider.future))
-          .firstWhere((p) => p.id == pbId);
-      final row = find.textContaining('Berikutnya');
-      await tapVisible(tester, row.first);
+    testWidgets('tautan PB-ku di judul Jadwalmu membuka daftar PB-ku', (
+      tester,
+    ) async {
+      await start(tester);
+      await tapVisible(tester, find.text('PB-ku'));
       // Halaman PB-ku ditumpuk di atas Beranda.
       expect(find.text('Jadwalmu'), findsNothing);
-      expect(find.text(pb.name), findsWidgets);
+      expect(find.text('PB-ku'), findsWidgets);
       expect(find.byTooltip('Kembali'), findsOneWidget);
     });
 
-    testWidgets('pengurus melihat Kas PB-mu dan bisa membuka Iuran', (
-      tester,
-    ) async {
+    testWidgets('papan skor hero menghitung dari data PB-ku dan bisa '
+        'ditekan', (tester) async {
+      final c = await start(tester);
+      final memberships = c.read(membershipProvider);
+      final unanswered = memberships.fold(
+        0,
+        (s, m) => s + m.unansweredCount(_now),
+      );
+      final unpaid = memberships.fold(
+        0,
+        (s, m) => s + m.unpaidDues().fold(0, (t, d) => t + d.$2.amount),
+      );
+      final weekEnd = DateTime(_now.year, _now.month, _now.day + 7);
+      final week = c
+          .read(upcomingTicketsProvider)
+          .where((t) => t.event.start.isBefore(weekEnd))
+          .length;
+
+      expect(find.bySemanticsLabel('$week sesi 7 hari'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel('$unanswered belum dijawab'),
+        findsOneWidget,
+      );
+      final dues = unpaid == 0
+          ? 'Lunas iuran'
+          : '${formatRupiahShort(unpaid)} belum lunas';
+      expect(find.bySemanticsLabel(dues), findsOneWidget);
+
+      // Iuranku menampilkan total sebagai angka besar.
+      if (unpaid > 0) {
+        expect(find.text(formatRupiah(unpaid)), findsOneWidget);
+      }
+
+      await tapVisible(tester, find.bySemanticsLabel(dues));
+      // Riwayat ditumpuk di atas Beranda.
+      expect(find.text('Riwayat transaksi'), findsWidgets);
+      expect(find.text('Jadwalmu'), findsNothing);
+    });
+
+    testWidgets('Iuranku tidak tampil kalau semua iuran lunas', (tester) async {
+      await start(tester, memberships: _PaidMemberships());
+      expect(find.text('Jadwalmu'), findsOneWidget);
+      expect(find.bySemanticsLabel('Lunas iuran'), findsOneWidget);
+      expect(find.text('Iuranku'), findsNothing);
+      expect(find.text('Semua iuran lunas'), findsNothing);
+    });
+
+    testWidgets('pengurus tidak melihat kas di Beranda; ringkasannya ada di '
+        'dasbor Kelola', (tester) async {
       final c = await start(tester);
       final pb = (await const SeedPbRepository().fetchAll()).first;
       c.read(manageProvider.notifier).registerPb(pb);
       await tester.pumpAndSettle();
-      expect(find.text('Kas PB-mu'), findsOneWidget);
-      await tapVisible(tester, find.text('Kas PB-mu'));
-      await tapVisible(tester, find.text(pb.name).last);
-      expect(location(c), '/kelola/iuran');
+      expect(find.text('Kas PB-mu'), findsNothing);
+      c.read(routerProvider).go('/kelola/beranda');
+      await tester.pumpAndSettle();
+      expect(find.text('Iuran lunas'), findsOneWidget);
     });
   });
 
@@ -147,6 +208,8 @@ void main() {
     ) async {
       final c = await start(tester, member: false);
       expect(find.text('Langkah memulai (0/3)'), findsOneWidget);
+      // Papan skor hero hanya untuk member.
+      expect(find.bySemanticsLabel(RegExp('belum dijawab\$')), findsNothing);
       expect(find.text('Jadwalmu'), findsNothing);
       expect(find.text('PB tersimpan'), findsNothing);
 

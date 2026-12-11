@@ -18,35 +18,44 @@ class CompetitionDateBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 56,
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      decoration: BoxDecoration(
-        color: YbColors.accent,
-        borderRadius: BorderRadius.circular(YbRadius.md),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            monthAbbr(date),
-            style: YbText.body(
-              size: 11,
-              weight: FontWeight.w700,
-              color: YbColors.onAccent,
+    // Cap tanggal bergaya stiker: tepi dan bayangan tegas, sedikit miring.
+    return Transform.rotate(
+      angle: -0.05,
+      child: Container(
+        width: 56,
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        decoration: BoxDecoration(
+          color: YbColors.accent,
+          borderRadius: BorderRadius.circular(YbRadius.md),
+          border: Border.all(color: YbDepth.popEdge, width: 1.5),
+          boxShadow: [
+            BoxShadow(color: YbDepth.popEdge, offset: const Offset(2, 3)),
+          ],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              monthAbbr(date),
+              style: YbText.body(
+                size: 11,
+                weight: FontWeight.w700,
+                color: YbColors.onAccent,
+              ),
             ),
-          ),
-          Text(
-            '${date.day}',
-            style: YbText.score(size: 22, color: YbColors.onAccent),
-          ),
-        ],
+            Text(
+              '${date.day}',
+              style: YbText.score(size: 22, color: YbColors.onAccent),
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
-/// Kartu lomba. Seluruh kartu ditekan untuk membuka detail.
+/// Kartu lomba. Seluruh kartu ditekan untuk membuka detail. Bertepi tegas
+/// tanpa bayangan; sorotannya cap tanggal stiker.
 class CompetitionCard extends ConsumerWidget {
   const CompetitionCard({super.key, required this.competition, this.width});
 
@@ -109,6 +118,7 @@ class CompetitionCard extends ConsumerWidget {
     final poster = c.posterPath;
     final card = poster == null
         ? YbCard(
+            look: YbCardLook.edged,
             onTap: () => context.push('/info-lomba/${c.id}'),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -122,6 +132,7 @@ class CompetitionCard extends ConsumerWidget {
         // Dengan poster: poster di atas (bagian atasnya, tempat judul poster
         // biasanya berada), kotak tanggal menempel di pojoknya.
         : YbCard(
+            look: YbCardLook.edged,
             onTap: () => context.push('/info-lomba/${c.id}'),
             padding: EdgeInsets.zero,
             child: Column(

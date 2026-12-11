@@ -160,11 +160,11 @@ class SessionTicket extends ConsumerWidget {
                   decoration: ShapeDecoration(
                     color: YbColors.night,
                     shape: _TicketShape(stub: stub, notch: _notch),
+                    // Bayangan padat bergaya stiker, mengikuti lubang tiket.
                     shadows: [
                       BoxShadow(
-                        color: YbColors.night.withValues(alpha: 0.18),
-                        blurRadius: 18,
-                        offset: const Offset(0, 6),
+                        color: YbDepth.popEdge,
+                        offset: const Offset(3, 5),
                       ),
                     ],
                   ),
@@ -340,6 +340,23 @@ class _TicketBody extends StatelessWidget {
                   YbColors.night.withValues(alpha: 0.94),
                   YbColors.night.withValues(alpha: 0.55),
                 ],
+              ),
+            ),
+          ),
+        ),
+        // Bingkai limau tercetak di dalam badan tiket, seperti tiket
+        // pertandingan. Varian tema stiker yang berbeda dari tepi kartu lain.
+        Positioned.fill(
+          child: ExcludeSemantics(
+            child: Padding(
+              padding: const EdgeInsets.all(6),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(YbRadius.sm),
+                  border: Border.all(
+                    color: YbColors.accent.withValues(alpha: 0.6),
+                  ),
+                ),
               ),
             ),
           ),
