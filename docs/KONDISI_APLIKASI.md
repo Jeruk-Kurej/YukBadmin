@@ -10,11 +10,11 @@ Untuk penjelasan setiap layar dan alurnya, baca [PANDUAN_APLIKASI.md](PANDUAN_AP
 
 | Aspek | Keadaan |
 |---|---|
-| Kesehatan kode | `flutter analyze`: **No issues found!**. `flutter test`: **466 tes, semua lolos** |
+| Kesehatan kode | `flutter analyze`: **No issues found!**. `flutter test`: **491 tes, semua lolos** (di branch `statistik-toko`) |
 | Fitur pemain, pengurus, toko, admin | Lengkap dan tersambung ke Supabase |
 | Pembayaran | Midtrans Sandbox: promosi lomba dan paket toko |
 | Tampilan | Tema "Lapangan" baru diterapkan di semua mode (11 Desember, oleh Jason). Belum dicek di simulator oleh tim |
-| Model bisnis | Paket toko sudah ada. Statistik Pengunjung toko dan PB Plus belum dibuat |
+| Model bisnis | Paket toko dan Statistik Pengunjung toko sudah dibuat di branch `statistik-toko` (migrasi belum dijalankan di Supabase). PB Plus belum dibuat |
 | Branch tim | Semua branch anggota sudah masuk ke `main`; tidak ada pekerjaan yang tertinggal di branch lain |
 | Perlu tindakan manual | Deploy Edge Function `buat-pembayaran` (harga Rp49.000), uji di HP, beberapa tugas di Supabase dan Figma |
 
@@ -25,9 +25,9 @@ Untuk penjelasan setiap layar dan alurnya, baca [PANDUAN_APLIKASI.md](PANDUAN_AP
 | Hal | Jumlah |
 |---|---|
 | Kode Dart di `lib/` | ± 44.300 baris |
-| Berkas layar (`lib/features/*/pages/*.dart`) | 49 |
+| Berkas layar (`lib/features/*/pages/*.dart`) | 51 |
 | Berkas tes (`test/`) | 50 |
-| Migrasi Supabase | 27 (terakhir `20261210090000_harga_paket_toko.sql`) |
+| Migrasi Supabase | 28 (terakhir `20261211090000_statistik_pengunjung.sql`, belum dijalankan di server) |
 | Edge Function | 4: `baca-catatan`, `buat-pembayaran`, `cek-pembayaran`, `notifikasi-midtrans` |
 | Mode aplikasi | 4: Pemain, Kelola PB, Toko, Admin |
 | Flutter | 3.47.5 (stable) |
@@ -119,7 +119,7 @@ Status: ✅ jalan dan tersambung ke server, 🟡 jalan dengan batasan, ❌ belum
 | Paket toko: Basic Rp29.000, Plus Rp49.000, Pro Rp99.000 | ✅ | Harga diatur server |
 | Masa coba Plus 30 hari, pengingat masa coba | ✅ | |
 | Minta ganti paket | ✅ | Notifikasi ke admin |
-| Statistik Pengunjung (tayangan, tekan, kontak WhatsApp) | ❌ | Belum ada pencatatan kejadian |
+| Statistik Pengunjung (tayangan, tekan, kontak WhatsApp, tren, sumber, peminat) | 🟡 | Sudah ada di app; butuh migrasi `20261211090000_statistik_pengunjung.sql` di Supabase. Semua toko uji melihat semuanya, belum dibedakan per paket. Kontak dari tombol di halaman toko belum dicatat (kejadian wajib punya produk) |
 
 ### 4.5 Admin
 
@@ -207,7 +207,7 @@ Acuan terbaru sekarang ada di `PANDUAN_APLIKASI.md`, `DESIGN.md`, dan dokumen in
 1. **Uji menyeluruh di HP** (iOS dan Android, terang dan gelap) untuk tema Lapangan dan alur Paket toko, termasuk pembayaran Midtrans Sandbox dari HP.
 2. **Deploy `buat-pembayaran`** dengan harga baru.
 3. **Perbaiki temuan kecil Paket toko** (bagian 7.1).
-4. **Statistik Pengunjung toko:** pencatatan tayangan, tekan produk, dan kontak WhatsApp, lalu halaman statistik dan sakelar persetujuan di Akun. Rinciannya di [STATISTIK_TOKO_DAN_PB_PLUS.md](STATISTIK_TOKO_DAN_PB_PLUS.md).
+4. **Statistik Pengunjung toko:** kodenya sudah ada (pencatatan, halaman statistik, sakelar persetujuan di Akun, laporan bulanan). Tinggal menjalankan migrasinya di Supabase dan mengujinya. Fitur jangkauan (artikel dan sorotan Beranda) dan unduhan laporan belum dibuat. Rinciannya di [STATISTIK_TOKO_DAN_PB_PLUS.md](STATISTIK_TOKO_DAN_PB_PLUS.md).
 5. **PB Plus dan Program 20 PB Pertama**, setelah wawancara PB. Perlu keputusan tim dulu soal fitur beberapa pengurus, yang sekarang gratis.
 6. **Wawancara validasi harga:** 8–10 pengurus PB dan 5 toko.
 7. **Samakan Figma "Final Design V5"** dengan tema Lapangan (Jason).
