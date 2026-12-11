@@ -32,6 +32,7 @@ class UsagePage extends ConsumerWidget {
               child: Column(
                 children: [
                   YbEmptyState(
+                    look: YbCardLook.edged,
                     icon: Icons.event_busy_outlined,
                     title: 'Sesi tidak ditemukan',
                     message: 'Sesi ini mungkin sudah dihapus.',
@@ -77,6 +78,7 @@ class UsagePage extends ConsumerWidget {
               children: [
                 if (players.isEmpty)
                   YbEmptyState(
+                    look: YbCardLook.edged,
                     icon: Icons.how_to_reg_outlined,
                     title: 'Kehadiran belum dicatat',
                     message: 'Catat siapa yang hadir dulu, lalu pemakaiannya bisa diisi.',
@@ -510,6 +512,7 @@ class BillSummaryPage extends ConsumerWidget {
               children: [
                 if (rows.isEmpty)
                   YbEmptyState(
+                    look: YbCardLook.edged,
                     icon: Icons.receipt_long_outlined,
                     title: 'Belum ada pemakaian',
                     message: 'Isi match dan shuttlecock tiap pemain dulu.',

@@ -167,6 +167,7 @@ class DashboardPage extends ConsumerWidget {
                     _NextSessionCard(event: next, members: state.members.length)
                   else
                     YbEmptyState(
+                      look: YbCardLook.edged,
                       icon: Icons.event_available_outlined,
                       title: 'Belum ada sesi mendatang',
                       message: 'Buat sesi supaya member bisa konfirmasi ikut.',
@@ -209,6 +210,7 @@ class DashboardPage extends ConsumerWidget {
                   YbSectionTitle('Kelola PB'),
                   const SizedBox(height: 10),
                   YbGroup(
+                    look: YbCardLook.edged,
                     children: [
                       YbListRow(
                         icon: Icons.people_outline,
@@ -375,7 +377,9 @@ class _NextSessionCard extends StatelessWidget {
       ],
     );
 
+    // Kartu ringkasan utama dasbor: siku garis lapangan di sudutnya.
     return YbCard(
+      look: YbCardLook.court,
       padding: const EdgeInsets.all(18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -515,23 +519,48 @@ class _ImportBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Ajakan pertama pengurus baru: kartu stiker limau bermotif net samar.
     return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: YbDepth.surface(),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      margin: const EdgeInsets.only(right: 3, bottom: 5),
+      decoration: YbDepth.pop(YbColors.accent),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
         children: [
-          Text('Punya catatan member lama?', style: YbText.display(size: 20)),
-          const SizedBox(height: 6),
-          Text(
-            'Tempel daftar dari chat atau Sheets. Kami rapikan jadi daftar member, kamu periksa dulu sebelum disimpan.',
-            style: YbText.body(size: 14, color: YbColors.muted),
+          Positioned.fill(
+            child: YbNetPattern(
+              color: YbColors.onAccent.withValues(alpha: 0.07),
+            ),
           ),
-          const SizedBox(height: 14),
-          FilledButton.icon(
-            onPressed: onTap,
-            icon: const Icon(Icons.upload_outlined, size: 20),
-            label: const Text('Impor catatan'),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Punya catatan member lama?',
+                  style: YbText.display(size: 20, color: YbColors.onAccent),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Tempel daftar dari chat atau Sheets. Kami rapikan jadi daftar member, kamu periksa dulu sebelum disimpan.',
+                  style: YbText.body(
+                    size: 14,
+                    color: YbColors.onAccent.withValues(alpha: 0.8),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                FilledButton.icon(
+                  // Tombol gelap di atas limau, seperti panah kartu toko di Akun.
+                  style: FilledButton.styleFrom(
+                    backgroundColor: YbColors.onAccent,
+                    foregroundColor: YbColors.accent,
+                  ),
+                  onPressed: onTap,
+                  icon: const Icon(Icons.upload_outlined, size: 20),
+                  label: const Text('Impor catatan'),
+                ),
+              ],
+            ),
           ),
         ],
       ),

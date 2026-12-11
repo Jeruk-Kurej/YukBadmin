@@ -60,6 +60,7 @@ class DuesTabPage extends ConsumerWidget {
           children: [
             if (sessions.isEmpty && toBill.isEmpty && unbilled.isEmpty)
               YbEmptyState(
+                look: YbCardLook.edged,
                 icon: Icons.payments_outlined,
                 title: 'Belum ada iuran tercatat',
                 message: sys.timing == DuesTiming.sebelum
@@ -75,6 +76,7 @@ class DuesTabPage extends ConsumerWidget {
                 YbSectionTitle('Perlu ditindak'),
                 const SizedBox(height: 10),
                 YbGroup(
+                  look: YbCardLook.edged,
                   children: [
                     for (final e in toBill)
                       YbListRow(
@@ -107,6 +109,7 @@ class DuesTabPage extends ConsumerWidget {
                 YbSectionTitle('Per sesi'),
                 const SizedBox(height: 10),
                 YbGroup(
+                  look: YbCardLook.edged,
                   children: [
                     for (final e in sessions)
                       YbListRow(
@@ -186,6 +189,7 @@ class _DuesSummary extends StatelessWidget {
     );
 
     return YbCard(
+      look: YbCardLook.court,
       padding: const EdgeInsets.all(18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -392,6 +396,7 @@ class SessionDuesPage extends ConsumerWidget {
                 children: [
                   if (state.members.isEmpty)
                     YbEmptyState(
+                      look: YbCardLook.edged,
                       icon: Icons.people_outline,
                       title: 'Belum ada member',
                       message:
@@ -761,6 +766,7 @@ class _ReminderPageState extends ConsumerState<ReminderPage> {
             children: [
               if (unpaid.isEmpty)
                 YbEmptyState(
+                  look: YbCardLook.edged,
                   icon: Icons.check_circle_outline,
                   title: 'Semua iuran sesi ini sudah lunas',
                   message: 'Tidak ada yang perlu diingatkan.',
@@ -988,6 +994,7 @@ class _ProofReviewSheetState extends ConsumerState<_ProofReviewSheet> {
         child: Padding(
           padding: EdgeInsets.fromLTRB(20, 0, 20, 20),
           child: YbEmptyState(
+            look: YbCardLook.edged,
             icon: Icons.receipt_long_outlined,
             title: 'Bukti ini sudah tidak ada',
             message: 'Mungkin sesi atau membernya sudah dihapus.',

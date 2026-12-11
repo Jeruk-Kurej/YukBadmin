@@ -58,6 +58,7 @@ class _SchedulePageState extends ConsumerState<SchedulePage> {
             const SizedBox(height: 12),
             if (list.isEmpty)
               YbEmptyState(
+                look: YbCardLook.edged,
                 icon: Icons.calendar_today_outlined,
                 title: _showPast
                     ? 'Belum ada sesi yang lewat'
@@ -112,6 +113,7 @@ class _SessionCard extends ConsumerWidget {
         : 'Kehadiran belum dicatat';
 
     return YbCard(
+      look: YbCardLook.edged,
       highlight: today,
       padding: const EdgeInsets.fromLTRB(14, 14, 6, 14),
       child: Column(
@@ -550,7 +552,8 @@ class _CreateSessionSheetState extends ConsumerState<_CreateSessionSheet> {
                 ),
               ),
               LabeledField(
-                label: 'Kuota pemain (opsional)',
+                label: 'Kuota pemain',
+                optional: true,
                 child: TextFormField(
                   controller: _quota,
                   keyboardType: TextInputType.number,
@@ -589,6 +592,7 @@ class MissingSession extends StatelessWidget {
             child: Column(
               children: [
                 YbEmptyState(
+                  look: YbCardLook.edged,
                   icon: Icons.event_busy_outlined,
                   title: 'Sesi ini sudah tidak ada',
                   message: 'Mungkin sudah dihapus. Kembali ke jadwal.',
@@ -675,6 +679,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                 children: [
                   if (state.members.isEmpty)
                     YbEmptyState(
+                      look: YbCardLook.edged,
                       icon: Icons.people_outline,
                       title: 'Belum ada member untuk dicatat',
                       message: 'Tambah member dulu, lalu kembali ke sini untuk mencatat siapa yang hadir.',

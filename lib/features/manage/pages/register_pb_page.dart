@@ -441,7 +441,8 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
               ),
             ),
             LabeledField(
-              label: 'Tahun berdiri (opsional)',
+              label: 'Tahun berdiri',
+              optional: true,
               child: TextFormField(
                 controller: _foundedYear,
                 keyboardType: TextInputType.number,
@@ -571,7 +572,8 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
             ),
             if (_types.contains(MemberType.tetap))
               LabeledField(
-                label: 'Iuran bulanan member tetap (opsional)',
+                label: 'Iuran bulanan member tetap',
+                optional: true,
                 child: TextFormField(
                   controller: _monthlyFee,
                   keyboardType: TextInputType.number,
@@ -723,7 +725,7 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
               ),
               const SizedBox(width: 8),
               YbTag(
-                pb.openForNewMembers ? 'Buka' : 'Kuota penuh',
+                pb.openForNewMembers ? 'Buka' : 'Slot penuh',
                 tone: pb.openForNewMembers
                     ? YbTagTone.success
                     : YbTagTone.neutral,

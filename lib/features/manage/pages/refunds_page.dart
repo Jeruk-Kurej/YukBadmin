@@ -126,6 +126,7 @@ class RefundsPage extends ConsumerWidget {
             children: [
               if (all.isEmpty)
                 const YbEmptyState(
+                  look: YbCardLook.edged,
                   icon: Icons.undo_rounded,
                   title: 'Belum ada pembatalan',
                   message: 'Member yang batal ikut setelah membayar akan muncul di sini.',

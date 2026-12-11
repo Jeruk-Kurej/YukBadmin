@@ -307,6 +307,7 @@ class _ImportPageState extends ConsumerState<ImportPage> {
               ..._photoStep()
             else if (_source == _Source.foto)
               YbEmptyState(
+                look: YbCardLook.edged,
                 icon: Icons.auto_awesome_outlined,
                 title: 'Baca foto catatan belum tersedia',
                 message: 'Fitur ini butuh layanan AI yang belum tersambung. Untuk sekarang, ketik atau tempel isinya lewat "Chat atau teks".',

@@ -31,6 +31,10 @@ class _MembersPageState extends ConsumerState<MembersPage> {
   final _search = TextEditingController();
   MemberType? _type;
 
+  /// Member per halaman. Barisnya pendek, jadi sepuluh masih nyaman digulir.
+  static const _pageSize = 10;
+  int _page = 0;
+
   @override
   void dispose() {
     _search.dispose();
@@ -71,6 +75,7 @@ class _MembersPageState extends ConsumerState<MembersPage> {
             const JoinRequestsSection(),
             if (all.isEmpty)
               YbEmptyState(
+                look: YbCardLook.edged,
                 icon: Icons.people_outline,
                 title: 'Belum ada member',
                 message: 'Tambah satu per satu, atau tempel daftar lama dari chat supaya langsung terisi.',
@@ -80,7 +85,7 @@ class _MembersPageState extends ConsumerState<MembersPage> {
             else ...[
               TextField(
                 controller: _search,
-                onChanged: (_) => setState(() {}),
+                onChanged: (_) => setState(() => _page = 0),
                 style: YbText.body(size: 15),
                 decoration: InputDecoration(
                   hintText: 'Cari nama member',
@@ -105,17 +110,26 @@ class _MembersPageState extends ConsumerState<MembersPage> {
                   YbChoiceChip(
                     label: 'Semua ${all.length}',
                     selected: _type == null,
-                    onTap: () => setState(() => _type = null),
+                    onTap: () => setState(() {
+                      _type = null;
+                      _page = 0;
+                    }),
                   ),
                   YbChoiceChip(
                     label: 'Tetap ${count(MemberType.tetap)}',
                     selected: _type == MemberType.tetap,
-                    onTap: () => setState(() => _type = MemberType.tetap),
+                    onTap: () => setState(() {
+                      _type = MemberType.tetap;
+                      _page = 0;
+                    }),
                   ),
                   YbChoiceChip(
                     label: 'Insidental ${count(MemberType.insidental)}',
                     selected: _type == MemberType.insidental,
-                    onTap: () => setState(() => _type = MemberType.insidental),
+                    onTap: () => setState(() {
+                      _type = MemberType.insidental;
+                      _page = 0;
+                    }),
                   ),
                 ],
               ),
@@ -131,8 +145,9 @@ class _MembersPageState extends ConsumerState<MembersPage> {
                 ),
               if (shown.isNotEmpty)
                 YbGroup(
+                  look: YbCardLook.edged,
                   children: [
-                    for (final m in shown)
+                    for (final m in ybPageSlice(shown, _page, _pageSize))
                       YbListRow(
                         leading: YbAvatar(
                           m.initials,
@@ -148,6 +163,16 @@ class _MembersPageState extends ConsumerState<MembersPage> {
                       ),
                   ],
                 ),
+              if (shown.length > _pageSize) ...[
+                const SizedBox(height: 14),
+                Center(
+                  child: YbPager(
+                    page: _page,
+                    pageCount: ybPageCount(shown.length, _pageSize),
+                    onChanged: (p) => setState(() => _page = p),
+                  ),
+                ),
+              ],
               const SizedBox(height: 16),
               OutlinedButton.icon(
                 onPressed: () => context.push('/impor'),
@@ -250,6 +275,7 @@ class _MemberFormPageState extends ConsumerState<MemberFormPage> {
               child: Column(
                 children: [
                   YbEmptyState(
+                    look: YbCardLook.edged,
                     icon: Icons.person_off_outlined,
                     title: 'Member ini sudah tidak ada',
                     message: 'Mungkin sudah dihapus. Kembali ke daftar member.',
@@ -348,7 +374,8 @@ class _MemberFormPageState extends ConsumerState<MemberFormPage> {
                     ),
                   ),
                   LabeledField(
-                    label: 'Nomor WhatsApp (opsional)',
+                    label: 'Nomor WhatsApp',
+                    optional: true,
                     helper: 'Dipakai untuk mengirim pengingat iuran.',
                     child: TextFormField(
                       controller: _whatsapp,

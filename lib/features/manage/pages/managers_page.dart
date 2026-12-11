@@ -393,6 +393,7 @@ class MemberPreviewPickPage extends ConsumerWidget {
               const SizedBox(height: 14),
               if (members.isEmpty)
                 YbEmptyState(
+                  look: YbCardLook.edged,
                   icon: Icons.people_outline,
                   title: 'Belum ada member',
                   message: 'Tambah member dulu, lalu lihat halaman PB dari sisi mereka.',
@@ -462,6 +463,7 @@ class MemberPreviewPage extends ConsumerWidget {
             children: [
               if (pb == null || member == null)
                 YbEmptyState(
+                  look: YbCardLook.edged,
                   icon: Icons.person_off_outlined,
                   title: 'Member ini sudah tidak ada',
                   message: 'Mungkin sudah dihapus. Pilih member lain.',
