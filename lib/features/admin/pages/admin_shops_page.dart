@@ -123,6 +123,7 @@ class _AdminShopsPageState extends ConsumerState<AdminShopsPage> {
               const Center(child: YbLoading())
             else if (async.hasError && !async.hasValue)
               YbEmptyState(
+                look: YbCardLook.edged,
                 icon: Icons.cloud_off_outlined,
                 title: 'Toko gagal dimuat',
                 message: 'Periksa koneksi internet, lalu coba lagi.',
@@ -131,6 +132,7 @@ class _AdminShopsPageState extends ConsumerState<AdminShopsPage> {
               )
             else if (shown.isEmpty)
               YbEmptyState(
+                look: YbCardLook.edged,
                 icon: Icons.storefront_outlined,
                 title: switch (_group) {
                   AdminShopGroup.pengajuan => 'Belum ada pengajuan',
@@ -147,42 +149,38 @@ class _AdminShopsPageState extends ConsumerState<AdminShopsPage> {
                 },
               )
             else
-              YbGroup(
-                children: [
-                  for (final s in shown)
-                    YbListRow(
-                      icon: Icons.storefront_outlined,
-                      title: s.name,
-                      subtitle: s.hidden
-                          ? '${status(s)} · Diturunkan'
-                          : status(s),
-                      chevron: _group != AdminShopGroup.aktif,
-                      onTap: () => context.push('/admin/toko/${s.id}'),
-                      trailing: _group == AdminShopGroup.aktif
-                          ? SizedBox(
-                              width: 104,
-                              child: OutlinedButton(
-                                style: OutlinedButton.styleFrom(
-                                  minimumSize: const Size(104, 40),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                  ),
-                                ),
-                                onPressed: _busyId == null
-                                    ? () => _toggle(s)
-                                    : null,
-                                child: Text(
-                                  s.hidden ? 'Tayangkan' : 'Turunkan',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
+              YbPagedGroup(
+                items: shown,
+                itemBuilder: (s) => YbListRow(
+                  icon: Icons.storefront_outlined,
+                  title: s.name,
+                  subtitle: s.hidden ? '${status(s)} · Diturunkan' : status(s),
+                  chevron: _group != AdminShopGroup.aktif,
+                  onTap: () => context.push('/admin/toko/${s.id}'),
+                  trailing: _group == AdminShopGroup.aktif
+                      ? SizedBox(
+                          width: 104,
+                          child: OutlinedButton(
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size(104, 40),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
                               ),
-                            )
-                          : s.status == ShopStatus.ditawari
-                          ? const YbTag('Ditawari', tone: YbTagTone.pending)
-                          : null,
-                    ),
-                ],
+                            ),
+                            onPressed: _busyId == null
+                                ? () => _toggle(s)
+                                : null,
+                            child: Text(
+                              s.hidden ? 'Tayangkan' : 'Turunkan',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        )
+                      : s.status == ShopStatus.ditawari
+                      ? const YbTag('Ditawari', tone: YbTagTone.pending)
+                      : null,
+                ),
               ),
             const SizedBox(height: 12),
             Text(

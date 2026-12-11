@@ -173,11 +173,12 @@ class _ShopProductsPageState extends ConsumerState<ShopProductsPage> {
             ),
             const SizedBox(height: 16),
             const TrialReminder(),
-            const YbGroup(children: [ShopPlanRow()]),
+            const YbGroup(look: YbCardLook.edged, children: [ShopPlanRow()]),
             const _ShopSyncLine(),
             const SizedBox(height: 16),
             if (all.isEmpty)
               YbEmptyState(
+                look: YbCardLook.edged,
                 icon: Icons.inventory_2_outlined,
                 title: 'Belum ada produk',
                 message: 'Tambah produk pertamamu. Isi spesifikasinya supaya bisa disarankan ke pemain yang cocok.',
@@ -235,43 +236,41 @@ class _ShopProductsPageState extends ConsumerState<ShopProductsPage> {
               if (shown.isNotEmpty) ...[
                 YbSectionTitle('${shown.length} produk'),
                 const SizedBox(height: 10),
-                YbGroup(
-                  children: [
-                    for (final p in shown)
-                      YbListRow(
-                        leading: ClipRRect(
-                          borderRadius: BorderRadius.circular(YbRadius.md),
-                          child: SizedBox(
-                            width: 52,
-                            height: 52,
-                            child: ProductImage(product: p),
-                          ),
-                        ),
-                        title: p.name,
-                        subtitle: formatRupiah(p.price),
-                        onTap: () => context.push('/toko-saya/produk/${p.id}'),
-                        // Stok paling sering berubah, jadi bisa diganti
-                        // langsung dari daftar lewat sakelar.
-                        trailing: _StockSwitch(
-                          product: p,
-                          onChanged: (inStock) {
-                            ref
-                                .read(ownShopProvider.notifier)
-                                .setStock(p.id, inStock);
-                            ScaffoldMessenger.of(context)
-                              ..hideCurrentSnackBar()
-                              ..showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    '${p.name} sekarang ${stockLabel(inStock, service: p.category.isService)}',
-                                  ),
-                                  duration: const Duration(seconds: 2),
-                                ),
-                              );
-                          },
-                        ),
+                YbPagedGroup(
+                  items: shown,
+                  itemBuilder: (p) => YbListRow(
+                    leading: ClipRRect(
+                      borderRadius: BorderRadius.circular(YbRadius.md),
+                      child: SizedBox(
+                        width: 52,
+                        height: 52,
+                        child: ProductImage(product: p),
                       ),
-                  ],
+                    ),
+                    title: p.name,
+                    subtitle: formatRupiah(p.price),
+                    onTap: () => context.push('/toko-saya/produk/${p.id}'),
+                    // Stok paling sering berubah, jadi bisa diganti
+                    // langsung dari daftar lewat sakelar.
+                    trailing: _StockSwitch(
+                      product: p,
+                      onChanged: (inStock) {
+                        ref
+                            .read(ownShopProvider.notifier)
+                            .setStock(p.id, inStock);
+                        ScaffoldMessenger.of(context)
+                          ..hideCurrentSnackBar()
+                          ..showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                '${p.name} sekarang ${stockLabel(inStock, service: p.category.isService)}',
+                              ),
+                              duration: const Duration(seconds: 2),
+                            ),
+                          );
+                      },
+                    ),
+                  ),
                 ),
                 const SizedBox(height: 10),
               ],

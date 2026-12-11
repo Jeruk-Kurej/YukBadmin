@@ -71,7 +71,7 @@ void main() {
     final row = find.widgetWithText(YbListRow, 'Admin');
     await tapVisible(
       tester,
-      find.descendant(of: row, matching: find.byType(OutlinedButton)),
+      find.descendant(of: row, matching: find.text('Beralih')),
     );
     expect(location(c), '/admin/konten');
     expect(find.text('Konten'), findsWidgets);
@@ -157,10 +157,7 @@ void main() {
     await tester.pumpAndSettle();
     await fillFact(tester);
     await pickFromGallery(tester, find.text('Tambah sampul'));
-    await tester.enterText(
-      field('Judul daftar (opsional)'),
-      'Macam-macam raket',
-    );
+    await tester.enterText(field('Judul daftar'), 'Macam-macam raket');
     await tapVisible(tester, find.text('Tambah jenis'));
     await tester.enterText(field('Nama jenis'), 'Head heavy');
     await tester.pumpAndSettle();
@@ -268,13 +265,13 @@ void main() {
     expect(find.text('Pilih topiknya.'), findsOneWidget);
     expect(find.text('Isi judulnya.'), findsOneWidget);
 
-    await tester.ensureVisible(field('Nama sumber (opsional)'));
+    await tester.ensureVisible(field('Nama sumber'));
     await tester.pumpAndSettle();
-    await tester.enterText(field('Nama sumber (opsional)'), 'Media Contoh');
+    await tester.enterText(field('Nama sumber'), 'Media Contoh');
     await tester.pumpAndSettle();
     expect(find.textContaining('Isi tautan sumbernya'), findsOneWidget);
 
-    await tester.enterText(field('Tautan sumber (opsional)'), 'contoh.id');
+    await tester.enterText(field('Tautan sumber'), 'contoh.id');
     await tester.pumpAndSettle();
     expect(
       find.textContaining('Tautan harus diawali https://'),

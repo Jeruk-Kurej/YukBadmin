@@ -5,7 +5,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
 import '../../../core/widgets/photo.dart';
-import '../../../core/widgets/yb_brand.dart' show YbCollapsingTitle;
+import '../../../core/widgets/yb_brand.dart'
+    show YbCollapsingTitle, YbRacketArt;
 import '../../../core/widgets/yb_widgets.dart';
 import '../../gear/data/gear_models.dart';
 import '../../gear/state/gear_providers.dart';
@@ -115,10 +116,11 @@ class ShopFieldsState extends ConsumerState<ShopFields> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          const FormSection(1, 'Identitas toko', first: true),
           ShopCoverHeader(
             coverPath: _coverPath,
             logoPath: _logoPath,
-            initials: _name.text.isEmpty ? '?' : initialsOf(_name.text),
+            initials: _name.text.trim().isEmpty ? null : initialsOf(_name.text),
             onPickCover: _pickCover,
             onPickLogo: _pickLogo,
           ),
@@ -127,6 +129,8 @@ class ShopFieldsState extends ConsumerState<ShopFields> {
             label: 'Nama toko',
             child: TextFormField(
               controller: _name,
+              // Inisial di logo ikut berubah saat nama diketik.
+              onChanged: (_) => setState(() {}),
               textCapitalization: TextCapitalization.words,
               textInputAction: TextInputAction.next,
               decoration: const InputDecoration(
@@ -137,6 +141,7 @@ class ShopFieldsState extends ConsumerState<ShopFields> {
                   : null,
             ),
           ),
+          const FormSection(2, 'Kontak dan lokasi'),
           LabeledField(
             label: 'Nomor WhatsApp toko',
             helper: 'Pemain menghubungi nomor ini untuk bertanya stok.',
@@ -194,7 +199,11 @@ class ShopFieldsState extends ConsumerState<ShopFields> {
                   : null,
             ),
           ),
-          Text('Jam buka', style: YbText.label()),
+          const FormSection(3, 'Jam buka dan deskripsi'),
+          Text(
+            'Jam buka',
+            style: YbText.body(size: 14, weight: FontWeight.w600),
+          ),
           const SizedBox(height: 4),
           Text(
             'Pemain melihat toko sedang buka atau tutup dari jam ini.',
@@ -347,7 +356,9 @@ class ShopCoverHeader extends StatelessWidget {
 
   final String? coverPath;
   final String? logoPath;
-  final String initials;
+
+  /// Inisial nama toko; null kalau nama belum diisi (logo memakai ikon toko).
+  final String? initials;
   final VoidCallback onPickCover;
   final VoidCallback onPickLogo;
 
@@ -359,11 +370,39 @@ class ShopCoverHeader extends StatelessWidget {
         children: [
           Positioned.fill(
             bottom: 30,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(YbRadius.md),
-              child: YbPhoto(
-                path: coverPath,
-                fallback: ColoredBox(color: YbColors.accentSoft),
+            // Tepi tegas seperti kartu stiker. Tanpa foto, sampul berisi
+            // gambar garis raket supaya jelas ini tempat menaruh foto.
+            child: Container(
+              foregroundDecoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(YbRadius.md),
+                border: Border.all(color: YbDepth.popEdge, width: 1.5),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(YbRadius.md),
+                child: YbPhoto(
+                  path: coverPath,
+                  fallback: ColoredBox(
+                    color: YbColors.accentSoft,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        YbNetPattern(
+                          color: YbColors.ink.withValues(alpha: 0.06),
+                        ),
+                        Align(
+                          alignment: const Alignment(0.05, 0.7),
+                          child: SizedBox(
+                            width: 96,
+                            height: 52,
+                            child: YbRacketArt(
+                              color: YbColors.ink.withValues(alpha: 0.22),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
@@ -388,6 +427,7 @@ class ShopCoverHeader extends StatelessWidget {
               decoration: BoxDecoration(
                 color: YbColors.surface,
                 shape: BoxShape.circle,
+                border: Border.all(color: YbDepth.popEdge, width: 1.5),
               ),
               child: Padding(
                 padding: const EdgeInsets.all(3),
@@ -395,7 +435,21 @@ class ShopCoverHeader extends StatelessWidget {
                   path: logoPath,
                   size: 64,
                   tooltip: 'Ubah logo toko',
-                  fallback: YbAvatar(initials, size: 64, accent: true),
+                  fallback: initials == null
+                      ? Container(
+                          width: 64,
+                          height: 64,
+                          decoration: BoxDecoration(
+                            color: YbColors.accent,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            Icons.storefront_outlined,
+                            color: YbColors.onAccent,
+                            size: 28,
+                          ),
+                        )
+                      : YbAvatar(initials!, size: 64, accent: true),
                   onTap: onPickLogo,
                 ),
               ),

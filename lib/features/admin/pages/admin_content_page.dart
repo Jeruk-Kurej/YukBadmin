@@ -59,6 +59,7 @@ class _AdminContentPageState extends ConsumerState<AdminContentPage> {
               const Center(child: YbLoading())
             else if (articles.hasError && !articles.hasValue)
               YbEmptyState(
+                look: YbCardLook.edged,
                 icon: Icons.cloud_off_outlined,
                 title: 'Konten gagal dimuat',
                 message: 'Periksa koneksi internet, lalu coba lagi.',
@@ -67,6 +68,7 @@ class _AdminContentPageState extends ConsumerState<AdminContentPage> {
               )
             else if (shown.isEmpty)
               YbEmptyState(
+                look: YbCardLook.edged,
                 icon: Icons.article_outlined,
                 title: 'Belum ada ${_kind.phrase}',
                 message:
@@ -76,21 +78,18 @@ class _AdminContentPageState extends ConsumerState<AdminContentPage> {
                     context.push('/admin/konten/baru?jenis=${_kind.name}'),
               )
             else
-              YbGroup(
-                children: [
-                  for (final a in shown)
-                    YbListRow(
-                      icon: a.topic.icon,
-                      title: a.title,
-                      subtitle:
-                          '${a.topic.label} · ${articleDate(a.publishedAt)}',
-                      trailing: a.hidden
-                          ? const YbTag('Diturunkan', tone: YbTagTone.neutral)
-                          : null,
-                      chevron: true,
-                      onTap: () => context.push('/admin/konten/${a.id}'),
-                    ),
-                ],
+              YbPagedGroup(
+                items: shown,
+                itemBuilder: (a) => YbListRow(
+                  icon: a.topic.icon,
+                  title: a.title,
+                  subtitle: '${a.topic.label} · ${articleDate(a.publishedAt)}',
+                  trailing: a.hidden
+                      ? const YbTag('Diturunkan', tone: YbTagTone.neutral)
+                      : null,
+                  chevron: true,
+                  onTap: () => context.push('/admin/konten/${a.id}'),
+                ),
               ),
             const SizedBox(height: 12),
             Text(
