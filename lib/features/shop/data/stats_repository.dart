@@ -54,8 +54,7 @@ class SupabaseStatsRepository implements StatsRepository {
   @override
   Future<List<Interested>> interested(String shopId) async {
     final rows =
-        await client.rpc('shop_interested', params: {'p_shop': shopId})
-            as List;
+        await client.rpc('shop_interested', params: {'p_shop': shopId}) as List;
     return [
       for (final r in rows)
         Interested(

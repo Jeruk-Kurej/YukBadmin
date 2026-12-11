@@ -7,6 +7,8 @@ import '../../../core/widgets/yb_brand.dart' show YbCollapsingTitle;
 import '../../../core/widgets/yb_widgets.dart';
 import '../../manage/data/manage_models.dart' show displayWhatsapp;
 import '../../manage/pages/manage_widgets.dart';
+import '../../shop/data/stats_models.dart';
+import '../../shop/state/stats_providers.dart';
 import '../data/gear_models.dart';
 import '../state/gear_providers.dart';
 import '../../manage/state/manage_providers.dart' show nowProvider;
@@ -87,14 +89,32 @@ Future<void> contactShop(
   }
 }
 
-/// P17 Detail produk.
-class ProductDetailPage extends ConsumerWidget {
-  const ProductDetailPage({super.key, required this.productId});
+/// P17 Detail produk. [source] adalah layar asal pemain, untuk Statistik
+/// Pengunjung toko.
+class ProductDetailPage extends ConsumerStatefulWidget {
+  const ProductDetailPage({
+    super.key,
+    required this.productId,
+    this.source = StatSource.perlengkapan,
+  });
 
   final String productId;
+  final StatSource source;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ProductDetailPage> createState() => _ProductDetailPageState();
+}
+
+class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
+  @override
+  void initState() {
+    super.initState();
+    ref.read(statsRecorderProvider).tap(widget.productId, widget.source);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final productId = widget.productId;
     final product = ref.watch(productByIdProvider(productId)).value;
     final loading = ref.watch(productsProvider).isLoading;
     if (product == null) {
@@ -255,13 +275,18 @@ class ProductDetailPage extends ConsumerWidget {
                   children: [
                     Expanded(
                       child: FilledButton.icon(
-                        onPressed: () => contactShop(
-                          context,
-                          shop,
-                          product.inStock
-                              ? 'Halo ${shop.name}, saya lihat ${product.name} di YukBadmin. Apakah masih tersedia?'
-                              : 'Halo ${shop.name}, saya lihat ${product.name} di YukBadmin sedang habis. Kira-kira kapan ada lagi?',
-                        ),
+                        onPressed: () {
+                          ref
+                              .read(statsRecorderProvider)
+                              .contact(product.id, widget.source);
+                          contactShop(
+                            context,
+                            shop,
+                            product.inStock
+                                ? 'Halo ${shop.name}, saya lihat ${product.name} di YukBadmin. Apakah masih tersedia?'
+                                : 'Halo ${shop.name}, saya lihat ${product.name} di YukBadmin sedang habis. Kira-kira kapan ada lagi?',
+                          );
+                        },
                         icon: const Icon(Icons.chat_bubble_outline, size: 20),
                         label: Text(
                           product.inStock

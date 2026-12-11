@@ -25,6 +25,7 @@ import '../features/content/pages/article_pages.dart';
 import '../features/gear/pages/advisor_page.dart';
 import '../features/gear/pages/gear_feed_page.dart';
 import '../features/gear/pages/product_detail_page.dart';
+import '../features/shop/data/stats_models.dart';
 import '../features/gear/pages/shop_detail_page.dart';
 import '../features/gear/state/gear_providers.dart';
 import '../features/home/home_page.dart';
@@ -188,8 +189,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/saran', builder: (_, _) => const AdvisorPage()),
       GoRoute(
         path: '/produk/:id',
-        builder: (_, state) =>
-            ProductDetailPage(productId: state.pathParameters['id']!),
+        builder: (_, state) => ProductDetailPage(
+          productId: state.pathParameters['id']!,
+          source: StatSource.fromQuery(state.uri.queryParameters['dari']),
+        ),
       ),
       GoRoute(
         path: '/toko/:id',

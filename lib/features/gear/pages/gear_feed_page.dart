@@ -10,6 +10,8 @@ import '../../../app/theme.dart';
 import '../../../app/tours.dart';
 import '../../../core/widgets/yb_brand.dart';
 import '../../../core/widgets/yb_widgets.dart';
+import '../../shop/data/stats_models.dart';
+import '../../shop/pages/seen_once.dart';
 import '../data/gear_models.dart';
 import '../state/gear_providers.dart';
 import '../../../core/widgets/covers.dart';
@@ -22,88 +24,103 @@ YbTag stockTag(bool inStock, {bool service = false}) => inStock
 
 /// Kartu produk untuk grid feed dan halaman toko.
 class ProductCard extends StatelessWidget {
-  const ProductCard({super.key, required this.product, this.shopName});
+  const ProductCard({
+    super.key,
+    required this.product,
+    this.shopName,
+    this.source = StatSource.perlengkapan,
+  });
 
   final Product product;
   final String? shopName;
+
+  /// Layar tempat kartu ini tampil, untuk Statistik Pengunjung toko.
+  final StatSource source;
 
   @override
   Widget build(BuildContext context) {
     // Varian "label harga": kartu bertepi tegas tanpa bayangan, harga di
     // label stiker limau yang menempel miring di sudut foto.
-    return YbCard(
-      look: YbCardLook.edged,
-      padding: EdgeInsets.zero,
-      onTap: () => context.push('/produk/${product.id}'),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          AspectRatio(
-            aspectRatio: 1.3,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                ProductImage(product: product),
-                // Tidak bergeser otomatis: cukup penanda ada foto lain.
-                if (product.photoPaths.length > 1)
+    return SeenOnce(
+      productId: product.id,
+      source: source,
+      child: YbCard(
+        look: YbCardLook.edged,
+        padding: EdgeInsets.zero,
+        onTap: () => context.push('/produk/${product.id}?dari=${source.name}'),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            AspectRatio(
+              aspectRatio: 1.3,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  ProductImage(product: product),
+                  // Tidak bergeser otomatis: cukup penanda ada foto lain.
+                  if (product.photoPaths.length > 1)
+                    Positioned(
+                      right: 8,
+                      top: 8,
+                      child: PhotoCounter(
+                        index: 0,
+                        count: product.photoPaths.length,
+                      ),
+                    ),
                   Positioned(
-                    right: 8,
-                    top: 8,
-                    child: PhotoCounter(
-                      index: 0,
-                      count: product.photoPaths.length,
+                    left: 10,
+                    right: 10,
+                    bottom: 10,
+                    child: Align(
+                      alignment: Alignment.bottomLeft,
+                      child: _PriceTag(price: product.price),
                     ),
                   ),
-                Positioned(
-                  left: 10,
-                  right: 10,
-                  bottom: 10,
-                  child: Align(
-                    alignment: Alignment.bottomLeft,
-                    child: _PriceTag(price: product.price),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                stockTag(product.inStock, service: product.category.isService),
-                const SizedBox(height: 8),
-                Text(
-                  product.name,
-                  style: YbText.body(size: 14, weight: FontWeight.w700),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                if (shopName != null) ...[
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.storefront_outlined,
-                        size: 14,
-                        color: YbColors.muted,
-                      ),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: Text(
-                          shopName!,
-                          style: YbText.label(),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
-                  ),
                 ],
-              ],
+              ),
             ),
-          ),
-        ],
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  stockTag(
+                    product.inStock,
+                    service: product.category.isService,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    product.name,
+                    style: YbText.body(size: 14, weight: FontWeight.w700),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  if (shopName != null) ...[
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.storefront_outlined,
+                          size: 14,
+                          color: YbColors.muted,
+                        ),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            shopName!,
+                            style: YbText.label(),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -142,10 +159,16 @@ class _PriceTag extends StatelessWidget {
 /// Grid dua kolom yang tingginya mengikuti isi, supaya teks panjang tidak
 /// terpotong di layar kecil atau teks besar.
 class ProductGrid extends StatelessWidget {
-  const ProductGrid({super.key, required this.products, this.shopNames});
+  const ProductGrid({
+    super.key,
+    required this.products,
+    this.shopNames,
+    this.source = StatSource.perlengkapan,
+  });
 
   final List<Product> products;
   final Map<String, String>? shopNames;
+  final StatSource source;
 
   @override
   Widget build(BuildContext context) {
@@ -163,6 +186,7 @@ class ProductGrid extends StatelessWidget {
                       ? ProductCard(
                           product: products[j],
                           shopName: shopNames?[products[j].shopId],
+                          source: source,
                         )
                       : const SizedBox.shrink(),
                 ),
