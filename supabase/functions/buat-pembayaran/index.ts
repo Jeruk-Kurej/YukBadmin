@@ -14,10 +14,17 @@ import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 
 /// Harga tetap dalam rupiah. Samakan dengan `Pricing` di lib/features/payment.
 /// Penawaran toko (`penawaran_toko`) tidak di sini: nominalnya diambil dari
-/// baris `shop_offers` yang dikirim admin.
+/// baris `shop_offers` yang dikirim admin. PB Plus (`pb_plus_bulan`,
+/// `pb_plus_tahun`) juga tidak: harganya dibaca dari tabel `pb_plus_config`
+/// supaya bisa diubah tanpa merilis ulang.
 const PRICES: Record<string, { amount: number; name: string }> = {
   promosi_lomba: { amount: 25000, name: "Promosi lomba YukBadmin" },
   langganan_toko: { amount: 49000, name: "Langganan toko YukBadmin 30 hari" },
+};
+
+const PB_PLUS_KINDS: Record<string, { key: string; name: string }> = {
+  pb_plus_bulan: { key: "price_month", name: "PB Plus YukBadmin 1 bulan" },
+  pb_plus_tahun: { key: "price_year", name: "PB Plus YukBadmin 1 tahun" },
 };
 
 const PLAN_NAMES: Record<string, string> = {
@@ -67,7 +74,11 @@ async function currentUser(req: Request): Promise<User | null> {
 }
 
 function newOrderId(kind: string): string {
-  const prefix = kind === "promosi_lomba" ? "YB-L" : "YB-T";
+  const prefix = kind === "promosi_lomba"
+    ? "YB-L"
+    : kind in PB_PLUS_KINDS
+    ? "YB-P"
+    : "YB-T";
   const random = crypto.randomUUID().replaceAll("-", "").slice(0, 8);
   return `${prefix}-${Date.now().toString(36)}-${random}`;
 }
@@ -91,7 +102,7 @@ Deno.serve(async (req) => {
     return fail(400, "Isi permintaan tidak bisa dibaca.");
   }
   let price = PRICES[kind];
-  if (!price && kind !== "penawaran_toko") {
+  if (!price && kind !== "penawaran_toko" && !(kind in PB_PLUS_KINDS)) {
     return fail(400, "Jenis pembayaran ini belum tersedia.");
   }
   if (!refId) return fail(400, "Yang dibayar belum dipilih.");
@@ -151,6 +162,32 @@ Deno.serve(async (req) => {
       // Midtrans membatasi nama item 50 karakter.
       name: `Toko YukBadmin ${PLAN_NAMES[tawar.plan] ?? tawar.plan} ${tawar.months} bulan`.slice(0, 50),
     };
+  }
+
+  if (kind in PB_PLUS_KINDS) {
+    // Hanya pengurus aktif PB ini yang boleh membayarkan paketnya.
+    const { data: pengurus, error } = await db
+      .from("pb_managers")
+      .select("id")
+      .eq("pb_id", refId)
+      .eq("user_id", user.id)
+      .eq("status", "aktif")
+      .maybeSingle();
+    if (error) {
+      console.error("Gagal membaca pengurus PB", error);
+      return fail(500, "Pembayaran gagal dimulai. Coba lagi.");
+    }
+    if (!pengurus) return fail(404, "PB tidak ditemukan.");
+    const { data: harga, error: hargaError } = await db
+      .from("pb_plus_config")
+      .select("value")
+      .eq("key", PB_PLUS_KINDS[kind].key)
+      .maybeSingle();
+    if (hargaError || !(Number(harga?.value) > 0)) {
+      console.error("Harga PB Plus belum diatur", hargaError);
+      return fail(503, "Harga PB Plus belum siap. Hubungi tim YukBadmin.");
+    }
+    price = { amount: Number(harga!.value), name: PB_PLUS_KINDS[kind].name };
   }
 
   if (kind === "langganan_toko") {
