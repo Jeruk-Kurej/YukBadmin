@@ -91,7 +91,12 @@ class ShopPlanPage extends ConsumerWidget {
             children: [
               const PageHeader(title: 'Paket toko'),
               const SizedBox(height: 16),
-              if (shop == null)
+              if (shop == null && own.loading)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 48),
+                  child: Center(child: YbLoading()),
+                )
+              else if (shop == null)
                 YbEmptyState(
                   look: YbCardLook.edged,
                   icon: Icons.cloud_off_outlined,
@@ -240,7 +245,8 @@ class TrialReminder extends ConsumerWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Setelah itu produkmu tidak tampil. Pilih paket supaya '
+                      'Setelah itu produkmu tidak tampil. Minta ganti paket, '
+                      'lalu tim YukBadmin mengirim penawaran supaya produkmu '
                       'tetap tampil di Perlengkapan.',
                       style: YbText.body(size: 13, color: YbColors.muted),
                     ),
