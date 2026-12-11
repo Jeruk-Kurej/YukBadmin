@@ -11,7 +11,7 @@ Keadaan per 11 Desember 2026, dicocokkan dengan branch `main` di GitHub (`Jeruk-
 | Bagian | Di `main` sekarang |
 |---|---|
 | Paket toko Basic, Plus, Pro (harga, batas produk, masa coba 30 hari, Minta ganti paket) | **Sudah ada** |
-| Statistik Pengunjung toko (tayangan, tekan produk, kontak WhatsApp, tren, peminat) | **Belum ada.** Belum ada pencatatan tayangan atau tekan produk di app maupun server |
+| Statistik Pengunjung toko (tayangan, tekan produk, kontak WhatsApp, tren, peminat) | **Sudah dibuat di branch `statistik-toko`** (11 Desember 2026): tabel dan fungsi server, pencatatan di app, halaman Statistik, sakelar di Akun, laporan bulanan. Migrasi belum dijalankan di Supabase. Semua toko uji melihat semua bagian; pembagian per paket belum ada |
 | Fitur tambahan Plus/Pro (tampil di artikel, sorotan Beranda) | **Belum ada** |
 | PB Plus, batas 35 member aktif, Program 20 PB Pertama | **Belum ada.** Semua PB sekarang gratis tanpa batas |
 
@@ -109,7 +109,12 @@ Menampilkan nama pengguna yang menekan produk ke pihak toko termasuk pemrosesan 
 
 Paket toko tidak dipilih sendiri oleh toko. Paket selalu datang lewat **penawaran admin** setelah obrolan WhatsApp, supaya ada sentuhan personal dan harganya bisa disesuaikan.
 
-### 2.7 Yang belum ada dan perlu dibuat
+### 2.7 Yang sudah dibuat dan yang belum
+
+**Sudah (putaran uji):** migrasi `20261211090000_statistik_pengunjung.sql` (tabel `product_events` dan `product_impressions`, kolom `profiles.share_interest`, fungsi `record_product_event`, `record_impressions`, `shop_stats`, `shop_interested`); `StatsRecorder` dan pemicu di detail produk, kartu produk, dan hasil Saran; sakelar di Akun; halaman `/toko-saya/statistik`; laporan bulanan lewat notifikasi HP (dihitung di app).
+
+**Belum:** pembagian per paket, fitur jangkauan (artikel Tahukah Kamu? dan sorotan Beranda), laporan unduhan Pro, dan pencatatan kontak dari tombol di halaman toko (kejadian wajib punya produk). Rencana awalnya, untuk acuan:
+
 
 1. **Pencatatan kejadian (server).** Tabel baru, misalnya `product_events`:
    - `product_id`, `shop_id`, `kind` (`tayang` / `tekan` / `kontak`), `source` (`beranda` / `perlengkapan` / `saran` / `artikel`), `user_id` (boleh kosong), `created_at`;

@@ -1,6 +1,6 @@
 # Statistik Pengunjung toko: desain
 
-Tanggal: 11 Desember 2026. Status: menunggu persetujuan.
+Tanggal: 11 Desember 2026. Status: disetujui dan dibangun (11 Desember 2026).
 Rujukan: [STATISTIK_TOKO_DAN_PB_PLUS.md](../../STATISTIK_TOKO_DAN_PB_PLUS.md) bagian 2.
 
 ## Maksud
@@ -50,7 +50,7 @@ Dipilih pendekatan 2.
 - Fungsi `record_impressions(rows jsonb)`: menaikkan penghitung harian secara sekaligus, maksimal 50 baris per panggilan.
 - Fungsi `shop_stats(shop, days default 30)`: hanya untuk pemilik toko atau admin, mengembalikan total, produk teratas, tren mingguan, dan sumber kunjungan.
 - Fungsi `shop_interested(shop)`: hanya pemilik toko atau admin, mengembalikan nama dan jumlah tekan **hanya** untuk pengguna dengan `share_interest = true`. Tidak mengembalikan email, nomor HP, atau PB.
-- Laporan bulanan: fungsi yang dijalankan terjadwal (`pg_cron` kalau tersedia di proyek, kalau tidak lewat tombol admin) dan mengirim ringkasan ke notifikasi toko.
+- Laporan bulanan dihitung di app, bukan di server: notifikasi HP di proyek ini lokal, jadi app menghitungnya dari `shop_stats` saat dibuka (satu per toko per bulan).
 
 ### App, sisi pemain
 
@@ -98,4 +98,4 @@ Dipilih pendekatan 2.
 ## Risiko
 
 - Daftar peminat memuat nama pengguna nyata. Bentuk persetujuan dan kebijakan privasi sebaiknya diperiksa dosen sebelum rilis ke pengguna umum.
-- `pg_cron` mungkin tidak aktif di paket Supabase yang dipakai. Cadangannya tombol admin "Kirim laporan bulan ini".
+- Tombol WhatsApp di halaman toko tidak dicatat sebagai kontak karena kejadian wajib punya produk. Kalau toko ingin angkanya, `product_id` perlu dibuat boleh kosong.
