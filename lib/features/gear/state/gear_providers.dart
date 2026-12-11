@@ -31,6 +31,7 @@ class OwnShopState {
     this.shop,
     this.products = const [],
     this.offers = const [],
+    this.loading = false,
   });
 
   final Shop? shop;
@@ -38,6 +39,9 @@ class OwnShopState {
 
   /// Penawaran kerja sama dari admin, terbaru dulu.
   final List<ShopOffer> offers;
+
+  /// Sedang mengambil toko dari server dan belum ada cache di perangkat.
+  final bool loading;
 
   bool get hasShop => shop != null;
 
@@ -49,10 +53,12 @@ class OwnShopState {
     Shop? shop,
     List<Product>? products,
     List<ShopOffer>? offers,
+    bool? loading,
   }) => OwnShopState(
     shop: shop ?? this.shop,
     products: products ?? this.products,
     offers: offers ?? this.offers,
+    loading: loading ?? this.loading,
   );
 }
 
@@ -110,6 +116,7 @@ class OwnShopNotifier extends Notifier<OwnShopState> {
   Future<void> reloadFromServer() async {
     final backend = _backend;
     if (backend == null || _pendingChanges) return;
+    if (state.shop == null) state = state.copyWith(loading: true);
     try {
       final remote = await backend.loadMine();
       if (!ref.mounted || _pendingChanges) return;
@@ -126,6 +133,8 @@ class OwnShopNotifier extends Notifier<OwnShopState> {
       );
     } on Exception {
       // Tetap memakai cache di perangkat.
+    } finally {
+      if (ref.mounted && state.loading) state = state.copyWith(loading: false);
     }
   }
 

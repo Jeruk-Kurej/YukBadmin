@@ -85,12 +85,16 @@ void main() {
       expect(Pricing.shopMonthly, 49000);
     });
 
-    test('penawaran Rp0 paket biasa adalah masa coba, khusus bukan', () {
-      ShopOffer paid(ShopPlan plan, int discount) => _offer(
+    test('hanya penawaran Plus 1 bulan Rp0 yang masa coba', () {
+      ShopOffer paid(ShopPlan plan, int discount, {int months = 1}) => _offer(
         plan,
+        months: months,
         discount: discount,
       ).copyWith(status: OfferStatus.lunas, paidAt: _now);
       expect(isTrialOffer(paid(ShopPlan.plus, 49000)), isTrue);
+      expect(isTrialOffer(paid(ShopPlan.basic, 29000)), isFalse);
+      expect(isTrialOffer(paid(ShopPlan.pro, 99000)), isFalse);
+      expect(isTrialOffer(paid(ShopPlan.plus, 147000, months: 3)), isFalse);
       expect(isTrialOffer(paid(ShopPlan.plus, 0)), isFalse);
       expect(isTrialOffer(paid(ShopPlan.khusus, 0)), isFalse);
       expect(isTrialOffer(_offer(ShopPlan.plus, discount: 49000)), isFalse);

@@ -118,6 +118,9 @@ class _AdminShopDetailPageState extends ConsumerState<AdminShopDetailPage> {
       _say('Mode lokal hanya bisa mengirim penawaran ke toko di HP ini.');
       return;
     }
+    final isTrial =
+        draft.plan != ShopPlan.khusus &&
+        offerTotal(draft.monthlyPrice, draft.months, draft.discount) == 0;
     await _run(() async {
       if (backend != null) {
         await backend.sendOffer(
@@ -155,7 +158,9 @@ class _AdminShopDetailPageState extends ConsumerState<AdminShopDetailPage> {
               now,
             );
       }
-    }, 'Penawaran terkirim. Toko bisa membayarnya dalam 7 hari.');
+    }, isTrial
+        ? 'Masa coba dimulai. Toko langsung aktif tanpa pembayaran.'
+        : 'Penawaran terkirim. Toko bisa membayarnya dalam 7 hari.');
   }
 
   @override

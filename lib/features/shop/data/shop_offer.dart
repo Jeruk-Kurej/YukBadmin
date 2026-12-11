@@ -93,12 +93,14 @@ ShopOffer? latestPaidOffer(List<ShopOffer> offers) {
   return latest;
 }
 
-/// Masa coba: penawaran paket biasa yang lunas dengan total Rp0. Kesepakatan
-/// khusus bertotal Rp0 bukan masa coba.
+/// Masa coba: penawaran Plus 1 bulan yang lunas dengan total Rp0, yaitu
+/// pintasan "Masa coba 30 hari" di lembar Kirim penawaran. Penawaran Rp0 lain
+/// (paket lain, lebih dari 1 bulan, atau Kesepakatan khusus) bukan masa coba.
 bool isTrialOffer(ShopOffer offer) =>
     offer.status == OfferStatus.lunas &&
     offer.total == 0 &&
-    offer.plan != ShopPlan.khusus;
+    offer.plan == ShopPlan.plus &&
+    offer.months == 1;
 
 /// Masa coba akan berakhir: penawaran lunas terakhir adalah masa coba, masa
 /// berlakunya belum lewat, dan sisanya 7 hari atau kurang.
