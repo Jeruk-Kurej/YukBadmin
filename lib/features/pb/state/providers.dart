@@ -198,6 +198,39 @@ final profilePublicProvider = NotifierProvider<ProfilePublicNotifier, bool>(
   ProfilePublicNotifier.new,
 );
 
+/// Izin agar toko melihat nama pemain yang menekan produk tokonya (Statistik
+/// Pengunjung). Mati sejak awal dan terpisah dari persetujuan lain.
+class ShareInterestNotifier extends Notifier<bool> {
+  @override
+  bool build() {
+    final store = ref.watch(localStoreProvider);
+    final key = accountCacheKey(ref, CacheKeys.shareInterest);
+    listenSelf((_, next) => writeCached(store, key, next));
+    final client = ref.watch(supabaseClientProvider);
+    if (client != null) {
+      listenSelf((_, next) async {
+        final id = client.auth.currentUser?.id;
+        if (id == null) return;
+        try {
+          await client
+              .from('profiles')
+              .update({'share_interest': next})
+              .eq('id', id);
+        } on Exception {
+          // Dicoba lagi saat pengguna mengubahnya lagi.
+        }
+      });
+    }
+    return readCached<bool>(store, key, (json) => json! as bool, false);
+  }
+
+  void set(bool value) => state = value;
+}
+
+final shareInterestProvider = NotifierProvider<ShareInterestNotifier, bool>(
+  ShareInterestNotifier.new,
+);
+
 final sessionProvider = NotifierProvider<SessionNotifier, SessionUser?>(
   SessionNotifier.new,
 );

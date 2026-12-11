@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoSwitch;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -222,6 +223,50 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.byIcon(Icons.chat_bubble_outline), findsOneWidget);
+      await close(tester);
+    });
+
+    testWidgets('sakelar izin toko melihat minat: mati, lalu bisa dinyalakan', (
+      tester,
+    ) async {
+      final c = await start(tester, _FakeStats());
+      c.read(routerProvider).go('/akun');
+      await tester.pumpAndSettle();
+      expect(c.read(shareInterestProvider), isFalse);
+      final label = find.text('Izinkan toko melihat produk yang kamu minati');
+      await tester.ensureVisible(label);
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('Email, nomor HP, dan PB-mu tidak dibagikan'),
+        findsOneWidget,
+      );
+      await tester.tap(label);
+      await tester.pumpAndSettle();
+      expect(c.read(shareInterestProvider), isTrue);
+      expect(
+        tester
+            .widgetList<CupertinoSwitch>(find.byType(CupertinoSwitch))
+            .where((w) => w.value)
+            .length,
+        1,
+      );
+      await close(tester);
+    });
+
+    testWidgets('Akun di layar kecil dan teks besar tidak meluber', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final c = await start(tester, _FakeStats());
+      tester.view.physicalSize = const Size(320, 640);
+      c.read(routerProvider).go('/akun');
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(
+        find.text('Izinkan toko melihat produk yang kamu minati'),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
       await close(tester);
     });
 

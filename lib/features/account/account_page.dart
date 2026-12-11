@@ -45,6 +45,7 @@ class AccountPage extends ConsumerWidget {
     final shop = ref.watch(ownShopProvider);
     final themeMode = ref.watch(themeModeProvider);
     final profilePublic = ref.watch(profilePublicProvider);
+    final shareInterest = ref.watch(shareInterestProvider);
     final isAdmin = ref.watch(isAdminProvider).value ?? false;
 
     final days = prefs.weekdays.toList()..sort();
@@ -502,6 +503,29 @@ class AccountPage extends ConsumerWidget {
                           ),
                           subtitle: Text(
                             'Nama, level, dan area. Kontak tetap rahasia.',
+                            style: YbText.body(size: 13, color: YbColors.muted),
+                          ),
+                        ),
+                        YbSwitchTile(
+                          contentPadding: const EdgeInsets.fromLTRB(
+                            16,
+                            14,
+                            12,
+                            14,
+                          ),
+                          value: shareInterest,
+                          onChanged: (v) =>
+                              ref.read(shareInterestProvider.notifier).set(v),
+                          title: Text(
+                            'Izinkan toko melihat produk yang kamu minati',
+                            style: YbText.body(
+                              size: 16,
+                              weight: FontWeight.w600,
+                            ),
+                          ),
+                          subtitle: Text(
+                            'Toko hanya melihat namamu dan jumlah tekan. '
+                            'Email, nomor HP, dan PB-mu tidak dibagikan.',
                             style: YbText.body(size: 13, color: YbColors.muted),
                           ),
                         ),

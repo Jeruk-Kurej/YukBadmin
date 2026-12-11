@@ -63,8 +63,7 @@ final myJoinsProvider = Provider<List<JoinProgress>>((ref) {
   final contacted = ref.watch(contactedPbProvider);
   final records = ref.watch(joinStatusProvider);
   final pbs = {
-    for (final pb in ref.watch(pbListProvider).value ?? const <Pb>[])
-      pb.id: pb,
+    for (final pb in ref.watch(pbListProvider).value ?? const <Pb>[]) pb.id: pb,
   };
   final now = ref.watch(nowProvider)();
 
