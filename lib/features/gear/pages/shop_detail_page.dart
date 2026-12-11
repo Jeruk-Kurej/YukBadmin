@@ -8,6 +8,7 @@ import '../../../core/widgets/yb_widgets.dart';
 import '../data/gear_models.dart';
 import '../state/gear_providers.dart';
 import '../../manage/state/manage_providers.dart' show nowProvider;
+import '../../shop/data/stats_models.dart';
 import 'gear_feed_page.dart' show ProductGrid;
 import '../../manage/pages/manage_widgets.dart' show openExternal, webUri;
 import 'product_detail_page.dart' show MissingGear, contactShop;
@@ -200,7 +201,7 @@ class _ShopDetailPageState extends ConsumerState<ShopDetailPage> {
                       ),
                       const SizedBox(height: 12),
                     ],
-                    ProductGrid(products: shown),
+                    ProductGrid(products: shown, source: StatSource.toko),
                   ],
                 ],
               ),

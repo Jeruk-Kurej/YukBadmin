@@ -11,6 +11,8 @@ import '../../pb/state/providers.dart';
 import '../data/advisor.dart';
 import '../data/gear_models.dart';
 import '../state/gear_providers.dart';
+import '../../shop/data/stats_models.dart';
+import '../../shop/pages/seen_once.dart';
 import 'gear_feed_page.dart' show stockTag;
 import '../../../core/widgets/covers.dart';
 
@@ -312,16 +314,30 @@ class _AdvisorPageState extends ConsumerState<AdvisorPage> {
             YbSectionTitle('Pilihan lain'),
             const SizedBox(height: 10),
           ],
-          _SuggestionCard(
-            suggestion: s,
-            best: i == 0 && s.matched == s.total,
-            shopName: shopNames[s.product.shopId],
+          SeenOnce(
+            productId: s.product.id,
+            source: StatSource.saran,
+            child: _SuggestionCard(
+              suggestion: s,
+              best: i == 0 && s.matched == s.total,
+              shopName: shopNames[s.product.shopId],
+            ),
           ),
           const SizedBox(height: 10),
         ],
         if (tip != null) ...[
           const SizedBox(height: 4),
-          _StringTipCard(tip: tip, shopName: shopNames[tip.product?.shopId]),
+          if (tip.product case final product?)
+            SeenOnce(
+              productId: product.id,
+              source: StatSource.saran,
+              child: _StringTipCard(
+                tip: tip,
+                shopName: shopNames[product.shopId],
+              ),
+            )
+          else
+            _StringTipCard(tip: tip, shopName: null),
         ],
       ],
     );
@@ -707,12 +723,12 @@ class _SuggestionCard extends StatelessWidget {
                 const SizedBox(height: 14),
                 if (best)
                   FilledButton(
-                    onPressed: () => context.push('/produk/${p.id}'),
+                    onPressed: () => context.push('/produk/${p.id}?dari=saran'),
                     child: const Text('Lihat produk dan toko'),
                   )
                 else
                   OutlinedButton(
-                    onPressed: () => context.push('/produk/${p.id}'),
+                    onPressed: () => context.push('/produk/${p.id}?dari=saran'),
                     child: const Text('Lihat produk dan toko'),
                   ),
               ],
@@ -752,7 +768,7 @@ class _StringTipCard extends StatelessWidget {
             const SizedBox(height: 10),
             YbCard(
               padding: const EdgeInsets.all(10),
-              onTap: () => context.push('/produk/${product.id}'),
+              onTap: () => context.push('/produk/${product.id}?dari=saran'),
               child: Row(
                 children: [
                   ClipRRect(

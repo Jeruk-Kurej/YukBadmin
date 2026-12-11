@@ -1,7 +1,12 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:yukbadmin/app/router.dart';
+import 'package:yukbadmin/features/pb/state/providers.dart';
 import 'package:yukbadmin/features/shop/data/stats_models.dart';
 import 'package:yukbadmin/features/shop/data/stats_repository.dart';
 import 'package:yukbadmin/features/shop/state/stats_providers.dart';
+import 'package:yukbadmin/main.dart';
 
 class _FakeStats implements StatsRepository {
   final records = <(String, StatKind, StatSource)>[];
@@ -145,6 +150,97 @@ void main() {
       r.contact('p1', StatSource.saran);
       r.seen('p1', StatSource.saran);
       await r.flush();
+    });
+  });
+
+  group('pemicu di layar pemain', () {
+    Future<ProviderContainer> start(WidgetTester tester, _FakeStats repo) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [statsRepositoryProvider.overrideWithValue(repo)],
+          child: const YukBadminApp(),
+        ),
+      );
+      final c = ProviderScope.containerOf(
+        tester.element(find.byType(YukBadminApp)),
+      );
+      c.read(sessionProvider.notifier).signInDemo();
+      await tester.pumpAndSettle();
+      return c;
+    }
+
+    Future<void> close(WidgetTester tester) async {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 6));
+    }
+
+    testWidgets('membuka produk dari Saran mencatat tekan dengan sumbernya', (
+      tester,
+    ) async {
+      final repo = _FakeStats();
+      final c = await start(tester, repo);
+      c.read(routerProvider).go('/produk/p-falcon-80?dari=saran');
+      await tester.pumpAndSettle();
+      expect(repo.records, [
+        ('p-falcon-80', StatKind.tekan, StatSource.saran),
+      ]);
+      await close(tester);
+    });
+
+    testWidgets('tanpa parameter dari, sumbernya Perlengkapan', (tester) async {
+      final repo = _FakeStats();
+      final c = await start(tester, repo);
+      c.read(routerProvider).go('/produk/p-falcon-80');
+      await tester.pumpAndSettle();
+      expect(repo.records.single.$3, StatSource.perlengkapan);
+      await close(tester);
+    });
+
+    testWidgets('menekan tombol WhatsApp produk mencatat kontak', (
+      tester,
+    ) async {
+      final repo = _FakeStats();
+      final c = await start(tester, repo);
+      c.read(routerProvider).go('/produk/p-falcon-80?dari=toko');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.chat_bubble_outline));
+      await tester.pumpAndSettle();
+      expect(
+        repo.records.where((r) => r.$2 == StatKind.kontak).single,
+        ('p-falcon-80', StatKind.kontak, StatSource.toko),
+      );
+      await close(tester);
+    });
+
+    testWidgets('server galat tidak mengubah layar produk', (tester) async {
+      final repo = _FakeStats()..failing = true;
+      final c = await start(tester, repo);
+      c.read(routerProvider).go('/produk/p-falcon-80');
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byIcon(Icons.chat_bubble_outline), findsOneWidget);
+      await close(tester);
+    });
+
+    testWidgets('kartu produk di Perlengkapan dicatat sebagai tayangan', (
+      tester,
+    ) async {
+      final repo = _FakeStats();
+      final c = await start(tester, repo);
+      c.read(routerProvider).go('/perlengkapan');
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 6));
+      expect(repo.batches, isNotEmpty);
+      expect(
+        repo.batches.expand((b) => b).every(
+          (e) => e.source == StatSource.perlengkapan,
+        ),
+        isTrue,
+      );
+      await close(tester);
     });
   });
 }
