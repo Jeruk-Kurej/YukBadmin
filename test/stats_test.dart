@@ -3,7 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yukbadmin/app/router.dart';
+import 'package:yukbadmin/features/account/state/phone_alerts.dart';
 import 'package:yukbadmin/features/gear/data/gear_models.dart';
+import 'package:yukbadmin/features/manage/state/manage_providers.dart'
+    show nowProvider;
 import 'package:yukbadmin/features/gear/state/gear_providers.dart';
 import 'package:yukbadmin/features/pb/state/providers.dart';
 import 'package:yukbadmin/features/shop/pages/shop_stats_page.dart';
@@ -423,6 +426,65 @@ void main() {
       await tester.tap(find.text('Statistik Pengunjung'));
       await tester.pumpAndSettle();
       expect(find.byType(ShopStatsPage), findsOneWidget);
+    });
+  });
+
+  group('laporan bulanan', () {
+    const stats = ShopStats(impressions: 120, taps: 34, contacts: 6);
+
+    test('teks memuat tayangan, tekan, dan kontak', () {
+      final text = monthlyReportText(stats);
+      expect(text, contains('120'));
+      expect(text, contains('34'));
+      expect(text, contains('6'));
+    });
+
+    test('kunci sama dalam satu bulan, beda di bulan berikutnya', () {
+      final a = shopReportAlert('toko-1', stats, DateTime(2026, 12, 3))!;
+      final b = shopReportAlert('toko-1', stats, DateTime(2026, 12, 28))!;
+      final c = shopReportAlert('toko-1', stats, DateTime(2027, 1, 2))!;
+      expect(a.key, b.key);
+      expect(a.key, isNot(c.key));
+      expect(a.title, 'Laporan Statistik Pengunjung');
+    });
+
+    test('toko tanpa kejadian tidak mendapat laporan', () {
+      const empty = ShopStats(impressions: 0, taps: 0, contacts: 0);
+      expect(shopReportAlert('toko-1', empty, DateTime(2026, 12, 3)), isNull);
+    });
+
+    test('masuk ke notifikasi HP pemilik toko lewat provider', () async {
+      final repo = _FakeStats()..stats0 = stats;
+      final c = ProviderContainer(
+        overrides: [
+          statsRepositoryProvider.overrideWithValue(repo),
+          nowProvider.overrideWithValue(() => DateTime(2026, 12, 3)),
+        ],
+      );
+      addTearDown(c.dispose);
+      c.read(sessionProvider.notifier).signInDemo();
+      await c
+          .read(ownShopProvider.notifier)
+          .register(
+            const Shop(
+              id: 'toko-uji',
+              name: 'Toko Uji Statistik',
+              address: 'Jl. Uji No. 1, Surabaya',
+              district: 'Gubeng',
+              whatsapp: '6282199990000',
+              hours: 'Setiap hari 09.00–21.00',
+              description: '',
+            ),
+          );
+      c.listen(phoneAlertsProvider, (_, _) {});
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+      expect(
+        c
+            .read(phoneAlertsProvider)
+            .where((a) => a.title == 'Laporan Statistik Pengunjung'),
+        hasLength(1),
+      );
     });
   });
 }

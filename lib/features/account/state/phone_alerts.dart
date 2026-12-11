@@ -6,8 +6,11 @@ import '../../admin/state/admin_providers.dart';
 import '../../club/state/club_providers.dart';
 import '../../gear/state/gear_providers.dart';
 import '../../manage/data/manage_models.dart' show monthNames;
+import '../../manage/state/manage_providers.dart' show nowProvider;
 import '../../pb/data/pb_models.dart' show dayNames;
 import '../../pb/state/providers.dart';
+import '../../shop/data/stats_models.dart';
+import '../../shop/state/stats_providers.dart';
 import '../data/activity_feed.dart';
 import 'notices.dart';
 
@@ -34,7 +37,40 @@ final phoneAlertsProvider = Provider<List<PhoneAlert>>((ref) {
     for (final n in ref.watch(playerNoticesProvider))
       (key: noticeAlertKey(n), title: n.title, body: n.message),
     ...ref.watch(planRequestAlertsProvider),
+    ...ref.watch(shopReportAlertsProvider),
   ];
+});
+
+/// Isi laporan bulanan Statistik Pengunjung untuk pemilik toko.
+String monthlyReportText(ShopStats stats) =>
+    'Dalam 30 hari terakhir produkmu tayang ${stats.impressions} kali, '
+    'dibuka ${stats.taps} kali, dan ${stats.contacts} orang menghubungi '
+    'lewat WhatsApp.';
+
+/// Laporan bulanan: satu notifikasi per toko per bulan, atau null kalau toko
+/// belum punya kunjungan sama sekali.
+PhoneAlert? shopReportAlert(String shopId, ShopStats stats, DateTime now) {
+  if (stats.isEmpty) return null;
+  final month = '${now.year}-${now.month.toString().padLeft(2, '0')}';
+  return (
+    key: 'laporan-bulanan|$shopId|$month',
+    title: 'Laporan Statistik Pengunjung',
+    body: monthlyReportText(stats),
+  );
+}
+
+/// Untuk pemilik toko: laporan bulanan dari statistik 30 hari terakhir.
+/// Dihitung di app karena notifikasi HP di sini lokal; tanpa server tidak
+/// ada laporan.
+final shopReportAlertsProvider = Provider<List<PhoneAlert>>((ref) {
+  final shop = ref.watch(ownShopProvider.select((s) => s.shop));
+  if (shop == null || ref.watch(statsRepositoryProvider) == null) {
+    return const [];
+  }
+  final stats = ref.watch(shopStatsProvider(shop.id)).value;
+  if (stats == null) return const [];
+  final alert = shopReportAlert(shop.id, stats, ref.watch(nowProvider)());
+  return [?alert];
 });
 
 /// Untuk admin: satu notifikasi per permintaan ganti paket dari toko.
