@@ -16,6 +16,7 @@ import '../../manage/data/manage_models.dart' show initialsOf;
 import '../../manage/state/manage_providers.dart' show manageProvider;
 import '../../manage/pages/manage_widgets.dart' show openExternal;
 import '../../../core/widgets/photo.dart';
+import '../../pb_plus/pb_plus_widgets.dart' show PlusBadge;
 
 /// P8 dan P9 Detail PB, digabung jadi satu halaman gulir.
 class PbDetailPage extends ConsumerWidget {
@@ -481,6 +482,13 @@ class _Hero extends StatelessWidget {
                   ),
                 ],
               ),
+              if (pb.isPlus(DateTime.now())) ...[
+                const SizedBox(height: 6),
+                const Align(
+                  alignment: Alignment.centerLeft,
+                  child: PlusBadge(),
+                ),
+              ],
               const SizedBox(height: 4),
               Text(
                 place,

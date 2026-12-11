@@ -1,3 +1,8 @@
+import '../../pb_plus/pb_plus_models.dart';
+import '../../pb_plus/pb_plus_providers.dart';
+import '../../pb_plus/pb_plus_widgets.dart' show PlusHints;
+import '../../competition/data/competition_models.dart' show shortDate;
+
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -197,6 +202,7 @@ class DashboardPage extends ConsumerWidget {
                           ref.read(manageProvider.notifier).retrySync(),
                     ),
                   ],
+                  const PlusHints(),
                   if (state.proofsToCheck > 0) ...[
                     const SizedBox(height: 14),
                     _Alert(
@@ -247,6 +253,27 @@ class DashboardPage extends ConsumerWidget {
                         onTap: () => context.push('/kelola/pengurus'),
                       ),
                       YbListRow(
+                        icon: Icons.bolt_rounded,
+                        title: 'Paket PB',
+                        subtitle: _planSubtitle(
+                          ref.watch(pbPlusStatusProvider).value,
+                          ref.watch(nowProvider)(),
+                        ),
+                        onTap: () => context.push('/kelola/paket'),
+                      ),
+                      YbListRow(
+                        icon: Icons.account_balance_wallet_outlined,
+                        title: 'Laporan kas',
+                        subtitle: 'Tagihan dan uang masuk per bulan',
+                        onTap: () => context.push('/kelola/laporan-kas'),
+                      ),
+                      YbListRow(
+                        icon: Icons.fact_check_outlined,
+                        title: 'Rekap kehadiran',
+                        subtitle: 'Berapa kali tiap member hadir',
+                        onTap: () => context.push('/kelola/rekap-kehadiran'),
+                      ),
+                      YbListRow(
                         icon: Icons.tune,
                         title: 'Sistem iuran',
                         subtitle: sys.summary(pb.feePerSession),
@@ -293,6 +320,13 @@ class DashboardPage extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Keterangan baris Paket PB di beranda pengurus.
+String _planSubtitle(PbPlusStatus? status, DateTime now) {
+  if (status == null) return 'Gratis atau PB Plus';
+  if (status.plus) return 'PB Plus sampai ${shortDate(status.planUntil!)}';
+  return 'PB Gratis · ${status.activeMembers} dari ${status.memberLimit} member aktif';
 }
 
 class _Stat extends StatelessWidget {
@@ -373,7 +407,12 @@ class _NextSessionCard extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 6),
-        Text(text, style: YbText.body(size: 13, color: YbColors.muted)),
+        Flexible(
+          child: Text(
+            text,
+            style: YbText.body(size: 13, color: YbColors.muted),
+          ),
+        ),
       ],
     );
 

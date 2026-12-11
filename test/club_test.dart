@@ -441,6 +441,15 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Kamu · Pemilik'), findsOneWidget);
 
+      // PB Gratis hanya punya satu pengurus: undangan ditahan dan
+      // dijelaskan, tanpa membuka formulir.
+      await tap(tester, find.text('Undang pengurus'));
+      expect(find.text('Pengurus tambahan'), findsOneWidget);
+      expect(find.text('Kirim undangan'), findsNothing);
+      await tap(tester, find.text('Nanti'));
+
+      c.read(manageProvider.notifier).extendPlusLocal(1, c.read(nowProvider)());
+      await tester.pumpAndSettle();
       await tap(tester, find.text('Undang pengurus'));
       await tap(tester, find.text('Kirim undangan'));
       expect(find.text('Isi nama pengurus, minimal 2 huruf.'), findsOneWidget);

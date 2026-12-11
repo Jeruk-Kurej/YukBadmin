@@ -29,6 +29,7 @@ Map<String, Object?> pbToJson(Pb pb) => {
   'logoPath': pb.logoPath,
   'photoPaths': pb.photoPaths,
   'paymentInfo': pb.paymentInfo,
+  'plusUntil': pb.plusUntil?.toIso8601String(),
 };
 
 Pb pbFromJson(Object? json) {
@@ -69,6 +70,9 @@ Pb pbFromJson(Object? json) {
     logoPath: m['logoPath'] as String?,
     photoPaths: [for (final p in (m['photoPaths'] as List?) ?? []) p as String],
     paymentInfo: m['paymentInfo'] as String?,
+    plusUntil: m['plusUntil'] == null
+        ? null
+        : DateTime.parse(m['plusUntil']! as String),
   );
 }
 

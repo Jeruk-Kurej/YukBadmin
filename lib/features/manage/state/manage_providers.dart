@@ -663,6 +663,25 @@ class ManageNotifier extends Notifier<ManageState> {
     );
   }
 
+  /// Mode lokal: memperpanjang PB Plus [months] bulan dari yang lebih akhir
+  /// antara [now] dan tanggal berakhir sekarang (pembayaran demo). Di mode
+  /// Supabase paket hanya diubah server lewat pembayaran.
+  void extendPlusLocal(int months, DateTime now) {
+    final pb = state.pb;
+    if (pb == null) return;
+    final from = pb.plusUntil != null && pb.plusUntil!.isAfter(now)
+        ? pb.plusUntil!
+        : now;
+    final until = DateTime(
+      from.year,
+      from.month + months,
+      from.day,
+      from.hour,
+      from.minute,
+    );
+    state = state.copyWith(pb: copyPb(pb, plusUntil: until));
+  }
+
   /// Mencatat undangan pengurus baru. Undangannya sendiri dikirim lewat
   /// WhatsApp; status berubah jadi aktif setelah diterima (butuh server).
   CoManager inviteCoManager({required String name, required String whatsapp}) {
@@ -763,6 +782,7 @@ Pb copyPb(
   double? latitude,
   double? longitude,
   bool clearLocation = false,
+  DateTime? plusUntil,
 }) => Pb(
   id: id ?? pb.id,
   name: name ?? pb.name,
@@ -789,4 +809,5 @@ Pb copyPb(
   logoPath: clearLogo ? null : (logoPath ?? pb.logoPath),
   photoPaths: photoPaths ?? pb.photoPaths,
   paymentInfo: clearPaymentInfo ? null : (paymentInfo ?? pb.paymentInfo),
+  plusUntil: plusUntil ?? pb.plusUntil,
 );

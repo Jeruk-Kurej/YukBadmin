@@ -13,7 +13,8 @@ Keadaan per 11 Desember 2026, dicocokkan dengan branch `main` di GitHub (`Jeruk-
 | Paket toko Basic, Plus, Pro (harga, batas produk, masa coba 30 hari, Minta ganti paket) | **Sudah ada** |
 | Statistik Pengunjung toko (tayangan, tekan produk, kontak WhatsApp, tren, peminat) | **Sudah dibuat di branch `statistik-toko`** (11 Desember 2026): tabel dan fungsi server, pencatatan di app, halaman Statistik, sakelar di Akun, laporan bulanan. Migrasi belum dijalankan di Supabase. Semua toko uji melihat semua bagian; pembagian per paket belum ada |
 | Fitur tambahan Plus/Pro (tampil di artikel, sorotan Beranda) | **Belum ada** |
-| PB Plus, batas 35 member aktif, Program 20 PB Pertama | **Belum ada.** Semua PB sekarang gratis tanpa batas |
+| PB Plus, batas 35 member aktif | **Sudah dibuat** (12 Desember 2026, desain di `docs/superpowers/specs/2026-12-12-pb-plus-design.md`). Harga dan batas sementara, disimpan di server; pembayaran Midtrans Sandbox langsung hidup |
+| Program 20 PB Pertama | **Belum ada** |
 
 ---
 
@@ -208,7 +209,9 @@ Tiga aturan:
   2. Pengurus membuka fitur Plus (laporan kas, pengingat otomatis, tambah pengurus kedua): tampil contoh singkat isi fitur itu, bukan layar kosong atau gembok.
   3. Masa gratis hampir habis (sisa 14 hari untuk PB pendiri): notifikasi HP dan baris di beranda.
 
-### 3.5 Keadaan di `main` sekarang
+### 3.5 Keadaan sebelum PB Plus dibuat (11 Desember 2026)
+
+Bagian ini menggambarkan keadaan sebelum PB Plus dibuat. Untuk keadaan sekarang, baca `KONDISI_APLIKASI.md`.
 
 - **Belum ada kode PB Plus sama sekali.** `PaymentKind` hanya punya `promosi_lomba`, `langganan_toko`, dan `penawaran_toko`.
 - **Semua PB gratis tanpa batas member.**
