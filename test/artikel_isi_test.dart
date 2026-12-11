@@ -15,7 +15,10 @@ void main() {
       expect(a.sourceName!.length, inInclusiveRange(1, 80), reason: a.title);
       expect(articleSourceError(a.sourceName!, a.sourceUrl!), isNull);
     }
-    expect(seedArticles.map((a) => a.id).toSet(), hasLength(seedArticles.length));
+    expect(
+      seedArticles.map((a) => a.id).toSet(),
+      hasLength(seedArticles.length),
+    );
   });
 
   test('tips menyebut atlet di judul, edukasi tidak', () {

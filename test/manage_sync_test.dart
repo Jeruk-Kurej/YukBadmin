@@ -50,7 +50,10 @@ void main() {
     );
     final tables = [for (final o in ops) o.table];
     expect(tables.indexOf('pbs'), lessThan(tables.indexOf('members')));
-    expect(tables.indexOf('members'), lessThan(tables.indexOf('session_events')));
+    expect(
+      tables.indexOf('members'),
+      lessThan(tables.indexOf('session_events')),
+    );
     expect(tables, contains('pb_sessions'));
     expect(ops.firstWhere((o) => o.table == 'members').kind, SyncKind.insert);
   });

@@ -12,6 +12,7 @@ import '../../manage/pages/manage_widgets.dart';
 import '../../manage/state/manage_providers.dart' show SyncStatus;
 import 'shop_form.dart';
 import 'shop_plan_page.dart' show ShopPlanRow, TrialReminder;
+import 'shop_stats_page.dart' show ShopStatsRow;
 import '../../../core/widgets/covers.dart';
 import '../../../core/widgets/photo.dart';
 
@@ -173,7 +174,10 @@ class _ShopProductsPageState extends ConsumerState<ShopProductsPage> {
             ),
             const SizedBox(height: 16),
             const TrialReminder(),
-            const YbGroup(look: YbCardLook.edged, children: [ShopPlanRow()]),
+            const YbGroup(
+              look: YbCardLook.edged,
+              children: [ShopPlanRow(), ShopStatsRow()],
+            ),
             const _ShopSyncLine(),
             const SizedBox(height: 16),
             if (all.isEmpty)

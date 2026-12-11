@@ -49,6 +49,7 @@ import '../features/pb/state/providers.dart';
 import '../features/shop/pages/shop_form.dart';
 import '../features/shop/pages/shop_pages.dart';
 import '../features/shop/pages/shop_plan_page.dart';
+import '../features/shop/pages/shop_stats_page.dart';
 
 /// Rute yang hanya boleh dibuka pengguna yang sudah mendaftarkan PB.
 const _managerPrefixes = ['/kelola', '/member', '/sesi', '/impor'];
@@ -339,6 +340,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/toko-saya/paket',
         builder: (_, _) => const ShopPlanPage(),
+      ),
+      GoRoute(
+        path: '/toko-saya/statistik',
+        builder: (_, _) => const ShopStatsPage(),
       ),
       StatefulShellRoute.indexedStack(
         builder: (_, _, shell) => ShopShell(shell: shell),

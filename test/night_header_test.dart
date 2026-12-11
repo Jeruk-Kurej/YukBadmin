@@ -27,36 +27,38 @@ Widget _app(Widget page) {
 }
 
 void main() {
-  testWidgets('YbNightHeader dengan back menampilkan judul dan tombol Kembali',
-      (tester) async {
-    final router = GoRouter(
-      initialLocation: '/a',
-      routes: [
-        GoRoute(
-          path: '/a',
-          builder: (_, _) => const Scaffold(body: Text('Halaman awal')),
-        ),
-        GoRoute(
-          path: '/b',
-          builder: (_, _) => const Scaffold(
-            body: YbNightHeader(title: 'Iuran sesi'),
+  testWidgets(
+    'YbNightHeader dengan back menampilkan judul dan tombol Kembali',
+    (tester) async {
+      final router = GoRouter(
+        initialLocation: '/a',
+        routes: [
+          GoRoute(
+            path: '/a',
+            builder: (_, _) => const Scaffold(body: Text('Halaman awal')),
           ),
-        ),
-      ],
-    );
-    await tester.pumpWidget(
-      MaterialApp.router(theme: buildYbTheme(), routerConfig: router),
-    );
-    router.push('/b');
-    await tester.pumpAndSettle();
-    expect(find.text('Iuran sesi'), findsOneWidget);
-    await tester.tap(find.byTooltip('Kembali'));
-    await tester.pumpAndSettle();
-    expect(find.text('Halaman awal'), findsOneWidget);
-  });
+          GoRoute(
+            path: '/b',
+            builder: (_, _) =>
+                const Scaffold(body: YbNightHeader(title: 'Iuran sesi')),
+          ),
+        ],
+      );
+      await tester.pumpWidget(
+        MaterialApp.router(theme: buildYbTheme(), routerConfig: router),
+      );
+      router.push('/b');
+      await tester.pumpAndSettle();
+      expect(find.text('Iuran sesi'), findsOneWidget);
+      await tester.tap(find.byTooltip('Kembali'));
+      await tester.pumpAndSettle();
+      expect(find.text('Halaman awal'), findsOneWidget);
+    },
+  );
 
-  testWidgets('YbNightHeader tanpa back memakai judul besar dan trailing',
-      (tester) async {
+  testWidgets('YbNightHeader tanpa back memakai judul besar dan trailing', (
+    tester,
+  ) async {
     var tapped = 0;
     await tester.pumpWidget(
       _app(
@@ -105,8 +107,9 @@ void main() {
     expect(tester.getTopLeft(find.byKey(bodyKey)).dy, headerBottom);
   });
 
-  testWidgets('kepala biru malam tidak meluber di layar kecil dan teks besar',
-      (tester) async {
+  testWidgets('kepala biru malam tidak meluber di layar kecil dan teks besar', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(320, 640);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
