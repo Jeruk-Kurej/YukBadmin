@@ -243,6 +243,31 @@ abstract final class YbDepth {
           ),
         ];
 
+  /// Tepi dan bayangan tegas kartu "pop": biru malam di mode terang. Di mode
+  /// gelap warna gelap tenggelam di latar, jadi dibalik: abu-biru terang,
+  /// seperti stiker berpotongan putih di atas kertas gelap.
+  static Color get popEdge =>
+      YbColors.isDark ? const Color(0xFF8394AA) : YbPalette.light.night;
+
+  /// Kartu sorotan bergaya stiker: isi berwarna, garis tepi tegas, dan
+  /// bayangan padat bergeser ke kanan bawah. Dipakai hemat (satu atau dua
+  /// kartu per layar) supaya tetap jadi sorotan.
+  ///
+  /// Varian dengan tema yang sama: [circle] untuk lencana dan cap bulat,
+  /// [offset] lebih kecil untuk elemen kecil, [radius] untuk sudut lain.
+  static BoxDecoration pop(
+    Color fill, {
+    bool circle = false,
+    double radius = YbRadius.lg,
+    Offset offset = const Offset(3, 5),
+  }) => BoxDecoration(
+    color: fill,
+    shape: circle ? BoxShape.circle : BoxShape.rectangle,
+    borderRadius: circle ? null : BorderRadius.circular(radius),
+    border: Border.all(color: popEdge, width: 1.5),
+    boxShadow: [BoxShadow(color: popEdge, offset: offset)],
+  );
+
   /// Hiasan kartu siap pakai untuk `Container` yang bukan [YbCard].
   static BoxDecoration surface({bool raised = true}) => BoxDecoration(
     color: YbColors.surface,
@@ -452,7 +477,15 @@ ThemeData buildYbTheme() {
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
       border: border(YbColors.line),
       enabledBorder: border(YbColors.line),
-      focusedBorder: border(YbColors.primary, 1.5),
+      // Saat diisi, kolom tampil seperti stiker: tepi tegas dan bayangan
+      // padat kecil, senada dengan kartu stiker.
+      focusedBorder: YbStickerInputBorder(
+        borderRadius: BorderRadius.circular(YbRadius.md),
+        borderSide: BorderSide(color: YbDepth.popEdge, width: 1.5),
+        shadowColor: YbDepth.popEdge,
+        // Tanpa bayangan: bayangan padat hanya untuk sorotan utama.
+        shadowOffset: Offset.zero,
+      ),
       errorBorder: border(YbColors.error),
       focusedErrorBorder: border(YbColors.error, 1.5),
       errorStyle: YbText.body(size: 13, color: YbColors.error),
@@ -540,4 +573,88 @@ ThemeData buildYbTheme() {
       ),
     ),
   );
+}
+
+/// Tepi kolom isian bergaya stiker: [OutlineInputBorder] dengan bayangan
+/// padat tanpa blur yang digeser [shadowOffset]. Bayangan hanya dilukis di
+/// luar kolom supaya isian kolom tetap bersih.
+class YbStickerInputBorder extends OutlineInputBorder {
+  const YbStickerInputBorder({
+    super.borderSide,
+    super.borderRadius,
+    required this.shadowColor,
+    this.shadowOffset = const Offset(2, 3),
+  });
+
+  final Color shadowColor;
+  final Offset shadowOffset;
+
+  @override
+  YbStickerInputBorder copyWith({
+    BorderSide? borderSide,
+    BorderRadius? borderRadius,
+    double? gapPadding,
+  }) => YbStickerInputBorder(
+    borderSide: borderSide ?? this.borderSide,
+    borderRadius: borderRadius ?? this.borderRadius,
+    shadowColor: shadowColor,
+    shadowOffset: shadowOffset,
+  );
+
+  @override
+  ShapeBorder? lerpFrom(ShapeBorder? a, double t) {
+    if (a is OutlineInputBorder) {
+      return YbStickerInputBorder(
+        borderSide: BorderSide.lerp(a.borderSide, borderSide, t),
+        borderRadius: BorderRadius.lerp(a.borderRadius, borderRadius, t)!,
+        shadowColor: shadowColor,
+        shadowOffset: Offset.lerp(
+          a is YbStickerInputBorder ? a.shadowOffset : Offset.zero,
+          shadowOffset,
+          t,
+        )!,
+      );
+    }
+    return super.lerpFrom(a, t);
+  }
+
+  @override
+  void paint(
+    Canvas canvas,
+    Rect rect, {
+    double? gapStart,
+    double gapExtent = 0.0,
+    double gapPercentage = 0.0,
+    TextDirection? textDirection,
+  }) {
+    if (shadowOffset != Offset.zero) {
+      final outer = borderRadius.toRRect(rect);
+      canvas.drawPath(
+        Path.combine(
+          PathOperation.difference,
+          Path()..addRRect(outer.shift(shadowOffset)),
+          Path()..addRRect(outer),
+        ),
+        Paint()..color = shadowColor,
+      );
+    }
+    super.paint(
+      canvas,
+      rect,
+      gapStart: gapStart,
+      gapExtent: gapExtent,
+      gapPercentage: gapPercentage,
+      textDirection: textDirection,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is YbStickerInputBorder &&
+      super == other &&
+      other.shadowColor == shadowColor &&
+      other.shadowOffset == shadowOffset;
+
+  @override
+  int get hashCode => Object.hash(super.hashCode, shadowColor, shadowOffset);
 }

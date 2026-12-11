@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/data/local_store.dart';
 import '../core/widgets/tour.dart';
+import '../features/club/state/club_providers.dart' show membershipProvider;
 import '../features/manage/state/manage_providers.dart';
 import '../features/pb/state/providers.dart' show accountCacheKey;
 import 'router.dart';
@@ -11,6 +12,7 @@ import 'router.dart';
 abstract final class TourKeys {
   // Pemain.
   static final homeSearch = GlobalKey(debugLabel: 'tur cari PB');
+  static final searchTab = GlobalKey(debugLabel: 'tur tab cari PB');
   static final searchFilter = GlobalKey(debugLabel: 'tur filter');
   static final gearAdvisor = GlobalKey(debugLabel: 'tur saran');
   static final accountClub = GlobalKey(debugLabel: 'tur PB-ku');
@@ -50,6 +52,8 @@ void startPlayerTour(BuildContext context, WidgetRef ref) {
   final router = ref.read(routerProvider);
   final seen = ref.read(playerTourSeenProvider.notifier);
   final hasPb = ref.read(manageProvider).hasPb;
+  // Yang belum punya PB punya tombol Cari PB di hero; member memakai tab.
+  final isMember = ref.read(membershipProvider).isNotEmpty;
   startTour(
     context,
     go: router.go,
@@ -57,7 +61,7 @@ void startPlayerTour(BuildContext context, WidgetRef ref) {
     steps: [
       TourStep(
         location: '/beranda',
-        targets: [TourKeys.homeSearch],
+        targets: [isMember ? TourKeys.searchTab : TourKeys.homeSearch],
         title: 'Cari PB',
         body: 'Semua PB ada di tab Cari PB. Mulai dari tombol ini.',
       ),
