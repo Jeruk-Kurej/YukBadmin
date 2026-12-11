@@ -149,7 +149,8 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
   /// Isian khusus Tahukah Kamu?: sampul, judul daftar, dan daftar jenis.
   List<Widget> _factFields() => [
     LabeledField(
-      label: 'Gambar sampul (opsional)',
+      label: 'Gambar sampul',
+      optional: true,
       helper: 'Ilustrasi utuh, latar polos lebih bagus.',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -192,7 +193,8 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
       ),
     ),
     LabeledField(
-      label: 'Judul daftar (opsional)',
+      label: 'Judul daftar',
+      optional: true,
       child: TextFormField(
         controller: _itemsTitle,
         maxLength: 80,
@@ -236,7 +238,8 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
                 ),
               ),
               LabeledField(
-                label: 'Keterangan (opsional)',
+                label: 'Keterangan',
+                optional: true,
                 child: TextFormField(
                   controller: item.description,
                   maxLength: 160,
@@ -476,6 +479,7 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
           body: const Padding(
             padding: EdgeInsets.all(16),
             child: YbEmptyState(
+              look: YbCardLook.edged,
               icon: Icons.article_outlined,
               title: 'Artikel tidak ditemukan',
               message: 'Mungkin sudah dihapus. Kembali ke daftar Konten.',
@@ -563,7 +567,8 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
               ),
               if (_kind == ArticleKind.tips) ...[
                 LabeledField(
-                  label: 'Nama legenda (opsional)',
+                  label: 'Nama legenda',
+                  optional: true,
                   child: TextFormField(
                     controller: _personName,
                     decoration: const InputDecoration(
@@ -577,7 +582,8 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
                   ),
                 ),
                 LabeledField(
-                  label: 'Prestasi (opsional)',
+                  label: 'Prestasi',
+                  optional: true,
                   child: TextFormField(
                     controller: _personRole,
                     decoration: const InputDecoration(
@@ -589,7 +595,8 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
                   ),
                 ),
                 LabeledField(
-                  label: 'Foto legenda (opsional)',
+                  label: 'Foto legenda',
+                  optional: true,
                   helper: 'Foto wajah, tegak lebih bagus. Pakai foto yang boleh dipakai ulang.',
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -684,7 +691,8 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
               ),
               if (_kind == ArticleKind.edukasi) ..._factFields(),
               LabeledField(
-                label: 'Nama sumber (opsional)',
+                label: 'Nama sumber',
+                optional: true,
                 helper: 'Wajib kalau mengutip atlet, pelatih, atau berita.',
                 child: TextFormField(
                   controller: _sourceName,
@@ -695,7 +703,8 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
                 ),
               ),
               LabeledField(
-                label: 'Tautan sumber (opsional)',
+                label: 'Tautan sumber',
+                optional: true,
                 child: TextFormField(
                   controller: _sourceUrl,
                   decoration: const InputDecoration(

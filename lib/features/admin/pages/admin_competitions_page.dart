@@ -91,6 +91,7 @@ class _AdminCompetitionsPageState extends ConsumerState<AdminCompetitionsPage> {
               const Center(child: YbLoading())
             else if (async.hasError && !async.hasValue)
               YbEmptyState(
+                look: YbCardLook.edged,
                 icon: Icons.cloud_off_outlined,
                 title: 'Lomba gagal dimuat',
                 message: 'Periksa koneksi internet, lalu coba lagi.',
@@ -99,6 +100,7 @@ class _AdminCompetitionsPageState extends ConsumerState<AdminCompetitionsPage> {
               )
             else if (shown.isEmpty)
               YbEmptyState(
+                look: YbCardLook.edged,
                 icon: Icons.emoji_events_outlined,
                 title: 'Tidak ada lomba ${_group.label.toLowerCase()}',
                 message: _group == AdminCompetitionGroup.tinjau
@@ -109,29 +111,27 @@ class _AdminCompetitionsPageState extends ConsumerState<AdminCompetitionsPage> {
                     : 'Lomba dengan status ini akan muncul di sini.',
               )
             else
-              YbGroup(
-                children: [
-                  for (final c in shown)
-                    YbListRow(
-                      icon: Icons.emoji_events_outlined,
-                      title: c.title,
-                      subtitle:
-                          '${competitionDateRange(c.startDate, c.endDate)} · '
-                          '${c.organizer}',
-                      trailing: _group == AdminCompetitionGroup.lainnya
-                          ? CompetitionStatusTag(competition: c)
-                          : c.promoted
-                          ? const YbTag('Promosi', tone: YbTagTone.primarySoft)
-                          : null,
-                      chevron: true,
-                      // Pengajuan dibuka di detail lomba (poster + tinjauan).
-                      onTap: () => context.push(
-                        _group == AdminCompetitionGroup.tinjau
-                            ? '/info-lomba/${c.id}'
-                            : '/admin/lomba/${c.id}',
-                      ),
-                    ),
-                ],
+              YbPagedGroup(
+                items: shown,
+                itemBuilder: (c) => YbListRow(
+                  icon: Icons.emoji_events_outlined,
+                  title: c.title,
+                  subtitle:
+                      '${competitionDateRange(c.startDate, c.endDate)} · '
+                      '${c.organizer}',
+                  trailing: _group == AdminCompetitionGroup.lainnya
+                      ? CompetitionStatusTag(competition: c)
+                      : c.promoted
+                      ? const YbTag('Promosi', tone: YbTagTone.primarySoft)
+                      : null,
+                  chevron: true,
+                  // Pengajuan dibuka di detail lomba (poster + tinjauan).
+                  onTap: () => context.push(
+                    _group == AdminCompetitionGroup.tinjau
+                        ? '/info-lomba/${c.id}'
+                        : '/admin/lomba/${c.id}',
+                  ),
+                ),
               ),
             const SizedBox(height: 12),
             Text(

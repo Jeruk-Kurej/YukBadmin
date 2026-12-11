@@ -618,7 +618,8 @@ class _CompetitionFormPageState extends ConsumerState<CompetitionFormPage> {
                 ),
               ),
               LabeledField(
-                label: 'Tautan pendaftaran (opsional)',
+                label: 'Tautan pendaftaran',
+                optional: true,
                 child: TextFormField(
                   controller: _url,
                   keyboardType: TextInputType.url,

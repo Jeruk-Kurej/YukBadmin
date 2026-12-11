@@ -174,6 +174,7 @@ class _AdminShopDetailPageState extends ConsumerState<AdminShopDetailPage> {
       body = const Center(child: YbLoading());
     } else if (shops.hasError && !shops.hasValue) {
       body = YbEmptyState(
+        look: YbCardLook.edged,
         icon: Icons.cloud_off_outlined,
         title: 'Toko gagal dimuat',
         message: 'Periksa koneksi internet, lalu coba lagi.',
@@ -182,6 +183,7 @@ class _AdminShopDetailPageState extends ConsumerState<AdminShopDetailPage> {
       );
     } else if (shop == null) {
       body = const YbEmptyState(
+        look: YbCardLook.edged,
         icon: Icons.storefront_outlined,
         title: 'Toko tidak ditemukan',
         message: 'Mungkin sudah dihapus pemiliknya.',
@@ -298,6 +300,7 @@ class _AdminShopDetailPageState extends ConsumerState<AdminShopDetailPage> {
           const SizedBox(height: 8),
           if (products.isEmpty)
             const YbEmptyState(
+              look: YbCardLook.edged,
               icon: Icons.inventory_2_outlined,
               title: 'Belum ada produk',
               message:
@@ -324,6 +327,7 @@ class _AdminShopDetailPageState extends ConsumerState<AdminShopDetailPage> {
           offers.when(
             loading: () => const Center(child: YbLoading()),
             error: (_, _) => YbEmptyState(
+              look: YbCardLook.edged,
               icon: Icons.cloud_off_outlined,
               title: 'Penawaran gagal dimuat',
               message: 'Periksa koneksi internet, lalu coba lagi.',

@@ -139,6 +139,7 @@ class AdminSummaryCard extends ConsumerWidget {
     }
 
     return YbCard(
+      look: YbCardLook.court,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -206,6 +207,7 @@ class PaymentHistoryPage extends ConsumerWidget {
                   const Center(child: YbLoading())
                 else if (async.hasError && !async.hasValue)
                   YbEmptyState(
+                    look: YbCardLook.edged,
                     icon: Icons.cloud_off_outlined,
                     title: 'Riwayat gagal dimuat',
                     message: 'Periksa koneksi internet, lalu coba lagi.',
@@ -214,6 +216,7 @@ class PaymentHistoryPage extends ConsumerWidget {
                   )
                 else if (list.isEmpty)
                   const YbEmptyState(
+                    look: YbCardLook.edged,
                     icon: Icons.receipt_long_outlined,
                     title: 'Belum ada pembayaran',
                     message:

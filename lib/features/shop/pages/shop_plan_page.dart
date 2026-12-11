@@ -93,6 +93,7 @@ class ShopPlanPage extends ConsumerWidget {
               const SizedBox(height: 16),
               if (shop == null)
                 YbEmptyState(
+                  look: YbCardLook.edged,
                   icon: Icons.cloud_off_outlined,
                   title: 'Data toko belum termuat',
                   message: 'Periksa koneksi internetmu, lalu coba lagi.',
@@ -107,6 +108,7 @@ class ShopPlanPage extends ConsumerWidget {
                 if (shop.status == ShopStatus.menungguTinjauan &&
                     own.offers.isEmpty)
                   const YbEmptyState(
+                    look: YbCardLook.edged,
                     icon: Icons.local_offer_outlined,
                     title: 'Pengajuan sedang ditinjau',
                     message:
