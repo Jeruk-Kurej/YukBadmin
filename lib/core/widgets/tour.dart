@@ -336,61 +336,107 @@ class TourBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 6, 6, 14),
-      decoration: YbDepth.surface(),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+    // Garis putus-putus: terbaca sebagai ajakan opsional, bukan kartu data.
+    // Isinya tetap padat (warna permukaan) karena banner ini menumpang di
+    // lengkung hero biru tua; tanpa isi, judulnya hilang di latar gelap.
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: YbColors.surface,
+        borderRadius: BorderRadius.circular(YbRadius.lg),
+      ),
+      child: CustomPaint(
+        painter: _DashedBorder(
+          color: YbColors.primary.withValues(alpha: 0.55),
+          radius: YbRadius.lg,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 6, 6, 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: YbColors.accentSoft,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  Icons.tips_and_updates_outlined,
-                  size: 20,
-                  color: YbColors.ink,
-                ),
+              Row(
+                children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: YbColors.accentSoft,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.tips_and_updates_outlined,
+                      size: 20,
+                      color: YbColors.ink,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: YbText.body(size: 16, weight: FontWeight.w600),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Tutup ajakan tur',
+                    onPressed: onClose,
+                    icon: Icon(
+                      Icons.close_rounded,
+                      size: 20,
+                      color: YbColors.muted,
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 12),
-              Expanded(
+              const SizedBox(height: 6),
+              Padding(
+                padding: const EdgeInsets.only(right: 10),
                 child: Text(
-                  title,
-                  style: YbText.body(size: 16, weight: FontWeight.w600),
+                  message,
+                  style: YbText.body(size: 14, color: YbColors.muted),
                 ),
               ),
-              IconButton(
-                tooltip: 'Tutup ajakan tur',
-                onPressed: onClose,
-                icon: Icon(
-                  Icons.close_rounded,
-                  size: 20,
-                  color: YbColors.muted,
-                ),
+              const SizedBox(height: 12),
+              FilledButton(
+                style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
+                onPressed: onStart,
+                child: const Text('Mulai tur'),
               ),
             ],
           ),
-          const SizedBox(height: 6),
-          Padding(
-            padding: const EdgeInsets.only(right: 10),
-            child: Text(
-              message,
-              style: YbText.body(size: 14, color: YbColors.muted),
-            ),
-          ),
-          const SizedBox(height: 12),
-          FilledButton(
-            style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
-            onPressed: onStart,
-            child: const Text('Mulai tur'),
-          ),
-        ],
+        ),
       ),
     );
   }
+}
+
+/// Tepi kotak membulat bergaris putus-putus.
+class _DashedBorder extends CustomPainter {
+  const _DashedBorder({required this.color, required this.radius});
+
+  final Color color;
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5;
+    final path = Path()
+      ..addRRect(
+        RRect.fromRectAndRadius(
+          (Offset.zero & size).deflate(0.75),
+          Radius.circular(radius),
+        ),
+      );
+    for (final metric in path.computeMetrics()) {
+      for (var d = 0.0; d < metric.length; d += 12) {
+        canvas.drawPath(metric.extractPath(d, d + 7), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedBorder old) =>
+      old.color != color || old.radius != radius;
 }

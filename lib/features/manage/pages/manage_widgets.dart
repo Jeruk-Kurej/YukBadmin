@@ -99,7 +99,91 @@ class BottomActionBar extends StatelessWidget {
             color: YbGlass.fill,
             border: Border(top: BorderSide(color: YbGlass.edge, width: 0.5)),
           ),
-          child: Row(children: children),
+          // Tombol utama di bar bawah bergaya stiker limau. Saat ditekan,
+          // bayangannya menyusut seperti stiker yang ditekan.
+          child: Theme(
+            data: Theme.of(context).copyWith(
+              filledButtonTheme: FilledButtonThemeData(
+                style: _stickerButton.merge(
+                  Theme.of(context).filledButtonTheme.style,
+                ),
+              ),
+            ),
+            child: Row(children: children),
+          ),
+        ),
+      ),
+    );
+  }
+
+  static final _stickerButton =
+      FilledButton.styleFrom(
+        backgroundColor: Colors.transparent,
+        disabledBackgroundColor: Colors.transparent,
+        shadowColor: Colors.transparent,
+        elevation: 0,
+        textStyle: YbText.body(size: 16, weight: FontWeight.w700),
+      ).copyWith(
+        foregroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.disabled)
+              ? YbColors.muted
+              : YbColors.onAccent,
+        ),
+        backgroundBuilder: (context, states, child) {
+          final disabled = states.contains(WidgetState.disabled);
+          final offset = disabled
+              ? Offset.zero
+              : states.contains(WidgetState.pressed)
+              ? const Offset(1, 1)
+              : const Offset(3, 4);
+          return DecoratedBox(
+            decoration: YbDepth.pop(
+              disabled ? YbColors.line : YbColors.accent,
+              radius: YbRadius.pill,
+              offset: offset,
+            ),
+            child: child,
+          );
+        },
+      );
+}
+
+/// Judul bagian bernomor untuk formulir panjang: nomor di lingkaran stiker
+/// limau, lalu judul bagian. Membuat formulir terasa seperti langkah.
+class FormSection extends StatelessWidget {
+  const FormSection(this.number, this.title, {super.key, this.first = false});
+
+  final int number;
+  final String title;
+
+  /// Bagian pertama tidak butuh jarak tambahan di atasnya.
+  final bool first;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(top: first ? 0 : 12, bottom: 14),
+      child: Semantics(
+        header: true,
+        child: Row(
+          children: [
+            Container(
+              width: 30,
+              height: 30,
+              alignment: Alignment.center,
+              decoration: YbDepth.pop(
+                YbColors.accent,
+                circle: true,
+                offset: Offset.zero,
+              ),
+              child: Text(
+                '$number',
+                style: YbText.score(size: 16, color: YbColors.onAccent),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(child: Text(title, style: YbText.display(size: 18))),
+          ],
         ),
       ),
     );
@@ -200,11 +284,16 @@ class LabeledField extends StatelessWidget {
     required this.label,
     required this.child,
     this.helper,
+    this.optional = false,
   });
 
   final String label;
   final Widget child;
   final String? helper;
+
+  /// Menampilkan label kecil "Opsional" supaya pengguna tahu kolom ini
+  /// boleh dilewati.
+  final bool optional;
 
   @override
   Widget build(BuildContext context) {
@@ -213,7 +302,20 @@ class LabeledField extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: YbText.body(size: 14, weight: FontWeight.w600)),
+          Row(
+            children: [
+              Flexible(
+                child: Text(
+                  label,
+                  style: YbText.body(size: 14, weight: FontWeight.w600),
+                ),
+              ),
+              if (optional) ...[
+                const SizedBox(width: 8),
+                const YbTag('Opsional', tone: YbTagTone.neutral),
+              ],
+            ],
+          ),
           const SizedBox(height: 8),
           child,
           if (helper != null) ...[

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
@@ -163,7 +164,13 @@ class YbArcHero extends StatelessWidget {
         elevation: 3,
         shadowColor: YbPalette.light.night.withValues(alpha: 0.35),
         child: CustomPaint(
-          painter: _CourtPainter(slashes: slashes, bottomInset: depth),
+          painter: _CourtPainter(
+            slashes: slashes,
+            bottomInset: depth,
+            // Garis miring mulai di bawah baris tombol teratas (logo,
+            // lonceng) supaya tidak menimpa tombol di HP berponi.
+            slashTop: top + padding.top + 56,
+          ),
           child: Padding(
             padding: padding.copyWith(
               top: padding.top + top,
@@ -200,10 +207,15 @@ class _ArcClipper extends CustomClipper<Path> {
 
 /// Garis lapangan samar dan garis miring limau sebagai hiasan hero.
 class _CourtPainter extends CustomPainter {
-  const _CourtPainter({required this.slashes, required this.bottomInset});
+  const _CourtPainter({
+    required this.slashes,
+    required this.bottomInset,
+    required this.slashTop,
+  });
 
   final bool slashes;
   final double bottomInset;
+  final double slashTop;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -230,7 +242,7 @@ class _CourtPainter extends CustomPainter {
     if (!slashes) return;
     // Dua garis miring limau di pojok kanan atas, jauh dari tombol dan teks.
     final lime = Paint()..color = YbPalette.light.accent;
-    final top = h * 0.1;
+    final top = slashTop;
     canvas.drawPath(
       Path()
         ..moveTo(w - 30, top)
@@ -253,7 +265,9 @@ class _CourtPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_CourtPainter old) =>
-      old.slashes != slashes || old.bottomInset != bottomInset;
+      old.slashes != slashes ||
+      old.bottomInset != bottomInset ||
+      old.slashTop != slashTop;
 }
 
 /// Kepala halaman biru malam dengan lembar terang melengkung di bawahnya
@@ -278,7 +292,11 @@ class YbSheetHeader extends StatelessWidget {
       child: ColoredBox(
         color: YbColors.night,
         child: CustomPaint(
-          painter: const _CourtPainter(slashes: false, bottomInset: 0),
+          painter: const _CourtPainter(
+            slashes: false,
+            bottomInset: 0,
+            slashTop: 0,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -643,7 +661,17 @@ class _YbCollapsingTitleState extends State<YbCollapsingTitle> {
         (m.maxScrollExtent > 0 &&
             m.maxScrollExtent < widget.threshold &&
             m.pixels >= m.maxScrollExtent);
-    if (compact != _compact) setState(() => _compact = compact);
+    if (compact == _compact) return false;
+    // Isi yang memendek (misalnya pindah ke halaman daftar yang lebih
+    // pendek) memicu gulir saat tata letak; setState baru boleh setelahnya.
+    final phase = SchedulerBinding.instance.schedulerPhase;
+    if (phase == SchedulerPhase.persistentCallbacks) {
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _compact != compact) setState(() => _compact = compact);
+      });
+    } else {
+      setState(() => _compact = compact);
+    }
     return false;
   }
 
@@ -737,4 +765,86 @@ class _YbCollapsingTitleState extends State<YbCollapsingTitle> {
       ),
     );
   }
+}
+
+/// Ilustrasi garis raket badminton miring dengan kok di dekatnya, untuk
+/// kartu sorotan ([YbDepth.pop]). Hanya hiasan, tidak dibacakan.
+class YbRacketArt extends StatelessWidget {
+  const YbRacketArt({super.key, required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(child: CustomPaint(painter: _RacketArt(color)));
+  }
+}
+
+class _RacketArt extends CustomPainter {
+  const _RacketArt(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final stroke = Paint()
+      ..color = color.withValues(alpha: 0.85)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.round;
+    final strings = Paint()
+      ..color = color.withValues(alpha: 0.14)
+      ..strokeWidth = 1;
+
+    // Kepala raket: elips miring.
+    canvas.save();
+    canvas.translate(w * 0.62, h * 0.38);
+    canvas.rotate(0.5);
+    final head = Rect.fromCenter(
+      center: Offset.zero,
+      width: w * 0.62,
+      height: h * 0.62,
+    );
+    canvas.save();
+    canvas.clipPath(Path()..addOval(head));
+    for (var x = head.left; x < head.right; x += 9) {
+      canvas.drawLine(Offset(x, head.top), Offset(x, head.bottom), strings);
+    }
+    for (var y = head.top; y < head.bottom; y += 9) {
+      canvas.drawLine(Offset(head.left, y), Offset(head.right, y), strings);
+    }
+    canvas.restore();
+    canvas.drawOval(head, stroke);
+    // Leher dan gagang.
+    canvas.drawLine(
+      Offset(0, head.bottom),
+      Offset(0, head.bottom + h * 0.5),
+      stroke..strokeWidth = 4,
+    );
+    canvas.restore();
+
+    // Kok: gabus bulat dan kerucut bulu.
+    final shuttle = Paint()
+      ..color = color.withValues(alpha: 0.85)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2;
+    final base = Offset(w * 0.12, h * 0.2);
+    canvas.save();
+    canvas.translate(base.dx, base.dy);
+    canvas.rotate(-0.6);
+    canvas.drawCircle(Offset.zero, 6, Paint()..color = color);
+    final cone = Path()
+      ..moveTo(-5, -4)
+      ..lineTo(-12, -26)
+      ..lineTo(12, -26)
+      ..lineTo(5, -4);
+    canvas.drawPath(cone, shuttle);
+    canvas.drawLine(const Offset(-9, -17), const Offset(9, -17), shuttle);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_RacketArt old) => old.color != color;
 }

@@ -142,6 +142,9 @@ void main() {
 
     testWidgets('ajakan bisa ditutup tanpa ikut tur', (tester) async {
       final c = await start(tester);
+      // Ajakan tur ada di bawah tiket sesi, jadi gulir dulu.
+      await tester.ensureVisible(find.byTooltip('Tutup ajakan tur'));
+      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Tutup ajakan tur'));
       await tester.pumpAndSettle();
       expect(find.text('Baru di YukBadmin?'), findsNothing);
