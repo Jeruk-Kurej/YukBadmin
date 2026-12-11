@@ -3,7 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yukbadmin/app/router.dart';
+import 'package:yukbadmin/features/gear/data/gear_models.dart';
+import 'package:yukbadmin/features/gear/state/gear_providers.dart';
 import 'package:yukbadmin/features/pb/state/providers.dart';
+import 'package:yukbadmin/features/shop/pages/shop_stats_page.dart';
 import 'package:yukbadmin/features/shop/data/stats_models.dart';
 import 'package:yukbadmin/features/shop/data/stats_repository.dart';
 import 'package:yukbadmin/features/shop/state/stats_providers.dart';
@@ -13,11 +16,16 @@ class _FakeStats implements StatsRepository {
   final records = <(String, StatKind, StatSource)>[];
   final batches = <List<({String productId, StatSource source})>>[];
   bool failing = false;
+  Object? statsError;
   ShopStats stats0 = const ShopStats(impressions: 0, taps: 0, contacts: 0);
   List<Interested> interested0 = const [];
 
   @override
-  Future<void> record(String productId, StatKind kind, StatSource source) async {
+  Future<void> record(
+    String productId,
+    StatKind kind,
+    StatSource source,
+  ) async {
     if (failing) throw Exception('server galat');
     records.add((productId, kind, source));
   }
@@ -31,7 +39,10 @@ class _FakeStats implements StatsRepository {
   }
 
   @override
-  Future<ShopStats> stats(String shopId) async => stats0;
+  Future<ShopStats> stats(String shopId) async {
+    if (statsError != null) throw statsError!;
+    return stats0;
+  }
 
   @override
   Future<List<Interested>> interested(String shopId) async => interested0;
@@ -155,7 +166,10 @@ void main() {
   });
 
   group('pemicu di layar pemain', () {
-    Future<ProviderContainer> start(WidgetTester tester, _FakeStats repo) async {
+    Future<ProviderContainer> start(
+      WidgetTester tester,
+      _FakeStats? repo,
+    ) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -185,9 +199,7 @@ void main() {
       final c = await start(tester, repo);
       c.read(routerProvider).go('/produk/p-falcon-80?dari=saran');
       await tester.pumpAndSettle();
-      expect(repo.records, [
-        ('p-falcon-80', StatKind.tekan, StatSource.saran),
-      ]);
+      expect(repo.records, [('p-falcon-80', StatKind.tekan, StatSource.saran)]);
       await close(tester);
     });
 
@@ -209,10 +221,11 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.chat_bubble_outline));
       await tester.pumpAndSettle();
-      expect(
-        repo.records.where((r) => r.$2 == StatKind.kontak).single,
-        ('p-falcon-80', StatKind.kontak, StatSource.toko),
-      );
+      expect(repo.records.where((r) => r.$2 == StatKind.kontak).single, (
+        'p-falcon-80',
+        StatKind.kontak,
+        StatSource.toko,
+      ));
       await close(tester);
     });
 
@@ -280,12 +293,136 @@ void main() {
       await tester.pump(const Duration(seconds: 6));
       expect(repo.batches, isNotEmpty);
       expect(
-        repo.batches.expand((b) => b).every(
-          (e) => e.source == StatSource.perlengkapan,
-        ),
+        repo.batches
+            .expand((b) => b)
+            .every((e) => e.source == StatSource.perlengkapan),
         isTrue,
       );
       await close(tester);
+    });
+  });
+
+  group('halaman Statistik Pengunjung', () {
+    final filled = ShopStats(
+      impressions: 120,
+      taps: 34,
+      contacts: 6,
+      topProducts: const [
+        TopProduct(productId: 'p1', name: 'Raket Uji A', taps: 20, contacts: 4),
+      ],
+      weekly: [
+        WeekStat(
+          weekStart: DateTime(2026, 12, 7),
+          impressions: 70,
+          taps: 20,
+          contacts: 3,
+        ),
+      ],
+      sources: const {StatSource.saran: 20, StatSource.beranda: 14},
+    );
+
+    Future<ProviderContainer> open(
+      WidgetTester tester,
+      _FakeStats? repo, {
+      Size size = const Size(390, 844),
+    }) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [statsRepositoryProvider.overrideWithValue(repo)],
+          child: const YukBadminApp(),
+        ),
+      );
+      final c = ProviderScope.containerOf(
+        tester.element(find.byType(YukBadminApp)),
+      );
+      c.read(sessionProvider.notifier).signInDemo();
+      await tester.pumpAndSettle();
+      await c
+          .read(ownShopProvider.notifier)
+          .register(
+            const Shop(
+              id: 'toko-uji',
+              name: 'Toko Uji Statistik',
+              address: 'Jl. Uji No. 1, Surabaya',
+              district: 'Gubeng',
+              whatsapp: '6282199990000',
+              hours: 'Setiap hari 09.00–21.00',
+              description: '',
+            ),
+          );
+      c.read(routerProvider).go('/toko-saya/statistik');
+      await tester.pumpAndSettle();
+      return c;
+    }
+
+    testWidgets('menampilkan angka, produk teratas, sumber, dan peminat', (
+      tester,
+    ) async {
+      final repo = _FakeStats()
+        ..stats0 = filled
+        ..interested0 = const [Interested(name: 'Fira Peminat', taps: 3)];
+      await open(tester, repo);
+      expect(find.byType(ShopStatsPage), findsOneWidget);
+      expect(find.text('120'), findsOneWidget);
+      expect(find.text('34'), findsWidgets);
+      expect(find.text('Raket Uji A'), findsOneWidget);
+      expect(find.text('Saran'), findsOneWidget);
+      expect(find.text('Fira Peminat'), findsOneWidget);
+      expect(
+        find.textContaining('Hanya pemain yang mengizinkan'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('toko tanpa kunjungan melihat keadaan kosong', (tester) async {
+      await open(tester, _FakeStats());
+      expect(find.text('Belum ada kunjungan'), findsOneWidget);
+      expect(find.textContaining('NaN'), findsNothing);
+    });
+
+    testWidgets('galat server: Coba lagi memuat ulang', (tester) async {
+      final repo = _FakeStats()..statsError = Exception('putus');
+      await open(tester, repo);
+      expect(find.text('Coba lagi'), findsOneWidget);
+      repo
+        ..statsError = null
+        ..stats0 = filled;
+      await tester.tap(find.text('Coba lagi'));
+      await tester.pumpAndSettle();
+      expect(find.text('120'), findsOneWidget);
+    });
+
+    testWidgets('mode lokal menjelaskan statistik butuh server', (
+      tester,
+    ) async {
+      await open(tester, null);
+      expect(find.textContaining('butuh koneksi ke server'), findsOneWidget);
+    });
+
+    testWidgets('layar kecil dan teks besar tidak meluber', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final repo = _FakeStats()
+        ..stats0 = filled
+        ..interested0 = const [Interested(name: 'Fira Peminat', taps: 3)];
+      await open(tester, repo, size: const Size(320, 640));
+      await tester.drag(find.byType(ListView).first, const Offset(0, -600));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('baris Statistik Pengunjung di tab Produk membuka halaman', (
+      tester,
+    ) async {
+      final c = await open(tester, _FakeStats());
+      c.read(routerProvider).go('/toko-saya/produk');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Statistik Pengunjung'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ShopStatsPage), findsOneWidget);
     });
   });
 }

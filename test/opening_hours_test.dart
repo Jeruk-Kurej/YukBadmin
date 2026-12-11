@@ -42,10 +42,7 @@ void main() {
   });
 
   test('ringkasan mengelompokkan hari berurutan yang jamnya sama', () {
-    expect(
-      _hours.summary,
-      'Sen–Jum 10.00–16.00, Sab 10.00–15.00, Min tutup',
-    );
+    expect(_hours.summary, 'Sen–Jum 10.00–16.00, Sab 10.00–15.00, Min tutup');
     final everyDay = OpeningHours(
       List.filled(7, const DayHours(open: 540, close: 1260)),
     );

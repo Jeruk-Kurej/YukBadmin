@@ -13,10 +13,8 @@ void main() {
   tearDown(() => YbColors.use(Brightness.light));
 
   group('font dibundel', () {
-    double? wght(TextStyle s) => s.fontVariations
-        ?.where((v) => v.axis == 'wght')
-        .firstOrNull
-        ?.value;
+    double? wght(TextStyle s) =>
+        s.fontVariations?.where((v) => v.axis == 'wght').firstOrNull?.value;
 
     test('YbText memakai font dari aset, ketebalan lewat sumbu wght', () {
       for (final (s, family) in [
