@@ -109,7 +109,7 @@ void main() {
     await tester.ensureVisible(sw.first);
     await tester.pumpAndSettle();
     final before = tester.widget<CupertinoSwitch>(sw.first).value;
-    await tester.tap(find.text('Tampilkan profilku ke sesama member'));
+    await tester.tap(find.text('Profilku terlihat member lain'));
     await tester.pumpAndSettle();
     expect(tester.widget<CupertinoSwitch>(sw.first).value, !before);
   });

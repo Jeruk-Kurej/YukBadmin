@@ -34,6 +34,26 @@ class _SearchPageState extends ConsumerState<SearchPage> {
   );
   bool get _mapView => widget.mapView;
 
+  /// PB per halaman di daftar. Kartu PB tinggi, jadi lima sudah satu layar
+  /// penuh lebih.
+  static const _pageSize = 5;
+  int _page = 0;
+  final _listTop = GlobalKey();
+
+  void _goToPage(int page) {
+    setState(() => _page = page);
+    // Kembali ke awal daftar supaya halaman baru terbaca dari atas.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final ctx = _listTop.currentContext;
+      if (ctx != null && ctx.mounted) {
+        Scrollable.ensureVisible(
+          ctx,
+          duration: const Duration(milliseconds: 250),
+        );
+      }
+    });
+  }
+
   void _clearAll() {
     _query.clear();
     ref.read(filterProvider.notifier).set(const PbFilter());
@@ -176,6 +196,8 @@ class _SearchPageState extends ConsumerState<SearchPage> {
   @override
   Widget build(BuildContext context) {
     final filter = ref.watch(filterProvider);
+    // Filter berganti: mulai lagi dari halaman pertama.
+    ref.listen(filterProvider, (_, _) => setState(() => _page = 0));
     final results = ref.watch(filteredPbProvider);
     final count = results.value?.length;
     final filtering = filter.activeCount > 0 || filter.query.trim().isNotEmpty;
@@ -265,6 +287,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                 children: [
                   const _PendingJoins(),
                   Text(
+                    key: _listTop,
                     count == null
                         ? 'Memuat PB…'
                         : filtering
@@ -308,10 +331,27 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                     )
                   : SliverPadding(
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-                      sliver: SliverList.separated(
-                        itemCount: list.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: 14),
-                        itemBuilder: (_, i) => PbPhotoCard(pb: list[i]),
+                      sliver: SliverList.list(
+                        children: [
+                          for (final (i, pb) in ybPageSlice(
+                            list,
+                            _page,
+                            _pageSize,
+                          ).indexed) ...[
+                            if (i > 0) const SizedBox(height: 14),
+                            PbPhotoCard(pb: pb),
+                          ],
+                          if (list.length > _pageSize) ...[
+                            const SizedBox(height: 18),
+                            Center(
+                              child: YbPager(
+                                page: _page,
+                                pageCount: ybPageCount(list.length, _pageSize),
+                                onChanged: _goToPage,
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                     ),
             ),

@@ -69,9 +69,13 @@ class LegendTipCard extends StatelessWidget {
         button: true,
         label: 'Tips ${a.personName}: ${a.title}',
         excludeSemantics: true,
+        // Poster bertepi limau. Isinya tidak berubah.
         child: Material(
           color: YbColors.night,
-          borderRadius: BorderRadius.circular(YbRadius.lg),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(YbRadius.lg),
+            side: BorderSide(color: YbColors.accent, width: 1.5),
+          ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: () => context.push('/artikel/${a.id}'),

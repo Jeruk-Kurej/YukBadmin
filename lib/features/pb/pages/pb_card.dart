@@ -60,17 +60,21 @@ class SaveStar extends ConsumerWidget {
   }
 }
 
-/// Label sorotan di pojok foto PB: sisa kuota member hampir habis, kuota
+/// Label sorotan di pojok foto PB: sisa slot member hampir habis, slot
 /// penuh, atau ramah pemula. Kosong kalau tidak ada yang perlu disorot.
 String? pbHighlight(Pb pb) {
   final left = pb.quota - pb.memberCount;
-  if (!pb.openForNewMembers) return 'Kuota penuh';
-  if (left > 0 && left <= 8) return 'Kuota tinggal $left';
+  if (!pb.openForNewMembers) return 'Slot penuh';
+  if (left > 0 && left <= 8) return 'Sisa $left slot';
   if (pb.minLevel.index <= Level.e.index) return 'Ramah pemula';
   return null;
 }
 
-/// Label sorotan di atas foto PB (kartu PB dan hero Detail PB).
+/// Label sorotan di atas foto PB (kartu PB dan hero Detail PB). Semua
+/// bergaya stiker, tetapi bentuknya beda menurut artinya:
+/// - "Ramah pemula": stiker limau, miring ke kiri.
+/// - "Sisa N slot": stiker putih miring ke kanan, angkanya besar.
+/// - "Slot penuh": cap merah bertepi, huruf kapital, seperti stempel.
 class PbHighlightTag extends StatelessWidget {
   const PbHighlightTag(this.text, {super.key});
 
@@ -78,13 +82,66 @@ class PbHighlightTag extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final left = RegExp(r'^Sisa (\d+) slot$').firstMatch(text)?.group(1);
+    if (text == 'Slot penuh') return const _FullStamp();
+    if (left != null) {
+      return Semantics(
+        label: text,
+        excludeSemantics: true,
+        child: Transform.rotate(
+          angle: 0.04,
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(9, 3, 10, 4),
+            // Selalu putih, juga di mode gelap, supaya menonjol di foto.
+            decoration: YbDepth.pop(
+              YbPalette.light.surface,
+              radius: YbRadius.sm,
+              offset: const Offset(2, 2),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Text(
+                  'Sisa ',
+                  style: YbText.body(
+                    size: 12,
+                    weight: FontWeight.w600,
+                    color: YbPalette.light.ink,
+                  ),
+                ),
+                Text(
+                  left,
+                  style: YbText.score(size: 17, color: YbPalette.light.ink),
+                ),
+                Text(
+                  ' slot',
+                  style: YbText.body(
+                    size: 12,
+                    weight: FontWeight.w600,
+                    color: YbPalette.light.ink,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     final lime = text == 'Ramah pemula';
-    return Container(
+    final label = Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: lime ? YbColors.accent : YbColors.night.withValues(alpha: 0.7),
-        borderRadius: BorderRadius.circular(YbRadius.sm),
-      ),
+      decoration: lime
+          ? YbDepth.pop(
+              YbColors.accent,
+              radius: YbRadius.sm,
+              offset: const Offset(2, 2),
+            )
+          : BoxDecoration(
+              color: YbColors.night.withValues(alpha: 0.7),
+              borderRadius: BorderRadius.circular(YbRadius.sm),
+            ),
       child: Text(
         text,
         style: YbText.body(
@@ -94,11 +151,54 @@ class PbHighlightTag extends StatelessWidget {
         ),
       ),
     );
+    return lime ? Transform.rotate(angle: -0.05, child: label) : label;
+  }
+}
+
+/// Cap "Slot penuh": tepi ganda merah dan huruf kapital, miring seperti
+/// stempel yang dicapkan di foto.
+class _FullStamp extends StatelessWidget {
+  const _FullStamp();
+
+  @override
+  Widget build(BuildContext context) {
+    final red = YbPalette.light.error;
+    return Semantics(
+      label: 'Slot penuh',
+      excludeSemantics: true,
+      child: Transform.rotate(
+        angle: -0.07,
+        child: Container(
+          padding: const EdgeInsets.all(2),
+          decoration: BoxDecoration(
+            color: YbPalette.light.surface,
+            borderRadius: BorderRadius.circular(YbRadius.sm),
+            border: Border.all(color: red, width: 1.5),
+          ),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(YbRadius.sm - 2),
+              border: Border.all(color: red.withValues(alpha: 0.5)),
+            ),
+            child: Text(
+              'SLOT PENUH',
+              style: YbText.body(
+                size: 11,
+                weight: FontWeight.w800,
+                color: red,
+              ).copyWith(letterSpacing: 1.2),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 
 /// Label hubungan akun dengan PB di pojok foto: pengurus, member, atau
-/// menunggu diterima. Warnanya mengikuti arti statusnya.
+/// menunggu diterima. Lencana kapsul bergaya stiker yang tegak (tidak
+/// miring), dengan ikon di dalam lingkaran; warnanya mengikuti arti status.
 class PbRelationTag extends StatelessWidget {
   const PbRelationTag(this.relation, {super.key});
 
@@ -112,16 +212,18 @@ class PbRelationTag extends StatelessWidget {
       PbRelation.menunggu => (YbColors.pendingSoft, YbColors.pending),
     };
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(YbRadius.sm),
-      ),
+      padding: const EdgeInsets.fromLTRB(3, 3, 12, 3),
+      decoration: YbDepth.pop(bg, radius: YbRadius.pill, offset: Offset.zero),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(relation.icon, size: 14, color: fg),
-          const SizedBox(width: 4),
+          Container(
+            width: 22,
+            height: 22,
+            decoration: BoxDecoration(color: fg, shape: BoxShape.circle),
+            child: Icon(relation.icon, size: 14, color: bg),
+          ),
+          const SizedBox(width: 6),
           Text(
             relation.label,
             style: YbText.body(size: 12, weight: FontWeight.w700, color: fg),
@@ -178,14 +280,22 @@ class PbPhotoCard extends ConsumerWidget {
     final tag = pbHighlight(pb);
     // Hubungan akun dengan PB ini lebih penting daripada sorotan kuota.
     final relation = ref.watch(pbRelationProvider(pb.id));
+    // Kartu foto bergaya stiker: tepi dan bayangan padat, garis tegas di
+    // antara foto dan info seperti stiker foto yang ditempel.
     final card = YbCard(
+      look: YbCardLook.edged,
       padding: EdgeInsets.zero,
       onTap: () => context.push('/pb/${pb.id}'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SizedBox(
+          Container(
             height: photoHeight,
+            foregroundDecoration: BoxDecoration(
+              border: Border(
+                bottom: BorderSide(color: YbDepth.popEdge, width: 1.5),
+              ),
+            ),
             child: Stack(
               fit: StackFit.expand,
               children: [

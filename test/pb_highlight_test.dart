@@ -24,12 +24,12 @@ Pb _pb({int members = 0, bool open = true, Level minLevel = Level.d}) => Pb(
 
 void main() {
   test('sisa kuota member disebut sebagai kuota, bukan tempat', () {
-    expect(pbHighlight(_pb(members: 24)), 'Kuota tinggal 6');
-    expect(pbHighlight(_pb(members: 29)), 'Kuota tinggal 1');
+    expect(pbHighlight(_pb(members: 24)), 'Sisa 6 slot');
+    expect(pbHighlight(_pb(members: 29)), 'Sisa 1 slot');
   });
 
   test('kuota penuh, ramah pemula, atau tanpa label', () {
-    expect(pbHighlight(_pb(members: 30, open: false)), 'Kuota penuh');
+    expect(pbHighlight(_pb(members: 30, open: false)), 'Slot penuh');
     expect(pbHighlight(_pb(members: 10, minLevel: Level.e)), 'Ramah pemula');
     expect(pbHighlight(_pb(members: 10)), isNull);
   });

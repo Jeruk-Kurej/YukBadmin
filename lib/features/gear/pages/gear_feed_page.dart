@@ -29,7 +29,10 @@ class ProductCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Varian "label harga": kartu bertepi tegas tanpa bayangan, harga di
+    // label stiker limau yang menempel miring di sudut foto.
     return YbCard(
+      look: YbCardLook.edged,
       padding: EdgeInsets.zero,
       onTap: () => context.push('/produk/${product.id}'),
       child: Column(
@@ -51,6 +54,15 @@ class ProductCard extends StatelessWidget {
                       count: product.photoPaths.length,
                     ),
                   ),
+                Positioned(
+                  left: 10,
+                  right: 10,
+                  bottom: 10,
+                  child: Align(
+                    alignment: Alignment.bottomLeft,
+                    child: _PriceTag(price: product.price),
+                  ),
+                ),
               ],
             ),
           ),
@@ -66,11 +78,6 @@ class ProductCard extends StatelessWidget {
                   style: YbText.body(size: 14, weight: FontWeight.w700),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  formatRupiah(product.price),
-                  style: YbText.score(size: 17),
                 ),
                 if (shopName != null) ...[
                   const SizedBox(height: 4),
@@ -97,6 +104,36 @@ class ProductCard extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Label harga bergaya stiker: limau, tepi dan bayangan padat, sedikit miring.
+class _PriceTag extends StatelessWidget {
+  const _PriceTag({required this.price});
+
+  final int price;
+
+  @override
+  Widget build(BuildContext context) {
+    return Transform.rotate(
+      angle: -0.04,
+      child: Container(
+        margin: const EdgeInsets.only(right: 2, bottom: 2),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: YbDepth.pop(
+          YbColors.accent,
+          radius: YbRadius.sm,
+          offset: const Offset(2, 2),
+        ),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            formatRupiah(price),
+            style: YbText.score(size: 17, color: YbColors.onAccent),
+          ),
+        ),
       ),
     );
   }
@@ -316,60 +353,50 @@ class _AdvisorBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Kartu stiker seperti promo: isi limau, tepi dan bayangan tegas,
+    // ilustrasi raket di kanan.
+    final ink = YbColors.onAccent;
     return Semantics(
       button: true,
-      child: Material(
-        color: YbBrand.nightRaised,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(YbRadius.lg),
-          side: BorderSide(color: Colors.white.withValues(alpha: 0.14)),
-        ),
+      child: Container(
+        margin: const EdgeInsets.only(right: 3, bottom: 5),
+        decoration: YbDepth.pop(YbColors.accent),
         clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
-            child: Row(
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: onTap,
+            child: Stack(
               children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: YbColors.accent,
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.sports_tennis,
-                    size: 22,
-                    color: YbColors.onAccent,
-                  ),
+                Positioned(
+                  right: -2,
+                  top: 4,
+                  bottom: -18,
+                  width: 76,
+                  child: YbRacketArt(color: ink),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
+                Padding(
+                  // Ringkas supaya produk tetap terlihat tanpa menggulir.
+                  padding: const EdgeInsets.fromLTRB(16, 12, 86, 12),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         'Bingung pilih raket atau sepatu?',
-                        style: YbText.body(
-                          size: 15,
-                          weight: FontWeight.w700,
-                          color: YbColors.onNight,
-                        ),
+                        style: YbText.display(size: 16, color: ink),
                       ),
+                      const SizedBox(height: 2),
+                      // Spasi tak-putus supaya panah tidak turun sendirian.
                       Text(
-                        '3 pertanyaan, lengkap dengan alasannya',
+                        '3 pertanyaan, lengkap dengan alasannya\u00A0→',
                         style: YbText.body(
                           size: 13,
-                          color: YbColors.onNight.withValues(alpha: 0.75),
+                          weight: FontWeight.w500,
+                          color: ink.withValues(alpha: 0.8),
                         ),
                       ),
                     ],
                   ),
-                ),
-                Icon(
-                  Icons.chevron_right_rounded,
-                  color: YbColors.onNight.withValues(alpha: 0.75),
                 ),
               ],
             ),

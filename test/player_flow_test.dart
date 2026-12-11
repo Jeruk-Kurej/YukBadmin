@@ -160,7 +160,7 @@ void main() {
 
     await tester.tap(find.text('PB Garuda Muda'));
     await tester.pumpAndSettle();
-    expect(find.text('Kuota penuh'), findsOneWidget);
+    expect(find.bySemanticsLabel('Slot penuh'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Simpan PB'));
     await tester.pump();

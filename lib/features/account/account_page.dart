@@ -88,33 +88,60 @@ class AccountPage extends ConsumerWidget {
         subtitle: subtitle,
         trailing: SizedBox(
           width: 104,
+          // Mode aktif: label limau dengan centang. Mode lain: tombol putih
+          // bertepi tegas, senada dengan kartu di sekitarnya.
           child: active
               ? Container(
                   height: 40,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: YbColors.successSoft,
+                    color: YbColors.accentSoft,
                     borderRadius: BorderRadius.circular(YbRadius.pill),
                   ),
-                  child: Text(
-                    'Aktif',
-                    style: YbText.body(
-                      size: 14,
-                      weight: FontWeight.w600,
-                      color: YbColors.success,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  // Mengecil sendiri di layar sempit dengan teks besar.
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.check_rounded,
+                          size: 18,
+                          color: YbColors.ink,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          'Aktif',
+                          style: YbText.body(size: 14, weight: FontWeight.w600),
+                        ),
+                      ],
                     ),
                   ),
                 )
-              : OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(104, 40),
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
+              : DecoratedBox(
+                  decoration: YbDepth.pop(
+                    YbColors.surface,
+                    radius: YbRadius.pill,
+                    offset: Offset.zero,
                   ),
-                  onPressed: () => switchTo(target),
-                  child: Text(
-                    registered ? 'Beralih' : registerLabel,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: InkWell(
+                      customBorder: const StadiumBorder(),
+                      onTap: () => switchTo(target),
+                      child: Container(
+                        height: 40,
+                        alignment: Alignment.center,
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        child: Text(
+                          registered ? 'Beralih' : registerLabel,
+                          style: YbText.body(size: 14, weight: FontWeight.w600),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
         ),
@@ -255,6 +282,7 @@ class AccountPage extends ConsumerWidget {
                       YbSectionTitle('Aktivitas saya'),
                       const SizedBox(height: 10),
                       YbGroup(
+                        look: YbCardLook.edged,
                         children: [
                           YbListRow(
                             key: TourKeys.accountClub,
@@ -297,12 +325,6 @@ class AccountPage extends ConsumerWidget {
                             subtitle: 'Lihat lagi cara memakai YukBadmin',
                             onTap: () => startPlayerTour(context, ref),
                           ),
-                          YbListRow(
-                            icon: Icons.chat_bubble_outline,
-                            title: 'Bantuan',
-                            subtitle: 'Pertanyaan umum dan kontak',
-                            onTap: () => context.push('/bantuan'),
-                          ),
                         ],
                       ),
                     ],
@@ -310,6 +332,7 @@ class AccountPage extends ConsumerWidget {
                       YbSectionTitle(manage.pb?.name ?? 'PB-mu'),
                       const SizedBox(height: 10),
                       YbGroup(
+                        look: YbCardLook.edged,
                         children: [
                           YbListRow(
                             key: TourKeys.profileManagers,
@@ -349,12 +372,6 @@ class AccountPage extends ConsumerWidget {
                               startManagerTour(context, ref);
                             },
                           ),
-                          YbListRow(
-                            icon: Icons.chat_bubble_outline,
-                            title: 'Bantuan',
-                            subtitle: 'Pertanyaan umum dan kontak',
-                            onTap: () => context.push('/bantuan'),
-                          ),
                         ],
                       ),
                     ],
@@ -364,6 +381,7 @@ class AccountPage extends ConsumerWidget {
                       YbSectionTitle('Admin YukBadmin'),
                       const SizedBox(height: 10),
                       YbGroup(
+                        look: YbCardLook.edged,
                         children: [
                           YbListRow(
                             icon: Icons.receipt_long_outlined,
@@ -390,12 +408,6 @@ class AccountPage extends ConsumerWidget {
                             subtitle: 'Langganan toko partner',
                             onTap: () => context.go('/admin/toko'),
                           ),
-                          YbListRow(
-                            icon: Icons.chat_bubble_outline,
-                            title: 'Bantuan',
-                            subtitle: 'Pertanyaan umum dan kontak',
-                            onTap: () => context.push('/bantuan'),
-                          ),
                         ],
                       ),
                     ],
@@ -403,6 +415,7 @@ class AccountPage extends ConsumerWidget {
                       YbSectionTitle(shop.shop?.name ?? 'Tokomu'),
                       const SizedBox(height: 10),
                       YbGroup(
+                        look: YbCardLook.edged,
                         children: [
                           YbListRow(
                             icon: Icons.storefront_outlined,
@@ -411,12 +424,6 @@ class AccountPage extends ConsumerWidget {
                             onTap: () => context.push('/toko-saya/profil'),
                           ),
                           const ShopPlanRow(),
-                          YbListRow(
-                            icon: Icons.chat_bubble_outline,
-                            title: 'Bantuan',
-                            subtitle: 'Pertanyaan umum dan kontak',
-                            onTap: () => context.push('/bantuan'),
-                          ),
                         ],
                       ),
                     ],
@@ -425,6 +432,7 @@ class AccountPage extends ConsumerWidget {
                   YbSectionTitle('Peran lain'),
                   const SizedBox(height: 10),
                   YbGroup(
+                    look: YbCardLook.edged,
                     children: [
                       role(
                         target: AccountMode.player,
@@ -464,40 +472,36 @@ class AccountPage extends ConsumerWidget {
                   ),
                   if (!shop.hasShop) ...[
                     const SizedBox(height: 10),
-                    YbGroup(
-                      children: [
-                        YbListRow(
-                          icon: Icons.storefront_outlined,
-                          title: 'Punya toko perlengkapan?',
-                          subtitle: 'Isi data toko dan produkmu, lalu ajukan kerja sama',
-                          onTap: () => context.push('/daftar-toko'),
-                        ),
-                      ],
-                    ),
+                    const _ShopInvite(),
                   ],
                   if (mode == AccountMode.player) ...[
                     const SizedBox(height: 24),
                     YbSectionTitle('Privasi'),
                     const SizedBox(height: 10),
                     YbGroup(
+                      look: YbCardLook.edged,
                       children: [
                         YbSwitchTile(
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 4,
+                          // Ruang lega di dalam kartu stiker, setara baris
+                          // daftar lain.
+                          contentPadding: const EdgeInsets.fromLTRB(
+                            16,
+                            14,
+                            12,
+                            14,
                           ),
                           value: profilePublic,
                           onChanged: (v) =>
                               ref.read(profilePublicProvider.notifier).set(v),
                           title: Text(
-                            'Tampilkan profilku ke sesama member',
+                            'Profilku terlihat member lain',
                             style: YbText.body(
                               size: 16,
                               weight: FontWeight.w600,
                             ),
                           ),
                           subtitle: Text(
-                            'Nama, level, dan area main. Kontak tidak pernah tampil.',
+                            'Nama, level, dan area. Kontak tetap rahasia.',
                             style: YbText.body(size: 13, color: YbColors.muted),
                           ),
                         ),
@@ -1025,6 +1029,99 @@ class _AvatarButton extends ConsumerWidget {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Ajakan kerja sama toko: satu-satunya kartu stiker limau di Akun, dengan
+/// cap ikon miring dan panah bulat supaya jelas bisa ditekan.
+class _ShopInvite extends StatelessWidget {
+  const _ShopInvite();
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: 'Punya toko perlengkapan? Ajukan kerja sama',
+      excludeSemantics: true,
+      child: Container(
+        margin: const EdgeInsets.only(right: 3, bottom: 5),
+        decoration: YbDepth.pop(YbColors.accent),
+        clipBehavior: Clip.antiAlias,
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: YbNetPattern(
+                color: YbColors.onAccent.withValues(alpha: 0.07),
+              ),
+            ),
+            Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                onTap: () => context.push('/daftar-toko'),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: YbDepth.pop(
+                          YbColors.surface,
+                          radius: YbRadius.md,
+                          offset: Offset.zero,
+                        ),
+                        child: Icon(
+                          Icons.storefront_outlined,
+                          color: YbColors.ink,
+                          size: 24,
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Punya toko perlengkapan?',
+                              style: YbText.display(
+                                size: 16,
+                                color: YbColors.onAccent,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Tampilkan produkmu di YukBadmin',
+                              style: YbText.body(
+                                size: 13,
+                                color: YbColors.onAccent.withValues(alpha: 0.8),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Container(
+                        width: 32,
+                        height: 32,
+                        decoration: BoxDecoration(
+                          color: YbColors.onAccent,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          Icons.arrow_forward_rounded,
+                          size: 18,
+                          color: YbColors.accent,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
