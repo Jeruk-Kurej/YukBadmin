@@ -215,7 +215,8 @@ class _PbProfilePageState extends ConsumerState<PbProfilePage> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 18),
+                  const FormSection(1, 'Identitas PB', first: true),
                   Row(
                     children: [
                       PhotoCircle(
@@ -288,6 +289,7 @@ class _PbProfilePageState extends ConsumerState<PbProfilePage> {
                       },
                     ),
                   ),
+                  const FormSection(2, 'Tentang PB'),
                   LabeledField(
                     label: 'Deskripsi',
                     child: TextFormField(
@@ -314,6 +316,24 @@ class _PbProfilePageState extends ConsumerState<PbProfilePage> {
                     ),
                   ),
                   LabeledField(
+                    label: 'Tahun berdiri',
+                    optional: true,
+                    child: TextFormField(
+                      controller: _foundedYear,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [
+                        FilteringTextInputFormatter.digitsOnly,
+                        LengthLimitingTextInputFormatter(4),
+                      ],
+                      decoration: const InputDecoration(
+                        hintText: 'Misal: 2019',
+                      ),
+                      validator: (v) =>
+                          foundedYearError(v ?? '', DateTime.now().year),
+                    ),
+                  ),
+                  const FormSection(3, 'Iuran dan kontak'),
+                  LabeledField(
                     label: 'Iuran per sesi',
                     child: TextFormField(
                       controller: _fee,
@@ -331,7 +351,8 @@ class _PbProfilePageState extends ConsumerState<PbProfilePage> {
                     ),
                   ),
                   LabeledField(
-                    label: 'Cara bayar iuran (opsional)',
+                    label: 'Cara bayar iuran',
+                    optional: true,
                     helper: 'Hanya tampil untuk member, di halaman iuran mereka. Pembayaran tetap di luar app.',
                     child: TextFormField(
                       controller: _paymentInfo,
@@ -357,22 +378,6 @@ class _PbProfilePageState extends ConsumerState<PbProfilePage> {
                           : null,
                     ),
                   ),
-                  LabeledField(
-                    label: 'Tahun berdiri (opsional)',
-                    child: TextFormField(
-                      controller: _foundedYear,
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [
-                        FilteringTextInputFormatter.digitsOnly,
-                        LengthLimitingTextInputFormatter(4),
-                      ],
-                      decoration: const InputDecoration(
-                        hintText: 'Misal: 2019',
-                      ),
-                      validator: (v) =>
-                          foundedYearError(v ?? '', DateTime.now().year),
-                    ),
-                  ),
                   YbSwitchTile(
                     contentPadding: EdgeInsets.zero,
                     title: Text(
@@ -380,7 +385,7 @@ class _PbProfilePageState extends ConsumerState<PbProfilePage> {
                       style: YbText.body(size: 15, weight: FontWeight.w700),
                     ),
                     subtitle: Text(
-                      'Kalau dimatikan, halaman PB menampilkan "Kuota penuh".',
+                      'Kalau dimatikan, halaman PB menampilkan "Slot penuh".',
                       style: YbText.label(),
                     ),
                     value: _open,

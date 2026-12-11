@@ -43,6 +43,7 @@ class JoinRequestsSection extends ConsumerWidget {
           YbSectionTitle('Permintaan gabung (${pending.length})'),
           const SizedBox(height: 10),
           YbGroup(
+            look: YbCardLook.edged,
             children: [
               for (final r in pending)
                 YbListRow(
