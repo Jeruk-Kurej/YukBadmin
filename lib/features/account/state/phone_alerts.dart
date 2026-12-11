@@ -6,7 +6,11 @@ import '../../admin/state/admin_providers.dart';
 import '../../club/state/club_providers.dart';
 import '../../gear/state/gear_providers.dart';
 import '../../manage/data/manage_models.dart' show monthNames;
-import '../../manage/state/manage_providers.dart' show nowProvider;
+import '../../manage/state/manage_providers.dart'
+    show manageProvider, nowProvider;
+import '../../competition/data/competition_models.dart' show shortDate;
+import '../../pb_plus/pb_plus_providers.dart';
+import '../../pb_plus/pb_plus_reports.dart' show eventsWithUnpaid;
 import '../../pb/data/pb_models.dart' show dayNames;
 import '../../pb/state/providers.dart';
 import '../../shop/data/stats_models.dart';
@@ -38,6 +42,37 @@ final phoneAlertsProvider = Provider<List<PhoneAlert>>((ref) {
       (key: noticeAlertKey(n), title: n.title, body: n.message),
     ...ref.watch(planRequestAlertsProvider),
     ...ref.watch(shopReportAlertsProvider),
+    ...ref.watch(pbPlusAlertsProvider),
+  ];
+});
+
+/// Untuk pengurus PB Plus: pengingat iuran yang belum dibayar (paling sering
+/// tiap 3 hari untuk satu sesi, selama 14 hari) dan Plus yang hampir
+/// berakhir. Pengingatnya ke pengurus supaya dia menagih; app tidak
+/// mengirim pesan WhatsApp otomatis ke member.
+final pbPlusAlertsProvider = Provider<List<PhoneAlert>>((ref) {
+  final status = ref.watch(pbPlusStatusProvider).value;
+  final state = ref.watch(manageProvider);
+  final pb = state.pb;
+  if (pb == null || status == null || !status.plus) return const [];
+  final now = ref.watch(nowProvider)();
+  return [
+    for (final e in eventsWithUnpaid(state.events, now))
+      (
+        key: 'iuran|${pb.id}|${e.id}|${now.difference(e.end).inDays ~/ 3}',
+        title: 'Iuran belum dibayar',
+        body:
+            '${e.unpaidCount} member belum membayar iuran ${e.title}. '
+            'Buka Iuran untuk mengingatkan.',
+      ),
+    if (status.endingSoon(now))
+      (
+        key: 'plus-berakhir|${pb.id}|${status.planUntil!.toIso8601String()}',
+        title: 'PB Plus hampir berakhir',
+        body:
+            'PB Plus ${pb.name} berakhir ${shortDate(status.planUntil!)}. '
+            'Perpanjang di Paket PB supaya fiturnya tetap tersedia.',
+      ),
   ];
 });
 

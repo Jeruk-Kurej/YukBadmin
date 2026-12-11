@@ -14,7 +14,7 @@ Untuk penjelasan setiap layar dan alurnya, baca [PANDUAN_APLIKASI.md](PANDUAN_AP
 | Fitur pemain, pengurus, toko, admin | Lengkap dan tersambung ke Supabase |
 | Pembayaran | Midtrans Sandbox: promosi lomba dan paket toko |
 | Tampilan | Tema "Lapangan" baru diterapkan di semua mode (11 Desember, oleh Jason). Belum dicek di simulator oleh tim |
-| Model bisnis | Paket toko dan Statistik Pengunjung toko sudah dibuat di branch `statistik-toko` (migrasi belum dijalankan di Supabase). PB Plus belum dibuat |
+| Model bisnis | Paket toko dan Statistik Pengunjung toko sudah dibuat di branch `statistik-toko` (migrasi belum dijalankan di Supabase). PB Plus dibuat 12 Desember 2026 (harga dan batas sementara, pembayaran Midtrans Sandbox, langsung hidup). Migrasi `20261212090000_pb_plus.sql` dan deploy ulang `buat-pembayaran` dan `cek-pembayaran` perlu dijalankan di Supabase |
 | Branch tim | Semua branch anggota sudah masuk ke `main`; tidak ada pekerjaan yang tertinggal di branch lain |
 | Perlu tindakan manual | Deploy Edge Function `buat-pembayaran` (harga Rp49.000), uji di HP, beberapa tugas di Supabase dan Figma |
 
@@ -107,7 +107,10 @@ Status: ✅ jalan dan tersambung ke server, 🟡 jalan dengan batasan, ❌ belum
 | Kehadiran, catat pemakaian, kirim tagihan | ✅ | |
 | Iuran, cek bukti, pengingat WhatsApp, pembatalan | ✅ | Pengingat dikirim manual per orang |
 | Sistem iuran, Profil PB, Pengurus PB, Lihat sebagai member | ✅ | Profil PB kini dibagi per bagian |
-| Batas member, paket PB berbayar | ❌ | Rencana PB Plus |
+| Paket PB (PB Gratis dan PB Plus) | 🟡 | Halaman Paket PB (`/kelola/paket`), bayar bulanan Rp49.000 atau tahunan Rp490.000 lewat Midtrans Sandbox, label PB Plus di Cari PB, pengingat 30 dari 35 member aktif dan Plus hampir berakhir. Butuh migrasi dan deploy ulang dua Edge Function |
+| Batas 35 member aktif | 🟡 | Masa tenggang 30 hari, lalu hanya penerimaan member baru yang ditahan (tambah member, terima permintaan gabung, impor). Dijaga di app dan di server |
+| Pengurus per paket | 🟡 | Gratis 1 pengurus (pemilik), Plus sampai 5. PB yang sudah punya pengurus ganda tidak dihapus, hanya tidak bisa menambah |
+| Fitur PB Plus | 🟡 | Laporan kas bulanan, rekap kehadiran per member, salin sebagai tabel (CSV ke papan klip), notifikasi HP iuran belum dibayar. Pengingatnya ke pengurus, bukan WhatsApp otomatis ke member |
 
 ### 4.4 Toko partner
 
@@ -208,7 +211,7 @@ Acuan terbaru sekarang ada di `PANDUAN_APLIKASI.md`, `DESIGN.md`, dan dokumen in
 2. **Deploy `buat-pembayaran`** dengan harga baru.
 3. **Perbaiki temuan kecil Paket toko** (bagian 7.1).
 4. **Statistik Pengunjung toko:** kodenya sudah ada (pencatatan, halaman statistik, sakelar persetujuan di Akun, laporan bulanan). Tinggal menjalankan migrasinya di Supabase dan mengujinya. Fitur jangkauan (artikel dan sorotan Beranda) dan unduhan laporan belum dibuat. Rinciannya di [STATISTIK_TOKO_DAN_PB_PLUS.md](STATISTIK_TOKO_DAN_PB_PLUS.md).
-5. **PB Plus dan Program 20 PB Pertama**, setelah wawancara PB. Perlu keputusan tim dulu soal fitur beberapa pengurus, yang sekarang gratis.
+5. **Program 20 PB Pertama** (PB Pendiri) belum dibuat. Harga dan batas PB Plus sekarang sementara dan disimpan di tabel `pb_plus_config`; setelah wawancara, ubah angkanya di tabel itu, tidak perlu merilis app.
 6. **Wawancara validasi harga:** 8–10 pengurus PB dan 5 toko.
 7. **Samakan Figma "Final Design V5"** dengan tema Lapangan (Jason).
 8. **Perbarui `PROGRESS.md`** atau tandai sebagai arsip.

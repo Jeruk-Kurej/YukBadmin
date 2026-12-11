@@ -1,3 +1,5 @@
+import '../../pb_plus/pb_plus_widgets.dart' show ensureCanAddMembers;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -231,7 +233,9 @@ class _ImportPageState extends ConsumerState<ImportPage> {
     if (result != null) setState(() => _rows![index] = result);
   }
 
-  void _save() {
+  Future<void> _save() async {
+    if (!await ensureCanAddMembers(context, ref)) return;
+    if (!mounted) return;
     final added = ref.read(manageProvider.notifier).importRows(_rows!);
     final skipped = _rows!.length - added;
     ScaffoldMessenger.of(context).showSnackBar(

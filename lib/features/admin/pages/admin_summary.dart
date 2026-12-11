@@ -21,6 +21,7 @@ class AdminSummary {
     required this.listedShops,
     required this.liveCompetitions,
     required this.waitingCompetitions,
+    this.pbPlusIncome = 0,
   });
 
   final int promoIncome;
@@ -29,7 +30,10 @@ class AdminSummary {
   final int liveCompetitions;
   final int waitingCompetitions;
 
-  int get monthIncome => promoIncome + shopIncome;
+  /// Pemasukan PB Plus bulan ini.
+  final int pbPlusIncome;
+
+  int get monthIncome => promoIncome + shopIncome + pbPlusIncome;
 }
 
 final adminSummaryProvider = Provider<AsyncValue<AdminSummary>>((ref) {
@@ -61,6 +65,8 @@ final adminSummaryProvider = Provider<AsyncValue<AdminSummary>>((ref) {
       promoIncome: income(PaymentKind.promosiLomba),
       shopIncome:
           income(PaymentKind.langgananToko) + income(PaymentKind.penawaranToko),
+      pbPlusIncome:
+          income(PaymentKind.pbPlusBulan) + income(PaymentKind.pbPlusTahun),
       listedShops: shops.value!.where((s) => s.isListed(now)).length,
       liveCompetitions: comps.where((c) => c.isPublic(now)).length,
       waitingCompetitions: comps
@@ -112,7 +118,8 @@ class AdminSummaryCard extends ConsumerWidget {
             s.monthIncome == 0
                 ? 'Belum ada pemasukan bulan ini.'
                 : 'Promosi lomba ${formatRupiah(s.promoIncome)} · '
-                      'Langganan toko ${formatRupiah(s.shopIncome)}',
+                      'Langganan toko ${formatRupiah(s.shopIncome)}'
+                      '${s.pbPlusIncome > 0 ? ' · PB Plus ${formatRupiah(s.pbPlusIncome)}' : ''}',
             style: YbText.body(size: 13, color: YbColors.muted),
           ),
           if (local) ...[
@@ -180,6 +187,7 @@ class PaymentHistoryPage extends ConsumerWidget {
           PaymentKind.langgananToko =>
             shops.where((s) => s.id == p.refId).firstOrNull?.name,
           PaymentKind.penawaranToko => null,
+          PaymentKind.pbPlusBulan || PaymentKind.pbPlusTahun => null,
         } ??
         p.kind.label;
 

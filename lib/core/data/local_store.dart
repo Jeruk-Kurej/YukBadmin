@@ -67,6 +67,8 @@ abstract final class CacheKeys {
   static const playerTourSeen = 'v1.playerTourSeen';
   static const profilePublic = 'v1.profilePublic';
   static const shareInterest = 'v1.shareInterest';
+  static const pbPlusLimitSince = 'v1.pbPlusLimitSince';
+  static const pbPlusHintsClosed = 'v1.pbPlusHintsClosed';
   static const contacted = 'v1.contacted';
   static const accounts = 'v1.accounts';
   static const articles = 'v1.articles';

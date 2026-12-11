@@ -137,6 +137,7 @@ class Pb {
     this.logoPath,
     this.photoPaths = const [],
     this.paymentInfo,
+    this.plusUntil,
   });
 
   final String id;
@@ -181,6 +182,13 @@ class Pb {
   /// Cara bayar iuran yang ditulis pengurus, misalnya nomor rekening atau
   /// "tunai saat sesi". Hanya tampil untuk member.
   final String? paymentInfo;
+
+  /// PB Plus berlaku sampai kapan. Null berarti PB Gratis. Hanya server yang
+  /// mengisinya (lewat pembayaran).
+  final DateTime? plusUntil;
+
+  /// Sedang memakai PB Plus pada [now].
+  bool isPlus(DateTime now) => plusUntil != null && plusUntil!.isAfter(now);
 
   String get levelRange => minLevel == maxLevel
       ? minLevel.label

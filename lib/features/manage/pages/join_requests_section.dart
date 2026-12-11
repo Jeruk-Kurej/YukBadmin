@@ -1,3 +1,5 @@
+import '../../pb_plus/pb_plus_widgets.dart' show ensureCanAddMembers;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -129,6 +131,9 @@ class _AcceptSheetState extends ConsumerState<_AcceptSheet> {
   var _initialized = false;
 
   Future<void> _accept() async {
+    // Menautkan ke catatan yang sudah ada tidak menambah member.
+    if (_existing == null && !await ensureCanAddMembers(context, ref)) return;
+    if (!mounted) return;
     setState(() => _saving = true);
     try {
       await ref

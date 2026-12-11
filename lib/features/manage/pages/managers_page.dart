@@ -8,6 +8,8 @@ import '../../../core/widgets/yb_brand.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../../club/pages/club_view.dart';
 import '../../pb/state/providers.dart';
+import '../../pb_plus/pb_plus_models.dart';
+import '../../pb_plus/pb_plus_providers.dart';
 import '../data/manage_models.dart';
 import '../state/manage_providers.dart';
 import 'manage_widgets.dart';
@@ -61,12 +63,67 @@ class ManagersPage extends ConsumerWidget {
     if (ok) ref.read(manageProvider.notifier).removeCoManager(manager.id);
   }
 
+  /// Membuka undangan pengurus, atau menjelaskan batas pengurus paket PB
+  /// kalau sudah penuh. Pemilik dihitung sebagai satu pengurus.
+  Future<void> _openInvite(BuildContext context, WidgetRef ref) async {
+    // Status tidak terbaca (misalnya tanpa koneksi): undangan tetap boleh,
+    // server yang menjadi penjaga terakhir.
+    final status = await ref
+        .read(pbPlusStatusProvider.future)
+        .then<PbPlusStatus?>((v) => v, onError: (_) => null);
+    if (!context.mounted) return;
+    final total = 1 + ref.read(manageProvider).coManagers.length;
+    if (status != null && total >= status.maxManagers) {
+      final plus = status.plus;
+      final open = await showDialog<bool>(
+        context: context,
+        barrierColor: Colors.black.withValues(alpha: 0.4),
+        builder: (context) => YbAlertCard(
+          title: Text(plus ? 'Pengurus sudah penuh' : 'Pengurus tambahan'),
+          content: Text(
+            plus
+                ? 'PB Plus bisa punya sampai ${status.maxManagers} pengurus. '
+                      'Keluarkan satu pengurus kalau mau mengundang yang lain.'
+                : 'PB Gratis punya ${status.maxManagers} pengurus. Naik ke '
+                      'PB Plus untuk mengundang sampai '
+                      '${status.config.managersPlus} pengurus.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: Text(
+                plus ? 'Mengerti' : 'Nanti',
+                textAlign: TextAlign.center,
+              ),
+            ),
+            if (!plus)
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(true),
+                child: const Text('Lihat paket', textAlign: TextAlign.center),
+              ),
+          ],
+        ),
+      );
+      if (open == true && context.mounted) context.push('/kelola/paket');
+      return;
+    }
+    if (!context.mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => const _InviteSheet(),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(manageProvider);
     final user = ref.watch(sessionProvider);
     final pb = state.pb;
     if (pb == null) return const SizedBox.shrink();
+    // Dijaga hidup supaya status paket sudah ada saat tombol Undang ditekan.
+    ref.watch(pbPlusStatusProvider);
 
     return Scaffold(
       // Bar bawah kaca: isi lewat di baliknya.
@@ -237,12 +294,7 @@ class ManagersPage extends ConsumerWidget {
         children: [
           Expanded(
             child: FilledButton.icon(
-              onPressed: () => showModalBottomSheet<void>(
-                context: context,
-                isScrollControlled: true,
-                showDragHandle: true,
-                builder: (_) => const _InviteSheet(),
-              ),
+              onPressed: () => _openInvite(context, ref),
               icon: const Icon(Icons.person_add_alt_1_outlined, size: 20),
               label: const Text('Undang pengurus'),
             ),

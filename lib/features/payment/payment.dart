@@ -12,7 +12,9 @@ import 'payment_log.dart';
 enum PaymentKind {
   promosiLomba('promosi_lomba'),
   langgananToko('langganan_toko'),
-  penawaranToko('penawaran_toko');
+  penawaranToko('penawaran_toko'),
+  pbPlusBulan('pb_plus_bulan'),
+  pbPlusTahun('pb_plus_tahun');
 
   const PaymentKind(this.db);
   final String db;
@@ -37,6 +39,9 @@ abstract final class Pricing {
     // Nominal penawaran berbeda per toko; ditentukan server dari baris
     // penawaran.
     PaymentKind.penawaranToko => 0,
+    // Harga PB Plus dibaca dari `pb_plus_config` di server; yang tampil di
+    // app berasal dari status paket, bukan dari angka ini.
+    PaymentKind.pbPlusBulan || PaymentKind.pbPlusTahun => 0,
   };
 }
 

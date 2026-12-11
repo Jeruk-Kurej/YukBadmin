@@ -1,3 +1,5 @@
+import '../../pb_plus/pb_plus_widgets.dart' show ensureCanAddMembers;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -219,8 +221,10 @@ class _MemberFormPageState extends ConsumerState<MemberFormPage> {
     super.dispose();
   }
 
-  void _save() {
+  Future<void> _save() async {
     if (!_form.currentState!.validate()) return;
+    if (_original == null && !await ensureCanAddMembers(context, ref)) return;
+    if (!mounted) return;
     final notifier = ref.read(manageProvider.notifier);
     final number = _whatsapp.text.trim().isEmpty
         ? null

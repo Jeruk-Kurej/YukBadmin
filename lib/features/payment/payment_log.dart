@@ -26,6 +26,8 @@ extension PaymentKindLabel on PaymentKind {
     PaymentKind.promosiLomba => 'Promosi lomba',
     PaymentKind.langgananToko => 'Langganan toko',
     PaymentKind.penawaranToko => 'Kerja sama toko',
+    PaymentKind.pbPlusBulan => 'PB Plus 1 bulan',
+    PaymentKind.pbPlusTahun => 'PB Plus 1 tahun',
   };
 
   static PaymentKind fromDb(String v) =>

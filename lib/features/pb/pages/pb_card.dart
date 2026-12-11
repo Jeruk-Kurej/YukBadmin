@@ -8,6 +8,7 @@ import '../data/pb_models.dart';
 import '../state/pb_relation.dart';
 import '../state/providers.dart';
 import '../../../core/widgets/covers.dart';
+import '../../pb_plus/pb_plus_widgets.dart' show PlusBadge;
 
 YbTag memberTypeTag(MemberType type) => YbTag(
   type.label,
@@ -334,11 +335,21 @@ class PbPhotoCard extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        pb.name,
-                        style: YbText.hero(size: 22, color: Colors.white),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              pb.name,
+                              style: YbText.hero(size: 22, color: Colors.white),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          if (pb.isPlus(DateTime.now())) ...[
+                            const SizedBox(width: 8),
+                            const PlusBadge(),
+                          ],
+                        ],
                       ),
                       Text(
                         '${pb.district} · ${pb.area}',

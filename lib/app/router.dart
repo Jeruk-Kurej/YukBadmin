@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/pb_plus/pb_plus_page.dart';
+import '../features/pb_plus/pb_plus_report_pages.dart';
 import '../features/account/account_page.dart';
 import '../features/account/activity_pages.dart';
 import '../features/account/help_page.dart';
@@ -373,6 +375,15 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/kelola/pengurus',
         builder: (_, _) => const ManagersPage(),
+      ),
+      GoRoute(path: '/kelola/paket', builder: (_, _) => const PbPlusPage()),
+      GoRoute(
+        path: '/kelola/laporan-kas',
+        builder: (_, _) => const CashReportPage(),
+      ),
+      GoRoute(
+        path: '/kelola/rekap-kehadiran',
+        builder: (_, _) => const AttendanceRecapPage(),
       ),
       GoRoute(path: '/kelola/profil', builder: (_, _) => const PbProfilePage()),
       GoRoute(

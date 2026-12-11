@@ -63,6 +63,9 @@ Pb pbFromRow(Map<String, dynamic> r) {
     photoPaths: [
       for (final x in (r['photo_urls'] as List? ?? const [])) x as String,
     ],
+    plusUntil: r['plan_until'] == null
+        ? null
+        : DateTime.parse(r['plan_until'] as String).toLocal(),
   );
 }
 
