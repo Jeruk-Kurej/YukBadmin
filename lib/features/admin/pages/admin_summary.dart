@@ -94,8 +94,14 @@ class AdminSummaryCard extends ConsumerWidget {
     Widget stat(String value, String label) => Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(value, style: YbText.score(size: 22)),
-        Text(label, style: YbText.body(size: 12, color: YbColors.muted)),
+        Text(value, style: YbText.score(size: 22, color: YbColors.onNight)),
+        Text(
+          label,
+          style: YbText.body(
+            size: 12,
+            color: YbColors.onNight.withValues(alpha: 0.75),
+          ),
+        ),
       ],
     );
 
@@ -103,16 +109,22 @@ class AdminSummaryCard extends ConsumerWidget {
     if (async.hasError) {
       body = Text(
         'Ringkasan gagal dimuat. Periksa koneksi, lalu buka lagi tab ini.',
-        style: YbText.body(size: 14, color: YbColors.muted),
+        style: YbText.body(
+          size: 14,
+          color: YbColors.onNight.withValues(alpha: 0.75),
+        ),
       );
     } else if (!async.hasValue) {
-      body = const Center(child: YbLoading());
+      body = Center(child: YbLoading(color: YbColors.onNight));
     } else {
       final s = async.value!;
       body = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(formatRupiah(s.monthIncome), style: YbText.score(size: 30)),
+          Text(
+            formatRupiah(s.monthIncome),
+            style: YbText.score(size: 30, color: YbColors.accent),
+          ),
           const SizedBox(height: 2),
           Text(
             s.monthIncome == 0
@@ -120,17 +132,23 @@ class AdminSummaryCard extends ConsumerWidget {
                 : 'Promosi lomba ${formatRupiah(s.promoIncome)} · '
                       'Langganan toko ${formatRupiah(s.shopIncome)}'
                       '${s.pbPlusIncome > 0 ? ' · PB Plus ${formatRupiah(s.pbPlusIncome)}' : ''}',
-            style: YbText.body(size: 13, color: YbColors.muted),
+            style: YbText.body(
+              size: 13,
+              color: YbColors.onNight.withValues(alpha: 0.75),
+            ),
           ),
           if (local) ...[
             const SizedBox(height: 2),
             Text(
               'Mode demo: dari pembayaran simulasi di perangkat ini.',
-              style: YbText.body(size: 12, color: YbColors.muted),
+              style: YbText.body(
+                size: 12,
+                color: YbColors.onNight.withValues(alpha: 0.75),
+              ),
             ),
           ],
           const SizedBox(height: 14),
-          Divider(height: 1, color: YbColors.line),
+          Divider(height: 1, color: YbBrand.nightRaised),
           const SizedBox(height: 14),
           Row(
             children: [
@@ -146,7 +164,7 @@ class AdminSummaryCard extends ConsumerWidget {
     }
 
     return YbCard(
-      look: YbCardLook.court,
+      look: YbCardLook.board,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -157,7 +175,7 @@ class AdminSummaryCard extends ConsumerWidget {
               style: YbText.body(
                 size: 13,
                 weight: FontWeight.w600,
-                color: YbColors.muted,
+                color: YbColors.onNight.withValues(alpha: 0.75),
               ),
             ),
           ),

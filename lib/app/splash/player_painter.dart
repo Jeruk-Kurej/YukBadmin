@@ -22,7 +22,8 @@ void paintPlayer(
       width: shadowW,
       height: 16 * pose.shadow + 4,
     ),
-    Paint()..color = shadowColor.withValues(alpha: shadowColor.a * pose.opacity),
+    Paint()
+      ..color = shadowColor.withValues(alpha: shadowColor.a * pose.opacity),
   );
 
   final base = pose.frame.floor().clamp(0, smashFrameCount - 1);
@@ -54,7 +55,8 @@ class PlayerPlacement {
 
   /// Titik bingkai [p] di layar (tengah bingkai di tengah layar).
   Offset toScreen(Offset p) =>
-      ground + Offset(p.dx - smashFrameSize.width / 2, p.dy - playerGroundY) * scale;
+      ground +
+      Offset(p.dx - smashFrameSize.width / 2, p.dy - playerGroundY) * scale;
 
   Matrix4 get matrix => Matrix4.identity()
     ..translateByDouble(ground.dx, ground.dy, 0, 1)

@@ -213,11 +213,10 @@ class YbChoiceChip extends StatelessWidget {
 /// [edged] tepi gelap tegas tanpa bayangan. Lihat aturan gaya stiker di
 /// docs/DESIGN.md.
 /// Gaya kartu: [soft] lembut (bawaan), [sticker] tepi tegas dan bayangan
-/// padat (hanya untuk sorotan), [edged] tepi tegas saja, [court] tepi tegas
-/// dengan siku garis lapangan limau di dua sudut, [board] papan skor: isi
+/// padat (hanya untuk sorotan), [edged] tepi tegas saja, [board] papan skor: isi
 /// biru malam bertepi tegas untuk kartu angka ringkasan (teks di dalamnya
 /// memakai [YbColors.onNight] dan aksen limau).
-enum YbCardLook { soft, sticker, edged, court, board }
+enum YbCardLook { soft, sticker, edged, board }
 
 /// Kartu putih bersudut besar, wadah dasar hampir semua isi. Bergaris
 /// rambut dan sedikit terangkat ([YbDepth]).
@@ -261,7 +260,7 @@ class YbCard extends StatelessWidget {
           YbCardLook.sticker => [
             BoxShadow(color: YbDepth.popEdge, offset: shadowOffset),
           ],
-          YbCardLook.edged || YbCardLook.court || YbCardLook.board => null,
+          YbCardLook.edged || YbCardLook.board => null,
         },
       ),
       child: Material(
@@ -273,12 +272,7 @@ class YbCard extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
-          child: look == YbCardLook.court
-              ? CustomPaint(
-                  foregroundPainter: YbCourtCornerPainter(YbColors.accent),
-                  child: Padding(padding: padding, child: child),
-                )
-              : Padding(padding: padding, child: child),
+          child: Padding(padding: padding, child: child),
         ),
       ),
     );
@@ -1433,54 +1427,6 @@ class _YbPagedGroupState<T> extends State<YbPagedGroup<T>> {
       ],
     );
   }
-}
-
-/// Garis lapangan di dua sudut kartu (kiri atas dan kanan bawah). Garisnya
-/// melengkung sejajar dengan sudut kartu, seperti garis kotak servis yang
-/// mengikuti tepi, bukan siku lancip. Hanya hiasan.
-class YbCourtCornerPainter extends CustomPainter {
-  const YbCourtCornerPainter(this.color);
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const inset = 9.0;
-    const arm = 22.0;
-    // Jari-jari lengkung sepusat dengan sudut kartu.
-    const r = YbRadius.lg - inset;
-    final p = Paint()
-      ..color = color
-      ..strokeWidth = 3
-      ..strokeCap = StrokeCap.round
-      ..style = PaintingStyle.stroke;
-    const o = inset;
-    canvas.drawPath(
-      Path()
-        ..moveTo(o, o + r + arm)
-        ..lineTo(o, o + r)
-        ..arcToPoint(const Offset(o + r, o), radius: const Radius.circular(r))
-        ..lineTo(o + r + arm, o),
-      p,
-    );
-    final right = size.width - inset;
-    final bottom = size.height - inset;
-    canvas.drawPath(
-      Path()
-        ..moveTo(right - r - arm, bottom)
-        ..lineTo(right - r, bottom)
-        ..arcToPoint(
-          Offset(right, bottom - r),
-          radius: const Radius.circular(r),
-          clockwise: false,
-        )
-        ..lineTo(right, bottom - r - arm),
-      p,
-    );
-  }
-
-  @override
-  bool shouldRepaint(YbCourtCornerPainter old) => old.color != color;
 }
 
 class _SmashMarkPainter extends CustomPainter {

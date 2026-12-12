@@ -17,16 +17,21 @@ Offset shuttlePosition(double t, Size size, Offset contact) {
   final hover = PlayerPlacement(size).toScreen(const Offset(170, -60));
   if (t <= _liftStart) return center + Offset(0, 3 * math.sin(t * 40));
   if (t < _hoverAt) {
-    final u = Curves.easeOutCubic.transform((t - _liftStart) / (_hoverAt - _liftStart));
+    final u = Curves.easeOutCubic.transform(
+      (t - _liftStart) / (_hoverAt - _liftStart),
+    );
     return Offset.lerp(center, hover, u)!;
   }
   if (t < impactT) {
     final u = Curves.easeInOutCubic.transform(
       ((t - _hoverAt) / (impactT - _hoverAt)).clamp(0.0, 1.0),
     );
-    return Offset.lerp(hover, contact, u)! + Offset(0, 4 * math.sin(t * 40) * (1 - u));
+    return Offset.lerp(hover, contact, u)! +
+        Offset(0, 4 * math.sin(t * 40) * (1 - u));
   }
-  final f = Curves.easeInQuad.transform(((t - impactT) / _flightLength).clamp(0.0, 1.0));
+  final f = Curves.easeInQuad.transform(
+    ((t - impactT) / _flightLength).clamp(0.0, 1.0),
+  );
   final end = crackPoint(size);
   // Lengkung kecil ke atas dulu, lalu menukik ke pojok kanan bawah.
   final control = Offset(size.width * 0.82, contact.dy - size.height * 0.10);
@@ -52,7 +57,9 @@ double shuttleRotation(double t, Size size, Offset contact) {
   final v = now - before;
   if (v.distance < 0.01) return 0;
   final target = math.atan2(v.dy, v.dx) - _logoHeadAngle;
-  final turn = Curves.easeOutCubic.transform(((t - impactT) / 0.02).clamp(0.0, 1.0));
+  final turn = Curves.easeOutCubic.transform(
+    ((t - impactT) / 0.02).clamp(0.0, 1.0),
+  );
   return target * turn;
 }
 
@@ -130,7 +137,10 @@ class ShatterMesh {
   static ShatterMesh _build(Size size) {
     final p = crackPoint(size);
     final reach = [
-      Offset.zero, Offset(size.width, 0), Offset(0, size.height), Offset(size.width, size.height),
+      Offset.zero,
+      Offset(size.width, 0),
+      Offset(0, size.height),
+      Offset(size.width, size.height),
     ].map((c) => (c - p).distance).reduce(math.max);
     const sectors = 15;
     final radii = <double>[];
@@ -144,7 +154,10 @@ class ShatterMesh {
           for (var j = 0; j < sectors; j++)
             p +
                 Offset.fromDirection(
-                  (j + (_rand(k * 31 + j) - 0.5) * 0.55) * 2 * math.pi / sectors,
+                  (j + (_rand(k * 31 + j) - 0.5) * 0.55) *
+                      2 *
+                      math.pi /
+                      sectors,
                   radii[k] * (1 + (_rand(k * 17 + j + 500) - 0.5) * 0.35),
                 ),
         ],
@@ -155,7 +168,9 @@ class ShatterMesh {
     double spin(int i) => (_rand(i + 900) - 0.5) * 2;
     for (var j = 0; j < sectors; j++) {
       final j2 = (j + 1) % sectors;
-      shards.add(Shard([p, grid[0][j], grid[0][j2]], 0, _rand(j) * 0.12, spin(j)));
+      shards.add(
+        Shard([p, grid[0][j], grid[0][j2]], 0, _rand(j) * 0.12, spin(j)),
+      );
       edges.add(CrackEdge(p, grid[0][j], 0, true));
       edges.add(CrackEdge(grid[0][j], grid[0][j2], radii[0], false));
       for (var k = 0; k < rings - 1; k++) {
@@ -163,7 +178,9 @@ class ShatterMesh {
         final d = (k + 1) / rings + (_rand(k * 53 + j * 7) - 0.5) * 0.18;
         shards.add(Shard(q, k + 1, d.clamp(0.0, 1.0), spin(k * 40 + j)));
         edges.add(CrackEdge(grid[k][j], grid[k + 1][j], radii[k], true));
-        edges.add(CrackEdge(grid[k + 1][j], grid[k + 1][j2], radii[k + 1], false));
+        edges.add(
+          CrackEdge(grid[k + 1][j], grid[k + 1][j2], radii[k + 1], false),
+        );
       }
     }
     return ShatterMesh._(shards, edges, reach);
@@ -172,7 +189,10 @@ class ShatterMesh {
 
 /// Sejauh mana retakan sudah menjalar dari titik hantam pada saat [t].
 double crackRadius(double t, double reach) {
-  final u = ((t - crackStart) / (shatterStart + 0.04 - crackStart)).clamp(0.0, 1.0);
+  final u = ((t - crackStart) / (shatterStart + 0.04 - crackStart)).clamp(
+    0.0,
+    1.0,
+  );
   return reach * 1.3 * Curves.easeOutCubic.transform(u);
 }
 
@@ -248,7 +268,10 @@ void paintShattered(
       final dir = away.distance == 0 ? Offset.zero : away / away.distance;
       final g = Curves.easeIn.transform(f);
       canvas.translate(s.centroid.dx, s.centroid.dy);
-      canvas.translate(dir.dx * 40 * g, g * size.height * 0.28 + dir.dy * 40 * g);
+      canvas.translate(
+        dir.dx * 40 * g,
+        g * size.height * 0.28 + dir.dy * 40 * g,
+      );
       canvas.rotate(s.spin * 0.7 * g);
       canvas.translate(-s.centroid.dx, -s.centroid.dy);
     }
@@ -284,7 +307,14 @@ double _rand(int i) {
 
 /// Kilatan saat raket mengenai kok: cincin dan sinar putih-limau di [at],
 /// [f] 0..1 sejak saat pukul.
-void paintImpactBurst(Canvas canvas, Offset at, double f, {required Color lime, required Color white, double unit = 1}) {
+void paintImpactBurst(
+  Canvas canvas,
+  Offset at,
+  double f, {
+  required Color lime,
+  required Color white,
+  double unit = 1,
+}) {
   if (f <= 0 || f >= 1) return;
   final fade = 1 - f;
   final ease = Curves.easeOutCubic.transform(f);
@@ -311,7 +341,6 @@ void paintImpactBurst(Canvas canvas, Offset at, double f, {required Color lime, 
 /// Titik pukul di layar: pinggiran kepala raket saat [impactT].
 Offset impactContact(Size size) {
   final pose = poseAt(impactT);
-  return PlayerPlacement(size).toScreen(
-    racketContactPoint + Offset(pose.dx, -pose.lift),
-  );
+  return PlayerPlacement(size)
+      .toScreen(racketContactPoint + Offset(pose.dx, -pose.lift));
 }

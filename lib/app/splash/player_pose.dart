@@ -56,14 +56,35 @@ class _F {
 // tepat di impactT), lanjutan (8), lalu turun sedikit (9) dan tetap di udara
 // sampai layar pecah; tidak sampai mendarat.
 const _frames = [
-  _F(0.00, 3), _F(0.16, 3), _F(0.30, 4), _F(0.42, 4), _F(0.465, 5),
-  _F(impactT, 6), _F(0.54, 6), _F(0.585, 7), _F(0.65, 8), _F(1.00, 8),
+  _F(0.00, 3),
+  _F(0.16, 3),
+  _F(0.30, 4),
+  _F(0.42, 4),
+  _F(0.465, 5),
+  _F(impactT, 6),
+  _F(0.54, 6),
+  _F(0.585, 7),
+  _F(0.65, 8),
+  _F(1.00, 8),
 ];
 
 // Tambahan angkat per bingkai (piksel bingkai), di atas gambarnya.
 const _liftPerFrame = <double>[0.0, 0, 0, 30, 50, 65, 70, 62, 40, 0, 0, 0];
 // Bayangan lantai: kecil selagi di udara.
-const _shadowPerFrame = <double>[1.0, 1, 1, 0.6, 0.5, 0.45, 0.4, 0.45, 0.55, 0.9, 1, 1];
+const _shadowPerFrame = <double>[
+  1.0,
+  1,
+  1,
+  0.6,
+  0.5,
+  0.45,
+  0.4,
+  0.45,
+  0.55,
+  0.9,
+  1,
+  1,
+];
 
 /// Lama naik dari bawah layar (0..1 dari seluruh animasi), dan seberapa jauh
 /// di bawah layar pemain mulai (piksel bingkai).
