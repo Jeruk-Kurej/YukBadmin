@@ -221,15 +221,10 @@ void main() {
         wrap(
           const YbFormHeader(
             title: 'Tambah member',
-            icon: Icons.person_add_alt_rounded,
             subtitle: 'Isi nama dan level',
           ),
         ),
       );
-      final circle = tester.widget<Container>(
-        find.byKey(const Key('yb-form-icon')),
-      );
-      expect((circle.decoration as BoxDecoration).color, YbColors.accentSoft);
       expect(find.text('Tambah member'), findsOneWidget);
       expect(find.text('Isi nama dan level'), findsOneWidget);
       expect(find.byTooltip('Kembali'), findsOneWidget);
@@ -237,28 +232,15 @@ void main() {
       expect(semantics.flagsCollection.isHeader, isTrue);
     });
 
-    testWidgets('kepala formulir tanpa kembali dan tanpa limau', (
+    testWidgets('kepala formulir tanpa tombol kembali, tanpa ikon', (
       tester,
     ) async {
       await tester.pumpWidget(
-        wrap(
-          const YbFormHeader(
-            title: 'Preferensi',
-            icon: Icons.tune_rounded,
-            back: false,
-            accent: false,
-          ),
-        ),
+        wrap(const YbFormHeader(title: 'Preferensi', back: false)),
       );
       expect(find.byTooltip('Kembali'), findsNothing);
-      final circle = tester.widget<Container>(
-        find.byKey(const Key('yb-form-icon')),
-      );
-      expect((circle.decoration as BoxDecoration).color, YbColors.primarySoft);
-      expect(
-        tester.widget<Icon>(find.byIcon(Icons.tune_rounded)).color,
-        YbColors.primary,
-      );
+      expect(find.byType(Icon), findsNothing);
+      expect(find.text('Preferensi'), findsOneWidget);
     });
 
     testWidgets('onBack dan trailing', (tester) async {
@@ -267,7 +249,6 @@ void main() {
         wrap(
           YbFormHeader(
             title: 'Daftarkan PB',
-            icon: Icons.groups_rounded,
             onBack: () => back++,
             trailing: const Text('Lewati'),
           ),
@@ -290,7 +271,6 @@ void main() {
         wrap(
           const YbFormHeader(
             title: 'Promosikan lomba badminton kamu',
-            icon: Icons.emoji_events_rounded,
             subtitle: 'Lombamu tampil di Info lomba dan Beranda pemain.',
             trailing: Text('Lewati'),
           ),

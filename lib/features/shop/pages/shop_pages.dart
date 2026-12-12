@@ -428,7 +428,6 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
                     children: [
                       YbFormHeader(
                         title: editing ? 'Ubah produk' : 'Tambah produk',
-                        icon: Icons.inventory_2_rounded,
                         trailing: editing
                             ? IconButton(
                                 tooltip: 'Hapus produk',

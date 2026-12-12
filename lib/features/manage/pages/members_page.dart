@@ -316,7 +316,6 @@ class _MemberFormPageState extends ConsumerState<MemberFormPage> {
                   if (!editing) ...[
                     const YbFormHeader(
                       title: 'Tambah member',
-                      icon: Icons.person_add_alt_rounded,
                       subtitle: 'Member baru langsung masuk daftar PB.',
                     ),
                     const SizedBox(height: 20),

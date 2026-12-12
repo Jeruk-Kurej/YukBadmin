@@ -455,7 +455,7 @@ Acuan lengkap di `docs/DESIGN.md` dan Figma file `tHtwD5zOj78nGucjBPecnc`, halam
 - **Pola per jenis layar**:
   - layar tab: hero berbusur (`YbArcHero`) atau kepala biru malam dengan lembar terang (`YbSheetHeader`);
   - layar tujuan: `YbNightLayout` + `YbNightHeader`;
-  - formulir: terang dengan `YbFormHeader` (ikon di lingkaran limau);
+  - formulir: terang dengan `YbFormHeader` (judul di tengah, sejajar tombol kembali);
   - layar baca (artikel, produk, detail lomba): `PageHeader`;
   - menu dan pengaturan: daftar berkelompok `YbGroup` + `YbListRow`.
 - **Komponen bersama** di `lib/core/widgets/yb_widgets.dart`, `yb_brand.dart`, dan `lib/features/manage/pages/manage_widgets.dart` (`PageHeader`, `LabeledField`, `BottomActionBar`, `confirmDestructive`, `openWhatsApp`, dan lainnya). Pakai yang ada sebelum membuat baru.

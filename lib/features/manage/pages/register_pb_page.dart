@@ -202,15 +202,7 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    YbFormHeader(
-                      title: titles[_step],
-                      icon: const [
-                        Icons.groups_rounded,
-                        Icons.event_rounded,
-                        Icons.fact_check_rounded,
-                      ][_step],
-                      onBack: _back,
-                    ),
+                    YbFormHeader(title: titles[_step], onBack: _back),
                     const SizedBox(height: 12),
                     Semantics(
                       label: 'Langkah ${_step + 1} dari 3',

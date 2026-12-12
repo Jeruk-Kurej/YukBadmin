@@ -301,14 +301,11 @@ class _RegisterShopPageState extends ConsumerState<RegisterShopPage> {
                   ybScrollBottom(context, 20),
                 ),
                 children: [
-                  // accent: false karena sampul bawaan toko sudah limau.
                   const YbFormHeader(
                     title: 'Daftarkan toko',
-                    icon: Icons.storefront_rounded,
                     subtitle:
                         'Isi data toko, lalu tambahkan produkmu. Tim YukBadmin '
                         'menghubungimu lewat WhatsApp untuk membicarakan paket.',
-                    accent: false,
                   ),
                   const SizedBox(height: 20),
                   ShopFields(key: _fields, formKey: _form),

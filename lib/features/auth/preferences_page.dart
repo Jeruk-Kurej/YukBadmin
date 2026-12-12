@@ -77,7 +77,6 @@ class _PreferencesPageState extends ConsumerState<PreferencesPage> {
                     title: widget.editing
                         ? 'Ubah preferensi main'
                         : 'Atur preferensi mainmu',
-                    icon: Icons.tune_rounded,
                     subtitle: 'Untuk mengurutkan PB yang cocok.',
                     back: widget.editing,
                     trailing: widget.editing

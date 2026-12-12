@@ -500,10 +500,7 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (!_editing) ...[
-                YbFormHeader(
-                  title: 'Tulis $_kindLabel',
-                  icon: Icons.edit_note_rounded,
-                ),
+                YbFormHeader(title: 'Tulis $_kindLabel'),
                 const SizedBox(height: 16),
                 YbSegmented<ArticleKind>(
                   options: [

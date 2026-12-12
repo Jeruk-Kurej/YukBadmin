@@ -315,13 +315,11 @@ void main() {
         'Jl. Uji Coba No. 1, Surabaya',
       );
       await pickLocation(tester, 'Toko Uji');
-      // Jam buka per hari: Minggu awalnya tutup, lalu dibuka.
-      await tester.ensureVisible(find.text('Minggu'));
+      // Jam buka: Minggu awalnya tidak dipilih, lalu dipilih lewat chip hari.
+      await tapVisible(tester, find.text('Min'));
       await tester.pumpAndSettle();
-      expect(find.text('Tutup'), findsOneWidget);
-      await tester.tap(find.byType(Switch).last);
+      await tapVisible(tester, find.text('Atur jam berbeda per hari'));
       await tester.pumpAndSettle();
-      expect(find.text('Tutup'), findsNothing);
       expect(find.byKey(const ValueKey('buka-Minggu')), findsOneWidget);
 
       // Jam tutup Minggu diubah lewat roda jam iOS: 20.00 jadi 21.00.

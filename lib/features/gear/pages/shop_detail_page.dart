@@ -101,38 +101,37 @@ class _ShopDetailPageState extends ConsumerState<ShopDetailPage> {
                       children: [
                         const YbBackButton(),
                         const SizedBox(height: 16),
-                        YbAvatar(
-                          shop.initials,
-                          size: 64,
-                          photoPath: shop.logoPath,
-                          zoomable: true,
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          shop.name,
-                          style: YbText.display(
-                            size: 30,
-                            color: YbColors.onNight,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
                         Row(
                           children: [
-                            Icon(
-                              Icons.place_outlined,
-                              size: 16,
-                              color: YbColors.onNight.withValues(alpha: 0.75),
+                            YbAvatar(
+                              shop.initials,
+                              size: 64,
+                              photoPath: shop.logoPath,
+                              zoomable: true,
                             ),
-                            const SizedBox(width: 4),
+                            const SizedBox(width: 14),
                             Expanded(
-                              child: Text(
-                                'Toko partner · ${shop.district}',
-                                style: YbText.body(
-                                  size: 14,
-                                  color: YbColors.onNight.withValues(
-                                    alpha: 0.75,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    shop.name,
+                                    style: YbText.display(
+                                      size: 24,
+                                      color: YbColors.onNight,
+                                    ),
                                   ),
-                                ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    'Toko partner · ${shop.district}',
+                                    style: YbText.body(
+                                      size: 14,
+                                      color: YbColors.onNight.withValues(
+                                        alpha: 0.75,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ],

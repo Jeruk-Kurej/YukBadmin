@@ -466,11 +466,7 @@ class _CreateSessionSheetState extends ConsumerState<_CreateSessionSheet> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               // Lembar bawah: ditutup dengan geser, jadi tanpa tombol kembali.
-              const YbFormHeader(
-                title: 'Buat sesi',
-                icon: Icons.event_rounded,
-                back: false,
-              ),
+              const YbFormHeader(title: 'Buat sesi', back: false),
               const SizedBox(height: 16),
               LabeledField(
                 label: 'Jenis sesi',

@@ -432,40 +432,60 @@ class YbNightHeader extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              if (back) ...[
-                YbNightIconButton(
+          if (back)
+            // Judul di tengah, sejajar tombol kembali.
+            SizedBox(
+              height: 48,
+              child: NavigationToolbar(
+                leading: YbNightIconButton(
                   icon: Icons.chevron_left_rounded,
                   tooltip: 'Kembali',
                   onPressed: onBack ?? () => context.pop(),
                 ),
-                const SizedBox(width: 12),
-              ],
-              Expanded(
-                child: Semantics(
+                middle: Semantics(
                   header: true,
                   child: Text(
                     title,
-                    style: back
-                        ? YbText.display(size: 22, color: YbColors.onNight)
-                        : YbText.hero(size: 32, color: YbColors.onNight),
-                    maxLines: back ? 1 : 2,
+                    style: YbText.display(size: 20, color: YbColors.onNight),
+                    maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
+                trailing: trailing == null
+                    ? null
+                    : ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 140),
+                        child: trailing!,
+                      ),
+                middleSpacing: 8,
               ),
-              if (trailing != null) ...[
-                const SizedBox(width: 12),
-                // Lebar dibatasi, bukan Flexible: Flexible membagi ruang sama
-                // rata dengan judul sehingga tombol tidak menempel ke kanan.
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 180),
-                  child: trailing!,
+            )
+          else
+            Row(
+              children: [
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      title,
+                      style: YbText.hero(size: 32, color: YbColors.onNight),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
                 ),
+                if (trailing != null) ...[
+                  const SizedBox(width: 12),
+                  // Lebar dibatasi, bukan Flexible: Flexible membagi ruang
+                  // sama rata dengan judul sehingga tombol tidak menempel ke
+                  // kanan.
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 180),
+                    child: trailing!,
+                  ),
+                ],
               ],
-            ],
-          ),
+            ),
           if (bottom != null) ...[
             const SizedBox(height: 12),
             DefaultTextStyle.merge(

@@ -14,7 +14,7 @@ class HomeShell extends StatelessWidget {
   // Ikon gaya SF Symbols: garis saat tidak aktif, isi saat aktif.
   static const _tabs = [
     (CupertinoIcons.house, CupertinoIcons.house_fill, 'Beranda'),
-    (CupertinoIcons.search, CupertinoIcons.search, 'Cari PB'),
+    (CupertinoIcons.search, YbTabBar.searchFill, 'Cari PB'),
     (CupertinoIcons.bag, CupertinoIcons.bag_fill, 'Perlengkapan'),
     (
       CupertinoIcons.person_crop_circle,
