@@ -1,0 +1,317 @@
+import 'dart:math' as math;
+import 'dart:ui';
+
+import 'package:flutter/animation.dart';
+
+import 'player_painter.dart';
+import 'player_pose.dart';
+
+/// Titik kok pada saat [t] (0..1 dari seluruh animasi), di koordinat layar.
+///
+/// Kok mulai di tengah layar (sama dengan logo di layar bawaan HP), melayang
+/// naik ke titik pukul [contact] di dekat raket, lalu setelah [impactT]
+/// melesat melengkung ke pojok kanan bawah, keluar layar.
+Offset shuttlePosition(double t, Size size, Offset contact) {
+  final center = size.center(Offset.zero);
+  // Kok naik dulu ke atas kepala pemain supaya tidak menutupi wajahnya.
+  final hover = PlayerPlacement(size).toScreen(const Offset(170, -60));
+  if (t <= _liftStart) return center + Offset(0, 3 * math.sin(t * 40));
+  if (t < _hoverAt) {
+    final u = Curves.easeOutCubic.transform((t - _liftStart) / (_hoverAt - _liftStart));
+    return Offset.lerp(center, hover, u)!;
+  }
+  if (t < impactT) {
+    final u = Curves.easeInOutCubic.transform(
+      ((t - _hoverAt) / (impactT - _hoverAt)).clamp(0.0, 1.0),
+    );
+    return Offset.lerp(hover, contact, u)! + Offset(0, 4 * math.sin(t * 40) * (1 - u));
+  }
+  final f = Curves.easeInQuad.transform(((t - impactT) / _flightLength).clamp(0.0, 1.0));
+  final end = crackPoint(size);
+  // Lengkung kecil ke atas dulu, lalu menukik ke pojok kanan bawah.
+  final control = Offset(size.width * 0.82, contact.dy - size.height * 0.10);
+  final a = Offset.lerp(contact, control, f)!;
+  final b = Offset.lerp(control, end, f)!;
+  return Offset.lerp(a, b, f)!;
+}
+
+const _liftStart = 0.08;
+const _hoverAt = 0.27;
+
+/// Lama kok melesat dari titik pukul ke pojok, dalam satuan `t`.
+const _flightLength = 0.075;
+
+/// Kepala kok di logo menghadap kiri, sekitar 159°.
+const _logoHeadAngle = 159 * math.pi / 180;
+
+/// Putaran logo kok: tegak sampai dipukul, lalu menghadap arah terbangnya.
+double shuttleRotation(double t, Size size, Offset contact) {
+  if (t <= impactT) return 0;
+  final before = shuttlePosition(math.max(impactT, t - 0.004), size, contact);
+  final now = shuttlePosition(t, size, contact);
+  final v = now - before;
+  if (v.distance < 0.01) return 0;
+  final target = math.atan2(v.dy, v.dx) - _logoHeadAngle;
+  final turn = Curves.easeOutCubic.transform(((t - impactT) / 0.02).clamp(0.0, 1.0));
+  return target * turn;
+}
+
+/// Skala logo kok: 1 di tengah layar, mengecil saat melayang ke raket.
+double shuttleScale(double t) {
+  if (t <= _liftStart) return 1;
+  final u = Curves.easeInOutCubic.transform(
+    ((t - _hoverAt) / (impactT - _hoverAt)).clamp(0.0, 1.0),
+  );
+  final flight = ((t - impactT) / _flightLength).clamp(0.0, 1.0);
+  return (1 - 0.4 * u) * (1 - 0.3 * flight);
+}
+
+/// Titik di layar tempat kok menghantam kaca: layar retak dari sini.
+Offset crackPoint(Size size) => Offset(size.width * 0.84, size.height * 0.78);
+
+/// Kok tiba di kaca, retakan mulai menjalar, lalu kepingan mulai rontok, dan
+/// layar habis terbuka.
+const crackStart = impactT + _flightLength;
+const shatterStart = 0.64;
+const shatterEnd = 0.96;
+
+/// Kemajuan layar terbuka 0..1 pada saat [t] (dipakai app di bawahnya).
+double revealProgress(double t) => Curves.easeOut.transform(
+  ((t - shatterStart) / (shatterEnd - shatterStart)).clamp(0.0, 1.0),
+);
+
+/// Satu kepingan kaca: empat titik sudut (atau tiga di tengah), pusatnya,
+/// seberapa jauh dari titik hantam (0..1, menentukan kapan rontok), dan arah
+/// putarnya saat jatuh.
+class Shard {
+  Shard(this.points, this.ring, this.delay, this.spin)
+    : path = Path()..addPolygon(points, true),
+      centroid = points.reduce((a, b) => a + b) / points.length.toDouble();
+
+  final List<Offset> points;
+  final int ring;
+  final double delay;
+  final double spin;
+  final Path path;
+  final Offset centroid;
+}
+
+/// Satu garis retakan dan jaraknya dari titik hantam.
+class CrackEdge {
+  const CrackEdge(this.a, this.b, this.distance, this.radial);
+  final Offset a, b;
+  final double distance;
+  final bool radial;
+}
+
+/// Jaring kepingan berbentuk sarang laba-laba di sekitar [crackPoint]:
+/// cincin yang makin lebar dan sudut yang sedikit acak. Sama untuk ukuran
+/// layar yang sama.
+class ShatterMesh {
+  ShatterMesh._(this.shards, this.edges, this.reach);
+
+  final List<Shard> shards;
+  final List<CrackEdge> edges;
+
+  /// Jarak dari titik hantam sampai sudut layar terjauh.
+  final double reach;
+
+  static Size? _size;
+  static ShatterMesh? _cache;
+
+  factory ShatterMesh(Size size) {
+    if (_size == size && _cache != null) return _cache!;
+    final mesh = _build(size);
+    _size = size;
+    _cache = mesh;
+    return mesh;
+  }
+
+  static ShatterMesh _build(Size size) {
+    final p = crackPoint(size);
+    final reach = [
+      Offset.zero, Offset(size.width, 0), Offset(0, size.height), Offset(size.width, size.height),
+    ].map((c) => (c - p).distance).reduce(math.max);
+    const sectors = 15;
+    final radii = <double>[];
+    for (var r = 34.0; r < reach * 1.25; r *= 1.55) {
+      radii.add(r);
+    }
+    // Titik sudut: [cincin][sektor], dengan sedikit goyang.
+    final grid = [
+      for (var k = 0; k < radii.length; k++)
+        [
+          for (var j = 0; j < sectors; j++)
+            p +
+                Offset.fromDirection(
+                  (j + (_rand(k * 31 + j) - 0.5) * 0.55) * 2 * math.pi / sectors,
+                  radii[k] * (1 + (_rand(k * 17 + j + 500) - 0.5) * 0.35),
+                ),
+        ],
+    ];
+    final shards = <Shard>[];
+    final edges = <CrackEdge>[];
+    final rings = radii.length;
+    double spin(int i) => (_rand(i + 900) - 0.5) * 2;
+    for (var j = 0; j < sectors; j++) {
+      final j2 = (j + 1) % sectors;
+      shards.add(Shard([p, grid[0][j], grid[0][j2]], 0, _rand(j) * 0.12, spin(j)));
+      edges.add(CrackEdge(p, grid[0][j], 0, true));
+      edges.add(CrackEdge(grid[0][j], grid[0][j2], radii[0], false));
+      for (var k = 0; k < rings - 1; k++) {
+        final q = [grid[k][j], grid[k + 1][j], grid[k + 1][j2], grid[k][j2]];
+        final d = (k + 1) / rings + (_rand(k * 53 + j * 7) - 0.5) * 0.18;
+        shards.add(Shard(q, k + 1, d.clamp(0.0, 1.0), spin(k * 40 + j)));
+        edges.add(CrackEdge(grid[k][j], grid[k + 1][j], radii[k], true));
+        edges.add(CrackEdge(grid[k + 1][j], grid[k + 1][j2], radii[k + 1], false));
+      }
+    }
+    return ShatterMesh._(shards, edges, reach);
+  }
+}
+
+/// Sejauh mana retakan sudah menjalar dari titik hantam pada saat [t].
+double crackRadius(double t, double reach) {
+  final u = ((t - crackStart) / (shatterStart + 0.04 - crackStart)).clamp(0.0, 1.0);
+  return reach * 1.3 * Curves.easeOutCubic.transform(u);
+}
+
+/// Seberapa jauh kepingan [s] sudah jatuh pada saat [t] (0 masih di tempat,
+/// 1 sudah lepas habis). Kepingan dekat titik hantam rontok lebih dulu.
+double shardFall(double t, Shard s) {
+  final p = ((t - shatterStart) / (shatterEnd - shatterStart)).clamp(0.0, 1.0);
+  return ((p - s.delay * 0.62) / 0.38).clamp(0.0, 1.0);
+}
+
+/// Menggambar retakan: garis putih tipis yang menjalar dari titik hantam,
+/// sinar dan kilatan di titik itu.
+void paintCracks(
+  Canvas canvas,
+  Size size,
+  double t, {
+  required Color white,
+  required Color lime,
+}) {
+  if (t < crackStart) return;
+  final mesh = ShatterMesh(size);
+  final r = crackRadius(t, mesh.reach);
+  final p = crackPoint(size);
+  // Kilatan hantaman.
+  paintImpactBurst(
+    canvas,
+    p,
+    ((t - crackStart) / 0.07).clamp(0.0, 1.0),
+    lime: lime,
+    white: white,
+    unit: 1.2,
+  );
+  if (t >= shatterStart + 0.2 * (shatterEnd - shatterStart)) return;
+  for (final e in mesh.edges) {
+    if (e.distance > r) continue;
+    final near = 1 - (e.distance / (r + 1)).clamp(0.0, 1.0);
+    final a = (e.radial ? 0.9 : 0.6) * (0.35 + 0.65 * near);
+    canvas.drawLine(
+      e.a,
+      e.b,
+      Paint()
+        ..color = white.withValues(alpha: a)
+        ..strokeWidth = e.radial ? 1.6 : 1.1
+        ..strokeCap = StrokeCap.round,
+    );
+  }
+}
+
+/// Menggambar adegan [scene] (latar dan karakter) sebagai kepingan kaca yang
+/// satu per satu rontok setelah [shatterStart], mulai dari titik hantam.
+void paintShattered(
+  Canvas canvas,
+  Size size,
+  double t,
+  void Function(Canvas canvas, Size size) scene, {
+  required Color white,
+}) {
+  if (t < shatterStart) {
+    scene(canvas, size);
+    return;
+  }
+  final rec = PictureRecorder();
+  scene(Canvas(rec), size);
+  final picture = rec.endRecording();
+  final mesh = ShatterMesh(size);
+  final p = crackPoint(size);
+  for (final s in mesh.shards) {
+    final f = shardFall(t, s);
+    if (f >= 1) continue;
+    canvas.save();
+    if (f > 0) {
+      final away = s.centroid - p;
+      final dir = away.distance == 0 ? Offset.zero : away / away.distance;
+      final g = Curves.easeIn.transform(f);
+      canvas.translate(s.centroid.dx, s.centroid.dy);
+      canvas.translate(dir.dx * 40 * g, g * size.height * 0.28 + dir.dy * 40 * g);
+      canvas.rotate(s.spin * 0.7 * g);
+      canvas.translate(-s.centroid.dx, -s.centroid.dy);
+    }
+    canvas.clipPath(s.path);
+    if (f > 0) {
+      canvas.saveLayer(
+        s.path.getBounds().inflate(2),
+        Paint()..color = const Color(0xFFFFFFFF).withValues(alpha: 1 - f * f),
+      );
+      canvas.drawPicture(picture);
+      canvas.restore();
+    } else {
+      canvas.drawPicture(picture);
+    }
+    // Tepi kepingan tampak sebagai retakan putih.
+    canvas.drawPath(
+      s.path,
+      Paint()
+        ..color = white.withValues(alpha: 0.75 * (1 - f))
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4,
+    );
+    canvas.restore();
+  }
+  picture.dispose();
+}
+
+/// Angka acak tetap 0..1 untuk indeks [i], sama di setiap bingkai.
+double _rand(int i) {
+  final v = math.sin(i * 12.9898) * 43758.5453;
+  return v - v.floorToDouble();
+}
+
+/// Kilatan saat raket mengenai kok: cincin dan sinar putih-limau di [at],
+/// [f] 0..1 sejak saat pukul.
+void paintImpactBurst(Canvas canvas, Offset at, double f, {required Color lime, required Color white, double unit = 1}) {
+  if (f <= 0 || f >= 1) return;
+  final fade = 1 - f;
+  final ease = Curves.easeOutCubic.transform(f);
+  canvas.drawCircle(
+    at,
+    (14 + 52 * ease) * unit,
+    Paint()
+      ..color = lime.withValues(alpha: 0.9 * fade)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = (5 * fade + 1) * unit,
+  );
+  final ray = Paint()
+    ..color = white.withValues(alpha: 0.9 * fade)
+    ..strokeWidth = 3 * unit
+    ..strokeCap = StrokeCap.round;
+  for (var i = 0; i < 10; i++) {
+    final a = i * math.pi / 5 + 0.2;
+    final d = Offset(math.cos(a), math.sin(a));
+    final s = (26 + 34 * ease) * unit;
+    canvas.drawLine(at + d * s, at + d * (s + 20 * fade * unit), ray);
+  }
+}
+
+/// Titik pukul di layar: pinggiran kepala raket saat [impactT].
+Offset impactContact(Size size) {
+  final pose = poseAt(impactT);
+  return PlayerPlacement(size).toScreen(
+    racketContactPoint + Offset(pose.dx, -pose.lift),
+  );
+}

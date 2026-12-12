@@ -68,7 +68,7 @@ Status: ✅ jalan dan tersambung ke server, 🟡 jalan dengan batasan, ❌ belum
 
 | Fitur | Status | Catatan |
 |---|---|---|
-| Splash animasi smash | ✅ | Hormati "kurangi gerak" |
+| Splash animasi smash | ✅ | Karakter 12 bingkai gerakan smash, kok memecahkan kaca layar di kanan bawah dan kepingan rontok membuka app. Hormati "kurangi gerak"; dilewati bila gambar gagal dibaca |
 | Pengenalan 3 slide + layar sambutan | ✅ | Sekali per HP |
 | Masuk dan daftar dengan email | ✅ | Supabase Auth |
 | Lanjut dengan Google | 🟡 | OAuth masih mode "Testing": hanya akun yang didaftarkan sebagai test user |

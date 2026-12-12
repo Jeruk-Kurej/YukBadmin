@@ -117,7 +117,7 @@ Aturan navigasi (Apple HIG): hanya layar di tab bar yang jadi halaman utama; sem
 
 ### 5.1 Splash
 
-Animasi pembuka 2,4 detik (`lib/app/smash_splash.dart`): pemain berilustrasi datar berseragam limau dan celana biru malam melakukan smash; kok melesat dengan jejak api seperti meteor; tepi kanan layar terbakar seperti kertas dengan bara dan serpihan, lalu bakaran itu membuka layar aplikasi. Kalau pengaturan "kurangi gerak" aktif, splash hanya memudarkan logo.
+Animasi pembuka 2,4 detik (`lib/app/smash_splash.dart`): kok di tengah (sama dengan layar bawaan HP), lalu seorang anak berikat kepala biru melompat naik dari bawah layar, melayang pelan ke tengah, dan men-smash kok tanpa sempat mendarat. Kok menghantam "kaca" layar di kanan bawah, retakan menjalar seperti sarang laba-laba dari titik itu, lalu kepingan kaca rontok satu per satu mulai dari titik hantam sampai seluruh layar terbuka dan menampakkan aplikasi. Latarnya biru malam polos, tanpa bidang bulat di belakang pemain. Karakter adalah 12 bingkai gerakan smash tampak samping (`assets/splash/smash/`, dipotong oleh `tool/split_frames.py` dari `docs/superpowers/specs/assets/pemain-gerakan-smash.webp`) yang diputar berurutan: siap, langkah, muat, lepas landas, pukul, lanjutan, mendarat (`lib/app/splash/`). Kalau pengaturan "kurangi gerak" aktif, atau gambar karakter gagal dibaca dalam 1,5 detik, splash hanya memudarkan logo atau dilewati.
 
 ### 5.2 Pengenalan (`/kenalan`)
 
