@@ -183,23 +183,6 @@ abstract final class YbBrand {
   /// Bulu biru versi logo di atas latar biru malam.
   static const featherBlueOnDark = Color(0xFF7FA6DD);
   static const featherBlueLightOnDark = Color(0xFFA9C8EF);
-
-  /// Karakter pemain di animasi pembuka: kulit, bayangan kulit, dan rambut.
-  /// Jersey memakai warna aksen limau, celana memakai [featherBlue].
-  static const skin = Color(0xFFF0B49B);
-  static const skinShade = Color(0xFFD98F76);
-  static const hair = Color(0xFF4A2C22);
-
-  /// Api meteor dan kertas terbakar di animasi pembuka, dari yang paling
-  /// panas sampai yang paling dingin.
-  static const fireCore = Color(0xFFFFF6D5);
-  static const fireYellow = Color(0xFFFFC94A);
-  static const fireOrange = Color(0xFFFF7A1F);
-  static const fireRed = Color(0xFFD7351E);
-
-  /// Pinggiran kertas yang hangus dan serpihan abunya.
-  static const char = Color(0xFF2B1A12);
-  static const ash = Color(0xFF6B5D55);
 }
 
 /// Warna tombol "Lanjut dengan Google" menurut pedoman merek Google

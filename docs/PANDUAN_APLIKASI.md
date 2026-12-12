@@ -117,7 +117,6 @@ Aturan navigasi (Apple HIG): hanya layar di tab bar yang jadi halaman utama; sem
 
 ### 5.1 Splash
 
-Animasi pembuka 2,4 detik (`lib/app/smash_splash.dart`): pemain berilustrasi datar berseragam limau dan celana biru malam melakukan smash; kok melesat dengan jejak api seperti meteor; tepi kanan layar terbakar seperti kertas dengan bara dan serpihan, lalu bakaran itu membuka layar aplikasi. Kalau pengaturan "kurangi gerak" aktif, splash hanya memudarkan logo.
 
 ### 5.2 Pengenalan (`/kenalan`)
 
