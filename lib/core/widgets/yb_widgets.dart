@@ -713,6 +713,10 @@ class YbTabBar extends StatelessWidget {
   });
 
   final List<(IconData, IconData, String)> tabs;
+
+  /// Penanda ikon aktif "kaca pembesar terisi": SF Symbols tidak punya versi
+  /// isi untuk pencarian, jadi digambar sendiri.
+  static const searchFill = IconData(0xF0000, fontFamily: 'YbSearchFill');
   final int currentIndex;
   final ValueChanged<int> onTap;
 
@@ -838,7 +842,13 @@ class _TabItem extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(icon, color: color, size: 22),
+                if (icon == YbTabBar.searchFill)
+                  CustomPaint(
+                    size: const Size.square(22),
+                    painter: _SearchFillPainter(color),
+                  )
+                else
+                  Icon(icon, color: color, size: 22),
                 const SizedBox(height: 2),
                 AnimatedDefaultTextStyle(
                   duration: const Duration(milliseconds: 200),
@@ -861,6 +871,29 @@ class _TabItem extends StatelessWidget {
       ),
     );
   }
+}
+
+class _SearchFillPainter extends CustomPainter {
+  const _SearchFillPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.width / 22;
+    final p = Paint()..color = color;
+    canvas.drawCircle(Offset(9.5 * s, 9.5 * s), 8 * s, p);
+    canvas.drawLine(
+      Offset(14.5 * s, 14.5 * s),
+      Offset(19.5 * s, 19.5 * s),
+      p
+        ..strokeWidth = 3.2 * s
+        ..strokeCap = StrokeCap.round,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_SearchFillPainter old) => old.color != color;
 }
 
 /// Tombol bulat untuk kembali di pojok kiri atas.

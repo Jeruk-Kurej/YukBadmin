@@ -394,74 +394,61 @@ class PageHeader extends StatelessWidget {
   }
 }
 
-/// Kepala formulir terang (DESIGN.md §5a): tombol kembali, ikon dalam
-/// lingkaran sorotan, judul besar, dan subjudul opsional.
-///
-/// Lingkaran limau ([accent] `true`) jadi satu-satunya sorotan limau di
-/// formulir. Formulir yang sudah punya elemen limau lain memakai
-/// `accent: false` (lingkaran biru muda).
+/// Kepala formulir terang (DESIGN.md §5a): judul di tengah, sejajar tombol
+/// kembali (seperti bilah navigasi iOS), dan subjudul opsional di bawahnya.
+/// Tanpa ikon di atas judul.
 class YbFormHeader extends StatelessWidget {
   const YbFormHeader({
     super.key,
     required this.title,
-    required this.icon,
     this.subtitle,
     this.back = true,
     this.onBack,
     this.trailing,
-    this.accent = true,
   });
 
   final String title;
-  final IconData icon;
   final String? subtitle;
 
-  /// Tampilkan tombol kembali bulat di kiri atas.
+  /// Tampilkan tombol kembali bulat di kiri.
   final bool back;
 
   /// Pengganti aksi kembali bawaan, misalnya kembali ke langkah sebelumnya.
   final VoidCallback? onBack;
 
-  /// Aksi di kanan atas, misalnya "Lewati" atau tombol hapus.
+  /// Aksi di kanan, misalnya "Lewati" atau tombol hapus.
   final Widget? trailing;
-  final bool accent;
 
   @override
   Widget build(BuildContext context) {
-    final (bg, fg) = accent
-        ? (YbColors.accentSoft, YbColors.ink)
-        : (YbColors.primarySoft, YbColors.primary);
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (back || trailing != null) ...[
-          SizedBox(
-            height: 44,
-            child: Row(
-              children: [
-                if (back) YbBackButton(onPressed: onBack),
-                const Spacer(),
-                ?trailing,
-              ],
+        SizedBox(
+          height: 52,
+          child: NavigationToolbar(
+            leading: back ? YbBackButton(onPressed: onBack) : null,
+            middle: Semantics(
+              header: true,
+              child: Text(
+                title,
+                style: YbText.body(size: 17, weight: FontWeight.w600),
+                maxLines: 2,
+                textAlign: TextAlign.center,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
+            trailing: trailing,
+            middleSpacing: 8,
           ),
-          const SizedBox(height: 16),
-        ],
-        Container(
-          key: const Key('yb-form-icon'),
-          width: 48,
-          height: 48,
-          decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
-          child: Icon(icon, size: 24, color: fg),
-        ),
-        const SizedBox(height: 12),
-        Semantics(
-          header: true,
-          child: Text(title, style: YbText.hero(size: 28)),
         ),
         if (subtitle != null) ...[
-          const SizedBox(height: 6),
-          Text(subtitle!, style: YbText.body(color: YbColors.muted)),
+          const SizedBox(height: 8),
+          Text(
+            subtitle!,
+            textAlign: TextAlign.center,
+            style: YbText.body(color: YbColors.muted),
+          ),
         ],
       ],
     );

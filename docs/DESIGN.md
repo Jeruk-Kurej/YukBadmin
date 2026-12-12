@@ -56,7 +56,7 @@ Satu keluarga huruf: **Inter** (`google_fonts`).
 - **`YbArcHero`**: hero biru malam berbusur dengan garis lapangan samar dan garis miring limau. Dipakai Beranda (logo, sapaan, keadaan hari ini; tombol Cari PB hanya untuk yang belum punya PB) dan Akun (profil, panel Level dan Mode).
 - **`YbSheetHeader`**: kepala biru malam dengan lembar terang melengkung di bawahnya (Cari PB, Perlengkapan, Riwayat transaksi, Notifikasi). Tombol ikon di atasnya memakai `YbNightIconButton`.
 - **`YbNightHeader` + `YbNightLayout`** (`yb_brand.dart`): kepala biru malam di atas lembar terang. `back: false` untuk layar tab pengurus (Member, Jadwal, Iuran): judul `YbText.hero` 32 dan satu `YbNightPill` ("+ Tambah", "+ Buat sesi") atau `YbNightIconButton` di kanan. `back: true` (bawaan) untuk layar tujuan (Detail member, Iuran sesi, Kehadiran, Profil PB, Pengurus PB, Sistem iuran, Pembatalan, Impor, Catat pemakaian, dan sejak 5 Desember 2026 juga Bantuan, PB tersimpan, PB-ku, Tips/Edukasi, Info lomba, Lombaku, Riwayat pembayaran): tombol kembali bulat, judul 22, aksi teks `YbNightTextButton` ("Simpan", "Lihat"), dan satu kalimat keterangan di `bottom`. `onBack` untuk kembali ke langkah sebelumnya di layar yang sama. Formulir tetap terang dengan `YbFormHeader` (lihat di bawah dan §5a).
-- **`YbFormHeader`** (`manage_widgets.dart`): kepala formulir terang. Baris atas berisi `YbBackButton` (kalau `back`) dan `trailing` di kanan ("Lewati", hapus produk), lalu ikon 24 dalam lingkaran 48, judul `YbText.hero` 28 (header untuk pembaca layar), dan subjudul `muted` opsional. Lingkaran `accentSoft` dengan ikon `ink` jadi satu-satunya sorotan limau di formulir; `accent: false` (lingkaran `primarySoft`, ikon `primary`) untuk formulir yang sudah punya elemen limau lain, misalnya Daftarkan toko yang sampul bawaannya limau. Di lembar bawah (Buat sesi) dipakai dengan `back: false`.
+- **`YbFormHeader`** (`manage_widgets.dart`): kepala formulir terang. Judul 17 di tengah, sejajar `YbBackButton` (kalau `back`), dengan `trailing` di kanan ("Lewati", hapus produk); subjudul opsional di tengah di bawahnya. Tanpa ikon di atas judul (diputuskan 12 Desember 2026). `YbNightHeader(back: true)` juga menaruh judul di tengah.
 - **Detail PB**: hero berfoto 380 dengan label sorotan (`PbHighlightTag`), level `YbText.hero` 40, nama 32, lalu lembar terang melengkung 28 dan strip angka papan skor (tempat terisi, per sesi, sesi/minggu). Tombol simpan bulat di atas foto (`SaveStar(onNight: true)`); bar bawah hanya "Tanya pengurus". Setelah hero tergulir, nama PB tampil di bilah atas.
 - **Beranda pengurus**: `YbArcHero` tanpa garis miring (bertabrakan dengan nama PB), panel angka `YbBrand.nightRaised` dengan `YbText.score`.
 - **`YbPageTitle`**: judul besar 32 di layar tanpa hero, dengan subjudul dan satu tombol bulat 44 di kanan.
@@ -110,10 +110,10 @@ Satu keluarga huruf: **Inter** (`google_fonts`).
 
 Masukan tim: sebagian layar masih polos (hanya latar krem dan kartu putih). Aksen dipasang lewat komponen bersama, bukan per layar.
 
-Status: sudah diterapkan di app (branch `hanzel`), masih menunggu persetujuan tim dan pembaruan Figma oleh Jason. Kalau ada aturan yang ditolak, cukup ubah komponennya: `YbListRow(iconTone:)`, `YbFormHeader(accent:)`.
+Status: sudah diterapkan di app (branch `hanzel`), masih menunggu persetujuan tim dan pembaruan Figma oleh Jason. Kalau ada aturan yang ditolak, cukup ubah komponennya: `YbListRow(iconTone:)`.
 
 1. **Layar tujuan** (daftar atau ringkasan yang dibuka dari layar lain) memakai `YbNightLayout` + `YbNightHeader(back: true)`.
-2. **Formulir tetap terang**, tetapi dibuka dengan `YbFormHeader`: tombol kembali, ikon dalam lingkaran `accentSoft`, judul `YbText.hero` 28, subjudul opsional. Itu sorotan limau satu-satunya di formulir; kalau formulir sudah punya elemen `accent` lain, lingkarannya memakai `primarySoft`.
+2. **Formulir tetap terang**, dibuka dengan `YbFormHeader`: tombol kembali dan judul di tengah dalam satu baris, subjudul opsional. Tanpa ikon.
 3. **Ikon di `YbListRow`** berada di lingkaran berwarna: bawaan `primarySoft` dengan ikon `primary`; ikon yang menyatakan status memakai pasangan `…Soft`/warna status yang sama dengan `YbTag`.
 4. **`YbSectionTitle`** tanpa penanda batang (dihapus 5 Des 2026 atas masukan ilustrator: hiasan tanpa fungsi, tidak sesuai gaya HIG).
 
@@ -134,7 +134,7 @@ Layar baca (artikel, produk, detail lomba) tetap memakai `PageHeader` karena isi
 | Buat sesi (lembar bawah) | `manage/pages/sessions_page.dart` | teks 22 polos | formulir | `YbFormHeader(back: false)` |
 | Tulis artikel | `admin/pages/article_form_page.dart` | `PageHeader` | formulir | `YbFormHeader` |
 | Promosi lomba | `competition/pages/competition_form_page.dart` | `PageHeader` | formulir | `YbFormHeader` |
-| Daftarkan toko | `shop/pages/shop_form.dart` | `YbPageTitle` | formulir | `YbFormHeader(accent: false)` |
+| Daftarkan toko | `shop/pages/shop_form.dart` | `YbPageTitle` | formulir | `YbFormHeader` |
 | Tambah/ubah produk | `shop/pages/shop_pages.dart` | `YbPageTitle` | formulir | `YbFormHeader` |
 | Saran perlengkapan | `gear/pages/advisor_page.dart` | `YbPageTitle` | formulir | `YbFormHeader` |
 | Detail artikel, produk, info lomba | `article_pages.dart`, `product_detail_page.dart`, `competition_pages.dart` | `PageHeader` | baca | tetap |

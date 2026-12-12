@@ -1,7 +1,3 @@
-import '../../content/data/content_models.dart'
-    show ArticleKind, gearArticleTopics;
-import '../../content/widgets/article_card.dart' show ArticleCarouselSection;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -352,16 +348,6 @@ class _GearFeedPageState extends ConsumerState<GearFeedPage> {
                 },
               ),
             ),
-            // Edukasi perlengkapan di bawah produk, supaya produk tetap
-            // terlihat tanpa menggulir. Disembunyikan saat mencari atau
-            // menyaring.
-            if (q.isEmpty && _category == null) ...[
-              const SizedBox(height: 28),
-              const ArticleCarouselSection(
-                kind: ArticleKind.edukasi,
-                topics: gearArticleTopics,
-              ),
-            ],
           ],
         ),
       ),

@@ -377,16 +377,16 @@ void main() {
       expect(find.text(tip.personRole!), findsOneWidget);
     });
 
-    testWidgets('Tahukah Kamu? juga tampil di Perlengkapan', (tester) async {
+    testWidgets('Tahukah Kamu? tidak tampil di Perlengkapan', (tester) async {
       final c = await start(tester);
       c.read(routerProvider).go('/perlengkapan');
       await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(
-        section('Tahukah Kamu?'),
-        400,
-        scrollable: find.byType(Scrollable).first,
-      );
-      expect(section('Tahukah Kamu?'), findsOneWidget);
+      // Gulir sampai dasar daftar produk.
+      for (var i = 0; i < 8; i++) {
+        await tester.drag(find.byType(Scrollable).first, const Offset(0, -600));
+        await tester.pumpAndSettle();
+      }
+      expect(section('Tahukah Kamu?'), findsNothing);
     });
 
     Future<Article> saveFact(ProviderContainer c) => c

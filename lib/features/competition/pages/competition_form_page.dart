@@ -374,7 +374,6 @@ class _CompetitionFormPageState extends ConsumerState<CompetitionFormPage> {
               if (!_editing) ...[
                 YbFormHeader(
                   title: title,
-                  icon: Icons.emoji_events_rounded,
                   subtitle: widget.admin
                       ? 'Lomba dari admin langsung tayang tanpa bayar. Isi '
                             'penyelenggara sesuai sumber aslinya.'

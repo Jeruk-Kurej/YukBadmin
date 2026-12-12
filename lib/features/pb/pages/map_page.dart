@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
 
 import '../../../app/theme.dart';
+import '../../../core/widgets/photo.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../data/pb_models.dart';
 import '../state/providers.dart';
@@ -248,7 +249,7 @@ class _PbMapViewState extends ConsumerState<PbMapView> {
                       key: ValueKey(pb.id),
                       point: _pointOf(pb),
                       width: 200,
-                      height: 84,
+                      height: 92,
                       alignment: Alignment.topCenter,
                       child: _PbPin(
                         pb: pb,
@@ -274,8 +275,9 @@ class _PbMapViewState extends ConsumerState<PbMapView> {
   }
 }
 
-/// Pin PB berbentuk lingkaran berikon shuttlecock. Pin terpilih lebih besar,
-/// berwarna merah, dan menampilkan nama PB di atasnya.
+/// Pin PB berbentuk lingkaran berisi logo PB (atau foto PB kalau belum ada
+/// logo, atau ikon raket kalau keduanya kosong). Pin terpilih lebih besar,
+/// bertepi biru, dan menampilkan nama PB di atasnya.
 class _PbPin extends StatelessWidget {
   const _PbPin({required this.pb, required this.selected, required this.onTap});
 
@@ -285,14 +287,17 @@ class _PbPin extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final size = selected ? 44.0 : 34.0;
+    final size = selected ? 52.0 : 42.0;
     final dot = Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
         color: selected ? YbColors.primary : YbColors.night,
         shape: BoxShape.circle,
-        border: Border.all(color: YbColors.surface, width: 3),
+        border: Border.all(
+          color: selected ? YbColors.primary : YbColors.surface,
+          width: 3,
+        ),
         boxShadow: const [
           BoxShadow(
             color: Color(0x33000000),
@@ -301,10 +306,15 @@ class _PbPin extends StatelessWidget {
           ),
         ],
       ),
-      child: Icon(
-        Icons.sports_tennis,
-        size: selected ? 22 : 16,
-        color: selected ? Colors.white : YbColors.accent,
+      child: ClipOval(
+        child: YbPhoto(
+          path: pb.logoPath ?? pb.photoPaths.firstOrNull,
+          fallback: Icon(
+            Icons.sports_tennis,
+            size: selected ? 24 : 18,
+            color: selected ? Colors.white : YbColors.accent,
+          ),
+        ),
       ),
     );
 

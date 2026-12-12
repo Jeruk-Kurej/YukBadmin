@@ -89,7 +89,6 @@ class _AdvisorPageState extends ConsumerState<AdvisorPage> {
           children: [
             const YbFormHeader(
               title: 'Saran perlengkapan',
-              icon: Icons.lightbulb_outline_rounded,
               subtitle:
                   'Jawab beberapa pertanyaan, kami carikan dari toko partner.',
             ),
