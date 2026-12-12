@@ -9,6 +9,7 @@ import 'app/router.dart';
 import 'app/smash_splash.dart';
 import 'app/theme.dart';
 import 'app/theme_mode.dart';
+import 'core/widgets/mascot.dart';
 import 'core/data/local_store.dart';
 import 'core/data/supabase_config.dart';
 import 'core/notifications/phone_notifications.dart';
@@ -41,6 +42,7 @@ Future<void> main() async {
         phoneNotifierProvider.overrideWithValue(phone),
         introEnabledProvider.overrideWithValue(true),
         splashEnabledProvider.overrideWithValue(true),
+        mascotLoopProvider.overrideWithValue(true),
       ],
       child: const YukBadminApp(),
     ),
