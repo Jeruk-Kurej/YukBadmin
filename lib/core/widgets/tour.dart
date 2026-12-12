@@ -1,6 +1,9 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../app/theme.dart';
+import 'mascot.dart';
 
 /// Satu langkah tur: bagian layar yang disorot dan penjelasan singkatnya.
 class TourStep {
@@ -49,6 +52,14 @@ void startTour(
     ),
   );
   overlay.insert(entry);
+  // Supaya maskot tidak muncul terlambat di langkah pertama.
+  for (final pose in const [
+    MascotPose.tunjuk,
+    MascotPose.tunjukBawah,
+    MascotPose.jelasin,
+  ]) {
+    precacheImage(AssetImage(pose.asset), context, onError: (_, _) {});
+  }
 }
 
 class _TourOverlay extends StatefulWidget {
@@ -69,6 +80,10 @@ class _TourOverlay extends StatefulWidget {
 class _TourOverlayState extends State<_TourOverlay> {
   var _index = 0;
   Rect? _hole;
+
+  /// Sorotan terakhir. Dipakai selagi mencari sasaran berikutnya, supaya
+  /// sorotan dan maskot meluncur, bukan hilang lalu muncul.
+  Rect? _last;
 
   @override
   void initState() {
@@ -119,7 +134,7 @@ class _TourOverlayState extends State<_TourOverlay> {
       return;
     }
     final hole = box.localToGlobal(Offset.zero) & box.size;
-    setState(() => _hole = hole);
+    setState(() => _hole = _last = hole);
   }
 
   /// Sasaran berada di dalam layar (minimal sebagian).
@@ -143,15 +158,14 @@ class _TourOverlayState extends State<_TourOverlay> {
     final size = MediaQuery.sizeOf(context);
     final padding = MediaQuery.paddingOf(context);
     final hole = _hole?.inflate(6);
-    // Balon diletakkan di sisi yang ruangnya lebih lega.
-    final spaceBelow = hole == null
-        ? 0.0
-        : size.height - padding.bottom - hole.bottom - 24;
-    final spaceAbove = hole == null ? 0.0 : hole.top - padding.top - 24;
-    final below = spaceBelow >= spaceAbove;
-    // Bagian yang disorot terlalu besar: balon menumpang di bawah layar
-    // supaya teks dan tombolnya tidak terpotong.
-    final cramped = (below ? spaceBelow : spaceAbove) < 180;
+    final shown = _hole?.inflate(6) ?? _last?.inflate(6);
+    final move = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 320);
+    final place = shown == null ? null : _Placement(shown, size, padding);
+    final guide = place == null ? 0.0 : place.guideHeight;
+    // Ruang yang diambil maskot di antara sasaran dan balon.
+    final gap = guide == 0 ? 12.0 : guide + 4;
 
     return Stack(
       children: [
@@ -160,42 +174,120 @@ class _TourOverlayState extends State<_TourOverlay> {
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: () {},
-            child: CustomPaint(painter: _SpotlightPainter(hole)),
+            child: shown == null
+                ? CustomPaint(painter: _SpotlightPainter(null))
+                : TweenAnimationBuilder<Rect?>(
+                    tween: RectTween(end: shown),
+                    duration: move,
+                    curve: Curves.easeInOutCubic,
+                    builder: (_, rect, _) =>
+                        CustomPaint(painter: _SpotlightPainter(rect)),
+                  ),
           ),
         ),
-        if (hole != null)
+        if (place != null && guide > 0)
+          AnimatedPositioned(
+            key: const ValueKey('maskot-tur'),
+            duration: move,
+            curve: Curves.easeInOutCubic,
+            left: place.guideLeft,
+            top: place.guideTop,
+            width: guide * mascotAspect,
+            height: guide,
+            child: IgnorePointer(
+              child: Mascot(
+                pose: !place.below
+                    ? MascotPose.tunjukBawah
+                    : last
+                    ? MascotPose.jelasin
+                    : MascotPose.tunjuk,
+                height: guide,
+                flip: place.flip,
+                playKey: _index,
+              ),
+            ),
+          ),
+        if (hole != null && place != null)
           Positioned(
             left: 16,
             right: 16,
-            top: cramped ? null : (below ? hole.bottom + 12 : null),
-            bottom: cramped
+            top: place.cramped || !place.below ? null : hole.bottom + gap,
+            bottom: place.cramped
                 ? padding.bottom + 16
-                : (below ? null : size.height - hole.top + 12),
+                : (place.below ? null : size.height - hole.top + gap),
             child: ConstrainedBox(
               constraints: BoxConstraints(
-                maxHeight: cramped
+                maxHeight: place.cramped
                     ? size.height * 0.5
-                    : (below ? spaceBelow : spaceAbove),
+                    : place.space - (guide == 0 ? 0 : guide - 8),
               ),
-              child: _Bubble(
-                step: step,
-                number: _index + 1,
-                total: widget.steps.length,
-                last: last,
-                onSkip: widget.onClose,
-                onNext: _next,
-                onExtra: step.onExtra == null
-                    ? null
-                    : () {
-                        widget.onClose();
-                        step.onExtra!();
-                      },
+              child: TweenAnimationBuilder<double>(
+                key: ValueKey(_index),
+                tween: Tween(begin: 0, end: 1),
+                duration: move,
+                curve: Curves.easeOutCubic,
+                builder: (_, t, child) => Opacity(
+                  opacity: t,
+                  child: Transform.translate(
+                    offset: Offset(0, (place.below ? 10 : -10) * (1 - t)),
+                    child: child,
+                  ),
+                ),
+                child: _Bubble(
+                  step: step,
+                  number: _index + 1,
+                  total: widget.steps.length,
+                  last: last,
+                  onSkip: widget.onClose,
+                  onNext: _next,
+                  onExtra: step.onExtra == null
+                      ? null
+                      : () {
+                          widget.onClose();
+                          step.onExtra!();
+                        },
+                ),
               ),
             ),
           ),
       ],
     );
   }
+}
+
+/// Letak balon dan maskot terhadap bagian yang disorot.
+class _Placement {
+  _Placement(this.hole, this.size, EdgeInsets padding) {
+    final spaceBelow = size.height - padding.bottom - hole.bottom - 24;
+    final spaceAbove = hole.top - padding.top - 24;
+    // Balon diletakkan di sisi yang ruangnya lebih lega.
+    below = spaceBelow >= spaceAbove;
+    space = below ? spaceBelow : spaceAbove;
+  }
+
+  final Rect hole;
+  final Size size;
+  late final bool below;
+  late final double space;
+
+  /// Bagian yang disorot terlalu besar: balon menumpang di bawah layar supaya
+  /// teks dan tombolnya tidak terpotong.
+  bool get cramped => space < 180;
+
+  /// Balon butuh sekitar 200; maskot hanya tampil bila sisanya cukup.
+  double get guideHeight => space >= 330 ? 132 : (space >= 290 ? 96 : 0);
+
+  /// Sasaran di sisi kiri layar: maskot berdiri di kanannya dan dicerminkan.
+  bool get flip => hole.center.dx < size.width * 0.4;
+
+  double get guideLeft {
+    final width = guideHeight * mascotAspect;
+    // Ujung jari ada di sekitar 90% lebar gambar (10% bila dicerminkan).
+    final left = hole.center.dx - width * (flip ? 0.1 : 0.9);
+    return left.clamp(8.0, math.max(8.0, size.width - width - 8));
+  }
+
+  double get guideTop => below ? hole.bottom + 6 : hole.top - 6 - guideHeight;
 }
 
 class _Bubble extends StatelessWidget {
@@ -356,20 +448,6 @@ class TourBanner extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: YbColors.accentSoft,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      Icons.tips_and_updates_outlined,
-                      size: 20,
-                      color: YbColors.ink,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
                   Expanded(
                     child: Text(
                       title,
@@ -388,18 +466,31 @@ class TourBanner extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 6),
-              Padding(
-                padding: const EdgeInsets.only(right: 10),
-                child: Text(
-                  message,
-                  style: YbText.body(size: 14, color: YbColors.muted),
-                ),
-              ),
-              const SizedBox(height: 12),
-              FilledButton(
-                style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
-                onPressed: onStart,
-                child: const Text('Mulai tur'),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          message,
+                          style: YbText.body(size: 14, color: YbColors.muted),
+                        ),
+                        const SizedBox(height: 12),
+                        FilledButton(
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size(0, 44),
+                          ),
+                          onPressed: onStart,
+                          child: const Text('Mulai tur'),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  const Mascot(pose: MascotPose.sapa, height: 112),
+                ],
               ),
             ],
           ),

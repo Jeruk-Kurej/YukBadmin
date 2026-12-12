@@ -91,6 +91,8 @@ flutter:
   # Bingkai gerakan smash pembuka (dibuat oleh tool/split_frames.py).
   assets:
     - assets/splash/smash/
+    # Pose maskot pemandu (dibuat oleh tool/cut_mascot.py).
+    - assets/mascot/
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

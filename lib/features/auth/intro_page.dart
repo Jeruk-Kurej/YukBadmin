@@ -1,12 +1,10 @@
-import 'dart:ui' as ui;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../app/splash/player_sprites.dart';
 import '../../app/theme.dart';
 import '../../core/data/local_store.dart';
+import '../../core/widgets/mascot.dart';
 import '../../core/widgets/yb_brand.dart';
 import '../../core/widgets/yb_widgets.dart' show YbBackButton;
 
@@ -33,15 +31,14 @@ final introSeenProvider = NotifierProvider<IntroSeenNotifier, bool>(
 );
 
 class _Slide {
-  const _Slide(this.title, this.body, this.art, this.guideFrame);
+  const _Slide(this.title, this.body, this.art, this.pose);
 
   final String title;
   final String body;
   final Widget art;
 
-  /// Bingkai pemain (0..11) yang dipakai pemandu: tangan terulur menunjuk
-  /// ke ilustrasi.
-  final int guideFrame;
+  /// Pose maskot yang memandu slide ini.
+  final MascotPose pose;
 }
 
 const _slides = [
@@ -49,19 +46,19 @@ const _slides = [
     'Cari PB yang pas',
     'Saring PB menurut level, jadwal, dan jarak dari tempatmu.',
     _FindArt(),
-    3,
+    MascotPose.tunjuk,
   ),
   _Slide(
     'Main lebih rutin',
     'Lihat jadwal sesi, konfirmasi ikut, dan bayar iuran dari HP.',
     _PlayArt(),
-    4,
+    MascotPose.ajak,
   ),
   _Slide(
     'Urus PB tanpa ribet',
     'Untuk pengurus: member, kehadiran, dan iuran di satu tempat.',
     _ManageArt(),
-    3,
+    MascotPose.jelasin,
   ),
 ];
 
@@ -77,27 +74,9 @@ class IntroPage extends ConsumerStatefulWidget {
 class _IntroPageState extends ConsumerState<IntroPage> {
   final _pages = PageController();
   var _index = 0;
-  PlayerSprites? _guide;
-  var _disposed = false;
-
-  @override
-  void initState() {
-    super.initState();
-    // Pemain yang sama dengan animasi pembuka jadi pemandu tiap slide. Bila
-    // gambarnya gagal dibaca, slide tampil tanpa pemandu.
-    PlayerSprites.load().then((sprites) {
-      if (_disposed) {
-        sprites.dispose();
-      } else {
-        setState(() => _guide = sprites);
-      }
-    }, onError: (Object _) {});
-  }
 
   @override
   void dispose() {
-    _disposed = true;
-    _guide?.dispose();
     _pages.dispose();
     super.dispose();
   }
@@ -136,7 +115,6 @@ class _IntroPageState extends ConsumerState<IntroPage> {
                 _SlideView(
                   slide: slide,
                   label: 'Langkah ${i + 1} dari ${_slides.length}',
-                  guide: _guide,
                   active: i == _index,
                 ),
             ],
@@ -224,13 +202,11 @@ class _SlideView extends StatelessWidget {
   const _SlideView({
     required this.slide,
     required this.label,
-    required this.guide,
     required this.active,
   });
 
   final _Slide slide;
   final String label;
-  final PlayerSprites? guide;
   final bool active;
 
   @override
@@ -256,13 +232,11 @@ class _SlideView extends StatelessWidget {
               height: _guideHeight,
               child: Align(
                 alignment: Alignment.bottomLeft,
-                child: guide == null
-                    ? null
-                    : _Guide(
-                        sprites: guide!,
-                        frame: slide.guideFrame,
-                        active: active,
-                      ),
+                child: Mascot(
+                  pose: slide.pose,
+                  height: _guideHeight,
+                  active: active,
+                ),
               ),
             ),
           ],
@@ -313,92 +287,6 @@ class _SlideView extends StatelessWidget {
 
 /// Tinggi pemandu di tiap slide.
 const _guideHeight = 210.0;
-
-/// Pemain berikat kepala sebagai pemandu: naik dari bawah saat slidenya
-/// dilihat, lalu bergoyang pelan. Bila animasi dikurangi, langsung diam di
-/// tempatnya.
-class _Guide extends StatefulWidget {
-  const _Guide({
-    required this.sprites,
-    required this.frame,
-    required this.active,
-  });
-
-  final PlayerSprites sprites;
-  final int frame;
-  final bool active;
-
-  @override
-  State<_Guide> createState() => _GuideState();
-}
-
-class _GuideState extends State<_Guide> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 2400),
-  );
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _c.value = 0.0;
-      _c.stop();
-    } else if (!_c.isAnimating) {
-      _c.repeat();
-    }
-  }
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final reduce = MediaQuery.disableAnimationsOf(context);
-    return TweenAnimationBuilder<double>(
-      key: ValueKey(widget.active),
-      tween: Tween(begin: widget.active && !reduce ? 1 : 0, end: 0),
-      duration: const Duration(milliseconds: 520),
-      curve: Curves.easeOutBack,
-      builder: (context, rise, child) => Transform.translate(
-        offset: Offset(0, rise * _guideHeight),
-        child: child,
-      ),
-      child: AnimatedBuilder(
-        animation: _c,
-        builder: (context, _) => Transform.translate(
-          offset: Offset(0, 4 * (1 - 2 * (_c.value - 0.5).abs())),
-          child: CustomPaint(
-            size: Size(_guideHeight * 288 / 336, _guideHeight),
-            painter: _GuidePainter(widget.sprites[widget.frame]),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _GuidePainter extends CustomPainter {
-  const _GuidePainter(this.image);
-
-  final ui.Image image;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.drawImageRect(
-      image,
-      Offset.zero & Size(image.width.toDouble(), image.height.toDouble()),
-      Offset.zero & size,
-      Paint()..filterQuality = FilterQuality.medium,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_GuidePainter old) => old.image != image;
-}
 
 /// Layar sambutan setelah slide: semua yang bisa dilakukan di YukBadmin,
 /// seperti layar "Selamat datang" app bawaan iPhone.

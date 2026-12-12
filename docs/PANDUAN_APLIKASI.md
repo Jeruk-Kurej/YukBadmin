@@ -121,7 +121,7 @@ Animasi pembuka 2,4 detik (`lib/app/smash_splash.dart`): kok di tengah (sama den
 
 ### 5.2 Pengenalan (`/kenalan`)
 
-Tiga slide saat app pertama kali dibuka di HP itu, pindah lewat geser atau "Lanjut" (tidak berjalan sendiri), dengan tiga garis penanda langkah berwarna limau. Setelahnya layar sambutan berisi semua yang bisa dilakukan di YukBadmin. Hanya tampil sekali per HP, bukan per akun.
+Tiga slide saat app pertama kali dibuka di HP itu, pindah lewat geser atau "Lanjut" (tidak berjalan sendiri), dengan tiga garis penanda langkah berwarna limau. Setelahnya layar sambutan berisi semua yang bisa dilakukan di YukBadmin. Hanya tampil sekali per HP, bukan per akun. Tiap slide dipandu maskot (anak berikat kepala biru dari splash) dengan pose berbeda: menunjuk, mengajak, dan menjelaskan.
 
 ### 5.3 Masuk (`/masuk`, `/masuk/email`)
 
@@ -140,7 +140,7 @@ Tiga slide saat app pertama kali dibuka di HP itu, pindah lewat geser atau "Lanj
 
 ### 5.5 Tur aplikasi
 
-Tur memakai layar asli: layar digelapkan kecuali bagian yang disorot, dengan balon berisi langkah, judul, satu kalimat, dan tombol Lewati/Lanjut.
+Tur memakai layar asli: layar digelapkan kecuali bagian yang disorot, dengan balon berisi langkah, judul, satu kalimat, dan tombol Lewati/Lanjut. Maskot berdiri di antara sorotan dan balon, menunjuk ke atas atau ke bawah (dicerminkan bila sasarannya di kiri), dan meluncur ke sorotan berikutnya; ia disembunyikan bila ruangnya sempit. Kotak ajakan "Mulai tur" disapa maskot yang melambai. Gambar pose ada di `assets/mascot/` (dipotong oleh `tool/cut_mascot.py`), widgetnya `lib/core/widgets/mascot.dart`; gerak diamnya hanya menyala di app sungguhan dan semua gerak mati bila "kurangi gerak" aktif.
 - **Tur pemain** (Akun → "Tur aplikasi"): cari PB → filter → saran perlengkapan → PB-ku → "Peran lain".
 - **Tur pengurus** (tombol tanda tanya di dashboard atau Akun → "Tur pengurus"): member → catat kehadiran → Iuran → Pengurus PB → lihat halaman.
 
