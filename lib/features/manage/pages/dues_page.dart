@@ -156,49 +156,64 @@ class _DuesSummary extends StatelessWidget {
   Widget build(BuildContext context) {
     final total = collected + outstanding;
     final ratio = total == 0 ? 0.0 : collected / total;
-    Widget amount(String label, int value, Color dot) => Expanded(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+    Widget amount(String label, int value, Color valueColor, Color dot) =>
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 8,
-                height: 8,
-                decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
+              Row(
+                children: [
+                  Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: dot,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      label,
+                      style: YbText.body(
+                        size: 13,
+                        color: YbColors.onNight.withValues(alpha: 0.75),
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 6),
-              Flexible(
+              const SizedBox(height: 4),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
                 child: Text(
-                  label,
-                  style: YbText.body(size: 13, color: YbColors.muted),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                  formatRupiah(value),
+                  style: YbText.score(size: 30, color: valueColor),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 4),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(formatRupiah(value), style: YbText.display(size: 24)),
-          ),
-        ],
-      ),
-    );
+        );
 
     return YbCard(
-      look: YbCardLook.court,
+      look: YbCardLook.board,
       padding: const EdgeInsets.all(18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              amount('Terkumpul', collected, YbColors.success),
+              amount('Terkumpul', collected, YbColors.accent, YbColors.accent),
               const SizedBox(width: 16),
-              amount('Belum masuk', outstanding, YbColors.warning),
+              amount(
+                'Belum masuk',
+                outstanding,
+                YbColors.onNight,
+                YbColors.onNight,
+              ),
             ],
           ),
           const SizedBox(height: 14),
@@ -209,8 +224,8 @@ class _DuesSummary extends StatelessWidget {
               child: LinearProgressIndicator(
                 value: ratio,
                 minHeight: 8,
-                color: YbColors.success,
-                backgroundColor: YbColors.warningSoft,
+                color: YbColors.accent,
+                backgroundColor: YbBrand.nightRaised,
               ),
             ),
           ),
