@@ -418,7 +418,7 @@ class _NextSessionCard extends StatelessWidget {
 
     // Kartu ringkasan utama dasbor: siku garis lapangan di sudutnya.
     return YbCard(
-      look: YbCardLook.court,
+      look: YbCardLook.edged,
       padding: const EdgeInsets.all(18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

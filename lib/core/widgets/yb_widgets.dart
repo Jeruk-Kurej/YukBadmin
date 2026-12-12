@@ -214,8 +214,10 @@ class YbChoiceChip extends StatelessWidget {
 /// docs/DESIGN.md.
 /// Gaya kartu: [soft] lembut (bawaan), [sticker] tepi tegas dan bayangan
 /// padat (hanya untuk sorotan), [edged] tepi tegas saja, [court] tepi tegas
-/// dengan siku garis lapangan limau di dua sudut (kartu ringkasan utama).
-enum YbCardLook { soft, sticker, edged, court }
+/// dengan siku garis lapangan limau di dua sudut, [board] papan skor: isi
+/// biru malam bertepi tegas untuk kartu angka ringkasan (teks di dalamnya
+/// memakai [YbColors.onNight] dan aksen limau).
+enum YbCardLook { soft, sticker, edged, court, board }
 
 /// Kartu putih bersudut besar, wadah dasar hampir semua isi. Bergaris
 /// rambut dan sedikit terangkat ([YbDepth]).
@@ -259,11 +261,11 @@ class YbCard extends StatelessWidget {
           YbCardLook.sticker => [
             BoxShadow(color: YbDepth.popEdge, offset: shadowOffset),
           ],
-          YbCardLook.edged || YbCardLook.court => null,
+          YbCardLook.edged || YbCardLook.court || YbCardLook.board => null,
         },
       ),
       child: Material(
-        color: YbColors.surface,
+        color: look == YbCardLook.board ? YbColors.night : YbColors.surface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(YbRadius.lg),
           side: side,
@@ -1433,8 +1435,9 @@ class _YbPagedGroupState<T> extends State<YbPagedGroup<T>> {
   }
 }
 
-/// Siku garis lapangan: dua garis siku limau di sudut kiri atas dan kanan
-/// bawah, seperti sudut kotak servis. Hanya hiasan.
+/// Garis lapangan di dua sudut kartu (kiri atas dan kanan bawah). Garisnya
+/// melengkung sejajar dengan sudut kartu, seperti garis kotak servis yang
+/// mengikuti tepi, bukan siku lancip. Hanya hiasan.
 class YbCourtCornerPainter extends CustomPainter {
   const YbCourtCornerPainter(this.color);
 
@@ -1442,27 +1445,36 @@ class YbCourtCornerPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    const inset = 10.0;
-    const arm = 18.0;
+    const inset = 9.0;
+    const arm = 22.0;
+    // Jari-jari lengkung sepusat dengan sudut kartu.
+    const r = YbRadius.lg - inset;
     final p = Paint()
       ..color = color
       ..strokeWidth = 3
       ..strokeCap = StrokeCap.round
       ..style = PaintingStyle.stroke;
+    const o = inset;
     canvas.drawPath(
       Path()
-        ..moveTo(inset, inset + arm)
-        ..lineTo(inset, inset)
-        ..lineTo(inset + arm, inset),
+        ..moveTo(o, o + r + arm)
+        ..lineTo(o, o + r)
+        ..arcToPoint(const Offset(o + r, o), radius: const Radius.circular(r))
+        ..lineTo(o + r + arm, o),
       p,
     );
-    final r = size.width - inset;
-    final b = size.height - inset;
+    final right = size.width - inset;
+    final bottom = size.height - inset;
     canvas.drawPath(
       Path()
-        ..moveTo(r - arm, b)
-        ..lineTo(r, b)
-        ..lineTo(r, b - arm),
+        ..moveTo(right - r - arm, bottom)
+        ..lineTo(right - r, bottom)
+        ..arcToPoint(
+          Offset(right, bottom - r),
+          radius: const Radius.circular(r),
+          clockwise: false,
+        )
+        ..lineTo(right, bottom - r - arm),
       p,
     );
   }
