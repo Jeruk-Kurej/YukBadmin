@@ -73,18 +73,15 @@ class _SmashSplashState extends State<SmashSplash>
       return;
     }
     _timeout = Timer(_loadTimeout, _skip);
-    widget.loadSprites().then(
-      (sprites) {
-        if (!mounted || _done) {
-          sprites.dispose();
-          return;
-        }
-        _timeout?.cancel();
-        setState(() => _sprites = sprites);
-        _play();
-      },
-      onError: (Object _) => _skip(),
-    );
+    widget.loadSprites().then((sprites) {
+      if (!mounted || _done) {
+        sprites.dispose();
+        return;
+      }
+      _timeout?.cancel();
+      setState(() => _sprites = sprites);
+      _play();
+    }, onError: (Object _) => _skip());
   }
 
   void _play() {
@@ -176,8 +173,12 @@ class _Scene extends StatelessWidget {
       fit: StackFit.expand,
       children: [
         // Latar dan pemain; setelah kok menghantam, pecah jadi kepingan kaca.
-        CustomPaint(painter: _GlassPainter(t: t, sprites: sprites)),
-        CustomPaint(painter: _EffectPainter(t: t, contact: contact)),
+        CustomPaint(
+          painter: _GlassPainter(t: t, sprites: sprites),
+        ),
+        CustomPaint(
+          painter: _EffectPainter(t: t, contact: contact),
+        ),
         // Kok di atas semuanya; berhenti digambar setelah keluar layar.
         if (t < crackStart)
           Transform.translate(
