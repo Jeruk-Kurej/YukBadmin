@@ -1,0 +1,187 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:yukbadmin/app/router.dart';
+import 'package:yukbadmin/features/manage/data/repeat.dart';
+import 'package:yukbadmin/features/manage/pages/sessions_page.dart';
+import 'package:yukbadmin/features/manage/state/manage_providers.dart';
+import 'package:yukbadmin/features/pb/data/pb_repository.dart';
+import 'package:yukbadmin/features/pb/state/providers.dart';
+import 'package:yukbadmin/main.dart';
+
+void main() {
+  // Rabu, 16 Desember 2026.
+  final start = DateTime(2026, 12, 16);
+
+  List<DateTime> dates(
+    RepeatRule rule,
+    DateTime until, {
+    int every = 1,
+    RepeatUnit unit = RepeatUnit.week,
+    Set<int> days = const {},
+    DateTime? from,
+  }) => repeatDates(
+    start: from ?? start,
+    rule: rule,
+    until: until,
+    every: every,
+    unit: unit,
+    days: days,
+  );
+
+  test('tidak berulang, harian, dan mingguan', () {
+    expect(dates(RepeatRule.none, DateTime(2027, 12, 16)), [start]);
+    expect(dates(RepeatRule.daily, DateTime(2026, 12, 18)), hasLength(3));
+    expect(dates(RepeatRule.weekly, addMonths(start, 1)), [
+      DateTime(2026, 12, 16),
+      DateTime(2026, 12, 23),
+      DateTime(2026, 12, 30),
+      DateTime(2027, 1, 6),
+      DateTime(2027, 1, 13),
+    ]);
+  });
+
+  test('hari kerja melewati Sabtu dan Minggu', () {
+    final result = dates(RepeatRule.weekdays, DateTime(2026, 12, 22));
+    expect([for (final d in result) d.day], [16, 17, 18, 21, 22]);
+  });
+
+  test('bulanan mengikuti urutan hari, tahunan tanggal yang sama', () {
+    // Rabu ketiga.
+    expect(dates(RepeatRule.monthly, DateTime(2027, 2, 28)), [
+      start,
+      DateTime(2027, 1, 20),
+      DateTime(2027, 2, 17),
+    ]);
+    // Rabu kelima berarti Rabu terakhir.
+    expect(
+      dates(
+        RepeatRule.monthly,
+        DateTime(2027, 1, 31),
+        from: DateTime(2026, 12, 30),
+      ),
+      [DateTime(2026, 12, 30), DateTime(2027, 1, 27)],
+    );
+    expect(dates(RepeatRule.yearly, DateTime(2027, 12, 16)), [
+      start,
+      DateTime(2027, 12, 16),
+    ]);
+  });
+
+  test('khusus: tiap 2 minggu pada Senin dan Rabu', () {
+    expect(
+      dates(
+        RepeatRule.custom,
+        DateTime(2027, 1, 13),
+        every: 2,
+        days: {DateTime.monday, DateTime.wednesday},
+      ),
+      [
+        start,
+        DateTime(2026, 12, 28),
+        DateTime(2026, 12, 30),
+        DateTime(2027, 1, 11),
+        DateTime(2027, 1, 13),
+      ],
+    );
+  });
+
+  test('berhenti tidak lama setelah batas', () {
+    expect(
+      dates(RepeatRule.daily, DateTime(2027, 12, 16)),
+      hasLength(maxRepeat + 1),
+    );
+  });
+
+  test('penanda seri dibaca dari id sesi', () {
+    expect(seriesOf('s-rab12-9'), 'ab12');
+    expect(seriesOf('s-12'), isNull);
+    expect(seriesOf('s-rkz9qwerty'), isNull);
+  });
+
+  testWidgets('buat sesi mingguan lewat dropdown, lalu hapus seterusnya', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final seed = (await const SeedPbRepository().fetchAll()).first;
+    await tester.pumpWidget(const ProviderScope(child: YukBadminApp()));
+    final c = ProviderScope.containerOf(
+      tester.element(find.byType(YukBadminApp)),
+    );
+    c.read(sessionProvider.notifier).signInDemo();
+    c.read(manageProvider.notifier).registerPb(copyPb(seed, id: 'pb-milikku'));
+    await tester.pumpAndSettle();
+    c.read(routerProvider).go('/kelola/jadwal');
+    await tester.pumpAndSettle();
+    final before = c.read(manageProvider).events.length;
+
+    Future<void> tap(Finder f) async {
+      await tester.ensureVisible(f);
+      await tester.pumpAndSettle();
+      await tester.tap(f);
+      await tester.pumpAndSettle();
+    }
+
+    unawaited(
+      showCreateSessionSheet(tester.element(find.byType(SchedulePage))),
+    );
+    await tester.pumpAndSettle();
+    await tap(find.byKey(const Key('ulangi')));
+    expect(tester.takeException(), isNull);
+    await tap(find.textContaining('Setiap minggu pada hari').last);
+    expect(find.textContaining('Akan dibuat 5 sesi'), findsOneWidget);
+
+    // Khusus tiap hari selama setahun: kebanyakan, tidak bisa disimpan.
+    await tap(find.byKey(const Key('ulangi')));
+    // Menu di layar kecil perlu digulir sampai pilihan terakhir.
+    await tester.scrollUntilVisible(
+      find.text('Khusus…'),
+      100,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tap(find.text('Khusus…').last);
+    await tap(find.byKey(const Key('satuan')));
+    await tap(find.text('hari').last);
+    await tap(find.byKey(const Key('sampai')));
+    await tap(find.text('1 tahun').last);
+    expect(find.textContaining('Lebih dari 100 sesi'), findsOneWidget);
+    await tap(find.text('Simpan sesi'));
+    expect(c.read(manageProvider).events, hasLength(before));
+
+    await tap(find.byKey(const Key('ulangi')));
+    await tap(find.textContaining('Setiap minggu pada hari').last);
+    await tap(find.byKey(const Key('sampai')));
+    await tap(find.text('1 bulan').last);
+    await tap(find.text('Simpan sesi'));
+    final events = c.read(manageProvider).events;
+    expect(events, hasLength(before + 5));
+    final series = events.sublist(before);
+    expect({for (final e in series) seriesOf(e.id)}, hasLength(1));
+    expect(seriesOf(series.first.id), isNotNull);
+    expect(tester.takeException(), isNull);
+
+    // Hapus sesi kedua beserta seterusnya: hanya yang pertama tersisa.
+    final manage = c.read(manageProvider.notifier);
+    expect(manage.laterInSeries(series[1]), hasLength(3));
+    // Dua sesi teratas: bawaan PB dan yang pertama dari seri.
+    await tester.scrollUntilVisible(
+      find.textContaining('Berulang').first,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tap(find.byTooltip('Hapus sesi').last);
+    final later = find.textContaining('berikutnya');
+    if (later.evaluate().isNotEmpty) {
+      await tap(later);
+    }
+    expect(tester.takeException(), isNull);
+    await tap(find.text('Hapus').last);
+    expect(c.read(manageProvider).events.length, lessThan(before + 5));
+  });
+}

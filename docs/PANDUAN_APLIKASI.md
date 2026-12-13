@@ -274,7 +274,8 @@ Hero berbusur dengan nama PB dan panel angka; sorotan yang perlu ditindak (bukti
 ### 7.4 Jadwal (`/kelola/jadwal`)
 
 - Kartu sesi dengan kotak tanggal limau; sesi hari ini bergaris merah; "Konfirmasi member: x ikut · y tidak ikut".
-- **Buat sesi** (lembar bawah): jenis (Latihan rutin, Sparing, Main bareng), tanggal, jam, tempat, kuota pemain (opsional).
+- **Buat sesi** (lembar bawah): jenis (Latihan rutin, Sparing, Main bareng), tanggal, jam, **Ulangi** (tidak berulang, harian, mingguan, bulanan, tahunan, hari kerja, atau khusus) dengan batas "Sampai" paling jauh 1 tahun dan paling banyak 100 sesi, tempat, kuota pemain (opsional).
+- **Sesi berulang** dibuat sebagai sesi satu per satu (penanda seri ada di id, tanpa kolom baru). Saat menghapus bisa memilih "Sesi ini saja" atau "Ini dan berikutnya" (yang sudah punya kehadiran atau iuran tidak ikut). Daftar mendatang dikelompokkan: Minggu ini, Minggu depan, Setelahnya.
 - **Kehadiran** (`/sesi/:id/kehadiran`): ringkasan Dicek hadir / Bilang ikut / Member; yang konfirmasi ikut sudah dicentang; tombol "Simpan N hadir".
 - **Catat pemakaian** (`/sesi/:id/pemakaian`) dan **kirim tagihan** (`/sesi/:id/tagihan`) untuk sistem iuran per orang (per pemain atau per match 4 pemain, plus kok).
 

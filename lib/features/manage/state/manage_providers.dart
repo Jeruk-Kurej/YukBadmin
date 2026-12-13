@@ -17,6 +17,7 @@ import '../../pb/state/providers.dart' show accountCacheKey, sessionProvider;
 import '../data/import_parser.dart';
 import '../data/photo_note_reader.dart';
 import '../data/manage_models.dart';
+import '../data/repeat.dart';
 
 final noteParserProvider = Provider<NoteParser>(
   (ref) => const RuleBasedNoteParser(),
@@ -120,8 +121,7 @@ class ManagedPbsNotifier extends Notifier<List<ManagedPb>> {
 
   void replace(List<ManagedPb> pbs) => state = pbs;
 
-  void add(ManagedPb pb) =>
-      state = [...state.where((p) => p.id != pb.id), pb];
+  void add(ManagedPb pb) => state = [...state.where((p) => p.id != pb.id), pb];
 }
 
 final managedPbsProvider =
@@ -537,17 +537,52 @@ class ManageNotifier extends Notifier<ManageState> {
     required int durationMinutes,
     required String venue,
     int? quota,
+  }) => addEvents(
+    title: title,
+    starts: [start],
+    durationMinutes: durationMinutes,
+    venue: venue,
+    quota: quota,
+  ).first;
+
+  /// Satu sesi per tanggal di [starts]. Lebih dari satu berarti berulang dan
+  /// id-nya membawa penanda seri yang sama (lihat [seriesOf]).
+  List<SessionEvent> addEvents({
+    required String title,
+    required List<DateTime> starts,
+    required int durationMinutes,
+    required String venue,
+    int? quota,
   }) {
-    final event = SessionEvent(
-      id: _id('s'),
-      title: title.trim(),
-      start: start,
-      durationMinutes: durationMinutes,
-      venue: venue.trim(),
-      quota: quota,
-    );
-    state = state.copyWith(events: [...state.events, event]);
-    return event;
+    final series = starts.length > 1 ? _id('k').split('-').last : null;
+    final events = [
+      for (final start in starts)
+        SessionEvent(
+          id: series == null ? _id('s') : 's-r$series-${_id('x')}',
+          title: title.trim(),
+          start: start,
+          durationMinutes: durationMinutes,
+          venue: venue.trim(),
+          quota: quota,
+        ),
+    ];
+    state = state.copyWith(events: [...state.events, ...events]);
+    return events;
+  }
+
+  /// Sesi berikutnya di seri yang sama yang belum punya catatan kehadiran
+  /// atau iuran, jadi aman dihapus sekaligus.
+  List<SessionEvent> laterInSeries(SessionEvent event) {
+    final series = seriesOf(event.id);
+    if (series == null) return const [];
+    return [
+      for (final e in state.events)
+        if (seriesOf(e.id) == series &&
+            e.start.isAfter(event.start) &&
+            !e.attendanceSaved &&
+            e.dues.isEmpty)
+          e,
+    ];
   }
 
   /// Mengganti kuota pemain sesi. Kalau bertambah, antrean terdepan masuk.
@@ -559,8 +594,10 @@ class ManageNotifier extends Notifier<ManageState> {
     );
   }
 
-  void removeEvent(String eventId) => state = state.copyWith(
-    events: state.events.where((e) => e.id != eventId).toList(),
+  void removeEvent(String eventId) => removeEvents({eventId});
+
+  void removeEvents(Set<String> ids) => state = state.copyWith(
+    events: state.events.where((e) => !ids.contains(e.id)).toList(),
   );
 
   void _replaceEvent(SessionEvent event) => state = state.copyWith(
