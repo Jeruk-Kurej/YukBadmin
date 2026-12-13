@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -59,6 +60,26 @@ const _managerPrefixes = ['/kelola', '/member', '/sesi', '/impor'];
 /// Rute yang hanya boleh dibuka pengguna yang sudah mendaftarkan toko.
 const _shopPrefix = '/toko-saya';
 
+/// Halaman dengan transisi bawaan platform. go_router 18 tidak mengenali
+/// MaterialApp dari Flutter, sehingga tanpa ini semua pindah halaman terjadi
+/// seketika: tanpa geser, tanpa geser-untuk-kembali, dan foto tidak membesar.
+Page<void> _page(GoRouterState state, Widget child) => MaterialPage<void>(
+  key: state.pageKey,
+  name: state.name ?? state.path,
+  restorationId: state.pageKey.value,
+  child: child,
+);
+
+class _Route extends GoRoute {
+  _Route({
+    required super.path,
+    required GoRouterWidgetBuilder builder,
+    super.routes,
+  }) : super(
+         pageBuilder: (context, state) => _page(state, builder(context, state)),
+       );
+}
+
 final routerProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
     initialLocation: '/beranda',
@@ -105,52 +126,46 @@ final routerProvider = Provider<GoRouter>((ref) {
       return null;
     },
     routes: [
-      GoRoute(
+      _Route(
         path: '/kenalan',
         builder: (_, _) => const IntroPage(),
         routes: [
-          GoRoute(
-            path: 'sekilas',
-            builder: (_, _) => const IntroOverviewPage(),
-          ),
+          _Route(path: 'sekilas', builder: (_, _) => const IntroOverviewPage()),
         ],
       ),
-      GoRoute(
+      _Route(
         path: '/masuk',
         builder: (_, _) => const LoginPage(),
         routes: [
-          GoRoute(path: 'email', builder: (_, _) => const EmailSignInPage()),
+          _Route(path: 'email', builder: (_, _) => const EmailSignInPage()),
         ],
       ),
-      GoRoute(
+      _Route(
         path: '/preferensi',
         builder: (_, _) => const PreferencesPage(),
         routes: [
-          GoRoute(
+          _Route(
             path: 'ubah',
             builder: (_, _) => const PreferencesPage(editing: true),
           ),
         ],
       ),
-      GoRoute(path: '/tersimpan', builder: (_, _) => const SavedPage()),
-      GoRoute(path: '/bantuan', builder: (_, _) => const HelpPage()),
-      GoRoute(path: '/riwayat', builder: (_, _) => const TransactionsPage()),
-      GoRoute(
-        path: '/notifikasi',
-        builder: (_, _) => const NotificationsPage(),
-      ),
-      GoRoute(
+      _Route(path: '/tersimpan', builder: (_, _) => const SavedPage()),
+      _Route(path: '/bantuan', builder: (_, _) => const HelpPage()),
+      _Route(path: '/riwayat', builder: (_, _) => const TransactionsPage()),
+      _Route(path: '/notifikasi', builder: (_, _) => const NotificationsPage()),
+      _Route(
         path: '/pb-ku',
         builder: (_, _) => const ClubListPage(),
         routes: [
-          GoRoute(
+          _Route(
             path: ':pbId',
             builder: (_, state) =>
                 ClubDetailPage(pbId: state.pathParameters['pbId']!),
           ),
         ],
       ),
-      GoRoute(
+      _Route(
         path: '/pb/:id',
         builder: (_, state) => PbDetailPage(
           pbId: state.pathParameters['id']!,
@@ -158,21 +173,21 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
       ),
       StatefulShellRoute.indexedStack(
-        builder: (_, _, shell) => HomeShell(shell: shell),
+        pageBuilder: (_, state, shell) => _page(state, HomeShell(shell: shell)),
         branches: [
           StatefulShellBranch(
             routes: [
-              GoRoute(path: '/beranda', builder: (_, _) => const HomePage()),
+              _Route(path: '/beranda', builder: (_, _) => const HomePage()),
             ],
           ),
           StatefulShellBranch(
             routes: [
-              GoRoute(
+              _Route(
                 path: '/cari',
                 builder: (_, _) => const SearchPage(),
                 routes: [
                   // Subhalaman: tab bar tetap ada, kembali di kiri atas.
-                  GoRoute(
+                  _Route(
                     path: 'peta',
                     builder: (_, _) => const SearchPage(mapView: true),
                   ),
@@ -182,7 +197,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           StatefulShellBranch(
             routes: [
-              GoRoute(
+              _Route(
                 path: '/perlengkapan',
                 builder: (_, _) => const GearFeedPage(),
               ),
@@ -190,15 +205,15 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           StatefulShellBranch(
             routes: [
-              GoRoute(path: '/akun', builder: (_, _) => const AccountPage()),
+              _Route(path: '/akun', builder: (_, _) => const AccountPage()),
             ],
           ),
         ],
       ),
 
       // Perlengkapan dan toko, dilihat pemain.
-      GoRoute(path: '/saran', builder: (_, _) => const AdvisorPage()),
-      GoRoute(
+      _Route(path: '/saran', builder: (_, _) => const AdvisorPage()),
+      _Route(
         path: '/produk/:id',
         builder: (_, state) => ProductDetailPage(
           productId: state.pathParameters['id']!,
@@ -206,14 +221,14 @@ final routerProvider = Provider<GoRouter>((ref) {
           heroTag: state.extra as String?,
         ),
       ),
-      GoRoute(
+      _Route(
         path: '/toko/:id',
         builder: (_, state) =>
             ShopDetailPage(shopId: state.pathParameters['id']!),
       ),
 
       // Tips dan Edukasi, dilihat pemain.
-      GoRoute(
+      _Route(
         path: '/artikel',
         builder: (_, state) => ArticleListPage(
           kind:
@@ -222,7 +237,7 @@ final routerProvider = Provider<GoRouter>((ref) {
               ArticleKind.tips,
         ),
         routes: [
-          GoRoute(
+          _Route(
             path: ':id',
             builder: (_, state) =>
                 ArticleDetailPage(articleId: state.pathParameters['id']!),
@@ -231,21 +246,21 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
 
       // Info Lomba.
-      GoRoute(
+      _Route(
         path: '/info-lomba',
         builder: (_, _) => const CompetitionListPage(),
         routes: [
-          GoRoute(
+          _Route(
             path: 'promosi',
             builder: (_, _) => const CompetitionFormPage(),
           ),
-          GoRoute(
+          _Route(
             path: ':id',
             builder: (_, state) => CompetitionDetailPage(
               competitionId: state.pathParameters['id']!,
             ),
             routes: [
-              GoRoute(
+              _Route(
                 path: 'ubah',
                 builder: (_, state) => CompetitionFormPage(
                   competitionId: state.pathParameters['id'],
@@ -255,30 +270,30 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
         ],
       ),
-      GoRoute(path: '/lombaku', builder: (_, _) => const MyCompetitionsPage()),
+      _Route(path: '/lombaku', builder: (_, _) => const MyCompetitionsPage()),
 
       // Admin.
-      GoRoute(
+      _Route(
         path: '/admin/pembayaran',
         builder: (_, _) => const PaymentHistoryPage(),
       ),
-      GoRoute(
+      _Route(
         path: '/admin/lomba/baru',
         builder: (_, _) => const CompetitionFormPage(admin: true),
       ),
-      GoRoute(
+      _Route(
         path: '/admin/lomba/:id',
         builder: (_, state) => CompetitionFormPage(
           competitionId: state.pathParameters['id'],
           admin: true,
         ),
       ),
-      GoRoute(
+      _Route(
         path: '/admin/toko/:id',
         builder: (_, state) =>
             AdminShopDetailPage(shopId: state.pathParameters['id']!),
       ),
-      GoRoute(
+      _Route(
         path: '/admin/konten/baru',
         builder: (_, state) => ArticleFormPage(
           kind:
@@ -287,17 +302,18 @@ final routerProvider = Provider<GoRouter>((ref) {
               ArticleKind.tips,
         ),
       ),
-      GoRoute(
+      _Route(
         path: '/admin/konten/:id',
         builder: (_, state) =>
             ArticleFormPage(articleId: state.pathParameters['id']),
       ),
       StatefulShellRoute.indexedStack(
-        builder: (_, _, shell) => AdminShell(shell: shell),
+        pageBuilder: (_, state, shell) =>
+            _page(state, AdminShell(shell: shell)),
         branches: [
           StatefulShellBranch(
             routes: [
-              GoRoute(
+              _Route(
                 path: '/admin/konten',
                 builder: (_, _) => const AdminContentPage(),
               ),
@@ -305,7 +321,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           StatefulShellBranch(
             routes: [
-              GoRoute(
+              _Route(
                 path: '/admin/lomba',
                 builder: (_, _) => const AdminCompetitionsPage(),
               ),
@@ -313,7 +329,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           StatefulShellBranch(
             routes: [
-              GoRoute(
+              _Route(
                 path: '/admin/toko',
                 builder: (_, _) => const AdminShopsPage(),
               ),
@@ -321,7 +337,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           StatefulShellBranch(
             routes: [
-              GoRoute(
+              _Route(
                 path: '/admin/akun',
                 builder: (_, _) => const AccountPage(mode: AccountMode.admin),
               ),
@@ -331,37 +347,31 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
 
       // Toko partner.
-      GoRoute(
-        path: '/daftar-toko',
-        builder: (_, _) => const RegisterShopPage(),
-      ),
-      GoRoute(
+      _Route(path: '/daftar-toko', builder: (_, _) => const RegisterShopPage()),
+      _Route(
         path: '/toko-saya/produk/baru',
         builder: (_, _) => const ProductFormPage(),
       ),
-      GoRoute(
+      _Route(
         path: '/toko-saya/produk/:id',
         builder: (_, state) =>
             ProductFormPage(productId: state.pathParameters['id']),
       ),
-      GoRoute(
+      _Route(
         path: '/toko-saya/profil',
         builder: (_, _) => const ShopProfilePage(),
       ),
-      GoRoute(
-        path: '/toko-saya/paket',
-        builder: (_, _) => const ShopPlanPage(),
-      ),
-      GoRoute(
+      _Route(path: '/toko-saya/paket', builder: (_, _) => const ShopPlanPage()),
+      _Route(
         path: '/toko-saya/statistik',
         builder: (_, _) => const ShopStatsPage(),
       ),
       StatefulShellRoute.indexedStack(
-        builder: (_, _, shell) => ShopShell(shell: shell),
+        pageBuilder: (_, state, shell) => _page(state, ShopShell(shell: shell)),
         branches: [
           StatefulShellBranch(
             routes: [
-              GoRoute(
+              _Route(
                 path: '/toko-saya/produk',
                 builder: (_, _) => const ShopProductsPage(),
               ),
@@ -369,7 +379,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           StatefulShellBranch(
             routes: [
-              GoRoute(
+              _Route(
                 path: '/toko-saya/akun',
                 builder: (_, _) => const AccountPage(mode: AccountMode.shop),
               ),
@@ -379,77 +389,75 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
 
       // Pengurus PB.
-      GoRoute(path: '/daftar-pb', builder: (_, _) => const RegisterPbPage()),
-      GoRoute(path: '/impor', builder: (_, _) => const ImportPage()),
-      GoRoute(
-        path: '/kelola/pengurus',
-        builder: (_, _) => const ManagersPage(),
-      ),
-      GoRoute(path: '/kelola/paket', builder: (_, _) => const PbPlusPage()),
-      GoRoute(
+      _Route(path: '/daftar-pb', builder: (_, _) => const RegisterPbPage()),
+      _Route(path: '/impor', builder: (_, _) => const ImportPage()),
+      _Route(path: '/kelola/pengurus', builder: (_, _) => const ManagersPage()),
+      _Route(path: '/kelola/paket', builder: (_, _) => const PbPlusPage()),
+      _Route(
         path: '/kelola/laporan-kas',
         builder: (_, _) => const CashReportPage(),
       ),
-      GoRoute(
+      _Route(
         path: '/kelola/rekap-kehadiran',
         builder: (_, _) => const AttendanceRecapPage(),
       ),
-      GoRoute(path: '/kelola/profil', builder: (_, _) => const PbProfilePage()),
-      GoRoute(
+      _Route(path: '/kelola/profil', builder: (_, _) => const PbProfilePage()),
+      _Route(
         path: '/kelola/sistem-iuran',
         builder: (_, _) => const DuesSystemPage(),
       ),
-      GoRoute(
+      _Route(
         path: '/kelola/pembatalan',
         builder: (_, _) => const RefundsPage(),
       ),
-      GoRoute(
+      _Route(
         path: '/sesi/:id/pemakaian',
         builder: (_, state) => UsagePage(eventId: state.pathParameters['id']!),
       ),
-      GoRoute(
+      _Route(
         path: '/sesi/:id/tagihan',
         builder: (_, state) =>
             BillSummaryPage(eventId: state.pathParameters['id']!),
       ),
-      GoRoute(
+      _Route(
         path: '/kelola/lihat-member',
         builder: (_, _) => const MemberPreviewPickPage(),
         routes: [
-          GoRoute(
+          _Route(
             path: ':id',
             builder: (_, state) =>
                 MemberPreviewPage(memberId: state.pathParameters['id']!),
           ),
         ],
       ),
-      GoRoute(path: '/member/baru', builder: (_, _) => const MemberFormPage()),
-      GoRoute(
+      _Route(path: '/member/baru', builder: (_, _) => const MemberFormPage()),
+      _Route(
         path: '/member/:id',
         builder: (_, state) =>
             MemberFormPage(memberId: state.pathParameters['id']),
       ),
-      GoRoute(
+      _Route(
         path: '/sesi/:id/kehadiran',
         builder: (_, state) =>
             AttendancePage(eventId: state.pathParameters['id']!),
       ),
-      GoRoute(
+      _Route(
         path: '/sesi/:id/iuran',
         builder: (_, state) =>
             SessionDuesPage(eventId: state.pathParameters['id']!),
       ),
-      GoRoute(
+      _Route(
         path: '/sesi/:id/pengingat',
         builder: (_, state) =>
             ReminderPage(eventId: state.pathParameters['id']!),
       ),
       StatefulShellRoute.indexedStack(
-        builder: (_, _, shell) => ManageShell(shell: shell),
+        pageBuilder: (_, state, shell) =>
+            _page(state, ManageShell(shell: shell)),
         branches: [
           StatefulShellBranch(
             routes: [
-              GoRoute(
+              _Route(
                 path: '/kelola/beranda',
                 builder: (_, _) => const DashboardPage(),
               ),
@@ -457,7 +465,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           StatefulShellBranch(
             routes: [
-              GoRoute(
+              _Route(
                 path: '/kelola/member',
                 builder: (_, _) => const MembersPage(),
               ),
@@ -465,7 +473,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           StatefulShellBranch(
             routes: [
-              GoRoute(
+              _Route(
                 path: '/kelola/jadwal',
                 builder: (_, _) => const SchedulePage(),
               ),
@@ -473,7 +481,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           StatefulShellBranch(
             routes: [
-              GoRoute(
+              _Route(
                 path: '/kelola/iuran',
                 builder: (_, _) => const DuesTabPage(),
               ),
@@ -481,7 +489,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           StatefulShellBranch(
             routes: [
-              GoRoute(
+              _Route(
                 path: '/kelola/akun',
                 builder: (_, _) => const AccountPage(mode: AccountMode.manager),
               ),
