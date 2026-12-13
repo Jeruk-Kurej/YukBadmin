@@ -647,6 +647,7 @@ class YbCollapsingTitle extends StatefulWidget {
     super.key,
     required this.title,
     required this.child,
+    this.darkTop = false,
     this.threshold = 56,
     this.back = false,
     this.onBack,
@@ -663,6 +664,11 @@ class YbCollapsingTitle extends StatefulWidget {
 
   /// Jarak gulir sampai bilah ringkas mulai tampil.
   final double threshold;
+
+  /// Bagian atas isinya gelap (misalnya foto) sehingga ikon status bar harus
+  /// putih sampai bilah ringkas tampil. Kepala layar seperti `YbSheetHeader`
+  /// sudah mengatur ikonnya sendiri.
+  final bool darkTop;
 
   @override
   State<YbCollapsingTitle> createState() => _YbCollapsingTitleState();
@@ -698,8 +704,8 @@ class _YbCollapsingTitleState extends State<YbCollapsingTitle> {
   @override
   Widget build(BuildContext context) {
     final top = MediaQuery.paddingOf(context).top;
-    // Ikon status bar gelap saat bilah terang tampil.
-    final style = !_compact || YbColors.isDark
+    // Ikon status bar gelap di latar terang, putih di atas latar gelap.
+    final style = YbColors.isDark || (widget.darkTop && !_compact)
         ? SystemUiOverlayStyle.light
         : SystemUiOverlayStyle.dark;
     return AnnotatedRegion<SystemUiOverlayStyle>(

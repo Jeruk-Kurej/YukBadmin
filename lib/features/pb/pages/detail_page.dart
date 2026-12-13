@@ -126,6 +126,7 @@ class _DetailState extends State<_Detail> {
           YbCollapsingTitle(
             title: pb.name,
             threshold: _heroHeight - 100,
+            darkTop: true,
             child: NotificationListener<ScrollNotification>(
               onNotification: _onScroll,
               child: CustomScrollView(
