@@ -223,7 +223,9 @@ class _SlideView extends StatelessWidget {
                 alignment: Alignment.bottomCenter,
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 340),
-                  child: FittedBox(child: slide.art),
+                  child: FittedBox(
+                    child: MediaQuery.withNoTextScaling(child: slide.art),
+                  ),
                 ),
               ),
             ),
@@ -410,7 +412,7 @@ class IntroOverviewPage extends ConsumerWidget {
 
 // ---------------------------------------------------------------------------
 // Ilustrasi. Dibangun dari bentuk komponen app supaya pengguna mengenalinya
-// nanti. Nama dan angka diganti garis abu-abu: ini contoh, bukan data.
+// nanti, diisi contoh karangan supaya langsung terbaca gunanya.
 
 const _artSize = Size(300, 220);
 
@@ -440,21 +442,31 @@ class _ArtCard extends StatelessWidget {
   );
 }
 
-/// Garis pengganti teks.
-class _Line extends StatelessWidget {
-  const _Line(this.width, {this.strong = false});
+/// Judul dan keterangan contoh di dalam ilustrasi.
+class _Sample extends StatelessWidget {
+  const _Sample(this.title, this.detail);
 
-  final double width;
-  final bool strong;
+  final String title;
+  final String detail;
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: width,
-    height: strong ? 10 : 8,
-    decoration: BoxDecoration(
-      color: strong ? YbColors.ink.withValues(alpha: 0.75) : YbColors.line,
-      borderRadius: BorderRadius.circular(5),
-    ),
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Text(
+        title,
+        style: YbText.body(size: 15, weight: FontWeight.w700),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      Text(
+        detail,
+        style: YbText.body(size: 12, color: YbColors.muted),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+    ],
   );
 }
 
@@ -603,13 +615,8 @@ class _FindArt extends StatelessWidget {
                     children: [
                       _Dot(size: 40, icon: Icons.sports_tennis_rounded),
                       SizedBox(width: 12),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _Line(130, strong: true),
-                          SizedBox(height: 8),
-                          _Line(90),
-                        ],
+                      Expanded(
+                        child: _Sample('PB Garuda Muda', 'Gubeng · 1,2 km'),
                       ),
                     ],
                   ),
@@ -684,10 +691,8 @@ class _PlayArt extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          const _Line(110, strong: true),
-                          const SizedBox(height: 8),
-                          const _Line(80),
-                          const SizedBox(height: 12),
+                          const _Sample('Latihan rutin', 'GOR Sukolilo'),
+                          const SizedBox(height: 10),
                           FittedBox(
                             fit: BoxFit.scaleDown,
                             alignment: Alignment.centerLeft,
@@ -739,16 +744,34 @@ class _ManageArt extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget row(bool present) => Padding(
+    Widget row(String name, bool present) => Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
         children: [
-          const _Dot(size: 30),
+          Container(
+            width: 30,
+            height: 30,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: YbColors.primarySoft,
+              shape: BoxShape.circle,
+            ),
+            child: Text(
+              name[0],
+              style: YbText.body(
+                size: 13,
+                weight: FontWeight.w700,
+                color: YbColors.primary,
+              ),
+            ),
+          ),
           const SizedBox(width: 10),
-          const Expanded(
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: _Line(100, strong: true),
+          Expanded(
+            child: Text(
+              name,
+              style: YbText.body(size: 14, weight: FontWeight.w600),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
           ),
           Icon(
@@ -777,16 +800,16 @@ class _ManageArt extends StatelessWidget {
                     style: YbText.body(size: 14, weight: FontWeight.w700),
                   ),
                   const SizedBox(height: 4),
-                  row(true),
-                  row(true),
-                  row(false),
+                  row('Andi Pratama', true),
+                  row('Sinta Dewi', true),
+                  row('Budi Santoso', false),
                 ],
               ),
             ),
           ),
           Positioned(
             right: 0,
-            bottom: 0,
+            bottom: -40,
             child: _ArtCard(
               width: 150,
               child: Column(
@@ -807,7 +830,10 @@ class _ManageArt extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  const _Line(70),
+                  Text(
+                    '7 dari 10 lunas',
+                    style: YbText.body(size: 12, color: YbColors.muted),
+                  ),
                 ],
               ),
             ),
