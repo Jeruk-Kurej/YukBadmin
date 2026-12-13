@@ -204,8 +204,8 @@ class ManagersPage extends ConsumerWidget {
                               style: YbText.label(),
                             ),
                             const SizedBox(height: 4),
-                            const YbTag(
-                              'Kamu · Pemilik',
+                            YbTag(
+                              'Kamu · ${ref.watch(myPbsProvider).where((p) => p.id == pb.id).firstOrNull?.roleLabel ?? 'Pemilik'}',
                               tone: YbTagTone.primary,
                             ),
                           ],

@@ -62,6 +62,16 @@ void main() {
     expect(nameField(), findsNothing);
   });
 
+  testWidgets('membuka ubah nama tidak menggeser kepala halaman', (
+    tester,
+  ) async {
+    await start(tester);
+    final before = tester.getTopLeft(find.text(demoName));
+    await tester.tap(find.byTooltip('Ubah nama'));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(find.text(demoName).first), before);
+  });
+
   testWidgets('nama kosong tidak disimpan dan diberi tahu caranya', (
     tester,
   ) async {

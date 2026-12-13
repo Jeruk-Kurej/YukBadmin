@@ -11,6 +11,7 @@ import '../../pb/data/pb_models.dart' show dayNames;
 import '../data/manage_models.dart';
 import '../state/manage_providers.dart';
 import 'manage_shell.dart' show formatSessionDate, rsvpSummary;
+import 'pb_picker.dart';
 import 'manage_widgets.dart';
 
 /// K7 Jadwal sesi.
@@ -40,7 +41,9 @@ class _SchedulePageState extends ConsumerState<SchedulePage> {
           label: 'Buat sesi',
           onPressed: () => showCreateSessionSheet(context),
         ),
-        bottom: Text('${state.upcoming(now).length} sesi mendatang'),
+        bottom: PbModeLine(
+          detail: '${state.upcoming(now).length} sesi mendatang',
+        ),
       ),
       body: SafeArea(
         bottom: false,

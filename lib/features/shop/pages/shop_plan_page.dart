@@ -457,32 +457,20 @@ class _PlanRequestSheetState extends State<_PlanRequestSheet> {
                 style: YbText.body(size: 14, color: YbColors.muted),
               ),
               const SizedBox(height: 16),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final p in _plans)
-                    ChoiceChip(
-                      label: Text(
-                        '${p.label} · ${formatRupiahShort(p.monthlyPrice)}'
-                        '/bulan · ${p.maxProducts} produk',
-                      ),
-                      selected: _plan == p,
-                      onSelected: p == widget.current
-                          ? null
-                          : (_) => setState(() {
-                              _plan = p;
-                              _error = null;
-                            }),
-                    ),
-                ],
-              ),
-              if (widget.current case final current?) ...[
-                const SizedBox(height: 6),
-                Text(
-                  'Paketmu sekarang ${current.label}.',
-                  style: YbText.body(size: 13, color: YbColors.muted),
+              for (final p in _plans) ...[
+                _PlanOption(
+                  key: Key('paket-${p.name}'),
+                  plan: p,
+                  current: widget.current,
+                  selected: _plan == p,
+                  onTap: p == widget.current
+                      ? null
+                      : () => setState(() {
+                          _plan = p;
+                          _error = null;
+                        }),
                 ),
+                const SizedBox(height: 10),
               ],
               if (_error case final error?) ...[
                 const SizedBox(height: 6),
@@ -507,6 +495,130 @@ class _PlanRequestSheetState extends State<_PlanRequestSheet> {
                 child: const Text('Kirim permintaan'),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Kartu satu paket. Yang membedakan paket hanya jumlah produk dan harga, jadi
+/// keduanya dibuat besar, ditambah batang pembanding dan selisihnya dari paket
+/// yang sedang berlaku.
+class _PlanOption extends StatelessWidget {
+  const _PlanOption({
+    super.key,
+    required this.plan,
+    required this.current,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final ShopPlan plan;
+  final ShopPlan? current;
+  final bool selected;
+
+  /// Null untuk paket yang sedang berlaku.
+  final VoidCallback? onTap;
+
+  String? get _difference {
+    final from = current;
+    if (from == null || from == plan) return null;
+    final products = plan.maxProducts - from.maxProducts;
+    final price = plan.monthlyPrice - from.monthlyPrice;
+    return price > 0
+        ? '+$products produk, tambah ${formatRupiahShort(price)} per bulan'
+        : '${-products} produk lebih sedikit, hemat '
+              '${formatRupiahShort(-price)} per bulan';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isCurrent = onTap == null;
+    return Semantics(
+      button: !isCurrent,
+      selected: selected,
+      child: Material(
+        color: selected ? YbColors.primarySoft : YbColors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(YbRadius.lg),
+          side: selected
+              ? BorderSide(color: YbColors.primary, width: 2)
+              : isCurrent
+              ? YbDepth.hairline
+              : BorderSide(color: YbDepth.popEdge, width: 1.5),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            plan.label,
+                            style: YbText.body(
+                              size: 15,
+                              weight: FontWeight.w700,
+                            ),
+                          ),
+                          if (isCurrent) const YbTag('Paketmu sekarang'),
+                        ],
+                      ),
+                    ),
+                    if (!isCurrent)
+                      Icon(
+                        selected
+                            ? Icons.check_circle_rounded
+                            : Icons.circle_outlined,
+                        color: selected ? YbColors.primary : YbColors.muted,
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.end,
+                  spacing: 12,
+                  children: [
+                    Text(
+                      '${plan.maxProducts} produk',
+                      style: YbText.display(size: 24),
+                    ),
+                    Text(
+                      '${formatRupiahShort(plan.monthlyPrice)}/bulan',
+                      style: YbText.body(size: 15, weight: FontWeight.w600),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                ExcludeSemantics(
+                  child: LinearProgressIndicator(
+                    value: plan.maxProducts / ShopPlan.pro.maxProducts,
+                    minHeight: 6,
+                    color: isCurrent ? YbColors.muted : YbColors.primary,
+                    backgroundColor: YbColors.line,
+                    borderRadius: BorderRadius.circular(YbRadius.pill),
+                  ),
+                ),
+                if (_difference case final difference?) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    difference,
+                    style: YbText.body(size: 13, color: YbColors.muted),
+                  ),
+                ],
+              ],
+            ),
           ),
         ),
       ),

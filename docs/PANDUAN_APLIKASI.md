@@ -36,7 +36,7 @@ Proyek mata kuliah DEPD, Universitas Ciputra, Tim OHEB: Hanzelius (PM), Bryan Ca
 
 ## 3. Pengguna dan peran
 
-Satu akun bisa memegang beberapa peran. Semua orang masuk sebagai pemain; peran lain dibuka dari Akun → "Peran lain".
+Satu akun bisa memegang beberapa peran. Semua orang masuk sebagai pemain; peran lain dibuka lewat tombol mode di bagian atas Akun. Yang belum punya PB melihat kartu "Punya PB sendiri?", dan yang belum punya toko melihat "Punya toko perlengkapan?".
 
 | Peran | Cara mendapatkannya | Yang bisa dilakukan |
 |---|---|---|
@@ -141,7 +141,7 @@ Tiga slide saat app pertama kali dibuka di HP itu, pindah lewat geser atau "Lanj
 ### 5.5 Tur aplikasi
 
 Tur memakai layar asli: layar digelapkan kecuali bagian yang disorot, dengan balon berisi langkah, judul, satu kalimat, dan tombol Lewati/Lanjut. Maskot berdiri di antara sorotan dan balon, menunjuk ke atas atau ke bawah (dicerminkan bila sasarannya di kiri), dan meluncur ke sorotan berikutnya; ia disembunyikan bila ruangnya sempit. Kotak ajakan "Mulai tur" disapa maskot yang melambai. Gambar pose ada di `assets/mascot/` (dipotong oleh `tool/cut_mascot.py`), widgetnya `lib/core/widgets/mascot.dart`; gerak diamnya hanya menyala di app sungguhan dan semua gerak mati bila "kurangi gerak" aktif.
-- **Tur pemain** (Akun → "Tur aplikasi"): cari PB → filter → saran perlengkapan → PB-ku → "Peran lain".
+- **Tur pemain** (Akun → "Tur aplikasi"): cari PB → filter → saran perlengkapan → PB-ku → kartu daftar PB atau tombol mode.
 - **Tur pengurus** (tombol tanda tanya di dashboard atau Akun → "Tur pengurus"): member → catat kehadiran → Iuran → Pengurus PB → lihat halaman.
 
 ---
@@ -243,7 +243,7 @@ Di Beranda berupa kartu yang digeser; "Lihat semua" membuka daftar dua kolom (sa
 - Privasi: "Profilku terlihat member lain".
 - Tampilan: Sistem / Terang / Gelap.
 - Cara masuk, pengingat verifikasi email.
-- **Peran lain**: Pemain, Pengurus PB ("Beralih" atau "Daftarkan PB"; tanpa PB muncul alert "Belum punya PB"), Toko partner ("Masuk" atau "Punya toko perlengkapan?"), Admin (hanya untuk admin).
+- **Ganti mode**: tombol di panel atas Akun (Pemain, Pengurus PB, Toko, Admin). Tanpa PB, memilih Pengurus PB memunculkan "Belum punya PB"; kartu "Punya PB sendiri?" juga membuka pendaftaran.
 - **Notifikasi** (`/notifikasi`) dan **Riwayat transaksi** (`/riwayat`) dibuka dari lonceng dan Akun.
 
 ---
@@ -258,6 +258,10 @@ Tiga langkah dengan bilah progres, dan tombol "Buat sekarang" di langkah pertama
 - Galat isian hilang sendiri saat diperbaiki.
 
 ### 7.2 Beranda pengurus (`/kelola/beranda`)
+
+**Banyak PB (13 Desember 2026):** satu akun bisa mengurus beberapa PB, sebagai Pemilik atau Pengurus. Ketuk "Mode Pengurus · …" di kepala halaman (atau Akun → "Ganti PB") untuk berpindah atau "Daftarkan PB baru". Pilihan terakhir diingat, dan PB Plus berlaku per PB.
+
+**Letak menu:** beranda hanya berisi ringkasan, sesi berikutnya, dan peringatan. Rekap kehadiran dan impor ada di tab Member; Laporan kas, Pembatalan, dan Sistem iuran di tab Iuran; Ganti PB, Profil PB, Pengurus PB, Paket PB, dan Lihat sebagai member di Akun.
 
 Hero berbusur dengan nama PB dan panel angka; sorotan yang perlu ditindak (bukti transfer menunggu dicek, permintaan gabung, pengembalian, sesi hari ini); daftar permintaan gabung dengan Terima/Tolak; tombol "?" untuk tur.
 
@@ -305,7 +309,7 @@ Setiap perubahan dikirim per langkah ke server dengan status "Mengirim", "Tersim
 
 ### 8.2 Produk (`/toko-saya/produk`, `/toko-saya/produk/baru`, `/toko-saya/produk/:id`)
 
-- Daftar berkelompok dengan cari berbentuk pil dan filter kategori; sakelar stok "Tersedia".
+- Daftar berkelompok dengan cari berbentuk pil dan filter kategori; sakelar stok "Tersedia", tombol ⋮ untuk ubah atau hapus, 10 produk per halaman.
 - Baris **"Paket toko"** di atas daftar menampilkan ringkasan status paket dan membuka halaman Paket. Ikonnya kuning kalau toko perlu bertindak.
 - Pengingat masa coba muncul di sini saat sisa 7 hari atau kurang.
 - Formulir produk: nama, kategori, harga (titik ribuan otomatis), stok, deskripsi, 1–5 foto (`PhotoStrip`, tekan foto lain untuk menjadikannya "Utama"), spesifikasi raket (berat, keseimbangan, kelenturan) atau senar. Hapus produk dengan konfirmasi.

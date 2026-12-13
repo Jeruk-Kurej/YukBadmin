@@ -308,20 +308,51 @@ Future<void> _match(
   return query;
 }
 
-/// Data PB yang diurus akun ini dari Supabase, atau null kalau belum
-/// mengurus PB mana pun.
-Future<ManageState?> loadManage(SupabaseClient client) async {
+/// Satu PB yang diurus akun ini, untuk pemilih PB.
+class ManagedPb {
+  const ManagedPb({required this.id, required this.name, required this.owner});
+
+  final String id;
+  final String name;
+
+  /// Pemilik (yang mendaftarkan PB), bukan pengurus undangan.
+  final bool owner;
+
+  String get roleLabel => owner ? 'Pemilik' : 'Pengurus';
+
+  Map<String, Object?> toJson() => {'id': id, 'name': name, 'owner': owner};
+
+  static ManagedPb fromJson(Object? json) {
+    final m = json! as Map<String, Object?>;
+    return ManagedPb(
+      id: m['id']! as String,
+      name: m['name']! as String,
+      owner: m['owner']! as bool,
+    );
+  }
+}
+
+/// Semua PB yang diurus akun ini, urut nama.
+Future<List<ManagedPb>> loadManagedPbs(SupabaseClient client) async {
   final uid = client.auth.currentUser?.id;
-  if (uid == null) return null;
-  final mine = await client
+  if (uid == null) return const [];
+  final rows = await client
       .from('pb_managers')
-      .select('pb_id')
+      .select('pb_id, role, pbs(name)')
       .eq('user_id', uid)
-      .eq('status', 'aktif')
-      .limit(1)
-      .maybeSingle();
-  if (mine == null) return null;
-  final pbId = mine['pb_id'] as String;
+      .eq('status', 'aktif');
+  return [
+    for (final r in rows)
+      ManagedPb(
+        id: r['pb_id'] as String,
+        name: (r['pbs'] as Map?)?['name'] as String? ?? 'PB',
+        owner: r['role'] == 'pemilik',
+      ),
+  ]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+}
+
+/// Data PB [pbId] dari Supabase.
+Future<ManageState> loadManage(SupabaseClient client, String pbId) async {
   final pbRow = await client
       .from('pbs')
       .select('*, pb_sessions(*), pb_private(payment_info)')

@@ -68,11 +68,15 @@ void main() {
     final c = await start(tester);
     c.read(routerProvider).go('/akun');
     await tester.pumpAndSettle();
-    final row = find.widgetWithText(YbListRow, 'Admin');
-    await tapVisible(
-      tester,
-      find.descendant(of: row, matching: find.text('Beralih')),
+    await tester.tap(find.bySemanticsLabel(RegExp('^Ganti mode')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(MenuItemButton),
+        matching: find.text('Admin'),
+      ),
     );
+    await tester.pumpAndSettle();
     expect(location(c), '/admin/konten');
     expect(find.text('Konten'), findsWidgets);
     expect(find.textContaining('tips legenda ·'), findsOneWidget);

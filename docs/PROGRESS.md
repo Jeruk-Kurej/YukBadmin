@@ -2,6 +2,13 @@
 
 Terakhir diperbarui: 5 Desember 2026, oleh Hanzelius. Sebelumnya oleh Bryan.
 
+## Pembaruan 13 Desember 2026: banyak PB dan perapian tampilan (belum di-commit)
+
+- Pengurus bisa mengelola lebih dari satu PB: `myPbsProvider`, `ManageNotifier.switchPb`, lembar `pb_picker.dart`. Data PB yang tidak dibuka disimpan di `v1.manageStash`. Pindah PB ditolak selama masih ada perubahan yang belum terkirim.
+- Menu "Kelola PB" di beranda pengurus dibongkar ke tab Member, tab Iuran, dan Akun. Bagian "Peran lain" di Akun dihapus.
+- Lembar "Minta ganti paket" jadi kartu perbandingan; Statistik Pengunjung jadi satu papan angka; ubah nama lewat lembar bawah; produk toko punya tombol ⋮.
+- Server tidak diubah. **Belum diuji dengan Supabase asli:** daftar PB kedua, undangan pengurus di PB lain, dan pindah PB.
+
 ## Pembaruan 5 Desember 2026 (malam): ditinjau dulu, bayar belakangan (belum di-commit)
 
 Rancangan: `docs/superpowers/specs/2026-12-05-tinjau-dulu-bayar-belakangan-design.md` (disetujui Hanzelius di chat).

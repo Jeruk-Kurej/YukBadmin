@@ -282,7 +282,7 @@ void main() {
 
     testWidgets('form pendaftaran menolak isian kosong', (tester) async {
       await openAccount(tester);
-      await tapVisible(tester, find.text('Daftarkan').first);
+      await tapVisible(tester, find.text('Punya PB sendiri?'));
       await tester.tap(find.text('Lanjut'));
       await tester.pumpAndSettle();
       expect(find.text('Isi nama PB, minimal 3 huruf.'), findsOneWidget);
@@ -301,7 +301,7 @@ void main() {
       tester,
     ) async {
       await openAccount(tester);
-      await tapVisible(tester, find.text('Daftarkan').first);
+      await tapVisible(tester, find.text('Punya PB sendiri?'));
 
       Finder field(String hint) => find.widgetWithText(TextFormField, hint);
       await tester.enterText(field('Misal: PB Smash Surabaya'), 'PB Uji Coba');
@@ -342,7 +342,7 @@ void main() {
       await tapVisible(tester, find.text('Daftarkan PB'));
 
       // Dashboard.
-      expect(find.text('Pengurus PB'), findsOneWidget);
+      expect(find.text('Mode Pengurus · Pemilik'), findsOneWidget);
       expect(find.text('PB Uji Coba'), findsOneWidget);
       expect(find.text('Punya catatan member lama?'), findsOneWidget);
 
@@ -404,9 +404,11 @@ void main() {
       container.read(routerProvider).push('/daftar-pb');
       await tester.pumpAndSettle();
       // Sudah punya PB, jadi diarahkan ke dashboard.
-      expect(find.text('Pengurus PB'), findsOneWidget);
+      expect(find.text('Mode Pengurus · Pemilik'), findsOneWidget);
 
-      await tapVisible(tester, find.text('Impor catatan').first);
+      container.read(routerProvider).go('/kelola/member');
+      await tester.pumpAndSettle();
+      await tapVisible(tester, find.text('Impor dari catatan').first);
       await tester.tap(find.text('Baca catatan'));
       await tester.pumpAndSettle();
       expect(

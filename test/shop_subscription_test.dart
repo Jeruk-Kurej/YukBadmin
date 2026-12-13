@@ -663,13 +663,17 @@ void main() {
         await openSheet(tester);
 
         // Paket yang sedang berlaku tidak bisa dipilih.
-        final basic = tester.widget<ChoiceChip>(
-          find.ancestor(
-            of: find.textContaining('Basic ·'),
-            matching: find.byType(ChoiceChip),
+        final basic = tester.widget<InkWell>(
+          find.descendant(
+            of: find.byKey(const Key('paket-basic')),
+            matching: find.byType(InkWell),
           ),
         );
-        expect(basic.onSelected, isNull);
+        expect(basic.onTap, isNull);
+        expect(find.text('Paketmu sekarang'), findsOneWidget);
+        // Beda tiap paket dari yang sedang berlaku langsung tertulis.
+        expect(find.text('+5 produk, tambah Rp20rb per bulan'), findsOneWidget);
+        expect(find.text('+20 produk, tambah Rp70rb per bulan'), findsOneWidget);
 
         // Tanpa memilih paket: ditolak dengan pesan.
         await tester.tap(find.text('Kirim permintaan'));
@@ -677,7 +681,9 @@ void main() {
         expect(find.text('Pilih paket yang kamu inginkan.'), findsOneWidget);
         expect(c.read(ownShopProvider).shop!.planRequest, isNull);
 
-        await tester.tap(find.textContaining('Plus ·'));
+        await tester.ensureVisible(find.byKey(const Key('paket-plus')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('paket-plus')));
         await tester.pumpAndSettle();
         await tester.enterText(find.byType(TextField), 'Mau tambah produk.');
         await tester.pumpAndSettle();

@@ -374,6 +374,17 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Raket Uji Ringan'), findsOneWidget);
 
+      // Tombol ⋮ memperlihatkan bahwa produk bisa diubah atau dihapus.
+      await tester.tap(find.byTooltip('Ubah atau hapus Raket Uji Ringan'));
+      await tester.pumpAndSettle();
+      expect(find.text('Ubah produk'), findsOneWidget);
+      await tester.tap(find.text('Hapus produk'));
+      await tester.pumpAndSettle();
+      expect(find.text('Hapus Raket Uji Ringan?'), findsOneWidget);
+      await tester.tap(find.text('Batal'));
+      await tester.pumpAndSettle();
+      expect(find.text('Raket Uji Ringan'), findsOneWidget);
+
       // Ganti stok langsung dari daftar.
       await tester.tap(find.text('Tersedia'));
       await tester.pumpAndSettle();
@@ -442,7 +453,15 @@ void main() {
       // Kembali ke mode pemain dari Akun.
       await tester.tap(find.text('Akun'));
       await tester.pumpAndSettle();
-      await tapVisible(tester, find.text('Beralih').first);
+      await tester.tap(find.bySemanticsLabel(RegExp('^Ganti mode')));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(MenuItemButton),
+          matching: find.text('Pemain'),
+        ),
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Perlengkapan'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).first, 'uji');

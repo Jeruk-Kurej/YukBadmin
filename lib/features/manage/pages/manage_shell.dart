@@ -1,7 +1,4 @@
-import '../../pb_plus/pb_plus_models.dart';
-import '../../pb_plus/pb_plus_providers.dart';
 import '../../pb_plus/pb_plus_widgets.dart' show PlusHints;
-import '../../competition/data/competition_models.dart' show shortDate;
 
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
@@ -16,6 +13,7 @@ import '../../../core/widgets/yb_widgets.dart';
 import '../../pb/data/pb_models.dart' show dayNames;
 import '../data/manage_models.dart';
 import '../state/manage_providers.dart';
+import 'pb_picker.dart';
 
 /// Kerangka lima tab pengurus: Beranda, Member, Jadwal, Iuran, Akun.
 class ManageShell extends StatelessWidget {
@@ -68,15 +66,7 @@ class DashboardPage extends ConsumerWidget {
     final last = state.lastRecorded;
     final next = state.upcoming(now).firstOrNull;
     final paid = state.paidPercent;
-    final unpaidMembers = {
-      for (final e in state.events)
-        for (final d in e.dues.entries)
-          if (!d.value.paid && d.value.billable) d.key,
-    }.length;
-    final weekly = pb.sessions.length;
-    final sys = state.duesSystem;
     final refundsToHandle = state.refundsToHandle;
-    final lastPlayed = state.past(now).firstOrNull;
 
     return YbCollapsingTitle(
       title: pb.name,
@@ -94,14 +84,23 @@ class DashboardPage extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
-                      child: Semantics(
-                        header: true,
-                        child: Text(
-                          pb.name,
-                          style: YbText.hero(size: 32, color: YbColors.onNight),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Semantics(
+                            header: true,
+                            child: Text(
+                              pb.name,
+                              style: YbText.hero(
+                                size: 32,
+                                color: YbColors.onNight,
+                              ),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const PbModeLine(showName: false),
+                        ],
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -212,106 +211,15 @@ class DashboardPage extends ConsumerWidget {
                       onTap: () => context.go('/kelola/iuran'),
                     ),
                   ],
-                  const SizedBox(height: 24),
-                  YbSectionTitle('Kelola PB'),
-                  const SizedBox(height: 10),
-                  YbGroup(
-                    look: YbCardLook.edged,
-                    children: [
-                      YbListRow(
-                        icon: Icons.people_outline,
-                        title: 'Member',
-                        subtitle: '${state.members.length} member',
-                        onTap: () => context.go('/kelola/member'),
-                      ),
-                      YbListRow(
-                        icon: Icons.calendar_today_outlined,
-                        title: 'Jadwal',
-                        subtitle: '$weekly sesi tiap minggu',
-                        onTap: () => context.go('/kelola/jadwal'),
-                      ),
-                      YbListRow(
-                        icon: Icons.account_balance_wallet_outlined,
-                        title: 'Iuran',
-                        subtitle: unpaidMembers == 0
-                            ? 'Semua sudah lunas'
-                            : '$unpaidMembers orang belum lunas',
-                        onTap: () => context.go('/kelola/iuran'),
-                      ),
-                      YbListRow(
-                        icon: Icons.content_paste_outlined,
-                        title: 'Impor catatan',
-                        subtitle: 'Salin daftar dari chat atau Sheets',
-                        onTap: () => context.push('/impor'),
-                      ),
-                      YbListRow(
-                        icon: Icons.groups_outlined,
-                        title: 'Pengurus PB',
-                        subtitle: state.coManagers.isEmpty
-                            ? 'Baru kamu sendiri'
-                            : 'Kamu dan ${state.coManagers.length} pengurus lain',
-                        onTap: () => context.push('/kelola/pengurus'),
-                      ),
-                      YbListRow(
-                        icon: Icons.bolt_rounded,
-                        title: 'Paket PB',
-                        subtitle: _planSubtitle(
-                          ref.watch(pbPlusStatusProvider).value,
-                          ref.watch(nowProvider)(),
-                        ),
-                        onTap: () => context.push('/kelola/paket'),
-                      ),
-                      YbListRow(
-                        icon: Icons.account_balance_wallet_outlined,
-                        title: 'Laporan kas',
-                        subtitle: 'Tagihan dan uang masuk per bulan',
-                        onTap: () => context.push('/kelola/laporan-kas'),
-                      ),
-                      YbListRow(
-                        icon: Icons.fact_check_outlined,
-                        title: 'Rekap kehadiran',
-                        subtitle: 'Berapa kali tiap member hadir',
-                        onTap: () => context.push('/kelola/rekap-kehadiran'),
-                      ),
-                      YbListRow(
-                        icon: Icons.tune,
-                        title: 'Sistem iuran',
-                        subtitle: sys.summary(pb.feePerSession),
-                        onTap: () => context.push('/kelola/sistem-iuran'),
-                      ),
-                      YbListRow(
-                        icon: Icons.undo_rounded,
-                        title: 'Pembatalan',
-                        subtitle: refundsToHandle == 0
-                            ? 'Tidak ada yang perlu diurus'
-                            : '$refundsToHandle perlu diurus',
-                        trailing: refundsToHandle == 0
-                            ? null
-                            : YbTag(
-                                '$refundsToHandle',
-                                tone: YbTagTone.warning,
-                              ),
-                        chevron: true,
-                        onTap: () => context.push('/kelola/pembatalan'),
-                      ),
-                      if (sys.timing == DuesTiming.perOrang &&
-                          lastPlayed != null)
-                        YbListRow(
-                          icon: Icons.sports_tennis,
-                          title: 'Catat pemakaian',
-                          subtitle:
-                              'Match dan shuttlecock sesi ${formatSessionDate(lastPlayed.start, now)}',
-                          onTap: () =>
-                              context.push('/sesi/${lastPlayed.id}/pemakaian'),
-                        ),
-                      YbListRow(
-                        icon: Icons.visibility_outlined,
-                        title: 'Lihat sebagai member',
-                        subtitle: 'Coba tampilan member PB-mu',
-                        onTap: () => context.push('/kelola/lihat-member'),
-                      ),
-                    ],
-                  ),
+                  if (refundsToHandle > 0) ...[
+                    const SizedBox(height: 14),
+                    _Alert(
+                      icon: Icons.undo_rounded,
+                      title: '$refundsToHandle pembatalan perlu diurus',
+                      message: 'Kembalikan uang atau putuskan pengajuan.',
+                      onTap: () => context.push('/kelola/pembatalan'),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -320,13 +228,6 @@ class DashboardPage extends ConsumerWidget {
       ),
     );
   }
-}
-
-/// Keterangan baris Paket PB di beranda pengurus.
-String _planSubtitle(PbPlusStatus? status, DateTime now) {
-  if (status == null) return 'Gratis atau PB Plus';
-  if (status.plus) return 'PB Plus sampai ${shortDate(status.planUntil!)}';
-  return 'PB Gratis · ${status.activeMembers} dari ${status.memberLimit} member aktif';
 }
 
 class _Stat extends StatelessWidget {
