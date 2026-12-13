@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/widgets/motion.dart';
 import '../../../app/theme.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../data/pb_models.dart';
@@ -267,7 +268,12 @@ class PbPhotoCard extends ConsumerWidget {
     required this.pb,
     this.width,
     this.photoHeight = 190,
+    this.heroTag,
   });
+
+  /// Penanda foto yang membesar ke Detail PB. Harus unik di satu layar, jadi
+  /// diisi oleh layar yang memakai kartu ini.
+  final String? heroTag;
 
   final Pb pb;
 
@@ -286,7 +292,7 @@ class PbPhotoCard extends ConsumerWidget {
     final card = YbCard(
       look: YbCardLook.edged,
       padding: EdgeInsets.zero,
-      onTap: () => context.push('/pb/${pb.id}'),
+      onTap: () => context.push('/pb/${pb.id}', extra: heroTag),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -301,7 +307,10 @@ class PbPhotoCard extends ConsumerWidget {
               fit: StackFit.expand,
               children: [
                 // Tanpa lampu: posisinya bertabrakan dengan lencana dan level.
-                PbCover(pb: pb, showLamps: false),
+                YbShared(
+                  tag: heroTag,
+                  child: PbCover(pb: pb, showLamps: false),
+                ),
                 const PbCoverShade(),
                 if (relation != null)
                   Positioned(left: 12, top: 12, child: PbRelationTag(relation))
@@ -426,21 +435,29 @@ class PbPhotoCard extends ConsumerWidget {
 /// Baris PB ringkas untuk PB tersimpan (P7): foto kecil, nama, info, dan
 /// level di kanan.
 class PbListCard extends StatelessWidget {
-  const PbListCard({super.key, required this.pb});
+  const PbListCard({super.key, required this.pb, this.heroTag});
 
   final Pb pb;
+  final String? heroTag;
 
   @override
   Widget build(BuildContext context) {
     final s = pb.firstSession;
     return YbCard(
       padding: const EdgeInsets.all(12),
-      onTap: () => context.push('/pb/${pb.id}'),
+      onTap: () => context.push('/pb/${pb.id}', extra: heroTag),
       child: Row(
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(YbRadius.md),
-            child: SizedBox(width: 64, height: 64, child: PbCover(pb: pb)),
+            child: SizedBox(
+              width: 64,
+              height: 64,
+              child: YbShared(
+                tag: heroTag,
+                child: PbCover(pb: pb),
+              ),
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -484,11 +501,12 @@ class PbListCard extends StatelessWidget {
 
 /// Kartu PB untuk deretan "PB dekat kamu" di beranda.
 class PbTallCard extends StatelessWidget {
-  const PbTallCard({super.key, required this.pb});
+  const PbTallCard({super.key, required this.pb, this.heroTag});
 
   final Pb pb;
+  final String? heroTag;
 
   @override
   Widget build(BuildContext context) =>
-      PbPhotoCard(pb: pb, width: 280, photoHeight: 180);
+      PbPhotoCard(pb: pb, width: 280, photoHeight: 180, heroTag: heroTag);
 }

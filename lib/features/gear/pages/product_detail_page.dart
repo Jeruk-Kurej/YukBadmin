@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/widgets/motion.dart';
 import '../../../app/theme.dart';
 import '../../../core/widgets/yb_brand.dart' show YbCollapsingTitle;
 import '../../../core/widgets/yb_widgets.dart';
@@ -96,10 +97,12 @@ class ProductDetailPage extends ConsumerStatefulWidget {
     super.key,
     required this.productId,
     this.source = StatSource.perlengkapan,
+    this.heroTag,
   });
 
   final String productId;
   final StatSource source;
+  final String? heroTag;
 
   @override
   ConsumerState<ProductDetailPage> createState() => _ProductDetailPageState();
@@ -144,13 +147,17 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
                       // Beberapa foto: digeser sendiri ke samping, penanda "2/5",
                       // tekan untuk layar penuh.
                       Positioned.fill(
-                        child: PhotoCarousel(
-                          paths: product.photoPaths,
-                          semanticLabel: 'Foto ${product.name}',
-                          fallback: Semantics(
-                            label: 'Foto ${product.name}',
-                            image: true,
-                            child: ProductImage(product: product),
+                        child: YbShared(
+                          tag: widget.heroTag,
+                          flight: ProductImage(product: product),
+                          child: PhotoCarousel(
+                            paths: product.photoPaths,
+                            semanticLabel: 'Foto ${product.name}',
+                            fallback: Semantics(
+                              label: 'Foto ${product.name}',
+                              image: true,
+                              child: ProductImage(product: product),
+                            ),
                           ),
                         ),
                       ),
