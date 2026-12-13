@@ -39,7 +39,6 @@ flutter run
 | Mario Ruby A. | Quality Assurance |
 | Filemon Jose H. | Backend Developer |
 | Jason Christopher | UI/UX Designer |
-| Anjello Siau | Frontend Developer |
 
 ## Alur kerja
 
