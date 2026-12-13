@@ -17,7 +17,7 @@ Keadaan per 11 Desember 2026 (commit `771e38c`). Kalau ada yang bertentangan, ur
 
 YukBadmin adalah aplikasi Flutter (Android dan iOS) yang menghubungkan orang yang baru mau main badminton dengan PB (perkumpulan bulu tangkis, klub komunitas), membantu pengurus PB mengelola member, jadwal, kehadiran, dan iuran, serta menampilkan perlengkapan dari toko partner. Di atas itu ada lapisan komunitas (Tips Legenda, Tahukah Kamu?, Info lomba) dan dua sumber pemasukan: langganan toko partner dan promosi lomba berbayar. Slogan: "Your badminton buddy, from your first game to your home club."
 
-Proyek mata kuliah DEPD, Universitas Ciputra, Tim OHEB: Hanzelius (PM), Bryan Carlie L. S. (Software Engineer), Mario Ruby A. (QA), Filemon Jose H. (Backend), Jason Christopher (UI/UX), Anjello Siau (Frontend).
+Proyek mata kuliah DEPD, Universitas Ciputra, Tim OHEB: Hanzelius (PM), Bryan Carlie L. S. (Software Engineer), Mario Ruby A. (QA), Filemon Jose H. (Backend), Jason Christopher (UI/UX).
 
 ## 2. Masalah yang diselesaikan
 

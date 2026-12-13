@@ -209,8 +209,8 @@ Masukan dosen: YukBadmin harus terasa seperti komunitas dan punya pemasukan. Ara
 | Fase | Isi | Pemilik utama | Pendukung |
 |---|---|---|---|
 | 1. Admin + Konten (selesai di app) | lihat di atas | Bryan (review app), Filemon (terapkan migrasi + cek RLS) | Jason (Figma kartu dan mode Admin), Hanzelius (isi konten + sumber asli), Mario (uji) |
-| 2. Info Lomba (selesai di app, server belum dipasang) | lomba di Beranda, tab Lomba admin, formulir promosi + bayar, tabel `payments`, Edge Function Midtrans | Filemon (Edge Function + migrasi), Anjello (layar) | Hanzelius (akun Midtrans Sandbox + secret), Mario (uji bayar Sandbox) |
-| 3. Langganan toko (selesai di app; Midtrans toko menunggu sinkron toko ke Supabase) | status langganan + Perpanjang di Toko, produk toko tidak aktif disembunyikan, tab Toko admin | Anjello (layar), Filemon (RLS/view) | Bryan (review), Mario (uji) |
+| 2. Info Lomba (selesai di app, server belum dipasang) | lomba di Beranda, tab Lomba admin, formulir promosi + bayar, tabel `payments`, Edge Function Midtrans | Filemon (Edge Function + migrasi) | Hanzelius (akun Midtrans Sandbox + secret), Mario (uji bayar Sandbox) |
+| 3. Langganan toko (selesai di app; Midtrans toko menunggu sinkron toko ke Supabase) | status langganan + Perpanjang di Toko, produk toko tidak aktif disembunyikan, tab Toko admin | Filemon (RLS/view) | Bryan (review), Mario (uji) |
 | 4. Ringkasan (selesai di app, di Akun admin) | pemasukan bulan ini dan riwayat pembayaran | Bryan (review) | Jason (tata letak angka di Figma) |
 
 **Tugas tetap per orang:**
@@ -270,7 +270,7 @@ Dokumen ini untuk anggota tim atau sesi Claude Code berikutnya yang melanjutkan 
 | Pengurus PB | Daftarkan PB, kelola member, jadwal, kehadiran, iuran, kirim pengingat, impor catatan lama |
 | Toko partner | Profil toko dan produk beserta stok, muncul di tab Perlengkapan |
 
-Tim OHEB: Hanzelius (PM), Bryan Carlie L. S. (Software Engineer), Mario Ruby A. (QA), Filemon Jose H. (Backend), Jason Christopher (UI/UX), Anjello Siau (Frontend).
+Tim OHEB: Hanzelius (PM), Bryan Carlie L. S. (Software Engineer), Mario Ruby A. (QA), Filemon Jose H. (Backend), Jason Christopher (UI/UX).
 
 ## 2. Keputusan produk (sudah final, jangan diubah tanpa diskusi tim)
 
