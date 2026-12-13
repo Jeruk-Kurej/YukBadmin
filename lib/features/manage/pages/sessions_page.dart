@@ -5,7 +5,9 @@ import 'package:flutter/services.dart' show FilteringTextInputFormatter;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/widgets/date_picker.dart';
 import '../../../core/widgets/motion.dart';
+import '../../../core/widgets/time_wheel.dart';
 import '../../../app/theme.dart';
 import '../../../app/tours.dart';
 import '../../../core/widgets/yb_brand.dart';
@@ -530,12 +532,12 @@ class _CreateSessionSheetState extends ConsumerState<_CreateSessionSheet> {
 
   Future<void> _pickEndDate() async {
     final current = _until;
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: current.isBefore(_date) ? _date : current,
-      firstDate: _date,
-      lastDate: addMonths(_date, 12),
-      helpText: 'Ulangi sampai',
+    final picked = await pickYbDate(
+      context,
+      title: 'Ulangi sampai',
+      initial: current.isBefore(_date) ? _date : current,
+      first: _date,
+      last: addMonths(_date, 12),
     );
     if (picked != null) {
       setState(() {
@@ -708,23 +710,25 @@ class _CreateSessionSheetState extends ConsumerState<_CreateSessionSheet> {
   }
 
   Future<void> _pickDate() async {
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: _date,
-      firstDate: _today.subtract(const Duration(days: 60)),
-      lastDate: _today.add(const Duration(days: 365)),
-      helpText: 'Tanggal sesi',
+    final picked = await pickYbDate(
+      context,
+      title: 'Tanggal sesi',
+      initial: _date,
+      first: _today.subtract(const Duration(days: 60)),
+      last: _today.add(const Duration(days: 365)),
     );
     if (picked != null) setState(() => _date = picked);
   }
 
   Future<void> _pickTime({required bool start}) async {
-    final picked = await showTimePicker(
-      context: context,
-      initialTime: start ? _start : _end,
-      helpText: start ? 'Jam mulai' : 'Jam selesai',
+    final current = start ? _start : _end;
+    final minutes = await showYbTimeWheel(
+      context,
+      title: start ? 'Jam mulai' : 'Jam selesai',
+      initialMinutes: current.hour * 60 + current.minute,
     );
-    if (picked == null) return;
+    if (minutes == null) return;
+    final picked = TimeOfDay(hour: minutes ~/ 60, minute: minutes % 60);
     setState(() {
       if (start) {
         _start = picked;

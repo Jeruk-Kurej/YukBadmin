@@ -216,7 +216,7 @@ void main() {
       );
       await tester.tap(find.text('$day').last);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('OK'));
+      await tester.tap(find.text('OKE'));
       await tester.pumpAndSettle();
     }
 

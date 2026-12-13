@@ -70,7 +70,7 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                         onPressed: () => setState(
                           () => _draft = PbFilter(query: _draft.query),
                         ),
-                        child: const Text('Reset'),
+                        child: const Text('Atur ulang'),
                       ),
                     ],
                   ),

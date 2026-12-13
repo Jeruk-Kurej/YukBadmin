@@ -5,7 +5,13 @@
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
-	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<string>id</string>
+	<!-- Dialog bawaan iOS (pemilih foto, potong foto, izin) ikut Bahasa
+	     Indonesia, apa pun bahasa HP-nya. -->
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>id</string>
+	</array>
 	<key>CFBundleDisplayName</key>
 	<string>YukBadmin</string>
 	<key>CFBundleExecutable</key>

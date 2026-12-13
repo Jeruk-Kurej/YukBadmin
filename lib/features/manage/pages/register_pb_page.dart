@@ -14,6 +14,7 @@ import 'manage_widgets.dart';
 import '../../pb/pages/pb_card.dart' show PbPhotoCard;
 import '../../../core/widgets/photo.dart';
 import '../../../core/widgets/pull_down.dart';
+import '../../../core/widgets/time_wheel.dart';
 
 /// K1–K3 Daftarkan PB: data dasar, jadwal dan biaya, lalu periksa.
 class RegisterPbPage extends ConsumerStatefulWidget {
@@ -742,12 +743,14 @@ class _ScheduleRow extends StatelessWidget {
   final VoidCallback? onRemove;
 
   Future<void> _pick(BuildContext context, {required bool start}) async {
-    final picked = await showTimePicker(
-      context: context,
-      initialTime: start ? draft.start : draft.end,
-      helpText: start ? 'Jam mulai' : 'Jam selesai',
+    final current = start ? draft.start : draft.end;
+    final minutes = await showYbTimeWheel(
+      context,
+      title: start ? 'Jam mulai' : 'Jam selesai',
+      initialMinutes: current.hour * 60 + current.minute,
     );
-    if (picked == null) return;
+    if (minutes == null) return;
+    final picked = TimeOfDay(hour: minutes ~/ 60, minute: minutes % 60);
     if (start) {
       draft.start = picked;
     } else {

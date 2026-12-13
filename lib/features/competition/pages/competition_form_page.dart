@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
+import '../../../core/widgets/date_picker.dart';
 import '../../../core/widgets/yb_brand.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../../manage/data/manage_models.dart'
@@ -127,12 +128,12 @@ class _CompetitionFormPageState extends ConsumerState<CompetitionFormPage> {
     final initial = current == null || current.isBefore(first)
         ? (_start ?? _today)
         : current;
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: initial.isBefore(first) ? first : initial,
-      firstDate: first,
-      lastDate: _today.add(const Duration(days: 730)),
-      helpText: help,
+    final picked = await pickYbDate(
+      context,
+      title: help,
+      initial: initial.isBefore(first) ? first : initial,
+      first: first,
+      last: _today.add(const Duration(days: 730)),
     );
     if (picked == null) return;
     setState(() {

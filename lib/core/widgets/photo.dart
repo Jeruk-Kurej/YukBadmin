@@ -48,13 +48,24 @@ class DevicePhotoPicker implements PhotoPicker {
   }
 }
 
-/// Rasio potong tegak 3:4, untuk foto orang dan poster.
-class _Portrait3x4 implements CropAspectRatioPresetData {
-  const _Portrait3x4();
+/// Pilihan rasio di layar potong foto. Nama bawaan paket ("original",
+/// "square") tampil dalam bahasa Inggris, jadi diberi nama sendiri.
+const cropPresets = <CropAspectRatioPresetData>[
+  _CropPreset('Asli'),
+  _CropPreset('Persegi', (1, 1)),
+  CropAspectRatioPreset.ratio4x3,
+  // Tegak, untuk foto orang dan poster.
+  _CropPreset('3:4', (3, 4)),
+  CropAspectRatioPreset.ratio16x9,
+];
+
+/// Satu pilihan rasio. Tanpa [data] berarti mengikuti bentuk asli foto.
+class _CropPreset implements CropAspectRatioPresetData {
+  const _CropPreset(this.name, [this.data]);
   @override
-  String get name => '3x4';
+  final String name;
   @override
-  (int, int)? get data => (3, 4);
+  final (int, int)? data;
 }
 
 /// Membuka layar potong bawaan sistem (di iOS sama dengan app Foto) dengan
@@ -62,13 +73,6 @@ class _Portrait3x4 implements CropAspectRatioPresetData {
 /// dan putar. Mengembalikan path hasil potongan, atau null kalau batal.
 /// Kalau layar potong gagal dibuka, foto asli dipakai apa adanya.
 Future<String?> cropPhoto(String path) async {
-  const presets = <CropAspectRatioPresetData>[
-    CropAspectRatioPreset.original,
-    CropAspectRatioPreset.square,
-    CropAspectRatioPreset.ratio4x3,
-    _Portrait3x4(),
-    CropAspectRatioPreset.ratio16x9,
-  ];
   try {
     final result = await ImageCropper().cropImage(
       sourcePath: path,
@@ -84,14 +88,14 @@ Future<String?> cropPhoto(String path) async {
           navBarLight: !YbColors.isDark,
           backgroundColor: YbColors.bg,
           activeControlsWidgetColor: YbColors.primary,
-          initAspectRatio: CropAspectRatioPreset.original,
+          initAspectRatio: cropPresets.first,
           lockAspectRatio: false,
-          aspectRatioPresets: presets,
+          aspectRatioPresets: cropPresets,
         ),
         IOSUiSettings(
           doneButtonTitle: 'Selesai',
           cancelButtonTitle: 'Batal',
-          aspectRatioPresets: presets,
+          aspectRatioPresets: cropPresets,
         ),
       ],
     );
