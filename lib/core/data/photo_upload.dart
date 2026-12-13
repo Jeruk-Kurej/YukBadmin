@@ -53,6 +53,43 @@ class SupabasePhotoUploader implements PhotoUploader {
   }
 }
 
+/// Menyimpan bukti transfer yang dilampirkan pengurus dan mengembalikan path
+/// yang dicatat di iuran. Bucket `bukti-transfer` privat, dan folder ketiga
+/// wajib id akun pengunggah.
+typedef ProofUploader = Future<String> Function(
+  String pbId,
+  String eventId,
+  String localPath,
+);
+
+final proofUploaderProvider = Provider<ProofUploader>((ref) {
+  final client = ref.watch(supabaseClientProvider);
+  // Mode lokal: berkas tetap di perangkat.
+  if (client == null) return (_, _, localPath) async => localPath;
+  return (pbId, eventId, localPath) async {
+    final file = File(resolvePhotoPath(localPath, photoDocumentsDir));
+    final ext = p.extension(localPath).toLowerCase();
+    final path =
+        '$pbId/$eventId/${client.auth.currentUser!.id}/'
+        '${DateTime.now().microsecondsSinceEpoch}'
+        '${ext.isEmpty ? '.jpg' : ext}';
+    await client.storage
+        .from('bukti-transfer')
+        .upload(
+          path,
+          file,
+          fileOptions: FileOptions(
+            contentType: switch (ext) {
+              '.png' => 'image/png',
+              '.webp' => 'image/webp',
+              _ => 'image/jpeg',
+            },
+          ),
+        );
+    return '${storagePrefix}bukti-transfer/$path';
+  };
+});
+
 /// Null di mode lokal: foto tetap di perangkat.
 final photoUploaderProvider = Provider<PhotoUploader?>((ref) {
   final client = ref.watch(supabaseClientProvider);

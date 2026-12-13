@@ -175,13 +175,12 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -300));
+    await tester.pumpAndSettle();
     await tap(find.byTooltip('Hapus sesi').last);
-    final later = find.textContaining('berikutnya');
-    if (later.evaluate().isNotEmpty) {
-      await tap(later);
-    }
+    expect(find.text('Hapus sesi ini saja'), findsOneWidget);
+    await tap(find.textContaining('sesi berikutnya'));
     expect(tester.takeException(), isNull);
-    await tap(find.text('Hapus').last);
     expect(c.read(manageProvider).events.length, lessThan(before + 5));
   });
 }

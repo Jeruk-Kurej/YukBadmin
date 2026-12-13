@@ -52,6 +52,7 @@ import '../features/pb/state/providers.dart';
 import '../features/shop/pages/shop_form.dart';
 import '../features/shop/pages/shop_pages.dart';
 import '../features/shop/pages/shop_plan_page.dart';
+import '../features/shop/pages/shop_paywall.dart';
 import '../features/shop/pages/shop_stats_page.dart';
 
 /// Rute yang hanya boleh dibuka pengguna yang sudah mendaftarkan PB.
@@ -362,6 +363,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, _) => const ShopProfilePage(),
       ),
       _Route(path: '/toko-saya/paket', builder: (_, _) => const ShopPlanPage()),
+      _Route(
+        path: '/toko-saya/kenalan',
+        builder: (_, _) => const ShopPaywallPage(),
+      ),
       _Route(
         path: '/toko-saya/statistik',
         builder: (_, _) => const ShopStatsPage(),

@@ -180,6 +180,9 @@ abstract final class YbBrand {
   static const featherBlueLight = Color(0xFF4A78BD);
   static const featherLime = Color(0xFFC6DC6E);
 
+  /// Kuning penanda member insidental (tepi stiker dan kartu PB).
+  static const amber = Color(0xFFE3A008);
+
   /// Bulu biru versi logo di atas latar biru malam.
   static const featherBlueOnDark = Color(0xFF7FA6DD);
   static const featherBlueLightOnDark = Color(0xFFA9C8EF);

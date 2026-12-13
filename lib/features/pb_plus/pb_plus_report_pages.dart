@@ -7,23 +7,23 @@ import '../../core/widgets/yb_brand.dart' show YbCollapsingTitle;
 import '../../core/widgets/yb_widgets.dart';
 import '../manage/pages/manage_widgets.dart' show PageHeader;
 import '../manage/state/manage_providers.dart';
+import 'pb_plus_paywall.dart';
 import 'pb_plus_providers.dart';
 import 'pb_plus_reports.dart';
-import 'pb_plus_widgets.dart';
 
-/// Kerangka halaman fitur PB Plus: isi asli untuk PB Plus, pratinjau dengan
-/// contoh untuk PB Gratis.
+/// Kerangka halaman fitur PB Plus: isi asli untuk PB Plus, paywall penuh
+/// untuk PB Gratis.
 class _PlusFeatureScaffold extends ConsumerWidget {
   const _PlusFeatureScaffold({
     required this.title,
-    required this.previewMessage,
-    required this.example,
+    required this.scene,
     required this.content,
   });
 
   final String title;
-  final String previewMessage;
-  final Widget example;
+
+  /// Adegan paywall yang dibuka pertama untuk PB Gratis.
+  final PlusScene scene;
   final Widget Function(BuildContext) content;
 
   @override
@@ -44,11 +44,7 @@ class _PlusFeatureScaffold extends ConsumerWidget {
     } else if (async.value?.plus == true) {
       body = content(context);
     } else {
-      body = PlusPreview(
-        title: title,
-        message: previewMessage,
-        example: example,
-      );
+      return PlusPaywall(scene: scene, status: async.value);
     }
     return Scaffold(
       body: YbCollapsingTitle(
@@ -88,16 +84,7 @@ class CashReportPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return _PlusFeatureScaffold(
       title: 'Laporan kas',
-      previewMessage:
-          'Lihat tagihan, uang yang sudah masuk, dan yang belum lunas tiap '
-          'bulan, lalu salin ke Sheets atau Excel.',
-      example: const _CashCard(
-        label: 'Contoh: Desember 2026',
-        sessions: 4,
-        billed: 1200000,
-        collected: 1050000,
-        outstanding: 150000,
-      ),
+      scene: PlusScene.kas,
       content: (context) {
         final months = cashReport(ref.watch(manageProvider).events);
         if (months.isEmpty) {
@@ -201,23 +188,7 @@ class AttendanceRecapPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return _PlusFeatureScaffold(
       title: 'Rekap kehadiran',
-      previewMessage:
-          'Lihat berapa kali tiap member hadir dalam 90 hari terakhir, '
-          'supaya tahu siapa yang rajin dan siapa yang mulai jarang.',
-      example: const YbGroup(
-        children: [
-          _RecapTile(
-            name: 'Contoh: Andi',
-            detail: 'Hadir 11 dari 12 sesi',
-            percent: 92,
-          ),
-          _RecapTile(
-            name: 'Contoh: Budi',
-            detail: 'Hadir 6 dari 12 sesi',
-            percent: 50,
-          ),
-        ],
-      ),
+      scene: PlusScene.kehadiran,
       content: (context) {
         final state = ref.watch(manageProvider);
         final now = ref.watch(nowProvider)();

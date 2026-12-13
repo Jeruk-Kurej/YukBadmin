@@ -112,7 +112,9 @@ void main() {
       c.read(routerProvider).go('/cari');
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
-        find.text('Kamu member'),
+        find.byWidgetPredicate(
+          (w) => w is PbRelationTag && w.relation == PbRelation.member,
+        ),
         300,
         scrollable: find.byType(Scrollable).first,
       );
