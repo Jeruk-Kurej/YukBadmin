@@ -7,6 +7,7 @@ import '../../../core/data/supabase_config.dart';
 import '../../pb/data/pb_models.dart';
 import '../../pb/state/providers.dart';
 import '../data/local_accounts.dart';
+import '../signing_in.dart';
 
 import 'package:flutter/foundation.dart' show debugPrint;
 
@@ -226,6 +227,7 @@ class SupabaseAuthService implements AuthService {
         final token = await pickAccount();
         // Pop up ditutup pengguna: tetap di layar Masuk tanpa pesan.
         if (token == null) return const AuthOutcome.redirected();
+        ref.read(signingInProvider.notifier).start();
         await client.auth.signInWithIdToken(
           provider: OAuthProvider.google,
           idToken: token,
@@ -233,6 +235,7 @@ class SupabaseAuthService implements AuthService {
         // Selanjutnya diurus [signInLandingProvider], sama seperti browser.
         return const AuthOutcome.redirected();
       } on Object catch (error) {
+        ref.read(signingInProvider.notifier).finish();
         // Pengaturan Google belum pas: jangan sampai tidak bisa masuk.
         debugPrint('Pop up Google gagal, memakai browser: $error');
       }
@@ -364,6 +367,9 @@ final signInLandingProvider = Provider<void>((ref) {
       ref.read(pendingPreferencesProvider.notifier).set(!done);
     } on Exception {
       // Profil gagal dibaca: tetap masuk; preferensi bisa diisi dari Akun.
+    } finally {
+      // Arah halaman sudah pasti, kerangka boleh ditutup.
+      ref.read(signingInProvider.notifier).finish();
     }
   });
   ref.onDispose(sub.cancel);

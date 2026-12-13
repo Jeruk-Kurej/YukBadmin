@@ -16,6 +16,7 @@ import 'core/notifications/phone_notifications.dart';
 import 'core/widgets/photo.dart';
 import 'features/account/state/phone_alerts.dart';
 import 'features/auth/intro_page.dart' show introEnabledProvider;
+import 'features/auth/signing_in.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -123,6 +124,7 @@ class _YukBadminAppState extends ConsumerState<YukBadminApp>
     }
     final dark = _applied == Brightness.dark;
     final splash = ref.watch(splashEnabledProvider);
+    final signingIn = ref.watch(signingInProvider);
     return MaterialApp.router(
       title: 'YukBadmin',
       debugShowCheckedModeBanner: false,
@@ -133,7 +135,12 @@ class _YukBadminAppState extends ConsumerState<YukBadminApp>
       builder: (context, child) {
         final app = AnnotatedRegion<SystemUiOverlayStyle>(
           value: dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
-          child: child!,
+          child: Stack(
+            children: [
+              child!,
+              if (signingIn) const Positioned.fill(child: SigningInSkeleton()),
+            ],
+          ),
         );
         // Pembuka smash melanjutkan layar pembuka bawaan HP, lalu membuka app.
         return splash ? SmashSplash(child: app) : app;
