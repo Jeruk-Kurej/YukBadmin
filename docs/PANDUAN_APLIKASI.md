@@ -243,7 +243,7 @@ Di Beranda berupa kartu yang digeser; "Lihat semua" membuka daftar dua kolom (sa
 - Privasi: "Profilku terlihat member lain".
 - Tampilan: Sistem / Terang / Gelap.
 - Cara masuk, pengingat verifikasi email.
-- **Ganti mode**: tombol di panel atas Akun (Pemain, Pengurus PB, Toko, Admin). Tanpa PB, memilih Pengurus PB memunculkan "Belum punya PB"; kartu "Punya PB sendiri?" juga membuka pendaftaran.
+- **Ganti mode**: tombol di panel atas Akun, hanya berisi peran yang sudah terdaftar. Kalau baru jadi pemain, tombolnya tidak tampil. Daftar PB atau toko lewat kartu "Punya PB sendiri?" dan "Punya toko perlengkapan?".
 - **Notifikasi** (`/notifikasi`) dan **Riwayat transaksi** (`/riwayat`) dibuka dari lonceng dan Akun.
 
 ---

@@ -21,8 +21,7 @@ import '../pb_plus/pb_plus_providers.dart';
 import '../shop/pages/shop_plan_page.dart' show ShopPlanRow;
 import '../manage/data/manage_models.dart' show DuesSystemLabel;
 import '../manage/pages/pb_picker.dart';
-import '../manage/pages/manage_widgets.dart'
-    show confirmDestructive, confirmProceed;
+import '../manage/pages/manage_widgets.dart' show confirmDestructive;
 import '../manage/state/manage_providers.dart';
 import '../pb/data/pb_models.dart';
 import '../pb/pages/level_guide.dart';
@@ -87,14 +86,13 @@ class AccountPage extends ConsumerWidget {
         subtitle: 'Cari dan simpan PB',
         icon: Icons.sports_tennis_outlined,
       ),
-      (
-        mode: AccountMode.manager,
-        title: 'Pengurus PB',
-        subtitle: manage.hasPb
-            ? manage.pb?.name ?? 'Kelola PB-mu'
-            : 'Belum ada PB · daftarkan dulu',
-        icon: Icons.groups_outlined,
-      ),
+      if (manage.hasPb || mode == AccountMode.manager)
+        (
+          mode: AccountMode.manager,
+          title: 'Pengurus PB',
+          subtitle: manage.pb?.name ?? 'Kelola PB-mu',
+          icon: Icons.groups_outlined,
+        ),
       if (shop.hasShop)
         (
           mode: AccountMode.shop,
@@ -176,20 +174,8 @@ class AccountPage extends ConsumerWidget {
                         : null,
                     options: modeOptions,
                     selected: mode,
-                    onSelect: (m) async {
-                      if (m == mode) return;
-                      // Belum punya PB: tanya dulu, jangan langsung membuka
-                      // formulir pendaftaran.
-                      if (m == AccountMode.manager && !manage.hasPb) {
-                        final ok = await confirmProceed(
-                          context,
-                          title: 'Belum punya PB',
-                          message: 'Mode pengurus butuh PB yang terdaftar. Daftarkan PB-mu sekarang? Prosesnya tiga langkah.',
-                          confirmLabel: 'Daftarkan',
-                        );
-                        if (!ok || !context.mounted) return;
-                      }
-                      switchTo(m);
+                    onSelect: (m) {
+                      if (m != mode) switchTo(m);
                     },
                   ),
                   const SizedBox(height: 4),
@@ -375,25 +361,37 @@ class AccountPage extends ConsumerWidget {
                       ),
                     ],
                   },
-                  if (!manage.hasPb) ...[
+                  if (!manage.hasPb || !shop.hasShop)
                     const SizedBox(height: 24),
-                    YbGroup(
+                  if (!manage.hasPb) ...[
+                    _RoleInvite(
                       key: TourKeys.accountManagerRole,
-                      look: YbCardLook.edged,
-                      children: [
-                        YbListRow(
-                          icon: Icons.groups_outlined,
-                          title: 'Punya PB sendiri?',
-                          subtitle: 'Daftarkan untuk mengelola member, jadwal, dan iuran',
-                          onTap: () => context.push('/daftar-pb'),
-                        ),
-                      ],
+                      icon: Icons.groups_outlined,
+                      title: 'Punya PB sendiri?',
+                      subtitle: 'Kelola member, jadwal, dan iuran di sini',
+                      semanticLabel: 'Punya PB sendiri? Daftarkan PB',
+                      background: YbColors.night,
+                      foreground: YbColors.onNight,
+                      accent: YbColors.accent,
+                      onAccent: YbColors.onAccent,
+                      onTap: () => context.push('/daftar-pb'),
                     ),
-                  ],
-                  if (!shop.hasShop) ...[
                     const SizedBox(height: 10),
-                    const _ShopInvite(),
                   ],
+                  if (!shop.hasShop)
+                    _RoleInvite(
+                      icon: Icons.storefront_outlined,
+                      title: 'Punya toko perlengkapan?',
+                      subtitle: 'Tampilkan produkmu di YukBadmin',
+                      semanticLabel:
+                          'Punya toko perlengkapan? Ajukan kerja sama',
+                      background: YbColors.accent,
+                      foreground: YbColors.onAccent,
+                      accent: YbColors.onAccent,
+                      onAccent: YbColors.accent,
+                      net: true,
+                      onTap: () => context.push('/daftar-toko'),
+                    ),
                   if (mode == AccountMode.player) ...[
                     const SizedBox(height: 24),
                     YbSectionTitle('Privasi'),
@@ -792,50 +790,54 @@ class _ModePanel extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(width: 12),
-          MenuAnchor(
-            alignmentOffset: const Offset(0, 6),
-            style: ybPullDownMenuStyle(),
-            menuChildren: _menuItems(),
-            builder: (context, menu, _) => Semantics(
-              button: true,
-              label: 'Ganti mode, sekarang ${current?.title ?? '-'}',
-              excludeSemantics: true,
-              child: OutlinedButton(
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: YbColors.onNight,
-                  // Tema bawaan memberi latar putih; di panel biru malam
-                  // tombol ini kapsul kaca supaya teks putihnya terbaca.
-                  backgroundColor: Colors.white.withValues(alpha: 0.1),
-                  side: BorderSide(color: Colors.white.withValues(alpha: 0.3)),
-                  minimumSize: const Size(0, 44),
-                  padding: const EdgeInsets.fromLTRB(14, 0, 8, 0),
-                ),
-                onPressed: () => menu.isOpen ? menu.close() : menu.open(),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(current?.icon ?? Icons.swap_horiz, size: 18),
-                    const SizedBox(width: 6),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 110),
-                      child: Text(
-                        current?.title ?? 'Mode',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: YbText.body(
-                          size: 14,
-                          weight: FontWeight.w600,
-                          color: YbColors.onNight,
+          if (options.length > 1) ...[
+            const SizedBox(width: 12),
+            MenuAnchor(
+              alignmentOffset: const Offset(0, 6),
+              style: ybPullDownMenuStyle(),
+              menuChildren: _menuItems(),
+              builder: (context, menu, _) => Semantics(
+                button: true,
+                label: 'Ganti mode, sekarang ${current?.title ?? '-'}',
+                excludeSemantics: true,
+                child: OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: YbColors.onNight,
+                    // Tema bawaan memberi latar putih; di panel biru malam
+                    // tombol ini kapsul kaca supaya teks putihnya terbaca.
+                    backgroundColor: Colors.white.withValues(alpha: 0.1),
+                    side: BorderSide(
+                      color: Colors.white.withValues(alpha: 0.3),
+                    ),
+                    minimumSize: const Size(0, 44),
+                    padding: const EdgeInsets.fromLTRB(14, 0, 8, 0),
+                  ),
+                  onPressed: () => menu.isOpen ? menu.close() : menu.open(),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(current?.icon ?? Icons.swap_horiz, size: 18),
+                      const SizedBox(width: 6),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 110),
+                        child: Text(
+                          current?.title ?? 'Mode',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: YbText.body(
+                            size: 14,
+                            weight: FontWeight.w600,
+                            color: YbColors.onNight,
+                          ),
                         ),
                       ),
-                    ),
-                    const Icon(Icons.arrow_drop_down_rounded, size: 22),
-                  ],
+                      const Icon(Icons.arrow_drop_down_rounded, size: 22),
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
+          ],
         ],
       ),
     );
@@ -986,34 +988,59 @@ class _AvatarButton extends ConsumerWidget {
   }
 }
 
-/// Ajakan kerja sama toko: satu-satunya kartu stiker limau di Akun, dengan
-/// cap ikon miring dan panah bulat supaya jelas bisa ditekan.
-class _ShopInvite extends StatelessWidget {
-  const _ShopInvite();
+/// Ajakan mendaftar peran baru (PB atau toko). Bentuknya sama supaya terbaca
+/// sebagai satu kelompok; warnanya berbeda supaya gampang dibedakan: toko
+/// limau dengan pola net, PB biru malam dengan aksen limau.
+class _RoleInvite extends StatelessWidget {
+  const _RoleInvite({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.semanticLabel,
+    required this.background,
+    required this.foreground,
+    required this.accent,
+    required this.onAccent,
+    required this.onTap,
+    this.net = false,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final String semanticLabel;
+  final Color background;
+  final Color foreground;
+
+  /// Warna bulatan panah dan isinya.
+  final Color accent;
+  final Color onAccent;
+  final VoidCallback onTap;
+  final bool net;
 
   @override
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: 'Punya toko perlengkapan? Ajukan kerja sama',
+      label: semanticLabel,
       excludeSemantics: true,
       child: Container(
         margin: const EdgeInsets.only(right: 3, bottom: 5),
-        decoration: YbDepth.pop(YbColors.accent),
+        decoration: YbDepth.pop(background),
         clipBehavior: Clip.antiAlias,
         child: Stack(
           children: [
-            Positioned.fill(
-              child: YbNetPattern(
-                color: YbColors.onAccent.withValues(alpha: 0.07),
+            if (net)
+              Positioned.fill(
+                child: YbNetPattern(color: foreground.withValues(alpha: 0.07)),
               ),
-            ),
             Material(
               type: MaterialType.transparency,
               child: InkWell(
-                onTap: () => context.push('/daftar-toko'),
+                onTap: onTap,
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+                  padding: const EdgeInsets.all(14),
                   child: Row(
                     children: [
                       Container(
@@ -1024,11 +1051,7 @@ class _ShopInvite extends StatelessWidget {
                           radius: YbRadius.md,
                           offset: Offset.zero,
                         ),
-                        child: Icon(
-                          Icons.storefront_outlined,
-                          color: YbColors.ink,
-                          size: 24,
-                        ),
+                        child: Icon(icon, color: YbColors.ink, size: 24),
                       ),
                       const SizedBox(width: 14),
                       Expanded(
@@ -1036,18 +1059,18 @@ class _ShopInvite extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Punya toko perlengkapan?',
+                              title,
                               style: YbText.display(
                                 size: 16,
-                                color: YbColors.onAccent,
+                                color: foreground,
                               ),
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              'Tampilkan produkmu di YukBadmin',
+                              subtitle,
                               style: YbText.body(
                                 size: 13,
-                                color: YbColors.onAccent.withValues(alpha: 0.8),
+                                color: foreground.withValues(alpha: 0.8),
                               ),
                             ),
                           ],
@@ -1058,13 +1081,13 @@ class _ShopInvite extends StatelessWidget {
                         width: 32,
                         height: 32,
                         decoration: BoxDecoration(
-                          color: YbColors.onAccent,
+                          color: accent,
                           shape: BoxShape.circle,
                         ),
                         child: Icon(
                           Icons.arrow_forward_rounded,
                           size: 18,
-                          color: YbColors.accent,
+                          color: onAccent,
                         ),
                       ),
                     ],
