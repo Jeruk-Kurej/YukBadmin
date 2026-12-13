@@ -14,6 +14,7 @@ import 'package:yukbadmin/features/manage/state/manage_providers.dart';
 import 'package:yukbadmin/features/payment/payment.dart';
 import 'package:yukbadmin/features/payment/payment_log.dart';
 import 'package:yukbadmin/features/payment/purchase_channel.dart';
+import 'package:yukbadmin/features/pb/data/pb_repository.dart';
 import 'package:yukbadmin/features/pb/state/providers.dart';
 import 'package:yukbadmin/features/shop/data/shop_offer.dart';
 import 'package:yukbadmin/features/shop/pages/shop_plan_page.dart';
@@ -360,6 +361,9 @@ void main() {
       tester.platformDispatcher.textScaleFactorTestValue = 1.3;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       final c = await start(tester, size: const Size(320, 640));
+      c
+          .read(manageProvider.notifier)
+          .registerPb((await const SeedPbRepository().fetchAll()).first);
       await c.read(ownShopProvider.notifier).register(_shop());
       c.read(routerProvider).go('/toko-saya/akun');
       await tester.pumpAndSettle();
@@ -396,6 +400,9 @@ void main() {
       tester,
     ) async {
       final c = await start(tester, size: const Size(390, 844));
+      c
+          .read(manageProvider.notifier)
+          .registerPb((await const SeedPbRepository().fetchAll()).first);
       c.read(routerProvider).go('/akun');
       await tester.pumpAndSettle();
       final button = tester.widget<OutlinedButton>(
@@ -412,6 +419,9 @@ void main() {
 
     testWidgets('admin melihat mode Admin di dropdown', (tester) async {
       final c = await start(tester, admin: true, size: const Size(320, 640));
+      c
+          .read(manageProvider.notifier)
+          .registerPb((await const SeedPbRepository().fetchAll()).first);
       await c.read(ownShopProvider.notifier).register(_shop());
       c.read(routerProvider).go('/toko-saya/akun');
       await tester.pumpAndSettle();

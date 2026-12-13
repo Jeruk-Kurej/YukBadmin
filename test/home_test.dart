@@ -239,23 +239,16 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('belum punya PB: Batal tetap di Akun', (tester) async {
-      final c = await start(tester);
-      await tapPengurus(tester, c);
-      expect(find.text('Belum punya PB'), findsOneWidget);
-      await tester.tap(find.text('Batal'));
-      await tester.pumpAndSettle();
-      expect(find.text('Belum punya PB'), findsNothing);
-      expect(find.textContaining('Langkah 1 dari 3'), findsNothing);
-      expect(location(c), '/akun');
-    });
-
-    testWidgets('belum punya PB: Daftarkan PB membuka formulir', (
+    testWidgets('belum punya PB: tanpa tombol mode, daftar lewat kartu', (
       tester,
     ) async {
-      final c = await start(tester);
-      await tapPengurus(tester, c);
-      await tester.tap(find.text('Daftarkan').last);
+      await start(tester).then((c) => c.read(routerProvider).go('/akun'));
+      await tester.pumpAndSettle();
+      // Hanya peran pemain, jadi tidak ada yang bisa diganti.
+      expect(find.bySemanticsLabel(RegExp('^Ganti mode')), findsNothing);
+      await tester.ensureVisible(find.text('Punya PB sendiri?'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Punya PB sendiri?'));
       await tester.pumpAndSettle();
       expect(find.textContaining('Langkah 1 dari 3'), findsOneWidget);
     });
@@ -272,12 +265,15 @@ void main() {
       expect(location(c), '/kelola/beranda');
     });
 
-    testWidgets('pop up di layar kecil dan teks besar', (tester) async {
+    testWidgets('kartu daftar di layar kecil dan teks besar', (tester) async {
       tester.platformDispatcher.textScaleFactorTestValue = 1.3;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       final c = await start(tester, size: const Size(320, 640));
-      await tapPengurus(tester, c);
-      expect(find.text('Belum punya PB'), findsOneWidget);
+      c.read(routerProvider).go('/akun');
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Punya toko perlengkapan?'));
+      await tester.pumpAndSettle();
+      expect(find.text('Punya PB sendiri?'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });
