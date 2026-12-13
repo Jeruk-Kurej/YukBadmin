@@ -15,8 +15,12 @@ import '../admin/state/admin_providers.dart';
 import 'state/avatar.dart';
 import '../club/state/club_providers.dart';
 import '../gear/state/gear_providers.dart';
+import '../competition/data/competition_models.dart' show shortDate;
+import '../pb_plus/pb_plus_models.dart';
+import '../pb_plus/pb_plus_providers.dart';
 import '../shop/pages/shop_plan_page.dart' show ShopPlanRow;
 import '../manage/data/manage_models.dart' show DuesSystemLabel;
+import '../manage/pages/pb_picker.dart';
 import '../manage/pages/manage_widgets.dart'
     show confirmDestructive, confirmProceed;
 import '../manage/state/manage_providers.dart';
@@ -73,81 +77,6 @@ class AccountPage extends ConsumerWidget {
             : context.push('/daftar-toko'),
       AccountMode.admin => context.go('/admin/konten'),
     };
-
-    Widget role({
-      Key? key,
-      required AccountMode target,
-      required String title,
-      required String subtitle,
-      required bool registered,
-      required String registerLabel,
-    }) {
-      final active = target == mode;
-      return YbListRow(
-        key: key,
-        title: title,
-        subtitle: subtitle,
-        trailing: SizedBox(
-          width: 104,
-          // Mode aktif: label limau dengan centang. Mode lain: tombol putih
-          // bertepi tegas, senada dengan kartu di sekitarnya.
-          child: active
-              ? Container(
-                  height: 40,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: YbColors.accentSoft,
-                    borderRadius: BorderRadius.circular(YbRadius.pill),
-                  ),
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  // Mengecil sendiri di layar sempit dengan teks besar.
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.check_rounded,
-                          size: 18,
-                          color: YbColors.ink,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          'Aktif',
-                          style: YbText.body(size: 14, weight: FontWeight.w600),
-                        ),
-                      ],
-                    ),
-                  ),
-                )
-              : DecoratedBox(
-                  decoration: YbDepth.pop(
-                    YbColors.surface,
-                    radius: YbRadius.pill,
-                    offset: Offset.zero,
-                  ),
-                  child: Material(
-                    type: MaterialType.transparency,
-                    child: InkWell(
-                      customBorder: const StadiumBorder(),
-                      onTap: () => switchTo(target),
-                      child: Container(
-                        height: 40,
-                        alignment: Alignment.center,
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        child: Text(
-                          registered ? 'Beralih' : registerLabel,
-                          style: YbText.body(size: 14, weight: FontWeight.w600),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-        ),
-      );
-    }
 
     // Semua mode ada di satu daftar pilihan (bottom sheet), jadi Admin
     // dengan empat mode tetap muat di layar kecil.
@@ -239,6 +168,7 @@ class AccountPage extends ConsumerWidget {
                   ),
                   const SizedBox(height: 14),
                   _ModePanel(
+                    key: manage.hasPb ? TourKeys.accountManagerRole : null,
                     label: panelLabel,
                     value: panelValue,
                     onGuide: mode == AccountMode.player
@@ -336,6 +266,14 @@ class AccountPage extends ConsumerWidget {
                         look: YbCardLook.edged,
                         children: [
                           YbListRow(
+                            icon: Icons.swap_horiz_rounded,
+                            title: 'Ganti PB',
+                            subtitle: ref.watch(myPbsProvider).length > 1
+                                ? '${ref.watch(myPbsProvider).length} PB yang kamu urus'
+                                : 'Atau daftarkan PB baru',
+                            onTap: () => showPbPicker(context),
+                          ),
+                          YbListRow(
                             key: TourKeys.profileManagers,
                             icon: Icons.storefront_outlined,
                             title: 'Profil PB',
@@ -357,6 +295,14 @@ class AccountPage extends ConsumerWidget {
                                 ? 'Baru kamu sendiri'
                                 : 'Kamu dan ${manage.coManagers.length} pengurus lain',
                             onTap: () => context.push('/kelola/pengurus'),
+                          ),
+                          YbListRow(
+                            icon: Icons.bolt_rounded,
+                            title: 'Paket PB',
+                            subtitle: _planSubtitle(
+                              ref.watch(pbPlusStatusProvider).value,
+                            ),
+                            onTap: () => context.push('/kelola/paket'),
                           ),
                           YbListRow(
                             icon: Icons.visibility_outlined,
@@ -429,48 +375,21 @@ class AccountPage extends ConsumerWidget {
                       ),
                     ],
                   },
-                  const SizedBox(height: 24),
-                  YbSectionTitle('Peran lain'),
-                  const SizedBox(height: 10),
-                  YbGroup(
-                    look: YbCardLook.edged,
-                    children: [
-                      role(
-                        target: AccountMode.player,
-                        title: 'Pemain',
-                        subtitle: 'Cari dan simpan PB',
-                        registered: true,
-                        registerLabel: 'Beralih',
-                      ),
-                      role(
-                        key: TourKeys.accountManagerRole,
-                        target: AccountMode.manager,
-                        title: 'Pengurus PB',
-                        subtitle: 'Kelola PB-mu',
-                        registered: manage.hasPb,
-                        registerLabel: 'Daftarkan',
-                      ),
-                      // Toko partner hanya untuk toko yang diundang tim, jadi
-                      // peran ini baru muncul setelah toko terdaftar.
-                      if (shop.hasShop)
-                        role(
-                          target: AccountMode.shop,
-                          title: 'Toko partner',
-                          subtitle: 'Tampilkan produk tokomu',
-                          registered: true,
-                          registerLabel: 'Beralih',
+                  if (!manage.hasPb) ...[
+                    const SizedBox(height: 24),
+                    YbGroup(
+                      key: TourKeys.accountManagerRole,
+                      look: YbCardLook.edged,
+                      children: [
+                        YbListRow(
+                          icon: Icons.groups_outlined,
+                          title: 'Punya PB sendiri?',
+                          subtitle: 'Daftarkan untuk mengelola member, jadwal, dan iuran',
+                          onTap: () => context.push('/daftar-pb'),
                         ),
-                      // Hanya untuk akun yang ditandai admin.
-                      if (isAdmin)
-                        role(
-                          target: AccountMode.admin,
-                          title: 'Admin',
-                          subtitle: 'Kelola konten, lomba, dan toko',
-                          registered: true,
-                          registerLabel: 'Beralih',
-                        ),
-                    ],
-                  ),
+                      ],
+                    ),
+                  ],
                   if (!shop.hasShop) ...[
                     const SizedBox(height: 10),
                     const _ShopInvite(),
@@ -590,7 +509,14 @@ typedef _ModeOption = ({
 /// tombol yang membuka daftar, bukan tab yang makan tempat.
 /// Nama, email, dan mode di kepala Akun. Tombol pensil mengubah nama di
 /// tempat: nama berganti jadi kolom isian dengan tombol Batal dan Simpan.
-class _NameBlock extends ConsumerStatefulWidget {
+/// Keterangan baris Paket PB di Akun.
+String _planSubtitle(PbPlusStatus? status) {
+  if (status == null) return 'Gratis atau PB Plus';
+  if (status.plus) return 'PB Plus sampai ${shortDate(status.planUntil!)}';
+  return 'PB Gratis · ${status.activeMembers} dari ${status.memberLimit} member aktif';
+}
+
+class _NameBlock extends StatelessWidget {
   const _NameBlock({
     required this.name,
     required this.email,
@@ -602,14 +528,64 @@ class _NameBlock extends ConsumerStatefulWidget {
   final String modeLine;
 
   @override
-  ConsumerState<_NameBlock> createState() => _NameBlockState();
+  Widget build(BuildContext context) {
+    final soft = YbColors.onNight.withValues(alpha: 0.75);
+    return Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                name,
+                style: YbText.display(size: 21, color: YbColors.onNight),
+              ),
+              Text(email, style: YbText.body(size: 14, color: soft)),
+              Text(
+                modeLine,
+                style: YbText.body(
+                  size: 12,
+                  weight: FontWeight.w600,
+                  color: soft,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
+        ),
+        YbNightIconButton(
+          icon: Icons.edit_outlined,
+          tooltip: 'Ubah nama',
+          onPressed: () => showModalBottomSheet<void>(
+            context: context,
+            isScrollControlled: true,
+            useRootNavigator: true,
+            showDragHandle: true,
+            builder: (_) => _NameSheet(name: name),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
-class _NameBlockState extends ConsumerState<_NameBlock> {
+/// Lembar ubah nama. Kolomnya di lembar tersendiri supaya susunan kepala
+/// halaman Akun tidak bergeser saat papan ketik muncul.
+class _NameSheet extends ConsumerStatefulWidget {
+  const _NameSheet({required this.name});
+
+  final String name;
+
+  @override
+  ConsumerState<_NameSheet> createState() => _NameSheetState();
+}
+
+class _NameSheetState extends ConsumerState<_NameSheet> {
   final _form = GlobalKey<FormState>();
-  final _controller = TextEditingController();
-  var _editing = false;
+  late final _controller = TextEditingController(text: widget.name);
   var _saving = false;
+  String? _error;
 
   @override
   void dispose() {
@@ -617,128 +593,78 @@ class _NameBlockState extends ConsumerState<_NameBlock> {
     super.dispose();
   }
 
-  void _start() => setState(() {
-    _controller.text = widget.name;
-    _editing = true;
-  });
-
-  void _cancel() => setState(() => _editing = false);
-
   Future<void> _save() async {
     if (_saving || !_form.currentState!.validate()) return;
     final name = _controller.text.trim();
-    if (name == widget.name) return _cancel();
-    setState(() => _saving = true);
+    if (name == widget.name) return Navigator.of(context).pop();
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
     try {
       await ref.read(authServiceProvider).updateName(name);
-      if (mounted) setState(() => _editing = _saving = false);
+      if (mounted) Navigator.of(context).pop();
     } on Object {
       if (!mounted) return;
-      setState(() => _saving = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Nama gagal disimpan. Periksa koneksi, lalu coba lagi.',
-          ),
-        ),
-      );
+      // Galat ditulis di lembar: snackbar akan tertutup lembar ini.
+      setState(() {
+        _saving = false;
+        _error = 'Nama gagal disimpan. Periksa koneksi, lalu coba lagi.';
+      });
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final soft = YbColors.onNight.withValues(alpha: 0.75);
-    final details = [
-      Text(widget.email, style: YbText.body(size: 14, color: soft)),
-      Text(
-        widget.modeLine,
-        style: YbText.body(size: 12, weight: FontWeight.w600, color: soft),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
-    ];
-    if (!_editing) {
-      return Row(
-        children: [
-          Expanded(
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          child: Form(
+            key: _form,
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  widget.name,
-                  style: YbText.display(size: 21, color: YbColors.onNight),
+                Text('Ubah nama', style: YbText.display(size: 20)),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: _controller,
+                  autofocus: true,
+                  enabled: !_saving,
+                  textCapitalization: TextCapitalization.words,
+                  autofillHints: const [AutofillHints.name],
+                  textInputAction: TextInputAction.done,
+                  maxLength: 80,
+                  decoration: const InputDecoration(
+                    labelText: 'Namamu',
+                    counterText: '',
+                  ),
+                  validator: (v) => nameError(v ?? ''),
+                  onFieldSubmitted: (_) => _save(),
                 ),
-                ...details,
+                if (_error case final error?) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    error,
+                    style: YbText.body(size: 13, color: YbColors.error),
+                  ),
+                ],
+                const SizedBox(height: 16),
+                FilledButton(
+                  onPressed: _saving ? null : _save,
+                  child: const Text('Simpan'),
+                ),
+                const SizedBox(height: 4),
+                TextButton(
+                  onPressed: _saving ? null : () => Navigator.of(context).pop(),
+                  child: const Text('Batal'),
+                ),
               ],
             ),
           ),
-          YbNightIconButton(
-            icon: Icons.edit_outlined,
-            tooltip: 'Ubah nama',
-            onPressed: _start,
-          ),
-        ],
-      );
-    }
-    // Mode ubah gaya iOS: kolom isian, lalu aksi teks "Batal" dan "Simpan"
-    // (aksi utama ditebalkan), bukan ikon yang mudah disalahartikan.
-    final onNightButton = TextButton.styleFrom(
-      foregroundColor: YbColors.onNight,
-      minimumSize: const Size(44, 44),
-      textStyle: YbText.body(size: 16),
-    );
-    return Form(
-      key: _form,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          TextFormField(
-            controller: _controller,
-            autofocus: true,
-            enabled: !_saving,
-            textCapitalization: TextCapitalization.words,
-            autofillHints: const [AutofillHints.name],
-            textInputAction: TextInputAction.done,
-            maxLength: 80,
-            style: YbText.body(size: 16),
-            decoration: InputDecoration(
-              hintText: 'Namamu',
-              counterText: '',
-              isDense: true,
-              // Pesan galat di atas latar biru malam harus terbaca.
-              errorStyle: YbText.body(
-                size: 13,
-                weight: FontWeight.w600,
-                color: YbColors.onNight,
-              ),
-            ),
-            validator: (v) => nameError(v ?? ''),
-            onFieldSubmitted: (_) => _save(),
-          ),
-          // Di layar sempit dengan teks besar, tombol bertumpuk ke bawah.
-          OverflowBar(
-            alignment: MainAxisAlignment.end,
-            overflowAlignment: OverflowBarAlignment.end,
-            spacing: 4,
-            children: [
-              TextButton(
-                style: onNightButton,
-                onPressed: _saving ? null : _cancel,
-                child: const Text('Batal'),
-              ),
-              TextButton(
-                style: onNightButton.copyWith(
-                  textStyle: WidgetStatePropertyAll(
-                    YbText.body(size: 16, weight: FontWeight.w700),
-                  ),
-                ),
-                onPressed: _saving ? null : _save,
-                child: const Text('Simpan'),
-              ),
-            ],
-          ),
-          ...details,
-        ],
+        ),
       ),
     );
   }
@@ -746,6 +672,7 @@ class _NameBlockState extends ConsumerState<_NameBlock> {
 
 class _ModePanel extends StatelessWidget {
   const _ModePanel({
+    super.key,
     required this.label,
     required this.value,
     required this.onGuide,

@@ -85,7 +85,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       if (!hasPb && _managerPrefixes.any(location.startsWith)) {
         return '/daftar-pb';
       }
-      if (hasPb && location == '/daftar-pb') return '/kelola/beranda';
+      // "?baru=1" dari pemilih PB: mendaftarkan PB tambahan.
+      if (hasPb &&
+          location == '/daftar-pb' &&
+          state.uri.queryParameters['baru'] == null) {
+        return '/kelola/beranda';
+      }
 
       final hasShop = ref.read(ownShopProvider).hasShop;
       if (!hasShop && location.startsWith(_shopPrefix)) return '/daftar-toko';

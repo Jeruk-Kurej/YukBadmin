@@ -256,30 +256,37 @@ class _ShopProductsPageState extends ConsumerState<ShopProductsPage> {
                     onTap: () => context.push('/toko-saya/produk/${p.id}'),
                     // Stok paling sering berubah, jadi bisa diganti
                     // langsung dari daftar lewat sakelar.
-                    trailing: _StockSwitch(
-                      product: p,
-                      onChanged: (inStock) {
-                        ref
-                            .read(ownShopProvider.notifier)
-                            .setStock(p.id, inStock);
-                        ScaffoldMessenger.of(context)
-                          ..hideCurrentSnackBar()
-                          ..showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                '${p.name} sekarang ${stockLabel(inStock, service: p.category.isService)}',
-                              ),
-                              duration: const Duration(seconds: 2),
-                            ),
-                          );
-                      },
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _StockSwitch(
+                          product: p,
+                          onChanged: (inStock) {
+                            ref
+                                .read(ownShopProvider.notifier)
+                                .setStock(p.id, inStock);
+                            ScaffoldMessenger.of(context)
+                              ..hideCurrentSnackBar()
+                              ..showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    '${p.name} sekarang ${stockLabel(inStock, service: p.category.isService)}',
+                                  ),
+                                  duration: const Duration(seconds: 2),
+                                ),
+                              );
+                          },
+                        ),
+                        _ProductMenu(product: p),
+                      ],
                     ),
                   ),
                 ),
                 const SizedBox(height: 10),
               ],
               Text(
-                'Nyalakan sakelar kalau produk tersedia, matikan kalau habis.',
+                'Ketuk produk untuk mengubahnya, atau ⋮ untuk ubah dan hapus. '
+                'Sakelar menandai produk tersedia atau habis.',
                 style: YbText.label(),
               ),
             ],
@@ -682,6 +689,48 @@ String stockLabel(bool inStock, {bool service = false}) => inStock
     : 'Habis';
 
 /// Sakelar stok di daftar produk, dengan teks keadaannya di bawah.
+/// Tombol ⋮ di tiap baris produk, supaya terlihat bahwa produk bisa diubah
+/// dan dihapus.
+class _ProductMenu extends ConsumerWidget {
+  const _ProductMenu({required this.product});
+
+  final Product product;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return PopupMenuButton<bool>(
+      tooltip: 'Ubah atau hapus ${product.name}',
+      icon: Icon(Icons.more_vert_rounded, color: YbColors.muted),
+      padding: EdgeInsets.zero,
+      onSelected: (delete) async {
+        if (!delete) {
+          context.push('/toko-saya/produk/${product.id}');
+          return;
+        }
+        final ok = await confirmDestructive(
+          context,
+          title: 'Hapus ${product.name}?',
+          message:
+              'Produk ini hilang dari tab Perlengkapan dan saran untuk pemain.',
+          confirmLabel: 'Hapus',
+        );
+        if (!ok || !context.mounted) return;
+        ref.read(ownShopProvider.notifier).removeProduct(product.id);
+      },
+      itemBuilder: (_) => [
+        const PopupMenuItem(value: false, child: Text('Ubah produk')),
+        PopupMenuItem(
+          value: true,
+          child: Text(
+            'Hapus produk',
+            style: YbText.body(color: YbColors.error),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _StockSwitch extends StatelessWidget {
   const _StockSwitch({required this.product, required this.onChanged});
 

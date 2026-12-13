@@ -10,6 +10,7 @@ import '../../../core/widgets/yb_widgets.dart';
 import '../data/manage_models.dart';
 import '../state/manage_providers.dart';
 import 'manage_shell.dart' show formatSessionDate;
+import 'pb_picker.dart';
 import 'manage_widgets.dart';
 import 'sessions_page.dart' show MissingSession;
 
@@ -51,7 +52,7 @@ class DuesTabPage extends ConsumerWidget {
           tooltip: 'Sistem iuran',
           onPressed: () => context.push('/kelola/sistem-iuran'),
         ),
-        bottom: Text(sys.summary(state.pb?.feePerSession ?? 0)),
+        bottom: PbModeLine(detail: sys.summary(state.pb?.feePerSession ?? 0)),
       ),
       body: SafeArea(
         bottom: false,
@@ -138,6 +139,25 @@ class DuesTabPage extends ConsumerWidget {
                 ),
               ],
             ],
+            const SizedBox(height: 24),
+            YbGroup(
+              look: YbCardLook.edged,
+              children: [
+                YbListRow(
+                  icon: Icons.account_balance_wallet_outlined,
+                  title: 'Laporan kas',
+                  subtitle: 'Tagihan dan uang masuk per bulan',
+                  onTap: () => context.push('/kelola/laporan-kas'),
+                ),
+                if (refunds == 0)
+                  YbListRow(
+                    icon: Icons.undo_rounded,
+                    title: 'Pembatalan',
+                    subtitle: 'Tidak ada yang perlu diurus',
+                    onTap: () => context.push('/kelola/pembatalan'),
+                  ),
+              ],
+            ),
           ],
         ),
       ),

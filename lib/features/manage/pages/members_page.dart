@@ -14,6 +14,7 @@ import '../../pb/data/pb_models.dart';
 import '../data/manage_models.dart';
 import '../state/manage_providers.dart';
 import 'join_requests_section.dart';
+import 'pb_picker.dart';
 import 'manage_widgets.dart';
 
 YbTag memberTag(Member m) => YbTag(
@@ -67,7 +68,9 @@ class _MembersPageState extends ConsumerState<MembersPage> {
           label: 'Tambah',
           onPressed: () => context.push('/member/baru'),
         ),
-        bottom: all.isEmpty ? null : Text('${all.length} member tercatat'),
+        bottom: PbModeLine(
+          detail: all.isEmpty ? null : '${all.length} member tercatat',
+        ),
       ),
       body: SafeArea(
         bottom: false,
@@ -180,6 +183,18 @@ class _MembersPageState extends ConsumerState<MembersPage> {
                 onPressed: () => context.push('/impor'),
                 icon: const Icon(Icons.upload_outlined, size: 20),
                 label: const Text('Impor dari catatan'),
+              ),
+              const SizedBox(height: 16),
+              YbGroup(
+                look: YbCardLook.edged,
+                children: [
+                  YbListRow(
+                    icon: Icons.fact_check_outlined,
+                    title: 'Rekap kehadiran',
+                    subtitle: 'Berapa kali tiap member hadir',
+                    onTap: () => context.push('/kelola/rekap-kehadiran'),
+                  ),
+                ],
               ),
             ],
           ],

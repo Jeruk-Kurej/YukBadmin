@@ -60,6 +60,8 @@ abstract final class CacheKeys {
   static const preferences = 'v1.preferences';
   static const saved = 'v1.saved';
   static const manage = 'v1.manage';
+  static const manageStash = 'v1.manageStash';
+  static const managedPbs = 'v1.managedPbs';
   static const guideSeen = 'v1.guideSeen';
   static const ownShop = 'v1.ownShop';
   static const themeMode = 'v1.themeMode';

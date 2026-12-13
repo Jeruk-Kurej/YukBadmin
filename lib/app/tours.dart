@@ -88,7 +88,7 @@ void startPlayerTour(BuildContext context, WidgetRef ref) {
         targets: [TourKeys.accountManagerRole],
         title: hasPb ? 'Kamu juga pengurus' : 'Punya PB?',
         body: hasPb
-            ? 'Beralih ke Kelola PB kapan saja dari sini.'
+            ? 'Beralih ke mode pengurus kapan saja dari sini.'
             : 'Daftarkan PB-mu untuk mengelola member, jadwal, dan iuran.',
         extraLabel: hasPb ? null : 'Daftarkan PB',
         onExtra: hasPb ? null : () => router.push('/daftar-pb'),

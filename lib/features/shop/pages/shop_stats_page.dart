@@ -122,26 +122,32 @@ class _StatsContent extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Wrap(
-          spacing: 10,
-          runSpacing: 10,
-          children: [
-            _Figure(
-              label: 'Tayangan',
-              value: stats.impressions,
-              hint: 'Produk muncul di layar pemain',
-            ),
-            _Figure(
-              label: 'Tekan produk',
-              value: stats.taps,
-              hint: 'Pemain membuka halaman produk',
-            ),
-            _Figure(
-              label: 'Kontak WhatsApp',
-              value: stats.contacts,
-              hint: 'Pemain menekan tombol WhatsApp',
-            ),
-          ],
+        // Tiga angka utama dalam satu papan skor, supaya lebarnya seragam dan
+        // bisa dibandingkan sekali lihat.
+        YbCard(
+          look: YbCardLook.board,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _Figure(
+                label: 'Tayangan',
+                value: stats.impressions,
+                hint: 'Produk muncul di layar pemain',
+              ),
+              const _FigureDivider(),
+              _Figure(
+                label: 'Tekan produk',
+                value: stats.taps,
+                hint: 'Pemain membuka halaman produk',
+              ),
+              const _FigureDivider(),
+              _Figure(
+                label: 'Kontak WhatsApp',
+                value: stats.contacts,
+                hint: 'Pemain menekan tombol WhatsApp',
+              ),
+            ],
+          ),
         ),
         if (stats.topProducts.isNotEmpty) ...[
           const SizedBox(height: 24),
@@ -183,7 +189,7 @@ class _StatsContent extends ConsumerWidget {
                           value: w.taps / maxTaps,
                           minHeight: 8,
                           color: YbColors.primary,
-                          backgroundColor: YbColors.surface,
+                          backgroundColor: YbColors.line,
                           borderRadius: BorderRadius.circular(YbRadius.sm),
                         ),
                       ],
@@ -229,22 +235,43 @@ class _Figure extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minWidth: 140, maxWidth: 400),
-      child: YbCard(
-        look: YbCardLook.edged,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('$value', style: YbText.display(size: 28)),
-            Text(label, style: YbText.body(size: 14, weight: FontWeight.w600)),
-            const SizedBox(height: 2),
-            Text(hint, style: YbText.body(size: 12, color: YbColors.muted)),
-          ],
-        ),
+    final soft = YbColors.onNight.withValues(alpha: 0.75);
+    return MergeSemantics(
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: YbText.body(
+                    size: 15,
+                    weight: FontWeight.w600,
+                    color: YbColors.onNight,
+                  ),
+                ),
+                Text(hint, style: YbText.body(size: 12, color: soft)),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Text(
+            '$value',
+            style: YbText.display(size: 32, color: YbColors.onNight),
+          ),
+        ],
       ),
     );
   }
+}
+
+class _FigureDivider extends StatelessWidget {
+  const _FigureDivider();
+
+  @override
+  Widget build(BuildContext context) =>
+      Divider(height: 24, color: YbColors.onNight.withValues(alpha: 0.2));
 }
 
 class _Interested extends ConsumerWidget {

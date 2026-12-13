@@ -101,8 +101,52 @@ Pb? keepUnsentPhotos(Pb? local, Pb? remote) {
 /// Jam saat ini. Dijadikan provider supaya bisa diganti di tes.
 final nowProvider = Provider<DateTime Function()>((ref) => DateTime.now);
 
-/// Data PB yang dikelola pengguna. Masih disimpan di memori; akan dipindah
-/// ke Supabase.
+/// Daftar PB yang diurus akun ini, seperti yang terakhir diketahui.
+class ManagedPbsNotifier extends Notifier<List<ManagedPb>> {
+  @override
+  List<ManagedPb> build() {
+    final store = ref.watch(localStoreProvider);
+    final key = accountCacheKey(ref, CacheKeys.managedPbs);
+    listenSelf(
+      (_, next) => writeCached(store, key, [for (final p in next) p.toJson()]),
+    );
+    return readCached(
+      store,
+      key,
+      (j) => [for (final p in j! as List) ManagedPb.fromJson(p)],
+      const <ManagedPb>[],
+    );
+  }
+
+  void replace(List<ManagedPb> pbs) => state = pbs;
+
+  void add(ManagedPb pb) =>
+      state = [...state.where((p) => p.id != pb.id), pb];
+}
+
+final managedPbsProvider =
+    NotifierProvider<ManagedPbsNotifier, List<ManagedPb>>(
+      ManagedPbsNotifier.new,
+    );
+
+/// PB untuk pemilih: daftar tersimpan, dengan PB yang sedang dibuka selalu
+/// ikut dan namanya mengikuti data terbaru.
+final myPbsProvider = Provider<List<ManagedPb>>((ref) {
+  final saved = ref.watch(managedPbsProvider);
+  final active = ref.watch(manageProvider.select((s) => s.pb));
+  if (active == null) return saved;
+  final known = saved.any((p) => p.id == active.id);
+  return [
+    for (final p in saved)
+      p.id == active.id
+          ? ManagedPb(id: p.id, name: active.name, owner: p.owner)
+          : p,
+    if (!known) ManagedPb(id: active.id, name: active.name, owner: true),
+  ];
+});
+
+/// Data PB yang sedang dibuka. PB lain milik akun yang sama disimpan terpisah
+/// dan dipasang lewat [switchPb].
 class ManageNotifier extends Notifier<ManageState> {
   var _seq = 0;
   static final _random = Random();
@@ -134,18 +178,92 @@ class ManageNotifier extends Notifier<ManageState> {
       manageStateFromJson,
       const ManageState(),
     );
-    _seq = maxIdSeq([
-      ...restored.members.map((m) => m.id),
-      ...restored.events.map((e) => e.id),
-      // Id member yang sudah dihapus masih tercatat di riwayat sesi. Ikut
-      // dihitung supaya member baru tidak mewarisi riwayatnya.
-      for (final e in restored.events) ...[
-        ...e.dues.keys,
-        for (final m in e.matches) ...m.players,
-      ],
-      ...restored.coManagers.map((c) => c.id),
-    ]);
+    _seq = _maxSeq(restored);
     return restored;
+  }
+
+  static int _maxSeq(ManageState s) => maxIdSeq([
+    ...s.members.map((m) => m.id),
+    ...s.events.map((e) => e.id),
+    // Id member yang sudah dihapus masih tercatat di riwayat sesi. Ikut
+    // dihitung supaya member baru tidak mewarisi riwayatnya.
+    for (final e in s.events) ...[
+      ...e.dues.keys,
+      for (final m in e.matches) ...m.players,
+    ],
+    ...s.coManagers.map((c) => c.id),
+  ]);
+
+  /// Cache PB yang tidak sedang dibuka: id PB ke data pengurusnya.
+  String get _stashKey => accountCacheKey(ref, CacheKeys.manageStash);
+
+  Map<String, Object?> _readStash() => readCached(
+    ref.read(localStoreProvider),
+    _stashKey,
+    (j) => j! as Map<String, Object?>,
+    <String, Object?>{},
+  );
+
+  void _stash(ManageState current) {
+    final pb = current.pb;
+    if (pb == null) return;
+    writeCached(ref.read(localStoreProvider), _stashKey, {
+      ..._readStash(),
+      pb.id: manageStateToJson(current),
+    });
+  }
+
+  /// Mengganti data tanpa mengirimnya ke server. Wajib untuk pindah PB:
+  /// selisih antara dua PB akan terbaca sebagai penghapusan.
+  void _replaceWithoutSync(ManageState next) {
+    _applyingRemote = true;
+    state = next;
+    _applyingRemote = false;
+  }
+
+  /// Membuka PB lain milik akun ini. Mengembalikan null kalau berhasil, atau
+  /// pesan yang menjelaskan cara memperbaiki.
+  Future<String?> switchPb(String pbId) async {
+    if (state.pb?.id == pbId) return null;
+    final client = ref.read(supabaseClientProvider);
+    ManageState? cached;
+    final raw = _readStash()[pbId];
+    if (raw != null) {
+      try {
+        cached = manageStateFromJson(raw);
+      } on Object catch (error) {
+        debugPrint('Cache PB tidak terbaca: $error');
+      }
+    }
+    var next = cached;
+    if (client != null) {
+      await pushPending();
+      await _uploadPhotos();
+      final pb = state.pb;
+      final unsent =
+          pb != null &&
+          (isUnsentPhoto(pb.logoPath) || pb.photoPaths.any(isUnsentPhoto));
+      if (_pending.isNotEmpty || unsent) {
+        return 'Masih ada perubahan yang belum terkirim. Sambungkan internet, '
+            'lalu coba lagi.';
+      }
+      try {
+        next = await loadManage(client, pbId);
+      } on Object catch (error) {
+        debugPrint('Data PB gagal dimuat dari server: $error');
+      }
+      if (!ref.mounted) return null;
+    }
+    if (next == null) {
+      return 'Data PB gagal dimuat. Periksa koneksi internetmu, lalu coba lagi.';
+    }
+    _stash(state);
+    _seq = max(_seq, _maxSeq(next));
+    ref.read(manageLoadErrorProvider.notifier).set(null);
+    _replaceWithoutSync(next);
+    final kept = keepUnsentPhotos(cached?.pb, next.pb);
+    if (kept != null) state = state.copyWith(pb: kept);
+    return null;
   }
 
   /// Id baru. Di server primary key berlaku untuk semua PB, jadi memakai
@@ -160,13 +278,19 @@ class ManageNotifier extends Notifier<ManageState> {
     if (client == null || _pending.isNotEmpty) return;
     final local = state;
     try {
-      final remote = await loadManage(client);
-      if (!ref.mounted) return;
+      final pbs = await loadManagedPbs(client);
+      // PB yang terakhir dibuka, atau yang pertama kalau aksesnya sudah
+      // dicabut.
+      final id = pbs.any((p) => p.id == local.pb?.id)
+          ? local.pb!.id
+          : pbs.firstOrNull?.id;
+      final remote = id == null ? null : await loadManage(client, id);
+      // Selagi menunggu, pengurus bisa sudah pindah ke PB lain.
+      if (!ref.mounted || state.pb?.id != local.pb?.id) return;
       ref.read(manageLoadErrorProvider.notifier).set(null);
       if (remote == null) return;
-      _applyingRemote = true;
-      state = remote;
-      _applyingRemote = false;
+      ref.read(managedPbsProvider.notifier).replace(pbs);
+      _replaceWithoutSync(remote);
       // Foto PB yang belum sampai ke server tidak boleh hilang saat data
       // server dimuat: dipasang lagi, lalu dikirim seperti perubahan biasa.
       final merged = keepUnsentPhotos(local.pb, remote.pb);
@@ -273,9 +397,26 @@ class ManageNotifier extends Notifier<ManageState> {
   /// Mendaftarkan PB baru dan menyiapkan sesi untuk tiap jadwal rutinnya.
   void registerPb(Pb pb) {
     final now = ref.read(nowProvider)();
-    if (ref.read(supabaseClientProvider) != null) {
-      pb = copyPb(pb, id: _id('pb'));
+    final remote = ref.read(supabaseClientProvider) != null;
+    if (remote) pb = copyPb(pb, id: _id('pb'));
+    final previous = state.pb;
+    if (previous != null) {
+      // PB tambahan: yang lama disimpan dulu, lalu mulai dari data kosong
+      // supaya tidak ada yang terbaca sebagai penghapusan.
+      if (!remote) pb = copyPb(pb, id: '${pb.id}-${_id('pb')}');
+      // PB yang didaftarkan sebelum ada pemilih belum tercatat di daftar.
+      // Tidak membaca myPbsProvider: provider itu bergantung pada yang ini.
+      if (!ref.read(managedPbsProvider).any((p) => p.id == previous.id)) {
+        ref
+            .read(managedPbsProvider.notifier)
+            .add(ManagedPb(id: previous.id, name: previous.name, owner: true));
+      }
+      _stash(state);
+      _replaceWithoutSync(const ManageState());
     }
+    ref
+        .read(managedPbsProvider.notifier)
+        .add(ManagedPb(id: pb.id, name: pb.name, owner: true));
     state = ManageState(
       pb: pb,
       events: [

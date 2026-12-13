@@ -2,7 +2,7 @@ import 'package:flutter/material.dart' show IconData, Icons;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../club/state/club_providers.dart' show membershipProvider;
-import '../../manage/state/manage_providers.dart' show manageProvider;
+import '../../manage/state/manage_providers.dart' show myPbsProvider;
 import '../data/join_request.dart';
 import 'join_request_providers.dart';
 
@@ -20,7 +20,7 @@ enum PbRelation {
 
 /// Hubungan akun ini dengan PB [pbId], atau null kalau belum ada.
 final pbRelationProvider = Provider.family<PbRelation?, String>((ref, pbId) {
-  if (ref.watch(manageProvider.select((s) => s.pb?.id)) == pbId) {
+  if (ref.watch(myPbsProvider).any((p) => p.id == pbId)) {
     return PbRelation.pengurus;
   }
   final member = ref.watch(
