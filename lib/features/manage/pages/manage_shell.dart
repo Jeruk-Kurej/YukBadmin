@@ -1,3 +1,4 @@
+import '../../../core/widgets/motion.dart';
 import '../../pb_plus/pb_plus_widgets.dart' show PlusHints;
 
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
@@ -244,7 +245,7 @@ class _Stat extends StatelessWidget {
         children: [
           FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text(
+            child: YbRollingText(
               value,
               style: YbText.score(size: 26, color: YbColors.onNight),
             ),

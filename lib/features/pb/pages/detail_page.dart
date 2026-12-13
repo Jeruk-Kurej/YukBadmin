@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/widgets/motion.dart';
 import '../../../app/theme.dart';
 import '../../../core/widgets/yb_brand.dart' show YbCollapsingTitle;
 import '../../../core/widgets/yb_widgets.dart';
@@ -20,9 +21,12 @@ import '../../pb_plus/pb_plus_widgets.dart' show PlusBadge;
 
 /// P8 dan P9 Detail PB, digabung jadi satu halaman gulir.
 class PbDetailPage extends ConsumerWidget {
-  const PbDetailPage({super.key, required this.pbId});
+  const PbDetailPage({super.key, required this.pbId, this.heroTag});
 
   final String pbId;
+
+  /// Penanda foto kartu yang dibuka (lihat [YbShared]).
+  final String? heroTag;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -30,7 +34,8 @@ class PbDetailPage extends ConsumerWidget {
     return pb.when(
       loading: () => const Scaffold(body: Center(child: YbLoading())),
       error: (_, _) => const _NotFound(),
-      data: (pb) => pb == null ? const _NotFound() : _Detail(pb: pb),
+      data: (pb) =>
+          pb == null ? const _NotFound() : _Detail(pb: pb, heroTag: heroTag),
     );
   }
 }
@@ -66,9 +71,10 @@ class _NotFound extends StatelessWidget {
 }
 
 class _Detail extends StatefulWidget {
-  const _Detail({required this.pb});
+  const _Detail({required this.pb, this.heroTag});
 
   final Pb pb;
+  final String? heroTag;
 
   @override
   State<_Detail> createState() => _DetailState();
@@ -130,7 +136,7 @@ class _DetailState extends State<_Detail> {
                       child: Stack(
                         fit: StackFit.expand,
                         children: [
-                          _Hero(pb: pb),
+                          _Hero(pb: pb, heroTag: widget.heroTag),
                           // Lembar terang bersudut melengkung di atas hero.
                           Positioned(
                             left: 0,
@@ -397,9 +403,10 @@ class _Heading extends StatelessWidget {
 /// Hero berfoto Detail PB (P8): label sorotan, level papan skor, dan nama
 /// miring di atas foto, sama dengan kartu PB di Cari PB.
 class _Hero extends StatelessWidget {
-  const _Hero({required this.pb});
+  const _Hero({required this.pb, this.heroTag});
 
   final Pb pb;
+  final String? heroTag;
 
   @override
   Widget build(BuildContext context) {
@@ -413,7 +420,10 @@ class _Hero extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        PbCover(pb: pb, showLamps: false),
+        YbShared(
+          tag: heroTag,
+          child: PbCover(pb: pb, showLamps: false),
+        ),
         const PbCoverShade(),
         if (pb.photoPaths.isNotEmpty)
           Positioned.fill(

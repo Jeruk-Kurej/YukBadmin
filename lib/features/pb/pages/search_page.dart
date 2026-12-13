@@ -339,7 +339,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                             _pageSize,
                           ).indexed) ...[
                             if (i > 0) const SizedBox(height: 14),
-                            PbPhotoCard(pb: pb),
+                            PbPhotoCard(pb: pb, heroTag: 'cari-${pb.id}'),
                           ],
                           if (list.length > _pageSize) ...[
                             const SizedBox(height: 18),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/widgets/motion.dart';
 import '../../../app/theme.dart';
 import '../../../app/tours.dart';
 import '../../../core/widgets/yb_brand.dart';
@@ -43,7 +44,10 @@ class ProductCard extends StatelessWidget {
       child: YbCard(
         look: YbCardLook.edged,
         padding: EdgeInsets.zero,
-        onTap: () => context.push('/produk/${product.id}?dari=${source.name}'),
+        onTap: () => context.push(
+          '/produk/${product.id}?dari=${source.name}',
+          extra: 'produk-${product.id}',
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -52,7 +56,10 @@ class ProductCard extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  ProductImage(product: product),
+                  YbShared(
+                    tag: 'produk-${product.id}',
+                    child: ProductImage(product: product),
+                  ),
                   // Tidak bergeser otomatis: cukup penanda ada foto lain.
                   if (product.photoPaths.length > 1)
                     Positioned(

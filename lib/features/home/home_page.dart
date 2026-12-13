@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/widgets/motion.dart';
 import '../../app/theme.dart';
 import '../../app/tours.dart';
 import '../../core/widgets/tour.dart' show TourBanner;
@@ -345,7 +346,7 @@ class _ScoreCellView extends StatelessWidget {
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.bottomLeft,
-                  child: Text(
+                  child: YbRollingText(
                     cell.value,
                     style: YbText.score(
                       size: 36,
@@ -777,7 +778,7 @@ class _BigFigureCard extends StatelessWidget {
                       FittedBox(
                         fit: BoxFit.scaleDown,
                         alignment: Alignment.centerLeft,
-                        child: Text(
+                        child: YbRollingText(
                           figure,
                           style: YbText.score(size: 44, color: ink),
                         ),
@@ -960,7 +961,7 @@ class _SavedSection extends ConsumerWidget {
                 children: [
                   for (final (i, pb) in saved.indexed) ...[
                     if (i > 0) const SizedBox(width: 12),
-                    PbTallCard(pb: pb),
+                    PbTallCard(pb: pb, heroTag: 'beranda-${pb.id}'),
                   ],
                 ],
               ),

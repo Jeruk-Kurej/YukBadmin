@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -346,7 +347,10 @@ class ClubDetailPage extends ConsumerWidget {
                 type: membership.type,
                 events: membership.events,
                 now: now,
-                onRsvp: (eventId, r) => notifier.setRsvp(pbId, eventId, r),
+                onRsvp: (eventId, r) {
+                  HapticFeedback.lightImpact();
+                  notifier.setRsvp(pbId, eventId, r);
+                },
                 onProof: (eventId, path) =>
                     notifier.submitProof(pbId, eventId, path),
                 onRefundRequest: (eventId, reason) =>

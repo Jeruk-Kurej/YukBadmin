@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import '../../../core/widgets/motion.dart';
 import '../../pb_plus/pb_plus_widgets.dart' show ensureCanAddMembers;
 
 import 'package:flutter/material.dart';
@@ -48,28 +51,34 @@ class JoinRequestsSection extends ConsumerWidget {
             look: YbCardLook.edged,
             children: [
               for (final r in pending)
-                YbListRow(
-                  leading: YbAvatar(initialsOf(r.name), size: 40),
-                  title: r.name,
-                  subtitle:
-                      '${displayWhatsapp(r.whatsapp)}${r.level == null ? '' : ' · Level ${r.level!.label}'}',
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        tooltip: 'Tolak ${r.name}',
-                        onPressed: () => _decline(context, ref, r),
-                        icon: Icon(Icons.close_rounded, color: YbColors.muted),
-                      ),
-                      FilledButton(
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size(0, 44),
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                YbCollapse(
+                  key: ValueKey(r.id),
+                  builder: (context, remove) => YbListRow(
+                    leading: YbAvatar(initialsOf(r.name), size: 40),
+                    title: r.name,
+                    subtitle:
+                        '${displayWhatsapp(r.whatsapp)}${r.level == null ? '' : ' · Level ${r.level!.label}'}',
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          tooltip: 'Tolak ${r.name}',
+                          onPressed: () => _decline(context, ref, r, remove),
+                          icon: Icon(
+                            Icons.close_rounded,
+                            color: YbColors.muted,
+                          ),
                         ),
-                        onPressed: () => showAcceptJoinSheet(context, r),
-                        child: const Text('Terima'),
-                      ),
-                    ],
+                        FilledButton(
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size(0, 44),
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                          ),
+                          onPressed: () => showAcceptJoinSheet(context, r),
+                          child: const Text('Terima'),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
             ],
@@ -83,6 +92,7 @@ class JoinRequestsSection extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
     JoinRequest r,
+    Future<void> Function(FutureOr<void> Function() commit) remove,
   ) async {
     final ok = await confirmDestructive(
       context,
@@ -91,11 +101,14 @@ class JoinRequestsSection extends ConsumerWidget {
       confirmLabel: 'Tolak',
     );
     if (!ok) return;
-    try {
-      await ref.read(joinRequestsProvider.notifier).decline(r);
-    } on Object {
-      if (context.mounted) _failed(context);
-    }
+    final requests = ref.read(joinRequestsProvider.notifier);
+    await remove(() async {
+      try {
+        await requests.decline(r);
+      } on Object {
+        if (context.mounted) _failed(context);
+      }
+    });
   }
 }
 

@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show FilteringTextInputFormatter;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/widgets/motion.dart';
 import '../../../app/theme.dart';
 import '../../../app/tours.dart';
 import '../../../core/widgets/yb_brand.dart';
@@ -88,13 +91,19 @@ class _SchedulePageState extends ConsumerState<SchedulePage> {
                     ),
                   ),
                 ),
-              _SessionCard(
-                event: e,
-                memberCount: state.members.length,
-                now: now,
-                tourTarget: i == 0 && !_showPast,
+              YbCollapse(
+                key: ValueKey(e.id),
+                builder: (context, remove) => Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: _SessionCard(
+                    event: e,
+                    memberCount: state.members.length,
+                    now: now,
+                    tourTarget: i == 0 && !_showPast,
+                    remove: remove,
+                  ),
+                ),
               ),
-              const SizedBox(height: 10),
             ],
           ],
         ),
@@ -120,8 +129,12 @@ class _SessionCard extends ConsumerWidget {
     required this.event,
     required this.memberCount,
     required this.now,
+    required this.remove,
     this.tourTarget = false,
   });
+
+  /// Animasi keluar kartu sebelum datanya dihapus.
+  final Future<void> Function(FutureOr<void> Function() commit) remove;
 
   /// Kartu pertama disorot tur pengurus.
   final bool tourTarget;
@@ -142,7 +155,7 @@ class _SessionCard extends ConsumerWidget {
         message: message,
         confirmLabel: 'Hapus',
       );
-      if (ok) notifier.removeEvent(event.id);
+      if (ok) await remove(() => notifier.removeEvent(event.id));
       return;
     }
     var alsoLater = false;
@@ -189,7 +202,12 @@ class _SessionCard extends ConsumerWidget {
       ),
     );
     if (ok != true) return;
-    notifier.removeEvents({event.id, if (alsoLater) ...later.map((e) => e.id)});
+    await remove(
+      () => notifier.removeEvents({
+        event.id,
+        if (alsoLater) ...later.map((e) => e.id),
+      }),
+    );
   }
 
   @override
@@ -717,7 +735,8 @@ class _CreateSessionSheetState extends ConsumerState<_CreateSessionSheet> {
     });
   }
 
-  void _save() {
+  /// True kalau sesi tersimpan.
+  bool _save() {
     final minutes =
         (_end.hour * 60 + _end.minute) - (_start.hour * 60 + _start.minute);
     setState(
@@ -728,7 +747,7 @@ class _CreateSessionSheetState extends ConsumerState<_CreateSessionSheet> {
     if (!_form.currentState!.validate() ||
         _timeError != null ||
         _repeatError != null) {
-      return;
+      return false;
     }
     ref
         .read(manageProvider.notifier)
@@ -742,7 +761,13 @@ class _CreateSessionSheetState extends ConsumerState<_CreateSessionSheet> {
           venue: _venue.text,
           quota: parseQuota(_quota.text),
         );
-    Navigator.of(context).pop();
+    return true;
+  }
+
+  void _close() {
+    if (mounted && (ModalRoute.of(context)?.isCurrent ?? false)) {
+      Navigator.of(context).pop();
+    }
   }
 
   @override
@@ -861,7 +886,11 @@ class _CreateSessionSheetState extends ConsumerState<_CreateSessionSheet> {
                   validator: quotaError,
                 ),
               ),
-              FilledButton(onPressed: _save, child: const Text('Simpan sesi')),
+              YbSubmitButton(
+                onSubmit: _save,
+                onDone: _close,
+                child: const Text('Simpan sesi'),
+              ),
             ],
           ),
         ),
@@ -1106,9 +1135,9 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                 : BottomActionBar(
                     children: [
                       Expanded(
-                        child: FilledButton(
+                        child: YbSubmitButton(
                           // Kehadiran yang sudah tersimpan boleh dikosongkan.
-                          onPressed: _present.isEmpty && !event.attendanceSaved
+                          onSubmit: _present.isEmpty && !event.attendanceSaved
                               ? null
                               : () {
                                   // Member yang dihapus saat layar ini terbuka dibuang.
@@ -1121,17 +1150,21 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                                         event.id,
                                         _present.intersection(valid),
                                       );
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text('Kehadiran disimpan'),
-                                      duration: Duration(seconds: 2),
-                                    ),
-                                  );
-                                  context.pushReplacement(
-                                    '/sesi/${event.id}/iuran',
-                                  );
+                                  return true;
                                 },
-                          child: Text('Simpan ${_present.length} hadir'),
+                          onDone: () {
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Kehadiran disimpan'),
+                                duration: Duration(seconds: 2),
+                              ),
+                            );
+                            context.pushReplacement('/sesi/${event.id}/iuran');
+                          },
+                          child: YbRollingText(
+                            'Simpan ${_present.length} hadir',
+                          ),
                         ),
                       ),
                     ],

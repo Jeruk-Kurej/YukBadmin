@@ -144,6 +144,8 @@ Layar baca (artikel, produk, detail lomba) tetap memakai `PageHeader` karena isi
 ## 6. Gerak
 
 - Pindah layar bawaan platform. Tidak ada kartu yang memudar saat digulir, paralaks, atau carousel otomatis.
+- Komponen gerak ada di `lib/core/widgets/motion.dart`: `YbRollingText` (angka bergulir), `YbSubmitButton` (tombol, memuat, centang), `YbCollapse` (item mengecil sebelum dihapus), dan `YbShared` (foto kartu membesar ke halaman detail).
+- Durasi 150–250ms, yang masuk pakai ease-out, yang keluar lebih cepat (`YbMotion`).
 - Hormati "kurangi gerak" (`MediaQuery.disableAnimations`).
 
 ## 7. Foto dan ikon

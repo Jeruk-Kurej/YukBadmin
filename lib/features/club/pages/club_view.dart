@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/widgets/motion.dart';
 import '../../../app/theme.dart';
 import '../../../core/widgets/photo.dart';
 import '../../../core/widgets/yb_widgets.dart';
@@ -59,15 +60,12 @@ class ClubMemberView extends ConsumerWidget {
     return parts.first;
   }
 
-  Future<void> _sendProof(
-    BuildContext context,
-    WidgetRef ref,
-    SessionEvent event,
-  ) async {
-    final change = await changePhoto(context, ref, title: 'Bukti transfer');
-    final path = change?.path;
-    if (path == null || !context.mounted) return;
+  Future<String?> _pickProof(BuildContext context, WidgetRef ref) async =>
+      (await changePhoto(context, ref, title: 'Bukti transfer'))?.path;
+
+  void _sendProof(BuildContext context, SessionEvent event, String path) {
     onProof(event.id, path);
+    if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text('Bukti terkirim. Pengurus akan mengeceknya.'),
@@ -231,7 +229,8 @@ class ClubMemberView extends ConsumerWidget {
             usage: e.usage[memberId],
             system: system,
             managerShort: _managerShort,
-            onSendProof: () => _sendProof(context, ref, e),
+            pickProof: () => _pickProof(context, ref),
+            onSendProof: (path) => _sendProof(context, e, path),
             onRequestRefund: () => _requestRefund(context, e),
           ),
           const SizedBox(height: 10),
@@ -419,6 +418,7 @@ class _BillCard extends StatelessWidget {
     required this.usage,
     required this.system,
     required this.managerShort,
+    required this.pickProof,
     required this.onSendProof,
     required this.onRequestRefund,
   });
@@ -428,7 +428,20 @@ class _BillCard extends StatelessWidget {
   final Usage? usage;
   final DuesSystem system;
   final String managerShort;
-  final VoidCallback onSendProof;
+  final Future<String?> Function() pickProof;
+  final void Function(String path) onSendProof;
+
+  /// Pilih foto, centang, baru status tagihannya berganti.
+  Widget _proofButton(String label) {
+    String? path;
+    return YbSubmitButton(
+      spinner: false,
+      onSubmit: () async => (path = await pickProof()) != null,
+      onDone: () => onSendProof(path!),
+      child: Text(label),
+    );
+  }
+
   final VoidCallback onRequestRefund;
 
   @override
@@ -481,10 +494,7 @@ class _BillCard extends StatelessWidget {
           icon: Icons.error_outline,
         ),
         'Alasan pengurus: ${proof!.reason ?? '-'}',
-        FilledButton(
-          onPressed: onSendProof,
-          child: const Text('Kirim bukti baru'),
-        ),
+        _proofButton('Kirim bukti baru'),
       ),
       _ => (
         const YbTag(
@@ -495,10 +505,7 @@ class _BillCard extends StatelessWidget {
         system.timing == DuesTiming.sebelum
             ? 'Batas bayar ${dayShort[event.start.weekday]}, ${event.start.day} ${monthNames[event.start.month - 1].substring(0, 3)} ${_hm(event.start)}'
             : null,
-        FilledButton(
-          onPressed: onSendProof,
-          child: const Text('Kirim bukti transfer'),
-        ),
+        _proofButton('Kirim bukti transfer'),
       ),
     };
 

@@ -152,7 +152,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/pb/:id',
-        builder: (_, state) => PbDetailPage(pbId: state.pathParameters['id']!),
+        builder: (_, state) => PbDetailPage(
+          pbId: state.pathParameters['id']!,
+          heroTag: state.extra as String?,
+        ),
       ),
       StatefulShellRoute.indexedStack(
         builder: (_, _, shell) => HomeShell(shell: shell),
@@ -200,6 +203,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, state) => ProductDetailPage(
           productId: state.pathParameters['id']!,
           source: StatSource.fromQuery(state.uri.queryParameters['dari']),
+          heroTag: state.extra as String?,
         ),
       ),
       GoRoute(

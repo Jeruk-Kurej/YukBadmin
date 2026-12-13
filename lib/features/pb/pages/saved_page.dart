@@ -121,7 +121,7 @@ class SavedPage extends ConsumerWidget {
                       const SizedBox(height: 10),
                     ],
                     for (final pb in list) ...[
-                      PbListCard(pb: pb),
+                      PbListCard(pb: pb, heroTag: 'simpan-${pb.id}'),
                       const SizedBox(height: 10),
                     ],
                     const SizedBox(height: 14),
