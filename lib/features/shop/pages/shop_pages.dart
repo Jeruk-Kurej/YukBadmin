@@ -614,7 +614,7 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
                         children: [
                           YbChoiceChip(
                             icon: Icons.check,
-                            label: _category.isService ? 'Tersedia' : 'Ready',
+                            label: 'Tersedia',
                             selected: _inStock,
                             onTap: () => setState(() => _inStock = true),
                           ),

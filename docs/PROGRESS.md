@@ -167,7 +167,7 @@ Masukan dosen: YukBadmin harus terasa seperti komunitas dan punya pemasukan. Ara
   - Langkah pasangnya di `docs/SUPABASE.md`. Kode TypeScript belum dicek dengan Deno (Deno tidak terpasang di laptop ini).
 - **Data contoh mode lokal:** 4 lomba fiktif; satu sudah lewat untuk contoh "Selesai".
 - **Ditemukan saat tes:** pesan mengambang setelah simpan menutupi tombol bawah halaman berikutnya. Untuk formulir admin (artikel dan lomba), pesan itu dihapus karena hasilnya terlihat di daftar.
-- **Belum:** pemilih tanggal masih bawaan Material berbahasa Inggris (sama dengan Buat sesi), karena app belum memakai `flutter_localizations`.
+- **Sudah (13 Des 2026):** app memakai `flutter_localizations` dengan lokal `id`, dan di iOS tanggal dipilih lewat kalender bawaan sistem (`pickYbDate`, `UIDatePicker` inline di `ios/Runner/AppDelegate.swift`); di Android tetap pemilih Material.
 - **Hasil fase 2:** `flutter analyze` bersih, 236 tes lolos (tambahan `test/competition_test.dart`).
 
 **Fase 3 (langganan toko) sudah di app:**

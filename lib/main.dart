@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -129,6 +130,11 @@ class _YukBadminAppState extends ConsumerState<YukBadminApp>
       title: 'YukBadmin',
       debugShowCheckedModeBanner: false,
       theme: buildYbTheme(),
+      // Semua teks app berbahasa Indonesia, jadi dialog bawaan (pemilih
+      // tanggal dan jam, dsb.) juga, apa pun bahasa HP-nya.
+      locale: const Locale('id'),
+      supportedLocales: const [Locale('id')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       routerConfig: ref.watch(routerProvider),
       // Ikon status bar mengikuti latar app. Layar berlatar gelap (Masuk,
       // hero detail PB) menimpanya sendiri.
