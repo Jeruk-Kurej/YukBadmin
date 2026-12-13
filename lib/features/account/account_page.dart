@@ -260,7 +260,6 @@ class AccountPage extends ConsumerWidget {
                             onTap: () => showPbPicker(context),
                           ),
                           YbListRow(
-                            key: TourKeys.profileManagers,
                             icon: Icons.storefront_outlined,
                             title: 'Profil PB',
                             subtitle: 'Nama, lokasi, jadwal, foto',

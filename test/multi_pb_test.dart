@@ -126,4 +126,24 @@ void main() {
     expect(find.textContaining('Langkah 1 dari 3'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('Profil PB bisa dibuka dari Akun pengurus', (tester) async {
+    final (first, _) = await twoPbs();
+    await tester.pumpWidget(const ProviderScope(child: YukBadminApp()));
+    final c = ProviderScope.containerOf(
+      tester.element(find.byType(YukBadminApp)),
+    );
+    c.read(sessionProvider.notifier).signInDemo();
+    c.read(manageProvider.notifier).registerPb(first);
+    await tester.pumpAndSettle();
+    c.read(routerProvider).go('/kelola/akun');
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Profil PB'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Profil PB'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Identitas PB'), findsOneWidget);
+  });
 }

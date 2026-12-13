@@ -427,6 +427,7 @@ Kartu "Ringkasan <bulan>": pemasukan bulan ini (promosi lomba dan paket toko), r
 - **Edge Functions**: `baca-catatan` (Gemini), `buat-pembayaran`, `cek-pembayaran`, `notifikasi-midtrans`. Secret `GEMINI_API_KEY` dan `MIDTRANS_SERVER_KEY` hanya di Supabase.
 - **Realtime**: `lib/app/realtime_sync.dart` mendengarkan `join_requests`, `members`, `session_events`, `rsvps`, `attendance`, `dues`, `competitions`, `shops`, `payments`, `articles`. Perubahan beruntun digabung dengan jeda 400 ms.
 - **Migrasi** di `supabase/migrations/`, dijalankan berurutan di SQL Editor oleh Hanzelius. Terakhir: `20261210090000_harga_paket_toko.sql` (sudah dijalankan 11 Desember 2026).
+- **Pop up akun Google (Android)**: isi `GOOGLE_WEB_CLIENT_ID` di `env/dev.json` dengan client ID jenis Web, lalu buat OAuth client jenis Android di Google Cloud (package `com.oheb.yukbadmin` dan SHA-1 kunci di laptop yang membuat APK). Tanpa itu, login Google tetap lewat browser. iOS masih lewat browser.
 - **Auth**: Google (OAuth consent masih "Testing", test user ditambahkan manual) dan email. Redirect `com.oheb.yukbadmin://login-callback`.
 - Detail setup: `docs/SUPABASE.md`.
 

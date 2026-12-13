@@ -15,6 +15,13 @@ abstract final class SupabaseConfig {
   static const url = String.fromEnvironment('SUPABASE_URL');
   static const anonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
 
+  /// Client ID OAuth jenis "Web" dari Google Cloud (yang juga dipakai
+  /// provider Google di Supabase). Kalau diisi, Android memakai pop up pilih
+  /// akun; kalau kosong, masuk Google lewat browser.
+  static const googleWebClientId = String.fromEnvironment(
+    'GOOGLE_WEB_CLIENT_ID',
+  );
+
   static bool get isConfigured => url.isNotEmpty && anonKey.isNotEmpty;
 }
 

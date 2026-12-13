@@ -8,6 +8,10 @@ import '../../pb/data/pb_models.dart';
 import '../../pb/state/providers.dart';
 import '../data/local_accounts.dart';
 
+import 'package:flutter/foundation.dart' show debugPrint;
+
+import '../data/google_native.dart';
+
 /// Alasan daftar atau masuk ditolak.
 enum AuthError {
   emailTaken(
@@ -87,7 +91,7 @@ abstract interface class AuthService {
   });
   Future<AuthOutcome> signIn({required String email, required String password});
 
-  /// Masuk dengan akun Google lewat browser.
+  /// Masuk dengan akun Google: pop up di Android, selain itu lewat browser.
   Future<AuthOutcome> signInWithGoogle();
 
   /// Halaman preferensi selesai (diisi atau dilewati): tidak muncul lagi.
@@ -216,6 +220,23 @@ class SupabaseAuthService implements AuthService {
 
   @override
   Future<AuthOutcome> signInWithGoogle() => _guard(() async {
+    final pickAccount = ref.read(googleIdTokenProvider);
+    if (pickAccount != null) {
+      try {
+        final token = await pickAccount();
+        // Pop up ditutup pengguna: tetap di layar Masuk tanpa pesan.
+        if (token == null) return const AuthOutcome.redirected();
+        await client.auth.signInWithIdToken(
+          provider: OAuthProvider.google,
+          idToken: token,
+        );
+        // Selanjutnya diurus [signInLandingProvider], sama seperti browser.
+        return const AuthOutcome.redirected();
+      } on Object catch (error) {
+        // Pengaturan Google belum pas: jangan sampai tidak bisa masuk.
+        debugPrint('Pop up Google gagal, memakai browser: $error');
+      }
+    }
     // Halaman Google dibuka di browser. Setelah selesai, Google kembali ke
     // app lewat [googleRedirectUrl], lalu sesi diproses oleh supabase_flutter
     // dan [signInLandingProvider].
@@ -241,7 +262,10 @@ class SupabaseAuthService implements AuthService {
   }
 
   @override
-  Future<void> signOut() => client.auth.signOut();
+  Future<void> signOut() async {
+    await forgetGoogleAccount();
+    await client.auth.signOut();
+  }
 
   static Future<AuthOutcome> _guard(Future<AuthOutcome> Function() run) async {
     try {
