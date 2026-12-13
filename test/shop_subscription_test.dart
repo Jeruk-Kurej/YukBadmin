@@ -17,6 +17,7 @@ import 'package:yukbadmin/features/payment/purchase_channel.dart';
 import 'package:yukbadmin/features/pb/data/pb_repository.dart';
 import 'package:yukbadmin/features/pb/state/providers.dart';
 import 'package:yukbadmin/features/shop/data/shop_offer.dart';
+import 'package:yukbadmin/features/shop/pages/shop_paywall.dart';
 import 'package:yukbadmin/features/shop/pages/shop_plan_page.dart';
 import 'package:yukbadmin/features/shop/pages/subscription_card.dart';
 import 'package:yukbadmin/main.dart';
@@ -530,7 +531,13 @@ void main() {
       await tester.ensureVisible(find.text('Paket toko'));
       await tester.pumpAndSettle();
       expect(find.text('Belum aktif'), findsOneWidget);
+      expect(find.text('Aktifkan'), findsOneWidget);
       await tester.tap(find.text('Paket toko'));
+      await tester.pumpAndSettle();
+      // Belum berlangganan: paywall dulu, baru halaman Paket toko.
+      expect(find.byType(ShopPaywallPage), findsOneWidget);
+      expect(find.text('Produkmu tampil di depan pemain'), findsOneWidget);
+      await tester.tap(find.text('Lihat paket toko'));
       await tester.pumpAndSettle();
       expect(find.byType(ShopPlanPage), findsOneWidget);
       expect(
@@ -540,6 +547,31 @@ void main() {
         ),
         findsOneWidget,
       );
+    });
+
+    testWidgets('paywall toko: tiga adegan muat di layar kecil', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final c = await start(tester);
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      await c.read(ownShopProvider.notifier).register(_shop());
+      c.read(routerProvider).go('/toko-saya/akun');
+      await tester.pumpAndSettle();
+      c.read(routerProvider).push('/toko-saya/kenalan');
+      await tester.pumpAndSettle();
+      for (final headline in [
+        'Produkmu tampil di depan pemain',
+        'Pajang sampai 25 produk',
+        'Lihat siapa yang tertarik',
+      ]) {
+        expect(find.text(headline), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await tester.drag(find.byType(PageView), const Offset(-300, 0));
+        await tester.pumpAndSettle();
+      }
     });
 
     testWidgets('masa coba Plus tampil di halaman Paket dan Akun', (

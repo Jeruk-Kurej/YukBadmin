@@ -247,52 +247,19 @@ Future<bool> ensureCanAddMembers(BuildContext context, WidgetRef ref) async {
   return false;
 }
 
-/// Pratinjau fitur Plus untuk PB Gratis: contoh isi fitur dan jalan ke
-/// halaman Paket PB, bukan layar kosong atau gembok.
-class PlusPreview extends StatelessWidget {
-  const PlusPreview({
-    super.key,
-    required this.title,
-    required this.message,
-    required this.example,
-  });
-
-  final String title;
-  final String message;
-
-  /// Contoh isi fitur, selalu ditandai sebagai contoh.
-  final Widget example;
+/// Ujung kanan baris menuju fitur Plus. Untuk PB Gratis tampil label "PB Plus"
+/// supaya jelas sebelum ditekan; untuk PB Plus hanya panah seperti biasa.
+class PlusRowTrailing extends ConsumerWidget {
+  const PlusRowTrailing({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+  Widget build(BuildContext context, WidgetRef ref) {
+    final free = ref.watch(pbPlusStatusProvider).value?.plus == false;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Row(
-          children: [
-            const PlusBadge(),
-            const SizedBox(width: 8),
-            Expanded(child: Text(title, style: YbText.display(size: 18))),
-          ],
-        ),
-        const SizedBox(height: 8),
-        Text(message, style: YbText.body(size: 14, color: YbColors.muted)),
-        const SizedBox(height: 16),
-        Text(
-          'CONTOH TAMPILAN',
-          style: YbText.body(
-            size: 12,
-            color: YbColors.muted,
-            weight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 8),
-        ExcludeSemantics(child: Opacity(opacity: 0.75, child: example)),
-        const SizedBox(height: 20),
-        FilledButton(
-          onPressed: () => context.push('/kelola/paket'),
-          child: const Text('Coba PB Plus'),
-        ),
+        if (free) ...[const PlusBadge(), const SizedBox(width: 6)],
+        Icon(Icons.chevron_right, color: YbColors.muted, size: 22),
       ],
     );
   }

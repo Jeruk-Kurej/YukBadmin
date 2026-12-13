@@ -446,13 +446,15 @@ void main() {
       final c = await start(tester);
       c.read(routerProvider).push('/kelola/laporan-kas');
       await tester.pumpAndSettle();
-      expect(find.text('CONTOH TAMPILAN'), findsOneWidget);
+      // PB Gratis langsung melihat paywall dengan contoh yang bergerak.
+      expect(find.text('Iuran beres tanpa hitung manual'), findsOneWidget);
+      expect(find.textContaining('Contoh · '), findsOneWidget);
       expect(find.text('Coba PB Plus'), findsOneWidget);
       expect(find.text('Salin sebagai tabel'), findsNothing);
 
       c.read(manageProvider.notifier).extendPlusLocal(1, _now);
       await tester.pumpAndSettle();
-      expect(find.text('CONTOH TAMPILAN'), findsNothing);
+      expect(find.text('Coba PB Plus'), findsNothing);
       expect(find.text('Belum ada iuran tercatat'), findsOneWidget);
     });
 

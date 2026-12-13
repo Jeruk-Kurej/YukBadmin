@@ -1,4 +1,5 @@
-import '../../pb_plus/pb_plus_widgets.dart' show ensureCanAddMembers;
+import '../../pb_plus/pb_plus_widgets.dart'
+    show PlusRowTrailing, ensureCanAddMembers;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -191,6 +192,7 @@ class _MembersPageState extends ConsumerState<MembersPage> {
                   YbListRow(
                     icon: Icons.fact_check_outlined,
                     title: 'Rekap kehadiran',
+                    trailing: const PlusRowTrailing(),
                     subtitle: 'Berapa kali tiap member hadir',
                     onTap: () => context.push('/kelola/rekap-kehadiran'),
                   ),

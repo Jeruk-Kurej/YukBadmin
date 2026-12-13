@@ -50,6 +50,16 @@ import 'subscription_card.dart';
   );
 }
 
+/// Toko yang belum berlangganan melihat paywall dulu. Kalau ada yang harus
+/// segera dilakukan (membayar penawaran atau mengajukan ulang), langsung ke
+/// halaman Paket toko.
+bool showShopPaywall(OwnShopState own, DateTime now) {
+  final shop = own.shop;
+  if (shop == null || shop.status == ShopStatus.ditolak) return false;
+  if (own.openOffer?.isPayable(now) ?? false) return false;
+  return !shop.isSubscribed(now);
+}
+
 /// Baris "Paket toko" yang membuka halaman Paket toko.
 class ShopPlanRow extends ConsumerWidget {
   const ShopPlanRow({super.key});
@@ -59,12 +69,25 @@ class ShopPlanRow extends ConsumerWidget {
     final own = ref.watch(ownShopProvider);
     final now = ref.watch(nowProvider)();
     final summary = shopPlanSummary(own, now);
+    final intro = showShopPaywall(own, now);
     return YbListRow(
       icon: Icons.workspace_premium_outlined,
       iconTone: summary.needsAction ? YbTagTone.warning : YbTagTone.primarySoft,
       title: 'Paket toko',
       subtitle: summary.text,
-      onTap: () => context.push('/toko-saya/paket'),
+      // Toko yang belum berlangganan ditandai dulu sebelum ditekan.
+      trailing: intro
+          ? Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const YbTag('Aktifkan', tone: YbTagTone.accent),
+                const SizedBox(width: 6),
+                Icon(Icons.chevron_right, color: YbColors.muted, size: 22),
+              ],
+            )
+          : null,
+      onTap: () =>
+          context.push(intro ? '/toko-saya/kenalan' : '/toko-saya/paket'),
     );
   }
 }

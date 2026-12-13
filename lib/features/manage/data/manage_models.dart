@@ -174,6 +174,10 @@ class Due {
   /// belum lunas milik member yang sudah batal.
   bool get billable => refund == null && (paid || cancelledAt == null);
 
+  /// Lunas lewat transfer: ada bukti yang disetujui. Lunas tanpa bukti berarti
+  /// tunai, jadi cara bayar tidak perlu kolom sendiri.
+  bool get paidByTransfer => paid && proof?.status == ProofStatus.disetujui;
+
   /// Bukti sudah dikirim dan menunggu dicek pengurus.
   bool get awaitingCheck =>
       !paid && refund == null && proof?.status == ProofStatus.menunggu;

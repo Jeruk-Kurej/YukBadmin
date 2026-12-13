@@ -142,6 +142,12 @@ Layar baca (artikel, produk, detail lomba) tetap memakai `PageHeader` karena isi
 | Detail toko | `gear/pages/shop_detail_page.dart` | kepala biru malam dengan sampul | sudah beraksen | tetap |
 | Masuk, Peta PB | `auth/login_page.dart`, `pb/pages/search_page.dart` | `PageHeader` | khusus | tetap |
 
+## 5b. Paywall dan action sheet (13 Desember 2026)
+
+- **Fitur berbayar ditandai sebelum ditekan:** baris Laporan kas dan Rekap kehadiran berlabel "PB Plus" untuk PB Gratis (`PlusRowTrailing`), baris Paket toko berlabel "Aktifkan" untuk toko yang belum berlangganan. Yang sudah berlangganan melihat tampilan biasa.
+- **`YbPaywall`** (`core/widgets/paywall.dart`): layar penuh biru malam, penanda "tanpa paket / dengan paket" yang bergeser, contoh tampilan yang bergerak (selalu berlabel "Contoh"), maskot yang menjelaskan, dan satu tombol limau. Adegan berganti sendiri di app dan diam kalau "kurangi gerakan" aktif.
+- **`showYbActionSheet`** (`core/widgets/action_sheet.dart`): menghapus dengan lebih dari satu cakupan (misalnya sesi berulang) memakai action sheet gaya iOS, bukan dialog berisi chip.
+
 ## 6. Gerak
 
 - Pindah layar bawaan platform. Tidak ada kartu yang memudar saat digulir, paralaks, atau carousel otomatis.
@@ -172,3 +178,11 @@ Layar baca (artikel, produk, detail lomba) tetap memakai `PageHeader` karena isi
 - Meniru identitas merek lain.
 - Limau sebagai latar area luas di luar hero, atau lebih dari satu tombol utama limau di luar hero.
 - Teks contoh yang tertinggal atau data karangan yang terlihat asli.
+
+### Iuran sesi (13 Desember 2026)
+
+Satu daftar untuk semua orang, dibagi "Belum bayar" dan "Sudah beres"; bayar di muka tidak punya daftar sendiri. "Tandai lunas" membuka action sheet Tunai atau Transfer. Transfer baru lunas setelah fotonya dilampirkan, baik oleh member maupun pengurus. Lunas tanpa bukti berarti tunai.
+
+### Penanda member di kartu PB (13 Desember 2026)
+
+PB yang sudah diikuti memakai stiker bersusunan sama dengan "Sisa N slot" ("Member **tetap**" atau "Member **insidental**") dan tepi kartu tebal: hijau untuk tetap, kuning (`YbBrand.amber`) untuk insidental. Pengurus dan "Menunggu diterima" tidak berubah.

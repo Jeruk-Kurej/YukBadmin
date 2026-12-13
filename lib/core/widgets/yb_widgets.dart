@@ -227,6 +227,7 @@ class YbCard extends StatelessWidget {
     this.padding = const EdgeInsets.all(16),
     this.onTap,
     this.highlight = false,
+    this.edgeColor,
     this.look = YbCardLook.soft,
     this.shadowOffset = const Offset(3, 5),
   });
@@ -238,6 +239,10 @@ class YbCard extends StatelessWidget {
   /// Garis tepi biru untuk kartu yang perlu diperhatikan, misalnya sesi hari ini.
   final bool highlight;
 
+  /// Garis tepi tebal berwarna sebagai penanda status, misalnya PB yang
+  /// sudah diikuti.
+  final Color? edgeColor;
+
   final YbCardLook look;
 
   /// Geser bayangan padat untuk [YbCardLook.sticker].
@@ -246,7 +251,9 @@ class YbCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bold = look != YbCardLook.soft;
-    final side = highlight
+    final side = edgeColor != null
+        ? BorderSide(color: edgeColor!, width: 3)
+        : highlight
         ? BorderSide(color: YbColors.primary, width: 1.5)
         : bold
         ? BorderSide(color: YbDepth.popEdge, width: 1.5)

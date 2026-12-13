@@ -374,6 +374,8 @@ void main() {
       expect(find.text('Kirim pengingat (1)'), findsOneWidget);
       await tester.tap(find.text('Tandai lunas'));
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Tunai'));
+      await tester.pumpAndSettle();
       expect(find.text('Lunas'), findsOneWidget);
       expect(find.text('Kirim pengingat (1)'), findsNothing);
 
@@ -384,6 +386,8 @@ void main() {
 
       // Menandai lunas lagi, lalu membatalkan lewat tombol Lunas butuh konfirmasi.
       await tester.tap(find.text('Tandai lunas'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Tunai'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Lunas'));
       await tester.pumpAndSettle();

@@ -675,6 +675,39 @@ class ManageNotifier extends Notifier<ManageState> {
     );
   }
 
+  /// Lunas dibayar tunai. Bukti lama (misalnya yang pernah ditolak) dibuang
+  /// supaya tidak terbaca sebagai transfer.
+  void markCash(String eventId, String memberId) =>
+      _markPaid(eventId, memberId, null);
+
+  /// Lunas lewat transfer dengan bukti yang dilampirkan pengurus.
+  void markTransfer(String eventId, String memberId, String proofPath) =>
+      _markPaid(eventId, memberId, proofPath);
+
+  void _markPaid(String eventId, String memberId, String? proofPath) {
+    final event = state.eventById(eventId);
+    if (event == null) return;
+    final due =
+        event.dues[memberId] ?? Due(amount: state.pb?.feePerSession ?? 0);
+    final now = ref.read(nowProvider)();
+    setDue(
+      eventId,
+      memberId,
+      due.copyWith(
+        paid: true,
+        paidAt: now,
+        clearProof: proofPath == null,
+        proof: proofPath == null
+            ? null
+            : PaymentProof(
+                path: proofPath,
+                sentAt: now,
+                status: ProofStatus.disetujui,
+              ),
+      ),
+    );
+  }
+
   /// Pemakaian satu pemain (mode per orang).
   void setUsage(String eventId, String memberId, Usage usage) {
     final event = state.eventById(eventId);

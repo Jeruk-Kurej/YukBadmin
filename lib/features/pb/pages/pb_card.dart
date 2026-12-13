@@ -6,6 +6,7 @@ import '../../../core/widgets/motion.dart';
 import '../../../app/theme.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../data/pb_models.dart';
+import '../../club/state/club_providers.dart' show membershipProvider;
 import '../state/pb_relation.dart';
 import '../state/providers.dart';
 import '../../../core/widgets/covers.dart';
@@ -202,12 +203,16 @@ class _FullStamp extends StatelessWidget {
 /// menunggu diterima. Lencana kapsul bergaya stiker yang tegak (tidak
 /// miring), dengan ikon di dalam lingkaran; warnanya mengikuti arti status.
 class PbRelationTag extends StatelessWidget {
-  const PbRelationTag(this.relation, {super.key});
+  const PbRelationTag(this.relation, {super.key, this.memberType});
 
   final PbRelation relation;
 
+  /// Jenis keanggotaan akun ini. Null kalau belum diketahui.
+  final MemberType? memberType;
+
   @override
   Widget build(BuildContext context) {
+    if (relation == PbRelation.member) return _MemberSticker(memberType);
     final (bg, fg) = switch (relation) {
       PbRelation.pengurus => (YbColors.primarySoft, YbColors.primary),
       PbRelation.member => (YbColors.successSoft, YbColors.success),
@@ -231,6 +236,65 @@ class PbRelationTag extends StatelessWidget {
             style: YbText.body(size: 12, weight: FontWeight.w700, color: fg),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Warna penanda member: hijau untuk tetap, kuning untuk insidental.
+Color memberEdge(MemberType? type) =>
+    type == MemberType.insidental ? YbBrand.amber : YbColors.success;
+
+/// Stiker member, susunannya sama dengan "Sisa N slot": kata kecil lalu kata
+/// yang ditonjolkan. Jenisnya ditulis, jadi tidak hanya dibedakan warna.
+class _MemberSticker extends StatelessWidget {
+  const _MemberSticker(this.type);
+
+  final MemberType? type;
+
+  @override
+  Widget build(BuildContext context) {
+    // Warna mode terang, juga di mode gelap, supaya menonjol di foto.
+    final light = YbPalette.light;
+    final incidental = type == MemberType.insidental;
+    final fill = incidental ? light.warningSoft : light.successSoft;
+    final ink = incidental ? light.warning : light.success;
+    final edge = incidental ? YbBrand.amber : light.success;
+    final (small, big) = switch (type) {
+      MemberType.tetap => ('Member ', 'tetap'),
+      MemberType.insidental => ('Member ', 'insidental'),
+      null => ('Kamu ', 'member'),
+    };
+    return Semantics(
+      label: type == null ? 'Kamu member' : 'Kamu member $big',
+      excludeSemantics: true,
+      child: Transform.rotate(
+        angle: 0.04,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(9, 3, 10, 4),
+          decoration: BoxDecoration(
+            color: fill,
+            borderRadius: BorderRadius.circular(YbRadius.sm),
+            border: Border.all(color: edge, width: 1.5),
+            boxShadow: [BoxShadow(color: edge, offset: const Offset(2, 2))],
+          ),
+          child: Text.rich(
+            TextSpan(
+              text: small,
+              style: YbText.body(size: 12, weight: FontWeight.w600, color: ink),
+              children: [
+                TextSpan(
+                  text: big,
+                  style: YbText.body(
+                    size: 15,
+                    weight: FontWeight.w800,
+                    color: ink,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -287,10 +351,16 @@ class PbPhotoCard extends ConsumerWidget {
     final tag = pbHighlight(pb);
     // Hubungan akun dengan PB ini lebih penting daripada sorotan kuota.
     final relation = ref.watch(pbRelationProvider(pb.id));
+    final memberType = ref.watch(
+      membershipProvider.select(
+        (list) => list.where((m) => m.pbId == pb.id).firstOrNull?.type,
+      ),
+    );
     // Kartu foto bergaya stiker: tepi dan bayangan padat, garis tegas di
     // antara foto dan info seperti stiker foto yang ditempel.
     final card = YbCard(
       look: YbCardLook.edged,
+      edgeColor: relation == PbRelation.member ? memberEdge(memberType) : null,
       padding: EdgeInsets.zero,
       onTap: () => context.push('/pb/${pb.id}', extra: heroTag),
       child: Column(
@@ -313,7 +383,11 @@ class PbPhotoCard extends ConsumerWidget {
                 ),
                 const PbCoverShade(),
                 if (relation != null)
-                  Positioned(left: 12, top: 12, child: PbRelationTag(relation))
+                  Positioned(
+                    left: 12,
+                    top: 12,
+                    child: PbRelationTag(relation, memberType: memberType),
+                  )
                 else if (tag != null)
                   Positioned(left: 12, top: 12, child: PbHighlightTag(tag)),
                 Positioned(

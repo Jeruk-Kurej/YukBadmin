@@ -5,6 +5,7 @@ import 'package:flutter/services.dart' show FilteringTextInputFormatter;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/widgets/action_sheet.dart';
 import '../../../core/widgets/date_picker.dart';
 import '../../../core/widgets/motion.dart';
 import '../../../core/widgets/time_wheel.dart';
@@ -160,54 +161,26 @@ class _SessionCard extends ConsumerWidget {
       if (ok) await remove(() => notifier.removeEvent(event.id));
       return;
     }
-    var alsoLater = false;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setState) => YbAlertCard(
-          title: const Text('Hapus sesi berulang?'),
-          content: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(message),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  YbChoiceChip(
-                    label: 'Sesi ini saja',
-                    selected: !alsoLater,
-                    onTap: () => setState(() => alsoLater = false),
-                  ),
-                  YbChoiceChip(
-                    label: 'Ini dan ${later.length} berikutnya',
-                    selected: alsoLater,
-                    onTap: () => setState(() => alsoLater = true),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Batal', textAlign: TextAlign.center),
-            ),
-            TextButton(
-              style: TextButton.styleFrom(foregroundColor: YbColors.error),
-              onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('Hapus', textAlign: TextAlign.center),
-            ),
-          ],
-        ),
-      ),
+    final withLater = await showYbActionSheet<bool>(
+      context,
+      title: 'Hapus sesi berulang?',
+      message:
+          later.any((e) => e.attendanceSaved || e.dues.isNotEmpty) ||
+              event.attendanceSaved ||
+              event.dues.isNotEmpty
+          ? 'Catatan kehadiran dan iuran pada sesi yang dihapus, termasuk yang sudah dibayar, ikut terhapus dan tidak bisa dikembalikan.'
+          : message,
+      destructive: true,
+      actions: [
+        (label: 'Hapus sesi ini saja', value: false),
+        (label: 'Hapus ini dan ${later.length} sesi berikutnya', value: true),
+      ],
     );
-    if (ok != true) return;
+    if (withLater == null) return;
     await remove(
       () => notifier.removeEvents({
         event.id,
-        if (alsoLater) ...later.map((e) => e.id),
+        if (withLater) ...later.map((e) => e.id),
       }),
     );
   }
