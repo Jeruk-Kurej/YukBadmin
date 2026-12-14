@@ -10,7 +10,7 @@ import 'player_pose.dart';
 ///
 /// Kok mulai di tengah layar (sama dengan logo di layar bawaan HP), melayang
 /// naik ke titik pukul [contact] di dekat raket, lalu setelah [impactT]
-/// melesat melengkung ke pojok kanan bawah, keluar layar.
+/// melesat lurus menembus tepi kanan bawah layar, tanpa belok.
 Offset shuttlePosition(double t, Size size, Offset contact) {
   final center = size.center(Offset.zero);
   // Kok naik dulu ke atas kepala pemain supaya tidak menutupi wajahnya.
@@ -29,22 +29,23 @@ Offset shuttlePosition(double t, Size size, Offset contact) {
     return Offset.lerp(hover, contact, u)! +
         Offset(0, 4 * math.sin(t * 40) * (1 - u));
   }
-  final f = Curves.easeInQuad.transform(
-    ((t - impactT) / _flightLength).clamp(0.0, 1.0),
-  );
-  final end = crackPoint(size);
-  // Lengkung kecil ke atas dulu, lalu menukik ke pojok kanan bawah.
-  final control = Offset(size.width * 0.82, contact.dy - size.height * 0.10);
-  final a = Offset.lerp(contact, control, f)!;
-  final b = Offset.lerp(control, end, f)!;
-  return Offset.lerp(a, b, f)!;
+  final f = ((t - impactT) / _flightLength).clamp(0.0, 1.0);
+  // Garis lurus dari raket lewat titik keluar, diteruskan sampai kok (dan
+  // jejaknya) benar-benar hilang dari layar.
+  final path = crackPoint(size) - contact;
+  // Ukuran layar bisa nol di bingkai pertama, jadi pembaginya dijaga.
+  final end = crackPoint(size) + path * (_overshoot / math.max(path.dx, 1));
+  return Offset.lerp(contact, end, f)!;
 }
+
+/// Seberapa jauh di luar tepi kanan kok berhenti.
+const _overshoot = 60.0;
 
 const _liftStart = 0.08;
 const _hoverAt = 0.27;
 
-/// Lama kok melesat dari titik pukul ke pojok, dalam satuan `t`.
-const _flightLength = 0.075;
+/// Lama kok melesat dari titik pukul sampai hilang, dalam satuan `t`.
+const _flightLength = 0.1;
 
 /// Kepala kok di logo menghadap kiri, sekitar 159°.
 const _logoHeadAngle = 159 * math.pi / 180;
@@ -73,14 +74,15 @@ double shuttleScale(double t) {
   return (1 - 0.4 * u) * (1 - 0.3 * flight);
 }
 
-/// Titik di layar tempat kok menghantam kaca: layar retak dari sini.
-Offset crackPoint(Size size) => Offset(size.width * 0.84, size.height * 0.78);
+/// Pojok kanan bawah tempat kok menembus keluar: layar retak dari sini.
+/// Sedikit di atas ujung layar supaya tidak tertutup sudut layar yang bulat.
+Offset crackPoint(Size size) => Offset(size.width, size.height * 0.96);
 
-/// Kok tiba di kaca, retakan mulai menjalar, lalu kepingan mulai rontok, dan
-/// layar habis terbuka.
-const crackStart = impactT + _flightLength;
-const shatterStart = 0.64;
-const shatterEnd = 0.96;
+/// Kok sudah keluar, jeda sebentar, retakan mulai menjalar, lalu kepingan
+/// mulai rontok, dan layar habis terbuka.
+const crackStart = impactT + _flightLength + 0.02;
+const shatterStart = 0.66;
+const shatterEnd = 0.97;
 
 /// Kemajuan layar terbuka 0..1 pada saat [t] (dipakai app di bawahnya).
 double revealProgress(double t) => Curves.easeOut.transform(
@@ -142,9 +144,10 @@ class ShatterMesh {
       Offset(0, size.height),
       Offset(size.width, size.height),
     ].map((c) => (c - p).distance).reduce(math.max);
-    const sectors = 15;
+    const sectors = 32;
     final radii = <double>[];
-    for (var r = 34.0; r < reach * 1.25; r *= 1.55) {
+    // Cincin terluar harus melewati sudut terjauh, juga setelah digoyang.
+    for (var r = 34.0; radii.isEmpty || radii.last < reach * 1.3; r *= 1.55) {
       radii.add(r);
     }
     // Titik sudut: [cincin][sektor], dengan sedikit goyang.
@@ -203,6 +206,15 @@ double shardFall(double t, Shard s) {
   return ((p - s.delay * 0.62) / 0.38).clamp(0.0, 1.0);
 }
 
+/// Pergeseran kepingan [s] pada saat [t]: terseret searah terbang kok,
+/// sambil jatuh sedikit.
+Offset shardOffset(double t, Shard s, Size size) {
+  final g = Curves.easeIn.transform(shardFall(t, s));
+  final path = crackPoint(size) - impactContact(size);
+  return path / math.max(path.distance, 1) * (size.longestSide * 0.3 * g) +
+      Offset(0, size.height * 0.08 * g);
+}
+
 /// Menggambar retakan: garis putih tipis yang menjalar dari titik hantam,
 /// sinar dan kilatan di titik itu.
 void paintCracks(
@@ -258,20 +270,14 @@ void paintShattered(
   scene(Canvas(rec), size);
   final picture = rec.endRecording();
   final mesh = ShatterMesh(size);
-  final p = crackPoint(size);
   for (final s in mesh.shards) {
     final f = shardFall(t, s);
     if (f >= 1) continue;
     canvas.save();
     if (f > 0) {
-      final away = s.centroid - p;
-      final dir = away.distance == 0 ? Offset.zero : away / away.distance;
+      final move = shardOffset(t, s, size);
       final g = Curves.easeIn.transform(f);
-      canvas.translate(s.centroid.dx, s.centroid.dy);
-      canvas.translate(
-        dir.dx * 40 * g,
-        g * size.height * 0.28 + dir.dy * 40 * g,
-      );
+      canvas.translate(s.centroid.dx + move.dx, s.centroid.dy + move.dy);
       canvas.rotate(s.spin * 0.7 * g);
       canvas.translate(-s.centroid.dx, -s.centroid.dy);
     }

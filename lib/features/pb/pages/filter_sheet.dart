@@ -175,6 +175,7 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                         onTap: () => setState(
                           () => _draft = _draft.copyWith(
                             weekdaysOnly: !_draft.weekdaysOnly,
+                            clearWeekday: true,
                           ),
                         ),
                       ),
@@ -184,6 +185,7 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                         onTap: () => setState(
                           () => _draft = _draft.copyWith(
                             weekendOnly: !_draft.weekendOnly,
+                            clearWeekday: true,
                           ),
                         ),
                       ),

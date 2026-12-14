@@ -8,6 +8,7 @@ import 'package:yukbadmin/core/widgets/yb_brand.dart';
 import 'package:yukbadmin/core/widgets/yb_widgets.dart';
 import 'package:yukbadmin/features/club/data/club_models.dart';
 import 'package:yukbadmin/features/gear/pages/gear_feed_page.dart';
+import 'package:yukbadmin/features/home/empty_day_card.dart';
 import 'package:yukbadmin/features/club/data/club_repository.dart';
 import 'package:yukbadmin/features/club/pages/session_ticket.dart';
 import 'package:yukbadmin/features/club/state/club_providers.dart';
@@ -44,6 +45,7 @@ void main() {
     WidgetTester tester, {
     bool member = true,
     MembershipRepository? memberships,
+    bool noSessions = false,
     Size size = const Size(390, 844),
   }) async {
     tester.view.physicalSize = size;
@@ -53,6 +55,7 @@ void main() {
       ProviderScope(
         overrides: [
           nowProvider.overrideWithValue(() => _now),
+          if (noSessions) upcomingTicketsProvider.overrideWithValue(const []),
           if (!member)
             membershipRepositoryProvider.overrideWithValue(_NoMemberships())
           else if (memberships != null)
@@ -106,8 +109,9 @@ void main() {
           : '${dayNames[free.weekday]} ${free.day}, tidak ada sesi';
       await tapVisible(tester, find.bySemanticsLabel(label));
       expect(find.byType(SessionTicket), findsNothing);
+      expect(find.byType(EmptyDayCard), findsOneWidget);
       expect(
-        find.text('Tidak ada sesi di hari ${dayNames[free.weekday]}.'),
+        find.text('${dayNames[free.weekday]} masih kosong'),
         findsOneWidget,
       );
 
@@ -120,13 +124,13 @@ void main() {
       );
       expect(find.byType(SessionTicket), findsNWidgets(count));
 
-      // Tiket jadi sorotan di atas; deretan hari ringkas di bawahnya.
+      // Deretan hari ringkas di atas; tiket hari terpilih di bawahnya.
       final dayCell = find.bySemanticsLabel(
         RegExp('${busy.day}, $count sesi\$'),
       );
       expect(
         tester.getTopLeft(find.byType(SessionTicket).first).dy,
-        lessThan(tester.getTopLeft(dayCell).dy),
+        greaterThan(tester.getTopLeft(dayCell).dy),
       );
       expect(tester.getSize(dayCell).height, lessThan(72));
     });
@@ -199,6 +203,60 @@ void main() {
       c.read(routerProvider).go('/kelola/beranda');
       await tester.pumpAndSettle();
       expect(find.text('Iuran lunas'), findsOneWidget);
+    });
+  });
+
+  group('jadwal kosong mengarahkan ke Cari PB', () {
+    // _now hari Senin, dan tanpa sesi sama sekali hari itu yang terpilih.
+    final day = dayNames[_now.weekday]!;
+
+    testWidgets('tombol di hero hanya muncul kalau belum ada sesi', (
+      tester,
+    ) async {
+      await start(tester);
+      expect(find.widgetWithText(FilledButton, 'Cari PB'), findsNothing);
+    });
+
+    testWidgets('tombol di hero membuka Cari PB', (tester) async {
+      final c = await start(tester, noSessions: true);
+      await tapVisible(tester, find.widgetWithText(FilledButton, 'Cari PB'));
+      expect(location(c), '/cari');
+      expect(c.read(filterProvider).weekday, isNull);
+    });
+
+    testWidgets('kartu hari kosong membuka Cari PB tersaring ke hari itu, '
+        'dan chip hari bisa dihapus', (tester) async {
+      final c = await start(tester, noSessions: true);
+      c
+          .read(filterProvider.notifier)
+          .set(const PbFilter(query: 'zzz', weekendOnly: true));
+      await tapVisible(tester, find.text('$day masih kosong'));
+
+      expect(location(c), '/cari');
+      final filter = c.read(filterProvider);
+      expect(filter.weekday, _now.weekday);
+      // Saringan lama dibuang supaya hasilnya tidak kosong tanpa sebab.
+      expect(filter.query, isEmpty);
+      expect(filter.weekendOnly, isFalse);
+      final results = c.read(filteredPbProvider).value!;
+      expect(
+        results.every(
+          (pb) => pb.sessions.any((s) => s.weekday == _now.weekday),
+        ),
+        isTrue,
+      );
+
+      await tapVisible(tester, find.bySemanticsLabel('Hari $day'));
+      expect(c.read(filterProvider).weekday, isNull);
+      expect(find.bySemanticsLabel('Hari $day'), findsNothing);
+    });
+
+    testWidgets('layar kecil dan teks besar tidak meluber', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await start(tester, noSessions: true, size: const Size(320, 640));
+      await tapVisible(tester, find.text('$day masih kosong'));
+      expect(tester.takeException(), isNull);
     });
   });
 

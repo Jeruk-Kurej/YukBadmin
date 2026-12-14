@@ -156,6 +156,17 @@ class _SearchPageState extends ConsumerState<SearchPage> {
               count: filter.activeCount,
               onTap: () => showFilterSheet(context),
             ),
+            if (filter.weekday case final day?) ...[
+              const SizedBox(width: 8),
+              YbChoiceChip(
+                label: 'Hari ${dayNames[day]}',
+                icon: Icons.close,
+                selected: true,
+                onTap: () => ref
+                    .read(filterProvider.notifier)
+                    .set(filter.copyWith(clearWeekday: true)),
+              ),
+            ],
             const SizedBox(width: 8),
             YbChoiceChip(
               label: 'Main malam',
@@ -178,6 +189,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                     filter.copyWith(
                       weekendOnly: !filter.weekendOnly,
                       weekdaysOnly: false,
+                      clearWeekday: true,
                     ),
                   ),
             ),
@@ -197,7 +209,11 @@ class _SearchPageState extends ConsumerState<SearchPage> {
   Widget build(BuildContext context) {
     final filter = ref.watch(filterProvider);
     // Filter berganti: mulai lagi dari halaman pertama.
-    ref.listen(filterProvider, (_, _) => setState(() => _page = 0));
+    ref.listen(filterProvider, (_, next) {
+      // Saringan bisa diganti dari luar halaman, misalnya dari Beranda.
+      if (next.query != _query.text) _query.text = next.query;
+      setState(() => _page = 0);
+    });
     final results = ref.watch(filteredPbProvider);
     final count = results.value?.length;
     final filtering = filter.activeCount > 0 || filter.query.trim().isNotEmpty;
