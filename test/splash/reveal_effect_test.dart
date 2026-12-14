@@ -9,15 +9,22 @@ void main() {
   final contact = impactContact(size);
 
   group('kok', () {
-    test('mulai di tengah layar dan berakhir di titik hantam kaca', () {
+    test('mulai di tengah layar dan berakhir di luar layar', () {
       expect(
         (shuttlePosition(0, size, contact) - size.center(Offset.zero)).distance,
         lessThan(6),
       );
+      expect(crackPoint(size).dx, size.width);
+      expect(crackPoint(size).dy, greaterThan(size.height * 0.92));
       final end = shuttlePosition(1, size, contact);
-      expect((end - crackPoint(size)).distance, lessThan(1));
-      expect(end.dx, greaterThan(size.width / 2));
-      expect(end.dy, greaterThan(size.height / 2));
+      expect(end.dx, greaterThan(size.width + 30));
+    });
+
+    test('sudah keluar layar sebelum kaca mulai retak', () {
+      expect(
+        shuttlePosition(crackStart - 0.01, size, contact).dx,
+        greaterThan(size.width + 20),
+      );
     });
 
     test('tepat di titik pukul saat raket mengenai kok', () {
@@ -27,17 +34,21 @@ void main() {
       );
     });
 
-    test('setelah dipukul terus bergerak ke kanan dan ke bawah', () {
-      var prev = shuttlePosition(impactT + 0.01, size, contact);
-      for (var t = impactT + 0.02; t <= impactT + 0.07; t += 0.01) {
-        final p = shuttlePosition(t, size, contact);
-        expect(p.dx, greaterThan(prev.dx), reason: 't=$t');
-        prev = p;
+    test('setelah dipukul melesat lurus ke titik keluar, tanpa belok', () {
+      for (final screen in const [size, Size(320, 640), Size(1200, 600)]) {
+        final from = impactContact(screen);
+        final dir = crackPoint(screen) - from;
+        var prev = from;
+        for (var t = impactT + 0.005; t < crackStart; t += 0.005) {
+          final p = shuttlePosition(t, screen, from);
+          final v = p - from;
+          final off = (v.dx * dir.dy - v.dy * dir.dx).abs() / dir.distance;
+          expect(off, lessThan(0.5), reason: '$screen t=$t');
+          expect(p.dx, greaterThanOrEqualTo(prev.dx), reason: '$screen t=$t');
+          expect(p.dy, greaterThanOrEqualTo(prev.dy), reason: '$screen t=$t');
+          prev = p;
+        }
       }
-      expect(
-        shuttlePosition(impactT + 0.07, size, contact).dy,
-        greaterThan(contact.dy),
-      );
     });
   });
 
@@ -73,6 +84,16 @@ void main() {
           isTrue,
           reason: '$pt',
         );
+      }
+    });
+
+    test('kepingan terseret searah terbang kok', () {
+      final mesh = ShatterMesh(size);
+      final dir = crackPoint(size) - contact;
+      for (final shard in mesh.shards) {
+        final move = shardOffset(1, shard, size);
+        expect(move.dx * dir.dx + move.dy * dir.dy, greaterThan(0));
+        expect(move.dx, greaterThan(0));
       }
     });
 

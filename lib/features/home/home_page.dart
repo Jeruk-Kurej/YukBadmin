@@ -23,6 +23,7 @@ import '../pb/pages/pb_card.dart';
 import '../pb/pages/saved_page.dart' show JoinStageTag;
 import '../pb/state/my_joins.dart';
 import '../pb/state/providers.dart';
+import 'empty_day_card.dart';
 
 bool _sameDay(DateTime a, DateTime b) =>
     a.year == b.year && a.month == b.month && a.day == b.day;
@@ -210,10 +211,11 @@ class _HomeHero extends ConsumerWidget {
             const SizedBox(height: 18),
             const _MemberScoreboard(),
           ],
-          if (!member) ...[
+          if (!member || next == null) ...[
             const SizedBox(height: 16),
             FilledButton.icon(
-              key: TourKeys.homeSearch,
+              // Tur member menyorot tab, bukan tombol ini.
+              key: member ? null : TourKeys.homeSearch,
               style: FilledButton.styleFrom(
                 backgroundColor: YbColors.accent,
                 foregroundColor: YbColors.onAccent,
@@ -411,19 +413,6 @@ class _WeekScheduleState extends ConsumerState<_WeekSchedule> {
         days.where((d) => on(d).isNotEmpty).firstOrNull ??
         days.first;
     final shown = on(selected);
-    final afterWeek = days.last.add(const Duration(days: 1));
-    final later = tickets
-        .where((t) => !t.event.start.isBefore(afterWeek))
-        .firstOrNull;
-    final emptyWeek = days.every((d) => on(d).isEmpty);
-
-    final emptyText = tickets.isEmpty
-        ? 'Belum ada sesi terjadwal di PB-mu.'
-        : emptyWeek && later != null
-        ? 'Tidak ada sesi minggu ini. Sesi berikutnya '
-              '${dayNames[later.event.start.weekday]} '
-              '${later.event.start.day}/${later.event.start.month}.'
-        : 'Tidak ada sesi di hari ${dayNames[selected.weekday]}.';
 
     final strip = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -443,27 +432,26 @@ class _WeekScheduleState extends ConsumerState<_WeekSchedule> {
       ),
     );
 
-    // Tiket jadi sorotan utama; deretan hari yang ringkas di bawahnya
-    // untuk melihat hari lain minggu ini.
+    // Deretan hari di atas: pilih hari dulu, isinya muncul di bawahnya. Posisi
+    // harinya tetap walau tinggi tiket dan kartu kosong berbeda.
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        strip,
+        const SizedBox(height: 10),
         if (shown.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: YbCard(
-              child: Row(
-                children: [
-                  Icon(Icons.event_available_outlined, color: YbColors.muted),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      emptyText,
-                      style: YbText.body(color: YbColors.muted),
-                    ),
-                  ),
-                ],
-              ),
+            child: EmptyDayCard(
+              date: selected,
+              onTap: () {
+                // Saringan lama dibuang supaya hasilnya tidak kosong tanpa
+                // sebab yang jelas.
+                ref
+                    .read(filterProvider.notifier)
+                    .set(PbFilter(weekday: selected.weekday));
+                context.go('/cari');
+              },
             ),
           )
         else
@@ -474,8 +462,6 @@ class _WeekScheduleState extends ConsumerState<_WeekSchedule> {
               child: SessionTicket(entry: t, large: true),
             ),
           ],
-        const SizedBox(height: 14),
-        strip,
       ],
     );
   }

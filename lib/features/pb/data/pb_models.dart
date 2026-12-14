@@ -216,6 +216,7 @@ class PbFilter {
     this.dayParts = const {},
     this.weekdaysOnly = false,
     this.weekendOnly = false,
+    this.weekday,
   });
 
   static const feeFloor = 0;
@@ -230,13 +231,16 @@ class PbFilter {
   final bool weekdaysOnly;
   final bool weekendOnly;
 
+  /// Satu hari tertentu (1 = Senin), dipilih dari jadwal kosong di Beranda.
+  final int? weekday;
+
   /// Jumlah kelompok filter yang aktif, tidak termasuk kata kunci pencarian.
   int get activeCount =>
       (levels.isNotEmpty ? 1 : 0) +
       (memberType != null ? 1 : 0) +
       (minFee > feeFloor || maxFee < feeCeiling ? 1 : 0) +
       (dayParts.isNotEmpty ? 1 : 0) +
-      (weekdaysOnly || weekendOnly ? 1 : 0);
+      (weekdaysOnly || weekendOnly || weekday != null ? 1 : 0);
 
   bool matches(Pb pb) {
     final q = query.trim().toLowerCase();
@@ -258,6 +262,9 @@ class PbFilter {
       final wantWeekend = weekendOnly;
       if (!pb.sessions.any((s) => s.isWeekend == wantWeekend)) return false;
     }
+    if (weekday != null && !pb.sessions.any((s) => s.weekday == weekday)) {
+      return false;
+    }
     return true;
   }
 
@@ -271,6 +278,8 @@ class PbFilter {
     Set<DayPart>? dayParts,
     bool? weekdaysOnly,
     bool? weekendOnly,
+    int? weekday,
+    bool clearWeekday = false,
   }) => PbFilter(
     query: query ?? this.query,
     levels: levels ?? this.levels,
@@ -280,6 +289,7 @@ class PbFilter {
     dayParts: dayParts ?? this.dayParts,
     weekdaysOnly: weekdaysOnly ?? this.weekdaysOnly,
     weekendOnly: weekendOnly ?? this.weekendOnly,
+    weekday: clearWeekday ? null : (weekday ?? this.weekday),
   );
 }
 

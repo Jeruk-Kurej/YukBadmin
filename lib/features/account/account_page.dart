@@ -367,12 +367,18 @@ class AccountPage extends ConsumerWidget {
                       key: TourKeys.accountManagerRole,
                       icon: Icons.groups_outlined,
                       title: 'Punya PB sendiri?',
-                      subtitle: 'Kelola member, jadwal, dan iuran di sini',
+                      subtitle: 'Atur member, jadwal, iuran',
                       semanticLabel: 'Punya PB sendiri? Daftarkan PB',
                       background: YbColors.night,
                       foreground: YbColors.onNight,
                       accent: YbColors.accent,
                       onAccent: YbColors.onAccent,
+                      // Aksen limau di bayangan, tepi ikon, dan net supaya
+                      // setema dengan kartu toko di atas latar biru malam.
+                      shadow: YbColors.accent,
+                      iconEdge: YbColors.accent,
+                      net: true,
+                      netColor: YbColors.accent.withValues(alpha: 0.35),
                       onTap: () => context.push('/daftar-pb'),
                     ),
                     const SizedBox(height: 10),
@@ -988,8 +994,8 @@ class _AvatarButton extends ConsumerWidget {
 }
 
 /// Ajakan mendaftar peran baru (PB atau toko). Bentuknya sama supaya terbaca
-/// sebagai satu kelompok; warnanya berbeda supaya gampang dibedakan: toko
-/// limau dengan pola net, PB biru malam dengan aksen limau.
+/// sebagai satu kelompok dengan pola net; warnanya berbeda supaya gampang
+/// dibedakan: toko limau, PB biru malam beraksen limau.
 class _RoleInvite extends StatelessWidget {
   const _RoleInvite({
     super.key,
@@ -1003,6 +1009,9 @@ class _RoleInvite extends StatelessWidget {
     required this.onAccent,
     required this.onTap,
     this.net = false,
+    this.netColor,
+    this.shadow,
+    this.iconEdge,
   });
 
   final IconData icon;
@@ -1018,6 +1027,13 @@ class _RoleInvite extends StatelessWidget {
   final VoidCallback onTap;
   final bool net;
 
+  /// Warna garis net; bawaannya samar dari [foreground].
+  final Color? netColor;
+
+  /// Warna bayangan padat dan tepi kotak ikon; bawaannya tepi stiker biasa.
+  final Color? shadow;
+  final Color? iconEdge;
+
   @override
   Widget build(BuildContext context) {
     return Semantics(
@@ -1026,13 +1042,28 @@ class _RoleInvite extends StatelessWidget {
       excludeSemantics: true,
       child: Container(
         margin: const EdgeInsets.only(right: 3, bottom: 5),
-        decoration: YbDepth.pop(background),
+        decoration: YbDepth.pop(background).copyWith(
+          boxShadow: shadow == null
+              ? null
+              : [BoxShadow(color: shadow!, offset: const Offset(3, 5))],
+        ),
         clipBehavior: Clip.antiAlias,
         child: Stack(
           children: [
             if (net)
               Positioned.fill(
-                child: YbNetPattern(color: foreground.withValues(alpha: 0.07)),
+                child: netColor == null
+                    ? YbNetPattern(color: foreground.withValues(alpha: 0.07))
+                    // Net berwarna hanya di sisi kanan dan memudar ke kiri,
+                    // supaya tidak menabrak tulisan.
+                    : ShaderMask(
+                        blendMode: BlendMode.dstIn,
+                        shaderCallback: (rect) => const LinearGradient(
+                          colors: [Colors.transparent, Colors.black],
+                          stops: [0.45, 1],
+                        ).createShader(rect),
+                        child: YbNetPattern(color: netColor!),
+                      ),
               ),
             Material(
               type: MaterialType.transparency,
@@ -1045,11 +1076,16 @@ class _RoleInvite extends StatelessWidget {
                       Container(
                         width: 44,
                         height: 44,
-                        decoration: YbDepth.pop(
-                          YbColors.surface,
-                          radius: YbRadius.md,
-                          offset: Offset.zero,
-                        ),
+                        decoration:
+                            YbDepth.pop(
+                              YbColors.surface,
+                              radius: YbRadius.md,
+                              offset: Offset.zero,
+                            ).copyWith(
+                              border: iconEdge == null
+                                  ? null
+                                  : Border.all(color: iconEdge!, width: 2.5),
+                            ),
                         child: Icon(icon, color: YbColors.ink, size: 24),
                       ),
                       const SizedBox(width: 14),

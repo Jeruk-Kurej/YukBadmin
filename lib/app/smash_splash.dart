@@ -29,9 +29,9 @@ const splashDuration = Duration(milliseconds: 2400);
 const _loadTimeout = Duration(milliseconds: 1500);
 
 /// Pembuka "smash": kok di tengah (sama dengan layar bawaan HP), pemain
-/// berikat kepala biru melompat masuk dan men-smash kok. Kok menghantam kaca
-/// layar di kanan bawah, retak menjalar, lalu kepingan rontok dari titik itu
-/// dan membuka app. Kalau pengguna mengurangi animasi di
+/// berikat kepala biru melompat masuk dan men-smash kok. Kok melesat lurus
+/// menembus tepi kanan bawah, kaca retak dari titik keluarnya, lalu kepingan
+/// terseret searah kok dan membuka app. Kalau pengguna mengurangi animasi di
 /// pengaturan HP, pembuka hanya memudar.
 class SmashSplash extends StatefulWidget {
   const SmashSplash({
