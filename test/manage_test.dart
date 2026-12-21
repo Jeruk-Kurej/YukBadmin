@@ -371,13 +371,13 @@ void main() {
 
       // Iuran sesi.
       expect(find.text('Iuran sesi'), findsOneWidget);
-      expect(find.text('Kirim pengingat (1)'), findsOneWidget);
+      expect(find.text('Ingatkan semua (1)'), findsOneWidget);
       await tester.tap(find.text('Tandai lunas'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Tunai'));
       await tester.pumpAndSettle();
       expect(find.text('Lunas'), findsOneWidget);
-      expect(find.text('Kirim pengingat (1)'), findsNothing);
+      expect(find.text('Ingatkan semua (1)'), findsNothing);
 
       // Salah pencet: dibatalkan lewat snackbar.
       await tester.tap(find.text('Batalkan'));

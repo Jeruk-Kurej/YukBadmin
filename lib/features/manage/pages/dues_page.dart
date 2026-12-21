@@ -423,12 +423,75 @@ class SessionDuesPage extends ConsumerWidget {
     }
   }
 
+  /// Ingatkan satu member. Yang punya akun dikirimi notifikasi di app; yang
+  /// tidak, WhatsApp dibuka dengan pesan yang sudah terisi.
+  Future<void> _remind(
+    BuildContext context,
+    WidgetRef ref,
+    SessionEvent event,
+    Member member,
+    Due due,
+  ) async {
+    final notifier = ref.read(manageProvider.notifier);
+    final messenger = ScaffoldMessenger.of(context);
+    final first = member.name.split(' ').first;
+    if (member.account != null) {
+      notifier.remind(event.id, member.id);
+      messenger.showSnackBar(
+        SnackBar(content: Text('Pengingat dikirim ke $first')),
+      );
+      return;
+    }
+    final pb = ref.read(manageProvider).pb;
+    final message = fillReminder(
+      reminderTemplate(pb?.name ?? 'PB', event),
+      member,
+      due,
+    );
+    final ok =
+        member.whatsapp != null &&
+        await openWhatsApp(member.whatsapp!, message);
+    if (ok) {
+      notifier.remind(event.id, member.id);
+    } else {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            member.whatsapp == null
+                ? '$first belum punya akun dan nomor WhatsApp. Isi nomornya dulu.'
+                : 'WhatsApp tidak bisa dibuka.',
+          ),
+        ),
+      );
+    }
+  }
+
+  /// Ingatkan semua: notifikasi langsung ke yang punya akun, lalu yang tanpa
+  /// akun dibuka di halaman WhatsApp.
+  void _remindAll(BuildContext context, WidgetRef ref, SessionEvent event) {
+    final r = ref.read(manageProvider.notifier).remindAll(event.id);
+    final parts = [
+      if (r.sent.isNotEmpty) '${r.sent.length} pengingat terkirim',
+      if (r.recent.isNotEmpty)
+        '${r.recent.length} dilewati karena baru diingatkan',
+      if (r.noAccount.isNotEmpty) '${r.noAccount.length} belum punya akun',
+    ];
+    if (parts.isNotEmpty) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(parts.join(' · '))));
+    }
+    if (r.noAccount.isNotEmpty) {
+      context.push('/sesi/${event.id}/pengingat');
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(manageProvider);
     final event = state.eventById(eventId);
     if (event == null) return const MissingSession();
 
+    final now = ref.watch(nowProvider)();
     final fee = state.pb?.feePerSession ?? 0;
     // Satu daftar untuk semua orang. Sebelum kehadiran dicatat, member yang
     // belum punya tagihan ikut tampil supaya bisa ditandai kalau sudah bayar.
@@ -583,6 +646,11 @@ class SessionDuesPage extends ConsumerWidget {
                             member: member,
                             due: due,
                             fee: fee,
+                            now: now,
+                            onRemind: due == null || !due.remindable
+                                ? null
+                                : () =>
+                                      _remind(context, ref, event, member, due),
                             onEditAmount: due == null
                                 ? null
                                 : () => _editAmount(
@@ -621,11 +689,13 @@ class SessionDuesPage extends ConsumerWidget {
                     children: [
                       Expanded(
                         child: FilledButton.icon(
-                          onPressed: () =>
-                              context.push('/sesi/${event.id}/pengingat'),
-                          icon: const Icon(Icons.chat_bubble_outline, size: 20),
+                          onPressed: () => _remindAll(context, ref, event),
+                          icon: const Icon(
+                            Icons.notifications_active_outlined,
+                            size: 20,
+                          ),
                           label: Text(
-                            'Kirim pengingat (${event.remindableCount})',
+                            'Ingatkan semua (${event.remindableCount})',
                           ),
                         ),
                       ),
@@ -648,6 +718,8 @@ class _DueCard extends StatelessWidget {
     required this.member,
     required this.due,
     required this.fee,
+    required this.now,
+    required this.onRemind,
     required this.onEditAmount,
     required this.onPay,
     required this.onUnpay,
@@ -659,6 +731,10 @@ class _DueCard extends StatelessWidget {
   /// Null kalau member belum punya tagihan di sesi ini.
   final Due? due;
   final int fee;
+  final DateTime now;
+
+  /// Null kalau iuran ini tidak perlu diingatkan (lunas, bukti terkirim).
+  final VoidCallback? onRemind;
   final VoidCallback? onEditAmount;
   final VoidCallback onPay;
   final VoidCallback onUnpay;
@@ -678,6 +754,8 @@ class _DueCard extends StatelessWidget {
         if (due.awaitingCheck) 'bukti dikirim',
         if (!due.paid && due.proof?.status == ProofStatus.ditolak)
           'bukti ditolak',
+        if (onRemind != null && due.remindedAt != null)
+          'diingatkan ${reminderAgo(due.remindedAt!, now)}',
       ],
     ].join(' · ');
     final proof = (due?.paidByTransfer ?? false) ? due!.proof!.path : null;
@@ -716,6 +794,7 @@ class _DueCard extends StatelessWidget {
                     ),
                   ),
                 ),
+                if (onRemind != null) _remindButton(),
                 if (proof != null)
                   TextButton.icon(
                     style: TextButton.styleFrom(
@@ -738,6 +817,34 @@ class _DueCard extends StatelessWidget {
             child: _action(context),
           ),
         ],
+      ),
+    );
+  }
+
+  /// Tombol Ingatkan. Lewat app kalau member punya akun, lewat WhatsApp kalau
+  /// tidak. Setelah diingatkan, tombolnya mati sampai lewat sehari.
+  Widget _remindButton() {
+    final recent = due?.remindedRecently(now) ?? false;
+    final viaApp = member.account != null;
+    return TextButton.icon(
+      style: TextButton.styleFrom(
+        padding: EdgeInsets.zero,
+        minimumSize: const Size(0, 44),
+        alignment: Alignment.centerLeft,
+      ),
+      onPressed: recent ? null : onRemind,
+      icon: Icon(
+        viaApp
+            ? Icons.notifications_active_outlined
+            : Icons.chat_bubble_outline,
+        size: 18,
+      ),
+      label: Text(
+        recent
+            ? 'Sudah diingatkan'
+            : viaApp
+            ? 'Ingatkan'
+            : 'Ingatkan lewat WhatsApp',
       ),
     );
   }
@@ -788,7 +895,24 @@ class _DueCard extends StatelessWidget {
   }
 }
 
-/// K10 Kirim pengingat. WhatsApp dibuka per orang, karena satu pesan hanya
+/// Isi pesan pengingat bawaan. {nama} dan {nominal} diganti per penerima.
+String reminderTemplate(String pbName, SessionEvent event) =>
+    'Halo {nama}, iuran $pbName untuk sesi ${formatDate(event.start)} '
+    'sebesar {nominal} belum kami terima. Mohon dibayar ya. Terima kasih.';
+
+String fillReminder(String template, Member member, Due due) => template
+    .replaceAll('{nama}', member.name.split(' ').first)
+    .replaceAll('{nominal}', formatRupiah(due.amount));
+
+/// "baru saja", "3 jam lalu", atau "2 hari lalu".
+String reminderAgo(DateTime at, DateTime now) {
+  final d = now.difference(at);
+  if (d.inMinutes < 60) return 'baru saja';
+  if (d.inHours < 24) return '${d.inHours} jam lalu';
+  return '${d.inDays} hari lalu';
+}
+
+/// K10 Kirim pengingat lewat WhatsApp, untuk member tanpa akun. WhatsApp dibuka per orang, karena satu pesan hanya
 /// bisa dikirim ke satu nomor.
 class ReminderPage extends ConsumerStatefulWidget {
   const ReminderPage({super.key, required this.eventId});
@@ -816,18 +940,17 @@ class _ReminderPageState extends ConsumerState<ReminderPage> {
     final event = state.eventById(widget.eventId);
     final pb = state.pb;
     if (event == null || pb == null) return '';
-    return 'Halo {nama}, iuran ${pb.name} untuk sesi ${formatDate(event.start)} '
-        'sebesar {nominal} belum kami terima. Mohon dibayar ya. Terima kasih.';
+    return reminderTemplate(pb.name, event);
   }
 
-  String _fill(Member member, Due due) => _message.text
-      .replaceAll('{nama}', member.name.split(' ').first)
-      .replaceAll('{nominal}', formatRupiah(due.amount));
+  String _fill(Member member, Due due) =>
+      fillReminder(_message.text, member, due);
 
   Future<void> _send(Member member, Due due) async {
     final ok = await openWhatsApp(member.whatsapp!, _fill(member, due));
     if (!mounted) return;
     if (ok) {
+      ref.read(manageProvider.notifier).remind(widget.eventId, member.id);
       setState(() => _sent.add(member.id));
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -860,14 +983,12 @@ class _ReminderPageState extends ConsumerState<ReminderPage> {
     final event = state.eventById(widget.eventId);
     if (event == null) return const MissingSession();
 
+    // Hanya yang belum punya akun: yang punya akun diingatkan lewat app.
     final unpaid = [
       for (final entry in event.dues.entries)
-        // Yang sudah mengirim bukti tidak perlu diingatkan.
-        if (entry.value.billable &&
-            !entry.value.paid &&
-            !entry.value.awaitingCheck)
+        if (entry.value.remindable)
           if (state.memberById(entry.key) case final member?)
-            (member, entry.value),
+            if (member.account == null) (member, entry.value),
     ];
 
     return Scaffold(
@@ -881,12 +1002,17 @@ class _ReminderPageState extends ConsumerState<ReminderPage> {
                 YbEmptyState(
                   look: YbCardLook.edged,
                   icon: Icons.check_circle_outline,
-                  title: 'Semua iuran sesi ini sudah lunas',
-                  message: 'Tidak ada yang perlu diingatkan.',
+                  title: 'Tidak ada yang perlu lewat WhatsApp',
+                  message: 'Member yang punya akun diingatkan lewat app. Yang tanpa akun dan belum bayar akan muncul di sini.',
                   actionLabel: 'Kembali',
                   onAction: () => context.pop(),
                 )
               else ...[
+                Text(
+                  'Member di bawah belum punya akun, jadi pengingatnya lewat WhatsApp. Yang punya akun sudah diingatkan lewat app.',
+                  style: YbText.body(size: 13, color: YbColors.muted),
+                ),
+                const SizedBox(height: 14),
                 Row(
                   children: [
                     Expanded(

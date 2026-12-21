@@ -403,7 +403,7 @@ void main() {
             .submitProof(event.id, andi.id, '/b.jpg');
         await tester.pumpAndSettle();
         expect(find.text('Cek bukti'), findsOneWidget);
-        expect(find.textContaining('Kirim pengingat'), findsNothing);
+        expect(find.textContaining('Ingatkan semua'), findsNothing);
         await tap(tester, find.text('Cek bukti'));
         expect(find.text('Cek bukti transfer'), findsOneWidget);
 
@@ -419,7 +419,7 @@ void main() {
         await tap(tester, find.text('Tolak bukti'));
         var due = c.read(manageProvider).events.single.dues[andi.id]!;
         expect(due.proof?.status, ProofStatus.ditolak);
-        expect(find.text('Kirim pengingat (1)'), findsOneWidget);
+        expect(find.text('Ingatkan semua (1)'), findsOneWidget);
 
         c
             .read(manageProvider.notifier)
