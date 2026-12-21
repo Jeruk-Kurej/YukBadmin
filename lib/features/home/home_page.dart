@@ -24,6 +24,7 @@ import '../pb/pages/saved_page.dart' show JoinStageTag;
 import '../pb/state/my_joins.dart';
 import '../pb/state/providers.dart';
 import 'empty_day_card.dart';
+import '../auth/guest_gate.dart';
 
 bool _sameDay(DateTime a, DateTime b) =>
     a.year == b.year && a.month == b.month && a.day == b.day;
@@ -796,6 +797,7 @@ class _GettingStarted extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(sessionProvider) == null) return const _GuestStart();
     final done = _startStepsDone(ref);
     final steps = [
       (
@@ -832,6 +834,44 @@ class _GettingStarted extends ConsumerWidget {
                 subtitle: s.done ? 'Sudah' : s.hint,
                 onTap: s.onTap,
               ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// Langkah awal untuk tamu: yang bisa dilakukan tanpa akun, lalu ajakan masuk.
+class _GuestStart extends StatelessWidget {
+  const _GuestStart();
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const YbSectionTitle('Lihat-lihat dulu'),
+        const SizedBox(height: 8),
+        YbGroup(
+          children: [
+            YbListRow(
+              icon: Icons.search,
+              title: 'Cari PB',
+              subtitle: 'Saring menurut level, hari, dan area.',
+              onTap: () => context.go('/cari'),
+            ),
+            YbListRow(
+              icon: Icons.storefront_outlined,
+              title: 'Lihat perlengkapan',
+              subtitle: 'Raket, sepatu, dan shuttlecock.',
+              onTap: () => context.go('/perlengkapan'),
+            ),
+            YbListRow(
+              icon: Icons.login_rounded,
+              title: 'Masuk untuk bergabung',
+              subtitle: 'Gabung PB, bayar iuran, dan ikut lomba.',
+              onTap: () => context.push('/masuk'),
+            ),
           ],
         ),
       ],
@@ -999,7 +1039,10 @@ class _NoticeBell extends ConsumerWidget {
             ? Icons.notifications_rounded
             : Icons.notifications_none_rounded,
         tooltip: count > 0 ? 'Notifikasi, $count perlu tindakan' : 'Notifikasi',
-        onPressed: () => context.push('/notifikasi'),
+        onPressed: () async {
+          if (!await requireLogin(context, 'melihat notifikasi')) return;
+          if (context.mounted) context.push('/notifikasi');
+        },
       ),
     );
   }

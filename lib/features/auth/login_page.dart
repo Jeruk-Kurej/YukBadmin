@@ -95,22 +95,47 @@ class LoginPage extends ConsumerWidget {
     // Layar pendek atau teks besar: hero diberi tinggi tetap dan seluruh
     // layar bisa digulir, supaya tombol masuk tidak terpotong.
     return Scaffold(
-      body: LayoutBuilder(
-        builder: (context, box) => box.maxHeight < 700
-            ? ListView(
-                padding: EdgeInsets.zero,
-                children: [
-                  SizedBox(height: 340, child: hero),
-                  actions,
-                ],
-              )
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(child: hero),
-                  actions,
-                ],
+      body: Stack(
+        children: [
+          LayoutBuilder(
+            builder: (context, box) => box.maxHeight < 700
+                ? ListView(
+                    padding: EdgeInsets.zero,
+                    children: [
+                      SizedBox(height: 340, child: hero),
+                      actions,
+                    ],
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(child: hero),
+                      actions,
+                    ],
+                  ),
+          ),
+          // Bukan cara masuk, jadi tidak diberi bentuk tombol masuk: tautan
+          // kecil di pojok kanan atas, seperti "lewati" di app lain.
+          Positioned(
+            top: 0,
+            right: 8,
+            child: SafeArea(
+              child: TextButton.icon(
+                style: TextButton.styleFrom(
+                  foregroundColor: YbColors.onNight,
+                  minimumSize: const Size(44, 44),
+                ),
+                onPressed: () {
+                  ref.read(guestProvider.notifier).enter();
+                  context.go('/beranda');
+                },
+                iconAlignment: IconAlignment.end,
+                icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+                label: const Text('Lihat dulu'),
               ),
+            ),
+          ),
+        ],
       ),
     );
   }

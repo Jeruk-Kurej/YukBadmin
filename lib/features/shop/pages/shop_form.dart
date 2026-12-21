@@ -170,6 +170,7 @@ class ShopFieldsState extends ConsumerState<ShopFields> {
                 value: _location,
                 errorText: field.errorText,
                 hint: 'Nama toko, alamat, atau link Google Maps',
+                markerPath: _logoPath,
                 onChanged: (v) {
                   setState(() {
                     // Alamat diisi dari lokasi kalau masih kosong.

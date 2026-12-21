@@ -409,6 +409,7 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
                 builder: (field) => LocationField(
                   value: _location,
                   errorText: field.errorText,
+                  markerPath: _logoPath,
                   onChanged: (v) {
                     setState(() => _location = v);
                     field.didChange(v);

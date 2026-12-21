@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
 
 import '../../../app/theme.dart';
+import '../../../core/widgets/photo.dart';
 import '../../pb/state/providers.dart' show mapTilesEnabledProvider;
 
 /// Titik pusat Surabaya, dipakai kalau PB belum punya lokasi.
@@ -17,7 +18,11 @@ class LocationPicker extends ConsumerStatefulWidget {
     required this.latitude,
     required this.longitude,
     required this.onChanged,
+    this.markerPath,
   });
+
+  /// Logo PB atau toko yang dipakai sebagai penanda. Kosong: pin biasa.
+  final String? markerPath;
 
   final double? latitude;
   final double? longitude;
@@ -71,17 +76,26 @@ class _LocationPickerState extends ConsumerState<LocationPicker> {
                   if (point != null)
                     MarkerLayer(
                       markers: [
-                        Marker(
-                          point: point,
-                          width: 44,
-                          height: 44,
-                          alignment: Alignment.topCenter,
-                          child: Icon(
-                            Icons.location_on_rounded,
-                            size: 44,
-                            color: YbColors.primary,
+                        if (widget.markerPath == null ||
+                            widget.markerPath!.isEmpty)
+                          Marker(
+                            point: point,
+                            width: 44,
+                            height: 44,
+                            alignment: Alignment.topCenter,
+                            child: Icon(
+                              Icons.location_on_rounded,
+                              size: 44,
+                              color: YbColors.primary,
+                            ),
+                          )
+                        else
+                          Marker(
+                            point: point,
+                            width: 52,
+                            height: 52,
+                            child: _ProfileMarker(path: widget.markerPath!),
                           ),
-                        ),
                       ],
                     ),
                 ],
@@ -109,6 +123,43 @@ class _LocationPickerState extends ConsumerState<LocationPicker> {
           ],
         ),
       ],
+    );
+  }
+}
+
+/// Penanda berupa lingkaran berisi logo PB atau toko, bergaya sama dengan pin
+/// di peta Cari PB.
+class _ProfileMarker extends StatelessWidget {
+  const _ProfileMarker({required this.path});
+
+  final String path;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: const ValueKey('penanda-profil'),
+      decoration: BoxDecoration(
+        color: YbColors.night,
+        shape: BoxShape.circle,
+        border: Border.all(color: YbColors.surface, width: 3),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x33000000),
+            blurRadius: 6,
+            offset: Offset(0, 2),
+          ),
+        ],
+      ),
+      child: ClipOval(
+        child: YbPhoto(
+          path: path,
+          fallback: Icon(
+            Icons.location_on_rounded,
+            size: 24,
+            color: YbColors.accent,
+          ),
+        ),
+      ),
     );
   }
 }
