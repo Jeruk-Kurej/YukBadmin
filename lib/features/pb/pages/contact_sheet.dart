@@ -8,15 +8,19 @@ import '../../manage/state/manage_providers.dart' show nowProvider;
 import '../../manage/pages/manage_widgets.dart' show openExternal;
 import '../data/pb_models.dart';
 import '../state/providers.dart';
+import '../../auth/guest_gate.dart';
 
 /// P10 Hubungi pengurus.
-Future<void> showContactSheet(BuildContext context, Pb pb) =>
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (_) => _ContactSheet(pb: pb),
-    );
+Future<void> showContactSheet(BuildContext context, Pb pb) async {
+  if (!await requireLogin(context, 'bertanya ke pengurus PB')) return;
+  if (!context.mounted) return;
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (_) => _ContactSheet(pb: pb),
+  );
+}
 
 class _ContactSheet extends ConsumerStatefulWidget {
   const _ContactSheet({required this.pb});

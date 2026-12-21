@@ -330,6 +330,23 @@ PlayerPreferences profileToPreferences(Map<String, dynamic> row) {
 /// di Supabase (Authentication → URL Configuration).
 const googleRedirectUrl = 'com.oheb.yukbadmin://login-callback';
 
+/// Pengguna memilih "Lihat dulu" tanpa masuk. Hanya berlaku selama app
+/// terbuka dan tidak disimpan: buka app lagi, layar Masuk muncul lagi. Begitu
+/// ada akun yang masuk, mode tamu selesai.
+class GuestNotifier extends Notifier<bool> {
+  @override
+  bool build() {
+    ref.listen(sessionProvider.select((s) => s != null), (_, signedIn) {
+      if (signedIn) state = false;
+    });
+    return false;
+  }
+
+  void enter() => state = true;
+}
+
+final guestProvider = NotifierProvider<GuestNotifier, bool>(GuestNotifier.new);
+
 /// True kalau pengguna yang baru masuk belum pernah mengisi atau melewati
 /// halaman preferensi. Router lalu mengarahkannya ke /preferensi.
 class PendingPreferencesNotifier extends Notifier<bool> {

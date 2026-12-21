@@ -19,6 +19,7 @@ import '../state/competition_providers.dart';
 import '../widgets/competition_card.dart';
 import '../../../core/widgets/photo.dart' show YbPhoto, showPhotoViewer;
 import 'competition_review.dart';
+import '../../auth/guest_gate.dart';
 
 /// Tag status lomba untuk pembuat dan admin.
 class CompetitionStatusTag extends ConsumerWidget {
@@ -133,6 +134,7 @@ class CompetitionDetailPage extends ConsumerWidget {
   final String competitionId;
 
   Future<void> _openRegistration(BuildContext context, String url) async {
+    if (!await requireLogin(context, 'mendaftar lomba')) return;
     var ok = false;
     try {
       ok = await launchUrl(Uri.parse(url), mode: LaunchMode.inAppBrowserView);
@@ -158,6 +160,7 @@ class CompetitionDetailPage extends ConsumerWidget {
   }
 
   Future<void> _contact(BuildContext context, Competition c) async {
+    if (!await requireLogin(context, 'bertanya soal lomba')) return;
     final ok = await openWhatsApp(
       c.contactWhatsapp,
       'Halo, saya lihat "${c.title}" di YukBadmin. '

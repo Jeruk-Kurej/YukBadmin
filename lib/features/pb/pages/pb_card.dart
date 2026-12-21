@@ -11,6 +11,7 @@ import '../state/pb_relation.dart';
 import '../state/providers.dart';
 import '../../../core/widgets/covers.dart';
 import '../../pb_plus/pb_plus_widgets.dart' show PlusBadge;
+import '../../auth/guest_gate.dart';
 
 YbTag memberTypeTag(MemberType type) => YbTag(
   type.label,
@@ -37,7 +38,9 @@ class SaveStar extends ConsumerWidget {
               fixedSize: const Size(44, 44),
             )
           : null,
-      onPressed: () {
+      onPressed: () async {
+        if (!await requireLogin(context, 'menyimpan PB')) return;
+        if (!context.mounted) return;
         final nowSaved = ref.read(savedProvider.notifier).toggle(pb.id);
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()

@@ -15,6 +15,7 @@ import '../state/gear_providers.dart';
 import '../../manage/state/manage_providers.dart' show nowProvider;
 import '../../../core/widgets/covers.dart';
 import '../../../core/widgets/photo.dart' show PhotoCarousel;
+import '../../auth/guest_gate.dart';
 
 /// Tampilan saat produk atau toko yang dibuka sudah tidak ada.
 class MissingGear extends StatelessWidget {
@@ -78,6 +79,7 @@ Future<void> contactShop(
   Shop shop,
   String message,
 ) async {
+  if (!await requireLogin(context, 'menghubungi toko')) return;
   final ok = await openWhatsApp(shop.whatsapp, message);
   if (!ok && context.mounted) {
     ScaffoldMessenger.of(context).showSnackBar(

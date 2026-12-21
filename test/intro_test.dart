@@ -50,10 +50,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Selamat datang di YukBadmin'), findsOneWidget);
     await tester.scrollUntilVisible(
-      find.textContaining('bukan app booking lapangan'),
+      find.textContaining('tidak menyediakan pemesanan lapangan'),
       200,
     );
-    expect(find.textContaining('bukan app booking lapangan'), findsOneWidget);
+    expect(find.textContaining('tidak menyediakan pemesanan lapangan'), findsOneWidget);
 
     // Kembali ke slide terakhir, lalu maju lagi.
     await tester.tap(find.byTooltip('Kembali'));

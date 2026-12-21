@@ -2,6 +2,15 @@
 
 Terakhir diperbarui: 5 Desember 2026, oleh Hanzelius. Sebelumnya oleh Bryan.
 
+## Pembaruan 20 Desember 2026: pengingat iuran dari pengurus dan foto member (belum di-commit)
+
+- **Ingatkan dari pengurus.** Di Iuran sesi, tiap member belum bayar punya tombol "Ingatkan" (lewat app kalau punya akun, "Ingatkan lewat WhatsApp" kalau tidak), dan bar bawah jadi "Ingatkan semua (N)". Setelah diingatkan, tombol mati 24 jam (`Due.remindCooldown`). Halaman `/sesi/:id/pengingat` sekarang hanya memuat member tanpa akun.
+- **Sisi member.** Waktu pengingat disimpan di `dues.reminded_at`. `playerNotices` mengubahnya jadi notifikasi "Pengurus … mengingatkan iuran" dengan waktu pengingat, jadi tiap pengingat baru juga jadi notifikasi HP baru lewat `phoneAlertsProvider`. **Belum ada push dari server:** notifikasi HP hanya muncul saat app berjalan.
+- **Migrasi yang harus dijalankan di SQL Editor:** `20261214090000_foto_member_publik.sql` (foto profil ikut di `pb_public_members`) dan `20261214100000_pengingat_iuran.sql` (kolom `reminded_at`). Sebelum dijalankan, app tetap jalan (foto jadi inisial, pengingat belum sampai ke member).
+- Saklar "Ingatkan yang belum bayar" di Sistem iuran masih belum terhubung ke apa pun.
+- **Mode tamu.** Tombol "Lihat dulu" di kanan atas layar Masuk (`guestProvider`, tidak disimpan: buka app lagi, layar Masuk muncul lagi). Tamu bisa melihat Beranda, Cari PB, detail PB, Perlengkapan, info lomba, Bantuan, dan Tur. Yang butuh akun memunculkan lembar "Masuk dulu untuk …" (`requireLogin` di `auth/guest_gate.dart`): simpan PB, tanya atau gabung PB, hubungi toko, daftar atau tanya lomba, notifikasi. Rute `_guestBlocked` di `router.dart` mengarahkan tamu ke Masuk (PB-ku, riwayat, tersimpan, daftar PB atau toko, Kelola, toko, admin, promosi lomba). Tab Akun tamu hanya berisi ajakan masuk, Bantuan, dan Tur. Kalimat layar sambutan diganti jadi "YukBadmin tidak menyediakan pemesanan lapangan."
+- Beranda: kartu hari kosong (`EmptyDayCard`), tanggal di atas. Titik di peta kecil lokasi memakai logo PB atau toko.
+
 ## Pembaruan 13 Desember 2026: banyak PB dan perapian tampilan (belum di-commit)
 
 - Pengurus bisa mengelola lebih dari satu PB: `myPbsProvider`, `ManageNotifier.switchPb`, lembar `pb_picker.dart`. Data PB yang tidak dibuka disimpan di `v1.manageStash`. Pindah PB ditolak selama masih ada perubahan yang belum terkirim.

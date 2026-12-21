@@ -18,7 +18,7 @@ import '../features/admin/state/admin_providers.dart';
 import '../features/auth/intro_page.dart';
 import '../features/auth/login_page.dart';
 import '../features/auth/state/auth_providers.dart'
-    show signInLandingProvider, pendingPreferencesProvider;
+    show signInLandingProvider, pendingPreferencesProvider, guestProvider;
 import '../features/auth/preferences_page.dart';
 import '../features/club/pages/club_pages.dart';
 import '../features/competition/pages/competition_form_page.dart';
@@ -58,6 +58,22 @@ import '../features/shop/pages/shop_stats_page.dart';
 /// Rute yang hanya boleh dibuka pengguna yang sudah mendaftarkan PB.
 const _managerPrefixes = ['/kelola', '/member', '/sesi', '/impor'];
 
+/// Rute yang butuh akun. Tamu yang membukanya diarahkan ke layar Masuk.
+const _guestBlocked = [
+  '/pb-ku',
+  '/riwayat',
+  '/notifikasi',
+  '/tersimpan',
+  '/preferensi',
+  '/lombaku',
+  '/info-lomba/promosi',
+  '/daftar-pb',
+  '/daftar-toko',
+  '/toko-saya',
+  '/admin',
+  ..._managerPrefixes,
+];
+
 /// Rute yang hanya boleh dibuka pengguna yang sudah mendaftarkan toko.
 const _shopPrefix = '/toko-saya';
 
@@ -93,6 +109,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         // Pengenalan tampil sekali, sebelum layar Masuk yang pertama.
         if (!ref.read(introSeenProvider)) return atIntro ? null : '/kenalan';
         if (atIntro) return '/masuk';
+        // Tamu boleh melihat-lihat; yang butuh akun diarahkan ke Masuk.
+        if (ref.read(guestProvider)) {
+          return _guestBlocked.any(location.startsWith) ? '/masuk' : null;
+        }
         return atLogin ? null : '/masuk';
       }
       // Baru masuk (misalnya lewat Google) dan belum pernah mengisi
@@ -508,11 +528,16 @@ final routerProvider = Provider<GoRouter>((ref) {
   // Masuk atau keluar memicu pengecekan ulang redirect.
   // Hanya masuk atau keluar yang mengubah arah; perubahan lain di sesi
   // (misalnya ganti nama) tidak boleh menyusun ulang rute yang sedang dibuka.
-  ref.listen(
-    sessionProvider.select((user) => user != null),
-    (_, _) => router.refresh(),
-  );
+  ref.listen(sessionProvider.select((user) => user != null), (_, signedIn) {
+    router.refresh();
+    // Layar Masuk yang dibuka tamu bertumpuk di atas Beranda; setelah masuk,
+    // tumpukan itu diganti Beranda pemain.
+    if (signedIn && router.state.matchedLocation.startsWith('/masuk')) {
+      router.go('/beranda');
+    }
+  });
   ref.listen(pendingPreferencesProvider, (_, _) => router.refresh());
+  ref.listen(guestProvider, (_, _) => router.refresh());
   ref.listen(isAdminProvider, (_, _) => router.refresh());
   // Menyalakan pendengar masuk (termasuk tautan balik Google dan verifikasi).
   ref.read(signInLandingProvider);

@@ -381,8 +381,8 @@ class IntroOverviewPage extends ConsumerWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'YukBadmin bukan app booking lapangan. Tempat dan jadwal '
-                  'main diatur oleh tiap PB.',
+                  'YukBadmin tidak menyediakan pemesanan lapangan. Tempat '
+                  'dan jadwal main diatur oleh tiap PB.',
                   style: YbText.label(),
                 ),
               ),
