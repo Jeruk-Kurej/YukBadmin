@@ -99,6 +99,20 @@ Pb? keepUnsentPhotos(Pb? local, Pb? remote) {
   return copyPb(remote, logoPath: logo, photoPaths: photos);
 }
 
+/// Hasil "Ingatkan semua": siapa yang dikirimi notifikasi, siapa yang dilewati
+/// karena baru diingatkan, dan siapa yang tidak punya akun.
+class ReminderOutcome {
+  const ReminderOutcome({
+    required this.sent,
+    required this.recent,
+    required this.noAccount,
+  });
+
+  final List<Member> sent;
+  final List<Member> recent;
+  final List<Member> noAccount;
+}
+
 /// Jam saat ini. Dijadikan provider supaya bisa diganti di tes.
 final nowProvider = Provider<DateTime Function()>((ref) => DateTime.now);
 
@@ -659,6 +673,45 @@ class ManageNotifier extends Notifier<ManageState> {
   /// Mengganti aturan iuran PB (K22).
   void setDuesSystem(DuesSystem system) =>
       state = state.copyWith(duesSystem: system);
+
+  /// Mencatat bahwa iuran [memberId] di sesi ini baru saja diingatkan. Pesan
+  /// ke member yang punya akun sampai lewat lonceng di app-nya; untuk yang
+  /// tanpa akun, dicatat setelah WhatsApp dibuka.
+  void remind(String eventId, String memberId) {
+    final due = state.eventById(eventId)?.dues[memberId];
+    if (due == null) return;
+    setDue(
+      eventId,
+      memberId,
+      due.copyWith(remindedAt: ref.read(nowProvider)()),
+    );
+  }
+
+  /// Mengingatkan semua yang belum bayar di sesi ini. Yang punya akun langsung
+  /// dikirimi; yang baru diingatkan kurang dari sehari dilewati; yang tanpa
+  /// akun dikembalikan supaya pengurus bisa menghubungi lewat WhatsApp.
+  ReminderOutcome remindAll(String eventId) {
+    final event = state.eventById(eventId);
+    final now = ref.read(nowProvider)();
+    final sent = <Member>[], recent = <Member>[], noAccount = <Member>[];
+    if (event != null) {
+      for (final entry in event.dues.entries) {
+        final member = state.memberById(entry.key);
+        if (member == null || !entry.value.remindable) continue;
+        if (entry.value.remindedRecently(now)) {
+          recent.add(member);
+        } else if (member.account == null) {
+          noAccount.add(member);
+        } else {
+          sent.add(member);
+        }
+      }
+      for (final m in sent) {
+        remind(eventId, m.id);
+      }
+    }
+    return ReminderOutcome(sent: sent, recent: recent, noAccount: noAccount);
+  }
 
   /// Menandai lunas atau membatalkannya, lengkap dengan waktunya.
   void setPaid(String eventId, String memberId, bool paid) {

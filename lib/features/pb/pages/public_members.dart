@@ -15,9 +15,13 @@ class PublicMember {
     this.level,
     this.area,
     this.weekdays = const [],
+    this.avatarUrl,
   });
 
   final String name;
+
+  /// Foto profil (alamat web). Null: inisial yang tampil.
+  final String? avatarUrl;
   final Level? level;
   final String? area;
   final List<int> weekdays;
@@ -34,6 +38,8 @@ PublicMember publicMemberFromRow(Map<String, dynamic> r) => PublicMember(
   level: r['level'] == null ? null : Level.values.byName(r['level'] as String),
   area: r['area'] as String?,
   weekdays: [for (final d in (r['weekdays'] as List? ?? const [])) d as int],
+  // Server yang belum diperbarui tidak mengirim kolom ini.
+  avatarUrl: r['avatar_url'] as String?,
 );
 
 /// Member publik sebuah PB. Di mode lokal belum ada profil pemain lain di HP
@@ -69,7 +75,11 @@ class PublicMembersSection extends ConsumerWidget {
             children: [
               for (final m in list)
                 YbListRow(
-                  leading: YbAvatar(initialsOf(m.name), size: 40),
+                  leading: YbAvatar(
+                    initialsOf(m.name),
+                    size: 40,
+                    photoPath: m.avatarUrl,
+                  ),
                   title: m.name,
                   subtitle: m.summary.isEmpty ? 'Member' : m.summary,
                   onTap: () => showPublicMemberSheet(context, m),
@@ -94,48 +104,57 @@ Future<void> showPublicMemberSheet(BuildContext context, PublicMember m) =>
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
+      isScrollControlled: true,
       builder: (context) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              YbAvatar(initialsOf(m.name), size: 72),
-              const SizedBox(height: 12),
-              Text(
-                m.name,
-                style: YbText.display(size: 22),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 16),
-              YbGroup(
-                children: [
-                  YbListRow(
-                    icon: Icons.bar_chart_rounded,
-                    title: 'Level',
-                    subtitle: m.level?.label ?? 'Belum diisi',
-                  ),
-                  YbListRow(
-                    icon: Icons.place_outlined,
-                    title: 'Area main',
-                    subtitle: m.area ?? 'Belum diisi',
-                  ),
-                  YbListRow(
-                    icon: Icons.event_outlined,
-                    title: 'Hari main',
-                    subtitle: m.weekdays.isEmpty
-                        ? 'Belum diisi'
-                        : m.weekdays.map((d) => dayNames[d]).join(', '),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Kontak tidak ditampilkan. Ajak main lewat pengurus PB.',
-                style: YbText.body(size: 13, color: YbColors.muted),
-                textAlign: TextAlign.center,
-              ),
-            ],
+        // Bisa digulir supaya tidak meluber di layar kecil atau teks besar.
+        child: SingleChildScrollView(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                YbAvatar(
+                  initialsOf(m.name),
+                  size: 72,
+                  photoPath: m.avatarUrl,
+                  zoomable: m.avatarUrl != null,
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  m.name,
+                  style: YbText.display(size: 22),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 16),
+                YbGroup(
+                  children: [
+                    YbListRow(
+                      icon: Icons.bar_chart_rounded,
+                      title: 'Level',
+                      subtitle: m.level?.label ?? 'Belum diisi',
+                    ),
+                    YbListRow(
+                      icon: Icons.place_outlined,
+                      title: 'Area main',
+                      subtitle: m.area ?? 'Belum diisi',
+                    ),
+                    YbListRow(
+                      icon: Icons.event_outlined,
+                      title: 'Hari main',
+                      subtitle: m.weekdays.isEmpty
+                          ? 'Belum diisi'
+                          : m.weekdays.map((d) => dayNames[d]).join(', '),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'Kontak tidak ditampilkan. Ajak main lewat pengurus PB.',
+                  style: YbText.body(size: 13, color: YbColors.muted),
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ),
           ),
         ),
       ),

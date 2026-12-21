@@ -495,6 +495,11 @@ class _NoticeRow extends StatelessWidget {
         YbColors.warningSoft,
         YbColors.warning,
       ),
+      NoticeKind.reminder => (
+        Icons.notifications_active_outlined,
+        YbColors.warningSoft,
+        YbColors.warning,
+      ),
       NoticeKind.followUp => (
         Icons.chat_outlined,
         YbColors.primarySoft,

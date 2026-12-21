@@ -170,6 +170,7 @@ Map<String, Object?> _dueToJson(Due d) => {
   'paid': d.paid,
   'paidAt': d.paidAt?.toIso8601String(),
   'cancelledAt': d.cancelledAt?.toIso8601String(),
+  'remindedAt': d.remindedAt?.toIso8601String(),
   if (d.refund case final r?)
     'refund': {
       'status': r.status.name,
@@ -194,11 +195,13 @@ Due _dueFromJson(Object? json) {
   final r = m['refund'] as Map<String, Object?>?;
   final paidAt = m['paidAt'] as String?;
   final cancelledAt = m['cancelledAt'] as String?;
+  final remindedAt = m['remindedAt'] as String?;
   return Due(
     amount: m['amount']! as int,
     paid: m['paid']! as bool,
     paidAt: paidAt == null ? null : DateTime.parse(paidAt),
     cancelledAt: cancelledAt == null ? null : DateTime.parse(cancelledAt),
+    remindedAt: remindedAt == null ? null : DateTime.parse(remindedAt),
     refund: r == null
         ? null
         : Refund(

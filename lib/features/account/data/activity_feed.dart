@@ -73,7 +73,7 @@ class PlayerNotice {
   bool get needsAction => action != null;
 }
 
-enum NoticeKind { session, rejected, unpaid, paid, followUp }
+enum NoticeKind { session, rejected, unpaid, reminder, paid, followUp }
 
 /// Notifikasi pemain dari data PB-ku: sesi 2 hari ke depan yang belum
 /// dijawab, bukti yang ditolak, iuran belum dibayar, dan iuran yang baru
@@ -131,6 +131,20 @@ List<PlayerNotice> playerNotices(
               time: due.proof!.sentAt,
               kind: NoticeKind.rejected,
               action: 'Kirim ulang bukti',
+            ),
+          );
+        case DueState.unpaid when due.billable && due.remindedAt != null:
+          // Pengurus menekan Ingatkan: waktunya jadi waktu notifikasi, jadi
+          // tiap pengingat baru juga sampai ke HP sebagai notifikasi baru.
+          out.add(
+            PlayerNotice(
+              pbId: m.pbId,
+              title: 'Pengurus $name mengingatkan iuran',
+              message:
+                  '${formatRupiah(due.amount)} untuk ${e.title}, ${formatDate(e.start)} belum dibayar.',
+              time: due.remindedAt!,
+              kind: NoticeKind.reminder,
+              action: 'Bayar iuran',
             ),
           );
         case DueState.unpaid when due.billable:

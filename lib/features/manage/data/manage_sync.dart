@@ -147,6 +147,7 @@ Map<String, Object?> _dueColumns(Due d) => {
   'paid': d.paid,
   'paid_at': d.paidAt?.toUtc().toIso8601String(),
   'cancelled_at': d.cancelledAt?.toUtc().toIso8601String(),
+  'reminded_at': d.remindedAt?.toUtc().toIso8601String(),
   'proof_path': _storagePath(d.proof?.path),
   'proof_status': d.proof?.status.name,
   'proof_reason': d.proof?.reason,
@@ -511,6 +512,7 @@ Due dueFromRow(Map<String, dynamic> d) => Due(
   paid: d['paid'] as bool,
   paidAt: _time(d['paid_at']),
   cancelledAt: _time(d['cancelled_at']),
+  remindedAt: _time(d['reminded_at']),
   proof: d['proof_path'] == null
       ? null
       : PaymentProof(

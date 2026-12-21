@@ -152,10 +152,26 @@ class Due {
     this.refund,
     this.paidAt,
     this.cancelledAt,
+    this.remindedAt,
   });
 
   final int amount;
   final bool paid;
+
+  /// Terakhir kali pengurus mengingatkan iuran ini (notifikasi di app atau
+  /// WhatsApp). Null kalau belum pernah.
+  final DateTime? remindedAt;
+
+  /// Jeda minimal sebelum iuran yang sama diingatkan lagi.
+  static const remindCooldown = Duration(hours: 24);
+
+  /// Boleh diingatkan: belum lunas, belum mengirim bukti, bukan milik member
+  /// yang sudah batal.
+  bool get remindable => billable && !paid && !awaitingCheck;
+
+  /// Baru diingatkan kurang dari [remindCooldown] yang lalu.
+  bool remindedRecently(DateTime now) =>
+      remindedAt != null && now.difference(remindedAt!) < remindCooldown;
 
   /// Bukti transfer terakhir, kalau member mengirimnya.
   final PaymentProof? proof;
@@ -193,6 +209,7 @@ class Due {
     bool clearPaidAt = false,
     DateTime? cancelledAt,
     bool clearCancelledAt = false,
+    DateTime? remindedAt,
   }) => Due(
     amount: amount ?? this.amount,
     paid: paid ?? this.paid,
@@ -200,6 +217,7 @@ class Due {
     refund: clearRefund ? null : (refund ?? this.refund),
     paidAt: clearPaidAt ? null : (paidAt ?? this.paidAt),
     cancelledAt: clearCancelledAt ? null : (cancelledAt ?? this.cancelledAt),
+    remindedAt: remindedAt ?? this.remindedAt,
   );
 }
 
