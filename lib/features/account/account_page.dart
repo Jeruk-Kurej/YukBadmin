@@ -50,6 +50,9 @@ class AccountPage extends ConsumerWidget {
     final profilePublic = ref.watch(profilePublicProvider);
     final shareInterest = ref.watch(shareInterestProvider);
     final isAdmin = ref.watch(isAdminProvider).value ?? false;
+    if (user == null && mode == AccountMode.player) {
+      return const _GuestAccount();
+    }
 
     final days = prefs.weekdays.toList()..sort();
     final dayText = days.isEmpty
@@ -1128,6 +1131,90 @@ class _RoleInvite extends StatelessWidget {
                     ],
                   ),
                 ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Akun untuk tamu: ajakan masuk, lalu bantuan dan tur yang bisa dipakai tanpa
+/// akun.
+class _GuestAccount extends ConsumerWidget {
+  const _GuestAccount();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return YbCollapsingTitle(
+      title: 'Akun',
+      child: SingleChildScrollView(
+        padding: EdgeInsets.only(bottom: ybScrollBottom(context)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            YbArcHero(
+              depth: 26,
+              slashes: false,
+              // Teks tamu hanya dua baris, jadi sisi bawah busur yang
+              // melengkung ke atas di tepi kiri hampir menyentuh kalimat.
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      'Akun',
+                      style: YbText.hero(size: 32, color: YbColors.onNight),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Kamu sedang melihat-lihat sebagai tamu.',
+                    style: YbText.body(
+                      color: YbColors.onNight.withValues(alpha: 0.8),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
+              child: _RoleInvite(
+                icon: Icons.person_add_alt_1_outlined,
+                title: 'Masuk atau buat akun',
+                subtitle: 'Gabung PB, bayar iuran, ikut lomba',
+                semanticLabel: 'Masuk atau buat akun',
+                background: YbColors.night,
+                foreground: YbColors.onNight,
+                accent: YbColors.accent,
+                onAccent: YbColors.onAccent,
+                shadow: YbColors.accent,
+                iconEdge: YbColors.accent,
+                net: true,
+                netColor: YbColors.accent.withValues(alpha: 0.35),
+                onTap: () => context.push('/masuk'),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
+              child: YbGroup(
+                children: [
+                  YbListRow(
+                    icon: Icons.help_outline,
+                    title: 'Bantuan',
+                    subtitle: 'Pertanyaan yang sering muncul',
+                    onTap: () => context.push('/bantuan'),
+                  ),
+                  YbListRow(
+                    icon: Icons.play_circle_outline,
+                    title: 'Tur aplikasi',
+                    subtitle: 'Lihat cara memakai YukBadmin',
+                    onTap: () => startPlayerTour(context, ref),
+                  ),
+                ],
               ),
             ),
           ],

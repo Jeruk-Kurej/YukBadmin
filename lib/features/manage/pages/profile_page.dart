@@ -284,6 +284,7 @@ class _PbProfilePageState extends ConsumerState<PbProfilePage> {
                     label: 'Lokasi GOR',
                     child: LocationField(
                       value: _location,
+                      markerPath: _logoPath,
                       onChanged: (v) {
                         if (v != null) setState(() => _location = v);
                       },

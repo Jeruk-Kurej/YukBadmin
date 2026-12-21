@@ -73,7 +73,11 @@ class LocationField extends ConsumerStatefulWidget {
     required this.onChanged,
     this.errorText,
     this.hint = 'Nama GOR, alamat, atau link Google Maps',
+    this.markerPath,
   });
+
+  /// Logo PB atau toko yang menjadi penanda di peta kecil.
+  final String? markerPath;
 
   final PbLocation? value;
   final ValueChanged<PbLocation?> onChanged;
@@ -258,6 +262,7 @@ class _LocationFieldState extends ConsumerState<LocationField> {
               key: ValueKey('${value.latitude},${value.longitude}'),
               latitude: value.latitude,
               longitude: value.longitude,
+              markerPath: widget.markerPath,
               onChanged: (p) {
                 if (p == null) {
                   widget.onChanged(null);
