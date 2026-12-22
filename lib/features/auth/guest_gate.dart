@@ -5,7 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../app/theme.dart';
 import '../pb/state/providers.dart' show sessionProvider;
 
-/// Sudah masuk. Kalau belum (tamu), lembar "Masuk dulu" tampil dan hasilnya
+/// Sudah masuk. Kalau belum (tamu), lembar ajakan masuk tampil dan hasilnya
 /// false, jadi pemanggil berhenti. Dipakai di setiap tindakan yang butuh akun:
 /// gabung PB, bayar, menghubungi toko, mendaftar lomba, dan sejenisnya.
 Future<bool> requireLogin(BuildContext context, String reason) async {
@@ -36,11 +36,10 @@ class _LoginSheet extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Masuk dulu untuk $reason', style: YbText.display(size: 22)),
+            Text('Masuk untuk $reason', style: YbText.display(size: 22)),
             const SizedBox(height: 8),
             Text(
-              'Kamu bisa melihat-lihat tanpa akun. Untuk yang satu ini, masuk '
-              'atau buat akun dulu.',
+              'Fitur ini hanya tersedia bagi pengguna yang memiliki akun.',
               style: YbText.body(color: YbColors.muted),
             ),
             const SizedBox(height: 20),

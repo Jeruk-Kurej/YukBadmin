@@ -160,7 +160,7 @@ class CompetitionDetailPage extends ConsumerWidget {
   }
 
   Future<void> _contact(BuildContext context, Competition c) async {
-    if (!await requireLogin(context, 'bertanya soal lomba')) return;
+    if (!await requireLogin(context, 'bertanya tentang lomba')) return;
     final ok = await openWhatsApp(
       c.contactWhatsapp,
       'Halo, saya lihat "${c.title}" di YukBadmin. '

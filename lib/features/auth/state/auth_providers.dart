@@ -330,7 +330,7 @@ PlayerPreferences profileToPreferences(Map<String, dynamic> row) {
 /// di Supabase (Authentication → URL Configuration).
 const googleRedirectUrl = 'com.oheb.yukbadmin://login-callback';
 
-/// Pengguna memilih "Lihat dulu" tanpa masuk. Hanya berlaku selama app
+/// Pengguna memilih "Masuk tanpa akun". Hanya berlaku selama app
 /// terbuka dan tidak disimpan: buka app lagi, layar Masuk muncul lagi. Begitu
 /// ada akun yang masuk, mode tamu selesai.
 class GuestNotifier extends Notifier<bool> {

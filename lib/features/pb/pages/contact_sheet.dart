@@ -12,7 +12,7 @@ import '../../auth/guest_gate.dart';
 
 /// P10 Hubungi pengurus.
 Future<void> showContactSheet(BuildContext context, Pb pb) async {
-  if (!await requireLogin(context, 'bertanya ke pengurus PB')) return;
+  if (!await requireLogin(context, 'menghubungi pengurus PB')) return;
   if (!context.mounted) return;
   await showModalBottomSheet<void>(
     context: context,
