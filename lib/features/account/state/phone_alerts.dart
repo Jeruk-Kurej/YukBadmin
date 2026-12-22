@@ -17,6 +17,7 @@ import '../../shop/data/stats_models.dart';
 import '../../shop/state/stats_providers.dart';
 import '../data/activity_feed.dart';
 import 'notices.dart';
+import 'push_registration.dart';
 
 /// Satu notifikasi HP. [key] mencegah notifikasi yang sama dikirim dua kali.
 typedef PhoneAlert = ({String key, String title, String body});
@@ -185,7 +186,10 @@ Future<void> _deliver(Ref ref, List<PhoneAlert> current) async {
   ]);
   final notifier = ref.read(phoneNotifierProvider);
   if (notifier == null) return;
+  final byServer = ref.read(pushRegistrationProvider);
   for (final a in fresh) {
+    // Pengingat iuran sudah dikirim server, jangan muncul dua kali.
+    if (byServer && a.key.startsWith('${NoticeKind.reminder.name}|')) continue;
     await notifier.show(
       id: a.key.hashCode & 0x7fffffff,
       title: a.title,

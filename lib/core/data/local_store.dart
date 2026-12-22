@@ -82,6 +82,8 @@ abstract final class CacheKeys {
   static const introSeen = 'v1.introSeen';
   static const seenPromotions = 'v1.seenPromotions';
   static const shownAlerts = 'v1.shownAlerts';
+  static const pushAccount = 'v1.pushAccount';
+  static const pushAddress = 'v1.pushAddress';
   static const trialReminderDismissed = 'v1.trialReminderDismissed';
 }
 
