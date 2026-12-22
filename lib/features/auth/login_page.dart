@@ -6,7 +6,6 @@ import '../../app/theme.dart';
 import '../../core/widgets/yb_brand.dart';
 import '../../core/widgets/yb_widgets.dart';
 import '../manage/pages/manage_widgets.dart' show LabeledField, PageHeader;
-import '../pb/state/providers.dart';
 import 'state/auth_providers.dart';
 
 /// P1 Masuk. Penjelasan fitur sudah ada di pengenalan, jadi layar ini
@@ -16,12 +15,9 @@ class LoginPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final pbCount = ref.watch(nearbyPbProvider).value?.length;
-    final area = ref.watch(preferencesProvider).area;
-
-    final hero = YbArcHero(
-      padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
-      child: _HeroContent(pbCount: pbCount, area: area),
+    const hero = YbArcHero(
+      padding: EdgeInsets.fromLTRB(24, 16, 24, 8),
+      child: _HeroContent(),
     );
     final actions = SafeArea(
       top: false,
@@ -38,7 +34,7 @@ class LoginPage extends ConsumerWidget {
               icon: const Icon(Icons.mail_outline_rounded),
               label: const Text('Masuk dengan email'),
             ),
-            const _OrDivider(),
+            const SizedBox(height: 10),
             // Tombol Google mengikuti pedoman merek Google: latar
             // putih (gelap di mode gelap), garis abu-abu, logo "G".
             OutlinedButton(
@@ -70,7 +66,7 @@ class LoginPage extends ConsumerWidget {
                   const SizedBox(width: 10),
                   Flexible(
                     child: Text(
-                      'Lanjut dengan Google',
+                      'Masuk dengan Google',
                       overflow: TextOverflow.ellipsis,
                       style: YbText.body(
                         size: 16,
@@ -82,7 +78,24 @@ class LoginPage extends ConsumerWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 14),
+            // Bukan cara masuk ke akun, jadi hanya teks, tanpa bentuk tombol.
+            // Teksnya dirapatkan ke atas supaya terbaca satu kelompok dengan
+            // tombol masuk, sementara area sentuhnya tetap setinggi 48.
+            TextButton(
+              style: TextButton.styleFrom(
+                minimumSize: const Size(44, 48),
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                alignment: Alignment.topCenter,
+              ),
+              onPressed: () {
+                ref.read(guestProvider.notifier).enter();
+                context.go('/beranda');
+              },
+              child: const Text('Masuk tanpa akun'),
+            ),
+            // Catatan syarat menempel di bawah layar, terpisah dari pilihan.
+            const Spacer(),
+            const SizedBox(height: 12),
             Text(
               'Dengan masuk, kamu setuju dengan Syarat dan Ketentuan YukBadmin.',
               textAlign: TextAlign.center,
@@ -96,73 +109,26 @@ class LoginPage extends ConsumerWidget {
     // layar, tidak menempel di bawah. Di layar pendek tinggi hero tetap.
     // Seluruh layar bisa digulir, supaya teks besar tidak memotong tombol.
     return Scaffold(
-      body: Stack(
-        children: [
-          LayoutBuilder(
-            builder: (context, box) => ListView(
-              padding: EdgeInsets.zero,
-              physics: const ClampingScrollPhysics(),
-              children: [
-                SizedBox(
-                  height: box.maxHeight < 700 ? 340 : box.maxHeight * 0.58,
-                  child: hero,
-                ),
-                actions,
-              ],
-            ),
-          ),
-          // Bukan cara masuk, jadi tidak diberi bentuk tombol masuk: tautan
-          // kecil di pojok kanan atas, seperti "lewati" di app lain.
-          Positioned(
-            top: 0,
-            right: 8,
-            child: SafeArea(
-              child: TextButton.icon(
-                style: TextButton.styleFrom(
-                  foregroundColor: YbColors.onNight,
-                  minimumSize: const Size(44, 44),
-                ),
-                onPressed: () {
-                  ref.read(guestProvider.notifier).enter();
-                  context.go('/beranda');
-                },
-                iconAlignment: IconAlignment.end,
-                icon: const Icon(Icons.arrow_forward_rounded, size: 18),
-                label: const Text('Masuk tanpa akun'),
+      body: LayoutBuilder(
+        builder: (context, box) => CustomScrollView(
+          physics: const ClampingScrollPhysics(),
+          slivers: [
+            SliverToBoxAdapter(
+              child: SizedBox(
+                height: box.maxHeight < 700 ? 340 : box.maxHeight * 0.58,
+                child: hero,
               ),
             ),
-          ),
-        ],
+            SliverFillRemaining(hasScrollBody: false, child: actions),
+          ],
+        ),
       ),
     );
   }
 }
 
-/// Pemisah "atau" di antara dua cara masuk.
-class _OrDivider extends StatelessWidget {
-  const _OrDivider();
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 10),
-    child: Row(
-      children: [
-        const Expanded(child: Divider()),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: Text('atau', style: YbText.label()),
-        ),
-        const Expanded(child: Divider()),
-      ],
-    ),
-  );
-}
-
 class _HeroContent extends StatelessWidget {
-  const _HeroContent({required this.pbCount, required this.area});
-
-  final int? pbCount;
-  final String area;
+  const _HeroContent();
 
   @override
   Widget build(BuildContext context) {
@@ -196,46 +162,6 @@ class _HeroContent extends StatelessWidget {
                     color: YbColors.onNight.withValues(alpha: 0.85),
                   ),
                 ),
-                if (pbCount != null && pbCount! > 0) ...[
-                  const SizedBox(height: 20),
-                  // Angka asli dari daftar PB, bukan angka karangan.
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: YbBrand.nightRaised,
-                      borderRadius: BorderRadius.circular(YbRadius.pill),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.14),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.groups_rounded,
-                          size: 18,
-                          color: YbColors.accent,
-                        ),
-                        const SizedBox(width: 8),
-                        Flexible(
-                          child: Text(
-                            '$pbCount PB aktif di $area',
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: YbText.body(
-                              size: 14,
-                              weight: FontWeight.w600,
-                              color: YbColors.onNight,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
                 const SizedBox(height: 28),
               ],
             ),
