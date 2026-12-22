@@ -31,7 +31,7 @@ void main() {
   testWidgets('belum masuk diarahkan ke layar Masuk', (tester) async {
     await pumpApp(tester);
     expect(find.text('YukBadmin'), findsOneWidget);
-    expect(find.text('Lanjut dengan Google'), findsOneWidget);
+    expect(find.text('Masuk dengan Google'), findsOneWidget);
   });
 
   testWidgets(

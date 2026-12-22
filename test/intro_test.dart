@@ -95,7 +95,7 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.tap(find.text('Mulai'));
     await tester.pumpAndSettle();
-    expect(find.text('Lanjut dengan Google'), findsOneWidget);
+    expect(find.text('Masuk dengan Google'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

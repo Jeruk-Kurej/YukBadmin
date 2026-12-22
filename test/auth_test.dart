@@ -117,17 +117,17 @@ void main() {
       tester,
     ) async {
       final c = await pumpApp(tester);
-      await tester.tap(find.text('Lanjut dengan Google'));
+      await tester.tap(find.text('Masuk dengan Google'));
       await tester.pump();
       expect(find.textContaining('tersambung ke server'), findsOneWidget);
       expect(c.read(sessionProvider), isNull);
     });
 
     test('pesan email terdaftar mengarahkan ke Google', () {
-      expect(AuthError.emailTaken.message, contains('Lanjut dengan Google'));
+      expect(AuthError.emailTaken.message, contains('Masuk dengan Google'));
       expect(
         AuthError.invalidCredentials.message,
-        contains('Lanjut dengan Google'),
+        contains('Masuk dengan Google'),
       );
     });
 

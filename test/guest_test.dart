@@ -74,16 +74,23 @@ void main() {
       },
     );
 
-    testWidgets('tombol masuk dekat tengah layar dan dipisah "atau"', (
+    testWidgets('tombol masuk dekat tengah layar, syarat di paling bawah', (
       tester,
     ) async {
       await openLogin(tester);
       final email = tester.getRect(find.text('Masuk dengan email'));
-      final or = tester.getRect(find.text('atau'));
-      final google = tester.getRect(find.text('Lanjut dengan Google'));
+      final google = tester.getRect(find.text('Masuk dengan Google'));
       expect(email.center.dy, lessThan(844 * 0.68));
-      expect(or.top, greaterThan(email.bottom));
-      expect(or.bottom, lessThan(google.top));
+      expect(google.top, greaterThan(email.bottom));
+      // Jumlah PB tidak ditampilkan: daerah pengguna belum diketahui.
+      expect(find.textContaining('PB aktif'), findsNothing);
+      // Pilihan tanpa akun ada di bawah tombol Google.
+      final guest = tester.getRect(find.text('Masuk tanpa akun'));
+      expect(guest.top, greaterThan(google.bottom));
+      // Rapat ke tombol Google, sementara catatan syarat ada di bawah layar.
+      expect(guest.top - google.bottom, lessThan(30));
+      final terms = tester.getRect(find.textContaining('Syarat dan Ketentuan'));
+      expect(terms.bottom, greaterThan(844 - 40));
     });
 
     testWidgets('tamu bisa membuka Cari PB dan detail PB', (tester) async {
@@ -191,6 +198,9 @@ void main() {
         textScale: 1.3,
       );
       expect(tester.takeException(), isNull);
+      // Di layar kecil pilihan ini bisa berada di bawah lipatan.
+      await tester.ensureVisible(find.text('Masuk tanpa akun'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Masuk tanpa akun'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);

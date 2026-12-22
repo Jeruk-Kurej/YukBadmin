@@ -58,7 +58,7 @@ void main() {
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await tester.pumpWidget(const ProviderScope(child: YukBadminApp()));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Lanjut dengan Google'));
+    await tester.tap(find.text('Masuk dengan Google'));
     await tester.pump();
     expect(find.text(AuthError.googleUnavailable.message), findsOneWidget);
   });
