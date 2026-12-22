@@ -50,7 +50,7 @@ void main() {
 
   Future<ProviderContainer> asGuest(WidgetTester tester) async {
     final c = await openLogin(tester);
-    await tester.tap(find.text('Lihat dulu'));
+    await tester.tap(find.text('Masuk tanpa akun'));
     await tester.pumpAndSettle();
     return c;
   }
@@ -59,18 +59,38 @@ void main() {
       c.read(routerProvider).state.matchedLocation;
 
   group('masuk sebagai tamu', () {
-    testWidgets('tombol Lihat dulu ada di layar Masuk dan membuka Beranda', (
+    testWidgets(
+      'tombol Masuk tanpa akun ada di layar Masuk dan membuka Beranda',
+      (tester) async {
+        final c = await openLogin(tester);
+        expect(find.text('Masuk dengan email'), findsOneWidget);
+        expect(find.text('Masuk tanpa akun'), findsOneWidget);
+        await tester.tap(find.text('Masuk tanpa akun'));
+        await tester.pumpAndSettle();
+        expect(where(c), '/beranda');
+        expect(c.read(sessionProvider), isNull);
+        expect(find.text('Jelajahi YukBadmin'), findsOneWidget);
+        expect(find.text('Masuk untuk bergabung'), findsOneWidget);
+      },
+    );
+
+    testWidgets('tombol masuk dekat tengah layar, syarat di paling bawah', (
       tester,
     ) async {
-      final c = await openLogin(tester);
-      expect(find.text('Masuk dengan email'), findsOneWidget);
-      expect(find.text('Lihat dulu'), findsOneWidget);
-      await tester.tap(find.text('Lihat dulu'));
-      await tester.pumpAndSettle();
-      expect(where(c), '/beranda');
-      expect(c.read(sessionProvider), isNull);
-      expect(find.text('Lihat-lihat dulu'), findsOneWidget);
-      expect(find.text('Masuk untuk bergabung'), findsOneWidget);
+      await openLogin(tester);
+      final email = tester.getRect(find.text('Masuk dengan email'));
+      final google = tester.getRect(find.text('Masuk dengan Google'));
+      expect(email.center.dy, lessThan(844 * 0.68));
+      expect(google.top, greaterThan(email.bottom));
+      // Jumlah PB tidak ditampilkan: daerah pengguna belum diketahui.
+      expect(find.textContaining('PB aktif'), findsNothing);
+      // Pilihan tanpa akun ada di bawah tombol Google.
+      final guest = tester.getRect(find.text('Masuk tanpa akun'));
+      expect(guest.top, greaterThan(google.bottom));
+      // Rapat ke tombol Google, sementara catatan syarat ada di bawah layar.
+      expect(guest.top - google.bottom, lessThan(30));
+      final terms = tester.getRect(find.textContaining('Syarat dan Ketentuan'));
+      expect(terms.bottom, greaterThan(844 - 40));
     });
 
     testWidgets('tamu bisa membuka Cari PB dan detail PB', (tester) async {
@@ -110,11 +130,11 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Simpan PB'));
       await tester.pumpAndSettle();
-      expect(find.text('Masuk dulu untuk menyimpan PB'), findsOneWidget);
+      expect(find.text('Masuk untuk menyimpan PB'), findsOneWidget);
       expect(c.read(savedProvider), isEmpty);
       await tester.tap(find.text('Nanti saja'));
       await tester.pumpAndSettle();
-      expect(find.text('Masuk dulu untuk menyimpan PB'), findsNothing);
+      expect(find.text('Masuk untuk menyimpan PB'), findsNothing);
       expect(where(c), '/pb/pb-smash-surabaya');
     });
 
@@ -137,7 +157,7 @@ void main() {
       await tester.tap(find.text('Akun').last);
       await tester.pumpAndSettle();
       expect(
-        find.text('Kamu sedang melihat-lihat sebagai tamu.'),
+        find.text('Kamu sedang memakai YukBadmin sebagai tamu.'),
         findsOneWidget,
       );
       expect(find.text('Masuk atau buat akun'), findsOneWidget);
@@ -156,7 +176,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(where(c), '/beranda');
       expect(c.read(guestProvider), isFalse);
-      expect(find.text('Lihat-lihat dulu'), findsNothing);
+      expect(find.text('Jelajahi YukBadmin'), findsNothing);
     });
 
     testWidgets('keluar dari akun kembali ke layar Masuk, bukan mode tamu', (
@@ -178,7 +198,10 @@ void main() {
         textScale: 1.3,
       );
       expect(tester.takeException(), isNull);
-      await tester.tap(find.text('Lihat dulu'));
+      // Di layar kecil pilihan ini bisa berada di bawah lipatan.
+      await tester.ensureVisible(find.text('Masuk tanpa akun'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Masuk tanpa akun'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       await tester.tap(find.text('Akun').last);
