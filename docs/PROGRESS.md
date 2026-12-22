@@ -2,11 +2,25 @@
 
 Terakhir diperbarui: 22 Desember 2026, oleh Hanzelius. Sebelumnya oleh Bryan.
 
-## Pembaruan 22 Desember 2026: tamu harus masuk untuk membuka PB dan produk
+## Pembaruan 22 Desember 2026: satu app, dua gaya platform
 
+
+- **iPhone mengikuti HIG, Android mengikuti Material 3**, dari satu kode. Hero, tiket, papan skor, kartu, warna, font, dan maskot sama di keduanya. Percabangan lewat `lib/app/platform.dart`.
 - **Tamu tidak bisa membuka detail PB.** Daftar PB dan peta tetap terlihat; menekan PB memunculkan "Masuk untuk melihat detail PB" (`openPb` di `pb_card.dart`). Setelah masuk, PB yang tadi ditekan langsung terbuka (`afterLoginProvider`).
 - **Tamu tidak bisa membuka detail produk.** Daftar Perlengkapan dan hasil saran tetap terlihat; menekan produk memunculkan "Masuk untuk melihat detail produk" (`openProduct` di `gear_feed_page.dart`). Rute `/produk/` dan `/toko/` juga ditutup untuk tamu.
-- **Hasil:** 612 tes lolos, `flutter analyze` bersih.
+- **Judul bilah atas di tengah di Android juga**, sama seperti iPhone.
+- **Admin bisa memilih gaya app** (Akun, bagian "Gaya app": Sistem, iOS, Android). Saat diganti, pembuka smash diputar lagi dan app mulai dari Beranda. Tersimpan per akun di HP itu; saat keluar, app kembali mengikuti HP.
+- **Tombol navigasi Android disembunyikan** (HP tiga tombol saja): geser dari tepi bawah untuk memunculkannya. Android menampilkan pesan "Viewing full screen" sekali saat pertama kali; itu bawaan sistem.
+- **Tombol kembali Android:** ke tab pertama dulu, lalu keluar app. Tur dan pengenalan juga mengikuti tombol kembali.
+- **Isian tidak hilang diam-diam:** formulir, lembar isian, impor, dan kehadiran bertanya "Buang perubahan?" (`DiscardGuard`).
+- **Gagal memuat bukan berarti kosong atau dihapus:** ada pesan dan "Coba lagi" di PB, PB-ku, produk, toko, lomba, artikel, dan layar pengurus.
+- **Keterbacaan:** level PB di atas foto diberi alas biru malam, tombol Filter aktif berwarna limau, dan beberapa warna mode gelap diperbaiki (`test/contrast_test.dart`).
+- **Aset Android:** ikon adaptif dan bertema, logo layar pembuka Android 12+, dan ikon notifikasi putih. HP dikunci tegak di kedua platform; tablet bebas diputar.
+- **Bug lama yang diperbaiki:** menyimpan artikel atau lomba setelah "Turunkan" menayangkannya lagi.
+- **Pengingat iuran yang terlewat.** Sambungan realtime putus begitu app diminimalkan dan perubahan selama itu tidak dikirim ulang. Sekarang semua data dimuat ulang saat app dibuka lagi (`realtime_sync.dart`), jadi pengingat tetap muncul. Kolom `dues.reminded_at` sudah ada di server. **Belum ada push:** saat app diminimalkan atau tertutup, HP belum berbunyi.
+- **Galat langsung tampil:** pakai `.orFailed` (`core/data/load_state.dart`) sebelum `when` atau `whenData`. Tanpa itu, percobaan ulang otomatis Riverpod menahan pesan galat sekitar 39 detik.
+- **Hasil:** 869 tes lolos, `flutter analyze` bersih. Android dicoba di emulator (Android 16); iPhone baru dibangun dan dilihat lewat gambar dari kode, **belum dicoba di simulator atau HP asli**.
+- **Belum dikerjakan:** hapus akun dan atur ulang kata sandi (butuh server), tata letak khusus tablet, dan Figma.
 
 ## Pembaruan 20 Desember 2026: pengingat iuran dari pengurus dan foto member (belum di-commit)
 
@@ -14,7 +28,7 @@ Terakhir diperbarui: 22 Desember 2026, oleh Hanzelius. Sebelumnya oleh Bryan.
 - **Sisi member.** Waktu pengingat disimpan di `dues.reminded_at`. `playerNotices` mengubahnya jadi notifikasi "Pengurus … mengingatkan iuran" dengan waktu pengingat, jadi tiap pengingat baru juga jadi notifikasi HP baru lewat `phoneAlertsProvider`. **Belum ada push dari server:** notifikasi HP hanya muncul saat app berjalan.
 - **Migrasi yang harus dijalankan di SQL Editor:** `20261214090000_foto_member_publik.sql` (foto profil ikut di `pb_public_members`) dan `20261214100000_pengingat_iuran.sql` (kolom `reminded_at`). Sebelum dijalankan, app tetap jalan (foto jadi inisial, pengingat belum sampai ke member).
 - Saklar "Ingatkan yang belum bayar" di Sistem iuran masih belum terhubung ke apa pun.
-- **Mode tamu.** Teks "Masuk tanpa akun" di bawah tombol "Masuk dengan Google" (sebelumnya "Lanjut dengan Google") pada layar Masuk; catatan syarat di paling bawah, dan lencana "PB aktif di ..." dihapus (`guestProvider`, tidak disimpan: buka app lagi, layar Masuk muncul lagi). Tamu bisa melihat Beranda, Cari PB (daftar saja; detail PB butuh akun sejak 22 Desember 2026), Perlengkapan (daftar saja), info lomba, Bantuan, dan Tur. Yang butuh akun memunculkan lembar "Masuk untuk …" (`requireLogin` di `auth/guest_gate.dart`): simpan PB, tanya atau gabung PB, hubungi toko, daftar atau tanya lomba, notifikasi. Rute `_guestBlocked` di `router.dart` mengarahkan tamu ke Masuk (PB-ku, riwayat, tersimpan, daftar PB atau toko, Kelola, toko, admin, promosi lomba). Tab Akun tamu hanya berisi ajakan masuk, Bantuan, dan Tur. Kalimat layar sambutan diganti jadi "YukBadmin tidak menyediakan pemesanan lapangan."
+- **Mode tamu.** Teks "Masuk tanpa akun" di bawah tombol "Masuk dengan Google" (sebelumnya "Lanjut dengan Google") pada layar Masuk; catatan syarat di paling bawah, dan lencana "PB aktif di ..." dihapus (`guestProvider`, tidak disimpan: buka app lagi, layar Masuk muncul lagi). Tamu bisa melihat Beranda, Cari PB (daftar saja; detail PB butuh akun sejak 22 Desember 2026), Perlengkapan, info lomba, Bantuan, dan Tur. Yang butuh akun memunculkan lembar "Masuk untuk …" (`requireLogin` di `auth/guest_gate.dart`): simpan PB, tanya atau gabung PB, hubungi toko, daftar atau tanya lomba, notifikasi. Rute `_guestBlocked` di `router.dart` mengarahkan tamu ke Masuk (PB-ku, riwayat, tersimpan, daftar PB atau toko, Kelola, toko, admin, promosi lomba). Tab Akun tamu hanya berisi ajakan masuk, Bantuan, dan Tur. Kalimat layar sambutan diganti jadi "YukBadmin tidak menyediakan pemesanan lapangan."
 - Beranda: kartu hari kosong (`EmptyDayCard`), tanggal di atas. Titik di peta kecil lokasi memakai logo PB atau toko.
 
 ## Pembaruan 13 Desember 2026: banyak PB dan perapian tampilan (belum di-commit)
