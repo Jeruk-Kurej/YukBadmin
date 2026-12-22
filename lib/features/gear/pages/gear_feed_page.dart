@@ -1,3 +1,5 @@
+import 'dart:async' show unawaited;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -7,6 +9,7 @@ import '../../../app/theme.dart';
 import '../../../app/tours.dart';
 import '../../../core/widgets/yb_brand.dart';
 import '../../../core/widgets/yb_widgets.dart';
+import '../../auth/guest_gate.dart';
 import '../../shop/data/stats_models.dart';
 import '../../shop/pages/seen_once.dart';
 import '../data/gear_models.dart';
@@ -18,6 +21,26 @@ import '../../../core/widgets/photo.dart' show PhotoCounter;
 YbTag stockTag(bool inStock, {bool service = false}) => inStock
     ? const YbTag('Tersedia', tone: YbTagTone.success)
     : YbTag(service ? 'Penuh' : 'Habis', tone: YbTagTone.warning);
+
+/// Membuka detail produk. Tamu diminta masuk dulu: daftar perlengkapan boleh
+/// dilihat tanpa akun, isinya tidak.
+Future<void> openProduct(
+  BuildContext context,
+  String productId, {
+  StatSource source = StatSource.perlengkapan,
+  String? heroTag,
+}) async {
+  final location = '/produk/$productId?dari=${source.name}';
+  if (!await requireLogin(
+    context,
+    'melihat detail produk',
+    destination: location,
+  )) {
+    return;
+  }
+  if (!context.mounted) return;
+  unawaited(context.push(location, extra: heroTag));
+}
 
 /// Kartu produk untuk grid feed dan halaman toko.
 class ProductCard extends StatelessWidget {
@@ -44,9 +67,11 @@ class ProductCard extends StatelessWidget {
       child: YbCard(
         look: YbCardLook.edged,
         padding: EdgeInsets.zero,
-        onTap: () => context.push(
-          '/produk/${product.id}?dari=${source.name}',
-          extra: 'produk-${product.id}',
+        onTap: () => openProduct(
+          context,
+          product.id,
+          source: source,
+          heroTag: 'produk-${product.id}',
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

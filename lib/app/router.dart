@@ -17,8 +17,13 @@ import '../features/admin/pages/article_form_page.dart';
 import '../features/admin/state/admin_providers.dart';
 import '../features/auth/intro_page.dart';
 import '../features/auth/login_page.dart';
+import '../features/auth/signing_in.dart' show signingInProvider;
 import '../features/auth/state/auth_providers.dart'
-    show signInLandingProvider, pendingPreferencesProvider, guestProvider;
+    show
+        afterLoginProvider,
+        signInLandingProvider,
+        pendingPreferencesProvider,
+        guestProvider;
 import '../features/auth/preferences_page.dart';
 import '../features/club/pages/club_pages.dart';
 import '../features/competition/pages/competition_form_page.dart';
@@ -60,6 +65,11 @@ const _managerPrefixes = ['/kelola', '/member', '/sesi', '/impor'];
 
 /// Rute yang butuh akun. Tamu yang membukanya diarahkan ke layar Masuk.
 const _guestBlocked = [
+  // Garis miring di akhir: halaman detail saja. '/pb-ku' dan '/toko-saya' punya
+  // barisnya sendiri.
+  '/pb/',
+  '/produk/',
+  '/toko/',
   '/pb-ku',
   '/riwayat',
   '/notifikasi',
@@ -541,6 +551,31 @@ final routerProvider = Provider<GoRouter>((ref) {
   ref.listen(isAdminProvider, (_, _) => router.refresh());
   // Menyalakan pendengar masuk (termasuk tautan balik Google dan verifikasi).
   ref.read(signInLandingProvider);
+  // Tujuan yang ditekan tamu dibuka setelah masuk selesai, di atas Beranda
+  // supaya tombol kembali tetap punya tempat pulang. Ditunggu satu bingkai
+  // karena layar Masuk dan Preferensi juga masih mengarahkan ke Beranda.
+  void openAfterLogin() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (!ref.mounted) return;
+    final destination = ref.read(afterLoginProvider);
+    if (destination == null) return;
+    final location = router.state.matchedLocation;
+    if (ref.read(sessionProvider) == null) {
+      // Batal masuk: tujuannya dilupakan.
+      if (!location.startsWith('/masuk')) {
+        ref.read(afterLoginProvider.notifier).set(null);
+      }
+      return;
+    }
+    if (location != '/beranda' ||
+        ref.read(pendingPreferencesProvider) ||
+        ref.read(signingInProvider)) {
+      return;
+    }
+    ref.read(afterLoginProvider.notifier).set(null);
+    router.push(destination);
+  });
+  router.routerDelegate.addListener(openAfterLogin);
+  ref.listen(signingInProvider, (_, _) => openAfterLogin());
   ref.onDispose(router.dispose);
   return router;
 });

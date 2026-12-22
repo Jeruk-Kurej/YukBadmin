@@ -1,6 +1,12 @@
 # YukBadmin: status dan konteks project
 
-Terakhir diperbarui: 5 Desember 2026, oleh Hanzelius. Sebelumnya oleh Bryan.
+Terakhir diperbarui: 22 Desember 2026, oleh Hanzelius. Sebelumnya oleh Bryan.
+
+## Pembaruan 22 Desember 2026: tamu harus masuk untuk membuka PB dan produk
+
+- **Tamu tidak bisa membuka detail PB.** Daftar PB dan peta tetap terlihat; menekan PB memunculkan "Masuk untuk melihat detail PB" (`openPb` di `pb_card.dart`). Setelah masuk, PB yang tadi ditekan langsung terbuka (`afterLoginProvider`).
+- **Tamu tidak bisa membuka detail produk.** Daftar Perlengkapan dan hasil saran tetap terlihat; menekan produk memunculkan "Masuk untuk melihat detail produk" (`openProduct` di `gear_feed_page.dart`). Rute `/produk/` dan `/toko/` juga ditutup untuk tamu.
+- **Hasil:** 612 tes lolos, `flutter analyze` bersih.
 
 ## Pembaruan 20 Desember 2026: pengingat iuran dari pengurus dan foto member (belum di-commit)
 
@@ -8,7 +14,7 @@ Terakhir diperbarui: 5 Desember 2026, oleh Hanzelius. Sebelumnya oleh Bryan.
 - **Sisi member.** Waktu pengingat disimpan di `dues.reminded_at`. `playerNotices` mengubahnya jadi notifikasi "Pengurus … mengingatkan iuran" dengan waktu pengingat, jadi tiap pengingat baru juga jadi notifikasi HP baru lewat `phoneAlertsProvider`. **Belum ada push dari server:** notifikasi HP hanya muncul saat app berjalan.
 - **Migrasi yang harus dijalankan di SQL Editor:** `20261214090000_foto_member_publik.sql` (foto profil ikut di `pb_public_members`) dan `20261214100000_pengingat_iuran.sql` (kolom `reminded_at`). Sebelum dijalankan, app tetap jalan (foto jadi inisial, pengingat belum sampai ke member).
 - Saklar "Ingatkan yang belum bayar" di Sistem iuran masih belum terhubung ke apa pun.
-- **Mode tamu.** Teks "Masuk tanpa akun" di bawah tombol "Masuk dengan Google" (sebelumnya "Lanjut dengan Google") pada layar Masuk; catatan syarat di paling bawah, dan lencana "PB aktif di ..." dihapus (`guestProvider`, tidak disimpan: buka app lagi, layar Masuk muncul lagi). Tamu bisa melihat Beranda, Cari PB, detail PB, Perlengkapan, info lomba, Bantuan, dan Tur. Yang butuh akun memunculkan lembar "Masuk untuk …" (`requireLogin` di `auth/guest_gate.dart`): simpan PB, tanya atau gabung PB, hubungi toko, daftar atau tanya lomba, notifikasi. Rute `_guestBlocked` di `router.dart` mengarahkan tamu ke Masuk (PB-ku, riwayat, tersimpan, daftar PB atau toko, Kelola, toko, admin, promosi lomba). Tab Akun tamu hanya berisi ajakan masuk, Bantuan, dan Tur. Kalimat layar sambutan diganti jadi "YukBadmin tidak menyediakan pemesanan lapangan."
+- **Mode tamu.** Teks "Masuk tanpa akun" di bawah tombol "Masuk dengan Google" (sebelumnya "Lanjut dengan Google") pada layar Masuk; catatan syarat di paling bawah, dan lencana "PB aktif di ..." dihapus (`guestProvider`, tidak disimpan: buka app lagi, layar Masuk muncul lagi). Tamu bisa melihat Beranda, Cari PB (daftar saja; detail PB butuh akun sejak 22 Desember 2026), Perlengkapan (daftar saja), info lomba, Bantuan, dan Tur. Yang butuh akun memunculkan lembar "Masuk untuk …" (`requireLogin` di `auth/guest_gate.dart`): simpan PB, tanya atau gabung PB, hubungi toko, daftar atau tanya lomba, notifikasi. Rute `_guestBlocked` di `router.dart` mengarahkan tamu ke Masuk (PB-ku, riwayat, tersimpan, daftar PB atau toko, Kelola, toko, admin, promosi lomba). Tab Akun tamu hanya berisi ajakan masuk, Bantuan, dan Tur. Kalimat layar sambutan diganti jadi "YukBadmin tidak menyediakan pemesanan lapangan."
 - Beranda: kartu hari kosong (`EmptyDayCard`), tanggal di atas. Titik di peta kecil lokasi memakai logo PB atau toko.
 
 ## Pembaruan 13 Desember 2026: banyak PB dan perapian tampilan (belum di-commit)

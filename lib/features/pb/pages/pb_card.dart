@@ -1,3 +1,5 @@
+import 'dart:async' show unawaited;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -17,6 +19,24 @@ YbTag memberTypeTag(MemberType type) => YbTag(
   type.label,
   tone: type == MemberType.tetap ? YbTagTone.primarySoft : YbTagTone.accent,
 );
+
+/// Membuka detail PB. Tamu diminta masuk dulu: daftar PB boleh dilihat tanpa
+/// akun, isinya tidak.
+Future<void> openPb(
+  BuildContext context,
+  String pbId, {
+  String? heroTag,
+}) async {
+  if (!await requireLogin(
+    context,
+    'melihat detail PB',
+    destination: '/pb/$pbId',
+  )) {
+    return;
+  }
+  if (!context.mounted) return;
+  unawaited(context.push('/pb/$pbId', extra: heroTag));
+}
 
 /// Tombol bintang untuk menyimpan PB.
 class SaveStar extends ConsumerWidget {
@@ -365,7 +385,7 @@ class PbPhotoCard extends ConsumerWidget {
       look: YbCardLook.edged,
       edgeColor: relation == PbRelation.member ? memberEdge(memberType) : null,
       padding: EdgeInsets.zero,
-      onTap: () => context.push('/pb/${pb.id}', extra: heroTag),
+      onTap: () => openPb(context, pb.id, heroTag: heroTag),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -522,7 +542,7 @@ class PbListCard extends StatelessWidget {
     final s = pb.firstSession;
     return YbCard(
       padding: const EdgeInsets.all(12),
-      onTap: () => context.push('/pb/${pb.id}', extra: heroTag),
+      onTap: () => openPb(context, pb.id, heroTag: heroTag),
       child: Row(
         children: [
           ClipRRect(

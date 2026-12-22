@@ -13,7 +13,7 @@ import '../data/gear_models.dart';
 import '../state/gear_providers.dart';
 import '../../shop/data/stats_models.dart';
 import '../../shop/pages/seen_once.dart';
-import 'gear_feed_page.dart' show stockTag;
+import 'gear_feed_page.dart' show openProduct, stockTag;
 import '../../../core/widgets/covers.dart';
 
 enum _Need { raket, sepatu }
@@ -722,12 +722,14 @@ class _SuggestionCard extends StatelessWidget {
                 const SizedBox(height: 14),
                 if (best)
                   FilledButton(
-                    onPressed: () => context.push('/produk/${p.id}?dari=saran'),
+                    onPressed: () =>
+                        openProduct(context, p.id, source: StatSource.saran),
                     child: const Text('Lihat produk dan toko'),
                   )
                 else
                   OutlinedButton(
-                    onPressed: () => context.push('/produk/${p.id}?dari=saran'),
+                    onPressed: () =>
+                        openProduct(context, p.id, source: StatSource.saran),
                     child: const Text('Lihat produk dan toko'),
                   ),
               ],
@@ -767,7 +769,8 @@ class _StringTipCard extends StatelessWidget {
             const SizedBox(height: 10),
             YbCard(
               padding: const EdgeInsets.all(10),
-              onTap: () => context.push('/produk/${product.id}?dari=saran'),
+              onTap: () =>
+                  openProduct(context, product.id, source: StatSource.saran),
               child: Row(
                 children: [
                   ClipRRect(

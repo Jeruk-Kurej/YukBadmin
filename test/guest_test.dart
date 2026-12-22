@@ -5,6 +5,10 @@ import 'package:yukbadmin/app/router.dart';
 import 'package:yukbadmin/core/data/local_store.dart';
 import 'package:yukbadmin/features/auth/intro_page.dart';
 import 'package:yukbadmin/features/auth/state/auth_providers.dart';
+import 'package:yukbadmin/features/gear/pages/gear_feed_page.dart';
+import 'package:yukbadmin/features/gear/pages/product_detail_page.dart';
+import 'package:yukbadmin/features/pb/pages/detail_page.dart';
+import 'package:yukbadmin/features/pb/pages/pb_card.dart';
 import 'package:yukbadmin/features/pb/state/providers.dart';
 import 'package:yukbadmin/main.dart';
 
@@ -93,19 +97,91 @@ void main() {
       expect(terms.bottom, greaterThan(844 - 40));
     });
 
-    testWidgets('tamu bisa membuka Cari PB dan detail PB', (tester) async {
+    testWidgets('tamu melihat daftar PB, tapi menekan PB meminta masuk', (
+      tester,
+    ) async {
       final c = await asGuest(tester);
       await tester.tap(cariPbTab);
       await tester.pumpAndSettle();
       expect(where(c), '/cari');
-      c.read(routerProvider).push('/pb/pb-smash-surabaya');
+      expect(find.byType(PbPhotoCard), findsWidgets);
+
+      await tester.tap(find.byType(PbPhotoCard).first);
       await tester.pumpAndSettle();
-      expect(where(c), '/pb/pb-smash-surabaya');
+      expect(find.text('Masuk untuk melihat detail PB'), findsOneWidget);
+      expect(find.byType(PbDetailPage), findsNothing);
+      expect(where(c), '/cari');
+
+      await tester.tap(find.text('Nanti saja'));
+      await tester.pumpAndSettle();
+      expect(find.text('Masuk untuk melihat detail PB'), findsNothing);
+      expect(where(c), '/cari');
+    });
+
+    testWidgets('kartu PB di peta juga meminta masuk', (tester) async {
+      final c = await asGuest(tester);
+      c.read(routerProvider).go('/cari/peta');
+      await tester.pumpAndSettle();
+      final pb = c.read(pbListProvider).value!.first;
+      final pin = find.byWidgetPredicate(
+        (w) =>
+            w is Semantics &&
+            (w.properties.label ?? '').startsWith(pb.name) &&
+            w.properties.button == true,
+      );
+      await tester.tap(pin.first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(PbListCard));
+      await tester.pumpAndSettle();
+      expect(find.text('Masuk untuk melihat detail PB'), findsOneWidget);
+      expect(find.byType(PbDetailPage), findsNothing);
+    });
+
+    testWidgets(
+      'tamu melihat perlengkapan, tapi menekan produk meminta masuk',
+      (tester) async {
+        final c = await asGuest(tester);
+        c.read(routerProvider).go('/perlengkapan');
+        await tester.pumpAndSettle();
+        expect(find.byType(ProductCard), findsWidgets);
+        await tester.tap(find.byType(ProductCard).first);
+        await tester.pumpAndSettle();
+        expect(find.text('Masuk untuk melihat detail produk'), findsOneWidget);
+        expect(find.byType(ProductDetailPage), findsNothing);
+        await tester.tap(find.text('Nanti saja'));
+        await tester.pumpAndSettle();
+        expect(where(c), '/perlengkapan');
+
+        // Setelah masuk, produk yang tadi ditekan langsung terbuka.
+        await tester.tap(find.byType(ProductCard).first);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Masuk atau buat akun'));
+        await tester.pumpAndSettle();
+        c.read(sessionProvider.notifier).signInDemo();
+        await tester.pumpAndSettle();
+        expect(find.byType(ProductDetailPage), findsOneWidget);
+      },
+    );
+
+    testWidgets('setelah masuk, detail PB bisa dibuka seperti biasa', (
+      tester,
+    ) async {
+      final c = await asGuest(tester);
+      c.read(sessionProvider.notifier).signInDemo();
+      await tester.pumpAndSettle();
+      c.read(routerProvider).go('/cari');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(PbPhotoCard).first);
+      await tester.pumpAndSettle();
+      expect(find.byType(PbDetailPage), findsOneWidget);
     });
 
     testWidgets('rute yang butuh akun mengarah ke layar Masuk', (tester) async {
       final c = await asGuest(tester);
       for (final path in [
+        '/pb/pb-smash-surabaya',
+        '/produk/p-falcon-80',
+        '/toko/t-gesit',
         '/pb-ku',
         '/riwayat',
         '/notifikasi',
@@ -124,25 +200,11 @@ void main() {
       }
     });
 
-    testWidgets('menyimpan PB meminta masuk dulu', (tester) async {
-      final c = await asGuest(tester);
-      c.read(routerProvider).push('/pb/pb-smash-surabaya');
-      await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Simpan PB'));
-      await tester.pumpAndSettle();
-      expect(find.text('Masuk untuk menyimpan PB'), findsOneWidget);
-      expect(c.read(savedProvider), isEmpty);
-      await tester.tap(find.text('Nanti saja'));
-      await tester.pumpAndSettle();
-      expect(find.text('Masuk untuk menyimpan PB'), findsNothing);
-      expect(where(c), '/pb/pb-smash-surabaya');
-    });
-
     testWidgets('lembar masuk dulu membuka layar Masuk', (tester) async {
       final c = await asGuest(tester);
-      c.read(routerProvider).push('/pb/pb-smash-surabaya');
+      await tester.tap(cariPbTab);
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Simpan PB'));
+      await tester.tap(find.byType(PbPhotoCard).first);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Masuk atau buat akun'));
       await tester.pumpAndSettle();

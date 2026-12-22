@@ -347,6 +347,19 @@ class GuestNotifier extends Notifier<bool> {
 
 final guestProvider = NotifierProvider<GuestNotifier, bool>(GuestNotifier.new);
 
+/// Halaman yang ditekan tamu sebelum diminta masuk, misalnya detail PB.
+/// Dibuka oleh router begitu proses masuk selesai.
+class AfterLoginNotifier extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void set(String? location) => state = location;
+}
+
+final afterLoginProvider = NotifierProvider<AfterLoginNotifier, String?>(
+  AfterLoginNotifier.new,
+);
+
 /// True kalau pengguna yang baru masuk belum pernah mengisi atau melewati
 /// halaman preferensi. Router lalu mengarahkannya ke /preferensi.
 class PendingPreferencesNotifier extends Notifier<bool> {
