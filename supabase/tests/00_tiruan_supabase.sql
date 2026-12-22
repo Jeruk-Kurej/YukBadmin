@@ -17,3 +17,10 @@ create function storage.foldername(name text) returns text[] language sql immuta
   $$ select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;
 grant execute on function storage.foldername(text) to anon, authenticated;
 create publication supabase_realtime;
+-- Tiruan pg_net: panggilan hanya dicatat, tidak dikirim.
+create schema net;
+create table net._panggilan (id bigint generated always as identity primary key, url text, body jsonb);
+create function net.http_post(url text, body jsonb default '{}', params jsonb default '{}',
+  headers jsonb default '{"Content-Type": "application/json"}', timeout_milliseconds int default 2000)
+returns bigint language sql as
+  $$ insert into net._panggilan (url, body) values (url, body) returning id $$;
