@@ -26,7 +26,7 @@ class LoginPage extends ConsumerWidget {
     final actions = SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
+        padding: const EdgeInsets.fromLTRB(20, 32, 20, 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -38,7 +38,7 @@ class LoginPage extends ConsumerWidget {
               icon: const Icon(Icons.mail_outline_rounded),
               label: const Text('Masuk dengan email'),
             ),
-            const SizedBox(height: 10),
+            const _OrDivider(),
             // Tombol Google mengikuti pedoman merek Google: latar
             // putih (gelap di mode gelap), garis abu-abu, logo "G".
             OutlinedButton(
@@ -92,27 +92,24 @@ class LoginPage extends ConsumerWidget {
         ),
       ),
     );
-    // Layar pendek atau teks besar: hero diberi tinggi tetap dan seluruh
-    // layar bisa digulir, supaya tombol masuk tidak terpotong.
+    // Hero hanya memakai bagian atas, jadi tombol masuk berada dekat tengah
+    // layar, tidak menempel di bawah. Di layar pendek tinggi hero tetap.
+    // Seluruh layar bisa digulir, supaya teks besar tidak memotong tombol.
     return Scaffold(
       body: Stack(
         children: [
           LayoutBuilder(
-            builder: (context, box) => box.maxHeight < 700
-                ? ListView(
-                    padding: EdgeInsets.zero,
-                    children: [
-                      SizedBox(height: 340, child: hero),
-                      actions,
-                    ],
-                  )
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(child: hero),
-                      actions,
-                    ],
-                  ),
+            builder: (context, box) => ListView(
+              padding: EdgeInsets.zero,
+              physics: const ClampingScrollPhysics(),
+              children: [
+                SizedBox(
+                  height: box.maxHeight < 700 ? 340 : box.maxHeight * 0.58,
+                  child: hero,
+                ),
+                actions,
+              ],
+            ),
           ),
           // Bukan cara masuk, jadi tidak diberi bentuk tombol masuk: tautan
           // kecil di pojok kanan atas, seperti "lewati" di app lain.
@@ -131,7 +128,7 @@ class LoginPage extends ConsumerWidget {
                 },
                 iconAlignment: IconAlignment.end,
                 icon: const Icon(Icons.arrow_forward_rounded, size: 18),
-                label: const Text('Lihat dulu'),
+                label: const Text('Masuk tanpa akun'),
               ),
             ),
           ),
@@ -139,6 +136,26 @@ class LoginPage extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Pemisah "atau" di antara dua cara masuk.
+class _OrDivider extends StatelessWidget {
+  const _OrDivider();
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 10),
+    child: Row(
+      children: [
+        const Expanded(child: Divider()),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Text('atau', style: YbText.label()),
+        ),
+        const Expanded(child: Divider()),
+      ],
+    ),
+  );
 }
 
 class _HeroContent extends StatelessWidget {

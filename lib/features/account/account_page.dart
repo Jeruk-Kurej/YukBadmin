@@ -1172,7 +1172,7 @@ class _GuestAccount extends ConsumerWidget {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'Kamu sedang melihat-lihat sebagai tamu.',
+                    'Kamu sedang memakai YukBadmin sebagai tamu.',
                     style: YbText.body(
                       color: YbColors.onNight.withValues(alpha: 0.8),
                     ),

@@ -850,7 +850,7 @@ class _GuestStart extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const YbSectionTitle('Lihat-lihat dulu'),
+        const YbSectionTitle('Jelajahi YukBadmin'),
         const SizedBox(height: 8),
         YbGroup(
           children: [
