@@ -15,6 +15,7 @@ import '../state/gear_providers.dart';
 import '../../shop/data/stats_models.dart';
 import '../../shop/pages/seen_once.dart';
 import 'gear_feed_page.dart' show openProduct, stockTag;
+import 'product_detail_page.dart' show gearLoadState;
 import '../../../core/widgets/covers.dart';
 
 enum _Need { raket, sepatu }
@@ -268,6 +269,11 @@ class _AdvisorPageState extends ConsumerState<AdvisorPage> {
           )
         : advisor.shoes(products, size: _shoeSize!);
     final tip = suggestions.firstOrNull?.stringTip;
+    final loadState = gearLoadState(
+      ref,
+      title: 'Produk',
+      sources: [ref.watch(allShopsProvider), ref.watch(allProductsProvider)],
+    );
 
     final summary = _need == _Need.raket
         ? [
@@ -311,7 +317,9 @@ class _AdvisorPageState extends ConsumerState<AdvisorPage> {
         const SizedBox(height: 10),
         _MethodLink(rules: _need == _Need.raket ? racketMethod : shoeMethod),
         const SizedBox(height: 14),
-        if (suggestions.isEmpty)
+        if (loadState != null)
+          loadState
+        else if (suggestions.isEmpty)
           YbEmptyState(
             icon: Icons.search_off,
             title: _need == _Need.sepatu

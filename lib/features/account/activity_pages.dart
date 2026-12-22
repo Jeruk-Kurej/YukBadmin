@@ -7,6 +7,7 @@ import '../../app/theme.dart';
 import '../../core/widgets/motion.dart';
 import '../../core/widgets/yb_brand.dart';
 import '../../core/widgets/yb_widgets.dart';
+import '../club/pages/membership_empty.dart';
 import '../club/state/club_providers.dart';
 import '../manage/data/manage_models.dart';
 import '../pb/data/pb_models.dart' show Pb;
@@ -40,6 +41,10 @@ class _TransactionsPageState extends ConsumerState<TransactionsPage> {
     final openTotal = entries
         .where((e) => e.state.open && e.due.billable)
         .fold(0, (sum, e) => sum + e.due.amount);
+    // Belum tahu isinya: jangan menulis "Rp0".
+    final unknown =
+        entries.isEmpty &&
+        ref.watch(membershipLoadProvider) != MembershipLoad.ready;
     final shown = entries
         .where(
           (e) => switch (_filter) {
@@ -88,7 +93,7 @@ class _TransactionsPageState extends ConsumerState<TransactionsPage> {
                       Expanded(
                         child: _SumCard(
                           label: 'Sudah dibayar',
-                          value: formatRupiahShort(paidTotal),
+                          value: unknown ? '–' : formatRupiahShort(paidTotal),
                           background: YbColors.accentSoft,
                           foreground: YbColors.ink,
                         ),
@@ -97,7 +102,7 @@ class _TransactionsPageState extends ConsumerState<TransactionsPage> {
                       Expanded(
                         child: _SumCard(
                           label: 'Belum lunas',
-                          value: formatRupiahShort(openTotal),
+                          value: unknown ? '–' : formatRupiahShort(openTotal),
                           background: YbColors.warningSoft,
                           foreground: YbColors.warning,
                         ),
@@ -106,12 +111,14 @@ class _TransactionsPageState extends ConsumerState<TransactionsPage> {
                   ),
                   const SizedBox(height: 16),
                   if (entries.isEmpty)
-                    YbEmptyState(
-                      icon: Icons.receipt_long_outlined,
-                      title: 'Belum ada transaksi',
-                      message: 'Iuran dari PB-ku muncul di sini setelah kamu ikut sesi.',
-                      actionLabel: 'Cari PB',
-                      onAction: () => context.go('/cari'),
+                    MembershipEmpty(
+                      child: YbEmptyState(
+                        icon: Icons.receipt_long_outlined,
+                        title: 'Belum ada transaksi',
+                        message: 'Iuran dari PB-ku muncul di sini setelah kamu ikut sesi.',
+                        actionLabel: 'Cari PB',
+                        onAction: () => context.go('/cari'),
+                      ),
                     )
                   else if (shown.isEmpty)
                     YbEmptyState(
@@ -442,7 +449,7 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (shown.isEmpty) empty,
+                  if (shown.isEmpty) MembershipEmpty(child: empty),
                   for (final (title, items) in [
                     ('Perlu tindakan', action),
                     ('Info', info),
@@ -468,7 +475,9 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
                     ],
                   const _InfoNote(
                     icon: Icons.info_outline,
-                    text: 'Notifikasi baru juga muncul di HP selama YukBadmin terbuka atau masih berjalan di latar.',
+                    text:
+                        'Notifikasi HP muncul saat YukBadmin terbuka. Yang terlewat '
+                        'muncul begitu kamu membukanya lagi.',
                   ),
                 ],
               ),

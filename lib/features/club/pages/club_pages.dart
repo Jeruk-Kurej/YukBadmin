@@ -3,6 +3,7 @@ import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/data/load_state.dart';
 import '../../../app/theme.dart';
 import '../../../core/widgets/yb_brand.dart'
     show YbCollapsingTitle, YbNightHeader, YbNightLayout;
@@ -15,6 +16,7 @@ import '../../pb/state/providers.dart';
 import '../data/club_models.dart';
 import '../state/club_providers.dart';
 import 'club_view.dart';
+import 'membership_empty.dart';
 
 /// Satu hal terpenting yang perlu dikerjakan member. Kartu hanya
 /// menampilkan satu ajakan supaya tidak penuh tag.
@@ -209,7 +211,7 @@ class _ClubListPageState extends ConsumerState<ClubListPage> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
             children: [
-              ...pbs.when(
+              ...pbs.orFailed.when(
                 loading: () => [const Center(child: YbLoading())],
                 error: (_, _) => [
                   YbEmptyState(
@@ -229,12 +231,14 @@ class _ClubListPageState extends ConsumerState<ClubListPage> {
                   ];
                   if (rows.isEmpty) {
                     return [
-                      YbEmptyState(
-                        icon: Icons.groups_outlined,
-                        title: 'Belum jadi member PB mana pun',
-                        message: 'Cari PB yang cocok, lalu hubungi pengurusnya. Setelah kamu ditambahkan sebagai member, PB-nya muncul di sini.',
-                        actionLabel: 'Cari PB',
-                        onAction: () => context.go('/cari'),
+                      MembershipEmpty(
+                        child: YbEmptyState(
+                          icon: Icons.groups_outlined,
+                          title: 'Belum jadi member PB mana pun',
+                          message: 'Cari PB yang cocok, lalu hubungi pengurusnya. Setelah kamu ditambahkan sebagai member, PB-nya muncul di sini.',
+                          actionLabel: 'Cari PB',
+                          onAction: () => context.go('/cari'),
+                        ),
                       ),
                     ];
                   }
@@ -336,12 +340,14 @@ class ClubDetailPage extends ConsumerWidget {
       ]),
       data: (pb) => pb == null || membership == null
           ? body('PB-ku', [
-              YbEmptyState(
-                icon: Icons.group_off_outlined,
-                title: 'Kamu tidak tercatat di PB ini',
-                message: 'Mungkin pengurus sudah mengeluarkanmu dari daftar member. Hubungi pengurusnya kalau ini keliru.',
-                actionLabel: 'Kembali',
-                onAction: () => context.pop(),
+              MembershipEmpty(
+                child: YbEmptyState(
+                  icon: Icons.group_off_outlined,
+                  title: 'Kamu tidak tercatat di PB ini',
+                  message: 'Mungkin pengurus sudah mengeluarkanmu dari daftar member. Hubungi pengurusnya kalau ini keliru.',
+                  actionLabel: 'Kembali',
+                  onAction: () => context.pop(),
+                ),
               ),
             ])
           : body(pb.name, [

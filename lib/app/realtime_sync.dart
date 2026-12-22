@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
+import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -93,7 +94,7 @@ final realtimeSyncProvider = Provider<void>((ref) {
     ref.read(membershipProvider.notifier).reload();
   });
 
-  final sub = source.changes().listen((table) {
+  void refresh(String table) {
     switch (table) {
       case 'join_requests':
         later('join', () => ref.read(joinRequestsProvider.notifier).refresh());
@@ -113,8 +114,24 @@ final realtimeSyncProvider = Provider<void>((ref) {
       case 'articles':
         later('artikel', () => ref.invalidate(articlesProvider));
     }
-  });
+  }
+
+  final sub = source.changes().listen(refresh);
+
+  // Sambungan putus begitu app diminimalkan, dan perubahan selama itu tidak
+  // dikirim ulang. Saat app dibuka lagi semuanya dimuat ulang, supaya
+  // misalnya pengingat iuran tetap muncul.
+  var away = false;
+  final lifecycle = AppLifecycleListener(
+    onPause: () => away = true,
+    onResume: () {
+      if (!away) return;
+      away = false;
+      realtimeTables.forEach(refresh);
+    },
+  );
   ref.onDispose(() {
+    lifecycle.dispose();
     sub.cancel();
     for (final t in timers.values) {
       t.cancel();

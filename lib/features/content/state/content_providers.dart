@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/data/load_state.dart';
 import '../../../core/data/local_store.dart';
 import '../../../core/data/supabase_config.dart';
 import '../data/content_models.dart';
@@ -58,6 +59,7 @@ final visibleArticlesProvider =
     Provider.family<AsyncValue<List<Article>>, ArticleKind>(
       (ref, kind) => ref
           .watch(articlesProvider)
+          .orFailed
           .whenData(
             (list) =>
                 list.where((a) => a.kind == kind && !a.hidden).toList()
@@ -68,5 +70,6 @@ final visibleArticlesProvider =
 final articleByIdProvider = Provider.family<AsyncValue<Article?>, String>(
   (ref, id) => ref
       .watch(articlesProvider)
+      .orFailed
       .whenData((list) => list.where((a) => a.id == id).firstOrNull),
 );

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/data/load_state.dart';
 import '../../../core/widgets/motion.dart';
 import '../../../app/theme.dart';
 import '../../../core/widgets/yb_brand.dart' show YbCollapsingTitle;
@@ -17,31 +18,59 @@ import '../../../core/widgets/covers.dart';
 import '../../../core/widgets/photo.dart' show PhotoCarousel;
 import '../../auth/guest_gate.dart';
 
-/// Tampilan saat produk atau toko yang dibuka sudah tidak ada.
-class MissingGear extends StatelessWidget {
-  const MissingGear({super.key, required this.title});
+/// Keadaan memuat atau gagal untuk toko dan produk, dengan "Coba lagi". Null
+/// kalau semua [sources] sudah ada datanya.
+Widget? gearLoadState(
+  WidgetRef ref, {
+  required String title,
+  required List<AsyncValue<Object?>> sources,
+}) {
+  if (sources.any(loadFailed)) {
+    return YbEmptyState(
+      icon: Icons.cloud_off_outlined,
+      title: '$title gagal dimuat',
+      message: 'Periksa koneksimu, lalu coba lagi.',
+      actionLabel: 'Coba lagi',
+      onAction: () => reloadGear(ref),
+    );
+  }
+  if (sources.any((s) => !s.hasValue)) {
+    return const Padding(
+      padding: EdgeInsets.symmetric(vertical: 48),
+      child: Center(child: YbLoading()),
+    );
+  }
+  return null;
+}
+
+/// Tampilan saat produk atau toko yang dibuka belum bisa ditampilkan: masih
+/// memuat, gagal dimuat, atau (kalau [sources] sudah termuat) memang tidak ada.
+class MissingGear extends ConsumerWidget {
+  const MissingGear({super.key, required this.title, required this.sources});
 
   final String title;
 
+  /// Data yang menentukan ada tidaknya produk atau toko ini.
+  final List<AsyncValue<Object?>> sources;
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
       body: SafeArea(
-        child: Padding(
+        child: ListView(
           padding: const EdgeInsets.all(20),
-          child: Column(
-            children: [
-              PageHeader(title: title),
-              const SizedBox(height: 20),
-              YbEmptyState(
-                icon: Icons.search_off,
-                title: '$title tidak ditemukan',
-                message: 'Mungkin sudah dihapus tokonya.',
-                actionLabel: 'Lihat perlengkapan lain',
-                onAction: () => context.go('/perlengkapan'),
-              ),
-            ],
-          ),
+          children: [
+            PageHeader(title: title),
+            const SizedBox(height: 20),
+            gearLoadState(ref, title: title, sources: sources) ??
+                YbEmptyState(
+                  icon: Icons.search_off,
+                  title: '$title tidak ditemukan',
+                  message: 'Mungkin sudah dihapus tokonya.',
+                  actionLabel: 'Lihat perlengkapan lain',
+                  onAction: () => context.go('/perlengkapan'),
+                ),
+          ],
         ),
       ),
     );
@@ -121,11 +150,11 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
   Widget build(BuildContext context) {
     final productId = widget.productId;
     final product = ref.watch(productByIdProvider(productId)).value;
-    final loading = ref.watch(productsProvider).isLoading;
     if (product == null) {
-      return loading
-          ? const Scaffold(body: Center(child: YbLoading()))
-          : const MissingGear(title: 'Produk');
+      return MissingGear(
+        title: 'Produk',
+        sources: [ref.watch(allShopsProvider), ref.watch(allProductsProvider)],
+      );
     }
     final shop = ref.watch(shopByIdProvider(product.shopId)).value;
     final spec = product.racket;

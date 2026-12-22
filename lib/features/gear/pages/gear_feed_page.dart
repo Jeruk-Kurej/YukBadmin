@@ -343,7 +343,7 @@ class _GearFeedPageState extends ConsumerState<GearFeedPage> {
                   title: 'Produk gagal dimuat',
                   message: 'Periksa koneksimu, lalu coba lagi.',
                   actionLabel: 'Coba lagi',
-                  onAction: () => ref.invalidate(productsProvider),
+                  onAction: () => reloadGear(ref),
                 ),
                 data: (all) {
                   final shown =

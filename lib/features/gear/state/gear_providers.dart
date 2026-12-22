@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/data/load_state.dart';
 import '../../../core/data/local_store.dart';
 import '../../../core/data/photo_upload.dart';
 import '../../../core/data/supabase_config.dart';
@@ -504,6 +505,13 @@ final allProductsProvider = FutureProvider<List<Product>>((ref) async {
   return [...list.where((p) => !ownIds.contains(p.id)), ...own];
 });
 
+/// "Coba lagi" untuk toko dan produk. Keduanya diambil terpisah dan daftar
+/// lain diturunkan dari sini, jadi keduanya dimuat ulang.
+void reloadGear(WidgetRef ref) {
+  ref.invalidate(allShopsProvider);
+  ref.invalidate(allProductsProvider);
+}
+
 /// Toko yang tampil ke pemain: langganan aktif dan tidak diturunkan.
 final shopsProvider = FutureProvider<List<Shop>>((ref) async {
   final now = ref.watch(nowProvider)();
@@ -535,6 +543,7 @@ bool _canOpenShop(Ref ref, Shop s) =>
 final shopByIdProvider = Provider.family<AsyncValue<Shop?>, String>(
   (ref, id) => ref
       .watch(allShopsProvider)
+      .orFailed
       .whenData(
         (list) =>
             list.where((s) => s.id == id && _canOpenShop(ref, s)).firstOrNull,
@@ -546,7 +555,7 @@ final productByIdProvider = Provider.family<AsyncValue<Product?>, String>((
   id,
 ) {
   final shops = ref.watch(allShopsProvider);
-  return ref.watch(allProductsProvider).whenData((list) {
+  return ref.watch(allProductsProvider).orFailed.whenData((list) {
     final p = list.where((p) => p.id == id).firstOrNull;
     if (p == null) return null;
     final shop = shops.value?.where((s) => s.id == p.shopId).firstOrNull;

@@ -15,11 +15,35 @@ final membershipRepositoryProvider = Provider<MembershipRepository>(
   (ref) => const SeedMembershipRepository(),
 );
 
+/// Keadaan pengambilan PB-ku dari server. Layar memakainya supaya "masih
+/// dimuat" dan "gagal dimuat" tidak tampil sebagai "belum punya PB".
+enum MembershipLoad { ready, loading, failed }
+
+class MembershipLoadNotifier extends Notifier<MembershipLoad> {
+  @override
+  MembershipLoad build() {
+    // Ganti akun: keadaan akun sebelumnya tidak ikut.
+    ref.watch(sessionProvider.select((s) => s?.email));
+    return MembershipLoad.ready;
+  }
+
+  void set(MembershipLoad value) => state = value;
+}
+
+final membershipLoadProvider =
+    NotifierProvider<MembershipLoadNotifier, MembershipLoad>(
+      MembershipLoadNotifier.new,
+    );
+
 /// PB tempat pengguna tercatat sebagai member. Perubahan (konfirmasi ikut,
 /// bukti transfer) disimpan di cache per akun.
 class MembershipNotifier extends Notifier<List<Membership>> {
+  /// Sudah pernah berhasil diambil dari server untuk akun ini.
+  var _loaded = false;
+
   @override
   List<Membership> build() {
+    _loaded = false;
     final store = ref.watch(localStoreProvider);
     final user = ref.watch(sessionProvider);
     if (user == null) return const [];
@@ -57,11 +81,18 @@ class MembershipNotifier extends Notifier<List<Membership>> {
   Future<void> reload() async {
     final remote = _remote;
     if (remote == null) return;
+    final load = ref.read(membershipLoadProvider.notifier);
+    // Penyegaran di latar tidak mengubah layar yang sudah berisi.
+    if (state.isEmpty && !_loaded) load.set(MembershipLoad.loading);
     try {
       final list = await remote.fetch();
-      if (ref.mounted) state = list;
-    } on Exception {
+      if (!ref.mounted) return;
+      _loaded = true;
+      state = list;
+      load.set(MembershipLoad.ready);
+    } on Object {
       // Tetap memakai data terakhir.
+      if (ref.mounted) load.set(MembershipLoad.failed);
     }
   }
 

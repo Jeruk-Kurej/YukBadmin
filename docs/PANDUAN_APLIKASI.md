@@ -391,7 +391,7 @@ Kartu "Ringkasan <bulan>": pemasukan bulan ini (promosi lomba dan paket toko), r
 - **Di app**: halaman Notifikasi dan lonceng di Beranda (status gabung, iuran, bukti, pengembalian, masuk dari daftar tunggu, dan lainnya).
 - **Notifikasi HP** (`flutter_local_notifications`): dibuat di HP dari data yang tersinkron. Setiap notifikasi punya kunci supaya tidak dikirim dua kali; saat pertama dicek, yang sudah ada tidak dikirim sekaligus. Menekan notifikasi membuka halaman Notifikasi.
 - **Untuk admin**: notifikasi permintaan ganti paket toko.
-- **Batasan**: belum ada push dari server, jadi notifikasi HP hanya muncul saat app sedang berjalan atau dibuka.
+- **Batasan**: belum ada push dari server, jadi notifikasi HP hanya muncul saat app terbuka. Yang terlewat selagi app diminimalkan atau tertutup muncul begitu app dibuka lagi.
 
 ---
 

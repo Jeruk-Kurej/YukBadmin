@@ -7,6 +7,7 @@ import '../../../core/widgets/date_picker.dart';
 import '../../../core/widgets/discard_guard.dart';
 import '../../../core/widgets/yb_brand.dart';
 import '../../../core/widgets/yb_widgets.dart';
+import '../../../core/data/load_state.dart';
 import '../../manage/data/manage_models.dart'
     show displayWhatsapp, normalizeWhatsapp;
 import '../../manage/pages/location_field.dart';
@@ -379,7 +380,7 @@ class _CompetitionFormPageState extends ConsumerState<CompetitionFormPage> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          if (async.hasError && !async.hasValue)
+          if (loadFailed(async))
             YbEmptyState(
               icon: Icons.cloud_off_outlined,
               title: 'Lomba gagal dimuat',

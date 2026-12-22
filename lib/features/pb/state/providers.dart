@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show User;
 
+import '../../../core/data/load_state.dart';
 import '../../../core/data/local_store.dart';
 import '../../../core/data/supabase_config.dart';
 import '../data/pb_codec.dart';
@@ -33,6 +34,7 @@ final pbListProvider = FutureProvider<List<Pb>>((ref) async {
 final pbByIdProvider = Provider.family<AsyncValue<Pb?>, String>((ref, id) {
   return ref
       .watch(pbListProvider)
+      .orFailed
       .whenData((list) => list.where((pb) => pb.id == id).firstOrNull);
 });
 
@@ -275,6 +277,7 @@ final filteredPbProvider = Provider<AsyncValue<List<Pb>>>((ref) {
   final filter = ref.watch(filterProvider);
   return ref
       .watch(pbListProvider)
+      .orFailed
       .whenData((list) => list.where(filter.matches).toList());
 });
 
@@ -310,6 +313,7 @@ final savedPbProvider = Provider<AsyncValue<List<Pb>>>((ref) {
   final saved = ref.watch(savedProvider);
   return ref
       .watch(pbListProvider)
+      .orFailed
       .whenData((list) => list.where((pb) => saved.contains(pb.id)).toList());
 });
 
@@ -359,13 +363,14 @@ final nearbyPbProvider = Provider<AsyncValue<List<Pb>>>((ref) {
   final prefs = ref.watch(preferencesProvider);
   return ref
       .watch(pbListProvider)
+      .orFailed
       .whenData((list) => list.where((pb) => pb.area == prefs.area).toList());
 });
 
 /// PB dengan skor kecocokan tertinggi terhadap preferensi pemain.
 final recommendedPbProvider = Provider<AsyncValue<List<Pb>>>((ref) {
   final prefs = ref.watch(preferencesProvider);
-  return ref.watch(pbListProvider).whenData((list) {
+  return ref.watch(pbListProvider).orFailed.whenData((list) {
     final scored = [...list]
       ..sort((a, b) => prefs.scoreFor(b).compareTo(prefs.scoreFor(a)));
     return scored.where((pb) => pb.openForNewMembers).take(3).toList();

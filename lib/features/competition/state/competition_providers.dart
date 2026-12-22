@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/data/load_state.dart';
 import '../../../core/data/local_store.dart';
 import '../../../core/data/supabase_config.dart';
 import '../../manage/state/manage_providers.dart' show nowProvider;
@@ -103,6 +104,7 @@ final publicCompetitionsProvider = Provider<AsyncValue<List<Competition>>>((
   final now = ref.watch(nowProvider)();
   return ref
       .watch(competitionsProvider)
+      .orFailed
       .whenData(
         (list) =>
             list.where((c) => c.isPublic(now)).toList()
@@ -115,6 +117,7 @@ final myCompetitionsProvider = Provider<AsyncValue<List<Competition>>>((ref) {
   final me = ref.watch(myUserKeyProvider);
   return ref
       .watch(competitionsProvider)
+      .orFailed
       .whenData(
         (list) =>
             list.where((c) => me != null && c.createdBy == me).toList()
@@ -126,5 +129,6 @@ final competitionByIdProvider =
     Provider.family<AsyncValue<Competition?>, String>(
       (ref, id) => ref
           .watch(competitionsProvider)
+          .orFailed
           .whenData((list) => list.where((c) => c.id == id).firstOrNull),
     );

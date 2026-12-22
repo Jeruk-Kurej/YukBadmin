@@ -9,6 +9,7 @@ import '../../core/widgets/tour.dart' show TourBanner;
 import '../../core/widgets/yb_brand.dart';
 import '../../core/widgets/yb_widgets.dart';
 import '../account/state/notices.dart';
+import '../club/pages/membership_empty.dart';
 import '../club/data/club_models.dart';
 import '../club/pages/session_ticket.dart';
 import '../club/state/club_providers.dart';
@@ -107,7 +108,7 @@ class HomePage extends ConsumerWidget {
               // Jadwalmu, dan ringkasan kas pengurus ada di dasbor Kelola.
               const _MyDuesSection(),
             ] else ...[
-              pad(const _GettingStarted()),
+              pad(const MembershipEmpty(child: _GettingStarted())),
               ...tour,
               const _JoinRequestsSection(),
               const _SavedSection(),
@@ -149,7 +150,14 @@ class _HomeHero extends ConsumerWidget {
       ],
     );
 
+    // Selama PB-ku belum diketahui, jangan menyebut belum punya PB.
+    final known = ref.watch(membershipLoadProvider) == MembershipLoad.ready;
+
     final (TextSpan headline, String label) = switch (member) {
+      false when !known => (
+        lines('Yuk main', 'badminton.'),
+        'Jadwalmu muncul setelah data PB termuat',
+      ),
       false => (
         lines('Yuk cari PB', 'pertamamu.'),
         'Cari PB, simpan, lalu minta gabung',

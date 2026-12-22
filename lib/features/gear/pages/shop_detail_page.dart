@@ -11,7 +11,7 @@ import '../../manage/state/manage_providers.dart' show nowProvider;
 import '../../shop/data/stats_models.dart';
 import 'gear_feed_page.dart' show ProductGrid;
 import '../../manage/pages/manage_widgets.dart' show openExternal, webUri;
-import 'product_detail_page.dart' show MissingGear, contactShop;
+import 'product_detail_page.dart' show MissingGear, contactShop, gearLoadState;
 
 /// Membuka lokasi toko di Google Maps: tautan dari toko kalau ada, kalau
 /// tidak ada dicari dari alamatnya.
@@ -50,11 +50,15 @@ class _ShopDetailPageState extends ConsumerState<ShopDetailPage> {
   Widget build(BuildContext context) {
     final shop = ref.watch(shopByIdProvider(widget.shopId)).value;
     if (shop == null) {
-      return ref.watch(shopsProvider).isLoading
-          ? const Scaffold(body: Center(child: YbLoading()))
-          : const MissingGear(title: 'Toko');
+      return MissingGear(title: 'Toko', sources: [ref.watch(allShopsProvider)]);
     }
-    final all = (ref.watch(allProductsProvider).value ?? const <Product>[])
+    final products = ref.watch(allProductsProvider);
+    final productState = gearLoadState(
+      ref,
+      title: 'Produk',
+      sources: [products],
+    );
+    final all = (products.value ?? const <Product>[])
         .where((p) => p.shopId == shop.id)
         .toList();
     final categories = GearCategory.values
@@ -176,9 +180,13 @@ class _ShopDetailPageState extends ConsumerState<ShopDetailPage> {
                     ],
                   ),
                   const SizedBox(height: 24),
-                  YbSectionTitle('Produk (${all.length})'),
+                  YbSectionTitle(
+                    productState == null ? 'Produk (${all.length})' : 'Produk',
+                  ),
                   const SizedBox(height: 10),
-                  if (all.isEmpty)
+                  if (productState != null)
+                    productState
+                  else if (all.isEmpty)
                     const YbEmptyState(
                       icon: Icons.inventory_2_outlined,
                       title: 'Belum ada produk',

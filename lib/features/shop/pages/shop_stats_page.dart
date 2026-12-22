@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/data/load_state.dart';
 import '../../../app/theme.dart';
 import '../../../core/widgets/yb_brand.dart' show YbCollapsingTitle;
 import '../../../core/widgets/yb_widgets.dart';
@@ -76,7 +77,7 @@ class _StatsBody extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final stats = ref.watch(shopStatsProvider(shopId));
-    return stats.when(
+    return stats.orFailed.when(
       loading: () => const Padding(
         padding: EdgeInsets.symmetric(vertical: 48),
         child: Center(child: YbLoading()),
@@ -278,7 +279,7 @@ class _Interested extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final interested = ref.watch(shopInterestedProvider(shopId));
-    return interested.when(
+    return interested.orFailed.when(
       loading: () => const Padding(
         padding: EdgeInsets.symmetric(vertical: 16),
         child: Center(child: YbLoading()),
