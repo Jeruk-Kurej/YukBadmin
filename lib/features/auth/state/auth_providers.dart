@@ -16,7 +16,7 @@ import '../data/google_native.dart';
 /// Alasan daftar atau masuk ditolak.
 enum AuthError {
   emailTaken(
-    'Email ini sudah terdaftar. Kalau dulu masuk lewat Google, pakai tombol "Lanjut dengan Google". Kalau lewat email, pilih Masuk.',
+    'Email ini sudah terdaftar. Kalau dulu masuk lewat Google, pakai tombol "Masuk dengan Google". Kalau lewat email, pilih Masuk.',
   ),
   notRegistered('Email ini belum terdaftar. Pilih Daftar untuk membuat akun.'),
   wrongPassword('Kata sandi salah. Cek lagi huruf besar dan kecilnya.'),
@@ -24,7 +24,7 @@ enum AuthError {
   /// Supabase sengaja tidak membedakan email belum terdaftar dan kata sandi
   /// salah, supaya orang lain tidak bisa menebak email siapa yang terdaftar.
   invalidCredentials(
-    'Email atau kata sandi salah. Kalau akunmu dibuat lewat Google, pakai tombol "Lanjut dengan Google". Belum punya akun? Pilih Daftar.',
+    'Email atau kata sandi salah. Kalau akunmu dibuat lewat Google, pakai tombol "Masuk dengan Google". Belum punya akun? Pilih Daftar.',
   ),
   emailNotConfirmed(
     'Email belum diverifikasi. Buka tautan yang kami kirim ke emailmu, lalu masuk lagi.',
