@@ -13,6 +13,7 @@ import '../manage/data/manage_models.dart';
 import '../pb/data/pb_models.dart' show Pb;
 import 'data/activity_feed.dart';
 import 'state/notices.dart';
+import 'state/push_registration.dart';
 import '../pb/state/providers.dart';
 
 /// Riwayat transaksi pemain: iuran per sesi dari semua PB-ku.
@@ -473,11 +474,14 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
                       ),
                       const SizedBox(height: 14),
                     ],
-                  const _InfoNote(
+                  _InfoNote(
                     icon: Icons.info_outline,
-                    text:
-                        'Notifikasi HP muncul saat YukBadmin terbuka. Yang terlewat '
-                        'muncul begitu kamu membukanya lagi.',
+                    text: ref.watch(pushRegistrationProvider)
+                        ? 'Pengingat iuran dari pengurus tetap masuk ke HP walau '
+                              'YukBadmin ditutup. Notifikasi lain muncul saat '
+                              'YukBadmin terbuka.'
+                        : 'Notifikasi HP muncul saat YukBadmin terbuka. Yang '
+                              'terlewat muncul begitu kamu membukanya lagi.',
                   ),
                 ],
               ),
