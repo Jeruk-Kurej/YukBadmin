@@ -17,8 +17,10 @@ import 'core/widgets/mascot.dart';
 import 'core/data/local_store.dart';
 import 'core/data/supabase_config.dart';
 import 'core/notifications/phone_notifications.dart';
+import 'core/notifications/push_notifications.dart';
 import 'core/widgets/photo.dart';
 import 'features/account/state/phone_alerts.dart';
+import 'features/account/state/push_registration.dart';
 import 'features/auth/intro_page.dart' show introEnabledProvider;
 import 'features/auth/signing_in.dart';
 
@@ -45,11 +47,15 @@ Future<void> main() async {
     };
   }
   final phone = await LocalPhoneNotifier.create();
+  final push = SupabaseConfig.isConfigured
+      ? await FirebasePushService.create()
+      : null;
   runApp(
     ProviderScope(
       overrides: [
         localStoreProvider.overrideWithValue(store),
         phoneNotifierProvider.overrideWithValue(phone),
+        pushServiceProvider.overrideWithValue(push),
         introEnabledProvider.overrideWithValue(true),
         splashEnabledProvider.overrideWithValue(true),
         mascotLoopProvider.overrideWithValue(true),
@@ -143,6 +149,9 @@ class _YukBadminAppState extends ConsumerState<YukBadminApp>
     ref.watch(realtimeSyncProvider);
     // Notifikasi baru juga dikirim ke HP.
     ref.watch(phoneAlertDeliveryProvider);
+    // HP ini didaftarkan ke server supaya pengingat iuran masuk walau app
+    // tertutup.
+    ref.watch(pushRegistrationProvider);
     if (_applied == null) {
       ybUseLook(ref.read(lookProvider));
       _applied = _wanted;

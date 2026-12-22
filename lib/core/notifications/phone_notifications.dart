@@ -43,6 +43,20 @@ class LocalPhoneNotifier implements PhoneNotifier {
         ),
         onDidReceiveNotificationResponse: (_) => onOpened.value++,
       );
+      // Notifikasi dari server memakai saluran yang sama, dan bisa datang
+      // sebelum app pernah menampilkan notifikasi sendiri.
+      await plugin
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >()
+          ?.createNotificationChannel(
+            AndroidNotificationChannel(
+              _channel.channelId,
+              _channel.channelName,
+              description: _channel.channelDescription,
+              importance: _channel.importance,
+            ),
+          );
       final launch = await plugin.getNotificationAppLaunchDetails();
       if (launch?.didNotificationLaunchApp ?? false) onOpened.value++;
       return LocalPhoneNotifier._(plugin);

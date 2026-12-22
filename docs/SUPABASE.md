@@ -90,6 +90,37 @@ Memasang (sekali, oleh anggota tim yang punya akses project):
 
 Tingkat gratis Gemini API punya batas pemakaian per hari (lihat AI Studio); kalau habis, app menampilkan "Batas pemakaian gratis hari ini tercapai". **Privasi:** di tingkat gratis, Google memakai isi permintaan untuk meningkatkan produknya, termasuk nama dan status bayar di foto. Pengurus diberi tahu sebelum memilih foto. Sebelum dipakai pengguna sungguhan, aktifkan billing di AI Studio (biayanya kecil per foto) supaya data tidak dipakai; kodenya tidak perlu diubah.
 
+## Notifikasi HP dari server (`kirim-notifikasi`)
+
+Pengingat iuran masuk ke HP Android walau app tertutup. Data tetap di Supabase; Firebase Cloud Messaging hanya mengantar notifikasinya.
+
+Alurnya: pengurus menekan Ingatkan → `dues.reminded_at` berubah → trigger menaruh satu baris di `push_queue` dan memanggil Edge Function `kirim-notifikasi` → fungsi mengirim ke semua HP akun itu (`push_devices`) lewat Firebase. App mendaftarkan HP lewat `register_push_device` setelah masuk, dan memutusnya saat keluar.
+
+Memasang (sekali):
+
+1. Edge Functions → Secrets → `FIREBASE_SERVICE_ACCOUNT`: seluruh isi file JSON dari Firebase → Project settings → Service accounts. File ini **tidak boleh** masuk repo atau chat.
+2. Firebase → Project settings → Cloud Messaging: **Firebase Cloud Messaging API (V1)** harus Enabled.
+3. Deploy fungsi dengan nama persis `kirim-notifikasi` dan **Verify JWT dimatikan** (yang memanggil database, bukan app). Lewat CLI: `npx supabase functions deploy kirim-notifikasi --no-verify-jwt`.
+4. SQL Editor → jalankan `supabase/migrations/20261222090000_notifikasi_hp.sql`. Dijalankan setelah fungsi terpasang, supaya tidak ada pengingat yang hilang.
+
+Kalau notifikasi tidak sampai, jalankan di SQL Editor:
+
+```sql
+select created_at, title, claimed_at, sent, error
+from public.push_queue order by created_at desc limit 5;
+```
+
+| Hasil | Artinya |
+| --- | --- |
+| Tidak ada baris | Member tidak punya akun, sudah lunas, atau baru diingatkan kurang dari 20 jam |
+| `claimed_at` kosong | Fungsi belum terpasang, namanya beda, atau Verify JWT masih menyala |
+| `error` terisi | Sebabnya tertulis di situ (secret salah, HP belum terdaftar, atau jawaban Firebase) |
+| `sent` 1 atau lebih | Sudah diterima Firebase. Cek izin notifikasi dan penghemat baterai di HP penerima |
+
+iPhone menyusul: butuh akun Apple Developer berbayar, kunci APNs di Firebase, dan `GoogleService-Info.plist`. Server sudah siap; di app, `FirebasePushService.create` baru dinyalakan untuk Android.
+
+`android/app/google-services.json` boleh masuk repo: isinya pengenal app, bukan kunci rahasia.
+
 ## Masuk dengan Google
 
 Kode: tombol "Lanjut dengan Google" di layar Masuk memanggil `signInWithGoogle()` (`lib/features/auth/state/auth_providers.dart`). Halaman Google dibuka di browser, lalu Google kembali ke app lewat tautan `com.oheb.yukbadmin://login-callback` (terdaftar di `AndroidManifest.xml` dan `ios/Runner/Info.plist`). Akun Google yang baru pertama masuk diarahkan ke halaman preferensi sekali, sama seperti daftar dengan email. Tanpa `env/dev.json` (mode lokal), tombol hanya menampilkan pesan.
