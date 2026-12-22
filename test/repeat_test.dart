@@ -110,7 +110,16 @@ void main() {
     addTearDown(tester.view.reset);
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     final seed = (await const SeedPbRepository().fetchAll()).first;
-    await tester.pumpWidget(const ProviderScope(child: YukBadminApp()));
+    // Jam dibekukan supaya hasil tes tidak bergantung hari. Selasa dipilih
+    // karena sesi bawaan PB (Rabu) jatuh di atas kartu sesi berulang.
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          nowProvider.overrideWithValue(() => DateTime(2026, 12, 22, 11)),
+        ],
+        child: const YukBadminApp(),
+      ),
+    );
     final c = ProviderScope.containerOf(
       tester.element(find.byType(YukBadminApp)),
     );
@@ -169,18 +178,24 @@ void main() {
     // Hapus sesi kedua beserta seterusnya: hanya yang pertama tersisa.
     final manage = c.read(manageProvider.notifier);
     expect(manage.laterInSeries(series[1]), hasLength(3));
-    // Dua sesi teratas: bawaan PB dan yang pertama dari seri.
+    // Kartu sesi kedua dari seri dicari lewat idnya, karena di layar kecil
+    // kartu itu baru dibangun setelah digulir.
+    final card = find.byKey(ValueKey(series[1].id));
     await tester.scrollUntilVisible(
-      find.textContaining('Berulang').first,
+      card,
       200,
       scrollable: find.byType(Scrollable).first,
     );
-    await tester.drag(find.byType(Scrollable).first, const Offset(0, -300));
-    await tester.pumpAndSettle();
-    await tap(find.byTooltip('Hapus sesi').last);
+    expect(
+      find.descendant(of: card, matching: find.textContaining('Berulang')),
+      findsOneWidget,
+    );
+    await tap(
+      find.descendant(of: card, matching: find.byTooltip('Hapus sesi')),
+    );
     expect(find.text('Hapus sesi ini saja'), findsOneWidget);
     await tap(find.textContaining('sesi berikutnya'));
     expect(tester.takeException(), isNull);
-    expect(c.read(manageProvider).events.length, lessThan(before + 5));
+    expect(c.read(manageProvider).events, hasLength(before + 1));
   });
 }
