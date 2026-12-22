@@ -188,7 +188,7 @@ abstract final class YbBrand {
   static const featherBlueLightOnDark = Color(0xFFA9C8EF);
 }
 
-/// Warna tombol "Lanjut dengan Google" menurut pedoman merek Google
+/// Warna tombol "Masuk dengan Google" menurut pedoman merek Google
 /// (Sign in with Google branding guidelines). Tidak boleh diganti warna app.
 abstract final class GoogleBrand {
   static const blue = Color(0xFF4285F4);
