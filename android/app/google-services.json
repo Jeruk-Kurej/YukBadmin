@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "222046768064",
+    "project_id": "yukbadmin-c1d6a",
+    "storage_bucket": "yukbadmin-c1d6a.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:222046768064:android:dd277ff01c61b7a70f1625",
+        "android_client_info": {
+          "package_name": "com.oheb.yukbadmin"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD4jyiFD-K3Uazu-0cVx1vjphK1uhD5-VM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
