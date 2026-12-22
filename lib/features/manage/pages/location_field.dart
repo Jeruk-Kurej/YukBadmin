@@ -197,11 +197,7 @@ class _LocationFieldState extends ConsumerState<LocationField> {
             suffixIcon: _loading
                 ? const Padding(
                     padding: EdgeInsets.all(12),
-                    child: SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
+                    child: YbLoading(radius: 10),
                   )
                 : IconButton(
                     tooltip: 'Cari lokasi',

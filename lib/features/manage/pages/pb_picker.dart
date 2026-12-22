@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../app/platform.dart';
 import '../../../app/theme.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../state/manage_providers.dart';
@@ -69,11 +70,7 @@ class _PbPickerSheetState extends ConsumerState<_PbPickerSheet> {
                           ? Navigator.of(context).pop()
                           : _open(p.id),
                       trailing: p.id == _loading
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
+                          ? const YbLoading(radius: 10)
                           : p.id == active
                           ? Icon(
                               Icons.check_circle_rounded,
@@ -140,7 +137,7 @@ class PbModeLine extends ConsumerWidget {
               onTap: () => showPbPicker(context),
               borderRadius: BorderRadius.circular(YbRadius.sm),
               child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 36),
+                constraints: BoxConstraints(minHeight: ybMinTap),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [

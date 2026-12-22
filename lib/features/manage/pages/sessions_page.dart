@@ -7,8 +7,11 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/widgets/action_sheet.dart';
 import '../../../core/widgets/date_picker.dart';
+import '../../../core/widgets/discard_guard.dart';
 import '../../../core/widgets/motion.dart';
+import '../../../core/widgets/pull_down.dart';
 import '../../../core/widgets/time_wheel.dart';
+import '../../../app/platform.dart';
 import '../../../app/theme.dart';
 import '../../../app/tours.dart';
 import '../../../core/widgets/yb_brand.dart';
@@ -17,6 +20,7 @@ import '../../pb/data/pb_models.dart' show dayNames, dayShort;
 import '../data/manage_models.dart';
 import '../data/repeat.dart';
 import '../state/manage_providers.dart';
+import 'manage_controls.dart';
 import 'manage_shell.dart' show formatSessionDate, rsvpSummary;
 import 'pb_picker.dart';
 import 'manage_widgets.dart';
@@ -66,7 +70,10 @@ class _SchedulePageState extends ConsumerState<SchedulePage> {
               onChanged: (v) => setState(() => _showPast = v),
             ),
             const SizedBox(height: 12),
-            if (list.isEmpty)
+            if (state.events.isEmpty &&
+                ref.watch(manageLoadErrorProvider) != null)
+              const ManageLoadFailed()
+            else if (list.isEmpty)
               YbEmptyState(
                 look: YbCardLook.edged,
                 icon: Icons.calendar_today_outlined,
@@ -306,11 +313,12 @@ class _QuotaLink extends ConsumerWidget {
           ? 'Atur kuota pemain'
           : 'Ubah kuota pemain, sekarang $quota',
       excludeSemantics: true,
+      onTap: () => _editQuota(context, ref),
       child: InkWell(
         borderRadius: BorderRadius.circular(YbRadius.sm),
         onTap: () => _editQuota(context, ref),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 36),
+          constraints: BoxConstraints(minHeight: ybMinTap),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -446,7 +454,13 @@ Future<void> showCreateSessionSheet(BuildContext context) =>
       context: context,
       isScrollControlled: true,
       useRootNavigator: true,
-      showDragHandle: true,
+      // Tidak bisa ditarik turun, karena itu menutup lembar tanpa bertanya.
+      // Lembar ditutup lewat tombol Tutup, tombol kembali, atau menekan di
+      // luarnya.
+      enableDrag: false,
+      // Lembar panjang tidak sampai ke bawah bilah status, supaya tombol
+      // Tutup tetap bisa ditekan.
+      useSafeArea: true,
       builder: (_) => const _CreateSessionSheet(),
     );
 
@@ -459,6 +473,14 @@ class _CreateSessionSheet extends ConsumerStatefulWidget {
 }
 
 class _CreateSessionSheetState extends ConsumerState<_CreateSessionSheet> {
+  /// Ada isian yang diubah dan belum disimpan.
+  var _dirty = false;
+
+  void _edit(VoidCallback change) => setState(() {
+    change();
+    _dirty = true;
+  });
+
   final _form = GlobalKey<FormState>();
   final _title = TextEditingController(text: 'Latihan rutin');
   late final _venue = TextEditingController(
@@ -513,54 +535,29 @@ class _CreateSessionSheetState extends ConsumerState<_CreateSessionSheet> {
       last: addMonths(_date, 12),
     );
     if (picked != null) {
-      setState(() {
+      _edit(() {
         _endDate = picked;
         _span = _Span.date;
       });
     }
   }
 
-  /// Pilihan yang langsung terbuka ke bawah.
+  /// Pilihan yang langsung terbuka ke bawah. Memilih yang sudah aktif bukan
+  /// perubahan, kecuali "Pilih tanggal…" yang membuka kalender lagi.
   Widget _dropdown<T>({
     required Key key,
+    required String label,
     required T value,
     required Map<T, String> items,
     required ValueChanged<T> onChanged,
-  }) => InputDecorator(
-    decoration: const InputDecoration(
-      contentPadding: EdgeInsets.symmetric(horizontal: 14),
-    ),
-    child: DropdownButtonHideUnderline(
-      child: DropdownButton<T>(
-        key: key,
-        value: value,
-        isExpanded: true,
-        itemHeight: null,
-        dropdownColor: YbColors.surface,
-        borderRadius: BorderRadius.circular(YbRadius.md),
-        style: YbText.body(size: 15),
-        selectedItemBuilder: (context) => [
-          for (final label in items.values)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
-            ),
-        ],
-        items: [
-          for (final e in items.entries)
-            DropdownMenuItem(
-              value: e.key,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                child: Text(e.value),
-              ),
-            ),
-        ],
-        onChanged: (v) {
-          if (v != null) onChanged(v);
-        },
-      ),
-    ),
+  }) => YbPullDown<T>(
+    key: key,
+    semanticLabel: label,
+    value: value,
+    options: [for (final e in items.entries) (e.key, e.value)],
+    onChanged: (v) {
+      if (v != value || v == _Span.date) onChanged(v);
+    },
   );
 
   List<Widget> _repeatFields() => [
@@ -568,11 +565,12 @@ class _CreateSessionSheetState extends ConsumerState<_CreateSessionSheet> {
       label: 'Ulangi',
       child: _dropdown<RepeatRule>(
         key: const Key('ulangi'),
+        label: 'Ulangi',
         value: _rule,
         items: {
           for (final rule in RepeatRule.values) rule: repeatLabel(rule, _date),
         },
-        onChanged: (rule) => setState(() {
+        onChanged: (rule) => _edit(() {
           _rule = rule;
           // Setahun sekali baru berarti kalau rentangnya setahun.
           if (rule == RepeatRule.yearly) _span = _Span.year1;
@@ -604,9 +602,10 @@ class _CreateSessionSheetState extends ConsumerState<_CreateSessionSheet> {
             Expanded(
               child: _dropdown<RepeatUnit>(
                 key: const Key('satuan'),
+                label: 'Satuan pengulangan',
                 value: _unit,
                 items: {for (final u in RepeatUnit.values) u: u.label},
-                onChanged: (u) => setState(() => _unit = u),
+                onChanged: (u) => _edit(() => _unit = u),
               ),
             ),
           ],
@@ -623,7 +622,7 @@ class _CreateSessionSheetState extends ConsumerState<_CreateSessionSheet> {
                 YbChoiceChip(
                   label: dayShort[day]!,
                   selected: _chosenDays.contains(day),
-                  onTap: () => setState(() {
+                  onTap: () => _edit(() {
                     final next = {..._chosenDays};
                     if (!next.remove(day)) next.add(day);
                     _days = next;
@@ -638,6 +637,7 @@ class _CreateSessionSheetState extends ConsumerState<_CreateSessionSheet> {
         label: 'Sampai',
         child: _dropdown<_Span>(
           key: const Key('sampai'),
+          label: 'Sampai',
           value: _span,
           items: {
             for (final span in _Span.values)
@@ -649,7 +649,7 @@ class _CreateSessionSheetState extends ConsumerState<_CreateSessionSheet> {
             if (span == _Span.date) {
               _pickEndDate();
             } else {
-              setState(() => _span = span);
+              _edit(() => _span = span);
             }
           },
         ),
@@ -690,7 +690,7 @@ class _CreateSessionSheetState extends ConsumerState<_CreateSessionSheet> {
       first: _today.subtract(const Duration(days: 60)),
       last: _today.add(const Duration(days: 365)),
     );
-    if (picked != null) setState(() => _date = picked);
+    if (picked != null && picked != _date) _edit(() => _date = picked);
   }
 
   Future<void> _pickTime({required bool start}) async {
@@ -702,7 +702,8 @@ class _CreateSessionSheetState extends ConsumerState<_CreateSessionSheet> {
     );
     if (minutes == null) return;
     final picked = TimeOfDay(hour: minutes ~/ 60, minute: minutes % 60);
-    setState(() {
+    if (picked == current) return;
+    _edit(() {
       if (start) {
         _start = picked;
       } else {
@@ -738,6 +739,7 @@ class _CreateSessionSheetState extends ConsumerState<_CreateSessionSheet> {
           venue: _venue.text,
           quota: parseQuota(_quota.text),
         );
+    setState(() => _dirty = false);
     return true;
   }
 
@@ -749,22 +751,34 @@ class _CreateSessionSheetState extends ConsumerState<_CreateSessionSheet> {
 
   @override
   Widget build(BuildContext context) {
+    return DiscardGuard(dirty: _dirty, child: _sheet(context));
+  }
+
+  Widget _sheet(BuildContext context) {
     return SafeArea(
       child: SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(
           20,
-          0,
+          12,
           20,
           12 + MediaQuery.viewInsetsOf(context).bottom,
         ),
         child: Form(
           key: _form,
+          onChanged: () => _edit(() {}),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Lembar bawah: ditutup dengan geser, jadi tanpa tombol kembali.
-              const YbFormHeader(title: 'Buat sesi', back: false),
+              YbFormHeader(
+                title: 'Buat sesi',
+                back: false,
+                trailing: IconButton(
+                  tooltip: 'Tutup',
+                  onPressed: () => Navigator.of(context).maybePop(),
+                  icon: Icon(Icons.close_rounded, color: YbColors.ink),
+                ),
+              ),
               const SizedBox(height: 16),
               LabeledField(
                 label: 'Jenis sesi',
@@ -934,6 +948,14 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
   };
   final _search = TextEditingController();
 
+  /// Ada centang yang diubah dan belum disimpan.
+  var _dirty = false;
+
+  void _edit(VoidCallback change) => setState(() {
+    change();
+    _dirty = true;
+  });
+
   @override
   void dispose() {
     _search.dispose();
@@ -941,7 +963,10 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      DiscardGuard(dirty: _dirty, child: _page(context));
+
+  Widget _page(BuildContext context) {
     final state = ref.watch(manageProvider);
     final event = state.eventById(widget.eventId);
     if (event == null) return const MissingSession();
@@ -1025,27 +1050,9 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                       ],
                     ),
                     const SizedBox(height: 14),
-                    TextField(
+                    MemberSearchField(
                       controller: _search,
                       onChanged: (_) => setState(() {}),
-                      style: YbText.body(size: 15),
-                      decoration: InputDecoration(
-                        hintText: 'Cari nama member',
-                        prefixIcon: Icon(
-                          Icons.search_rounded,
-                          color: YbColors.muted,
-                        ),
-                        filled: true,
-                        fillColor: YbColors.surface,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(YbRadius.pill),
-                          borderSide: BorderSide.none,
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(YbRadius.pill),
-                          borderSide: BorderSide.none,
-                        ),
-                      ),
                     ),
                     const SizedBox(height: 14),
                     Row(
@@ -1057,7 +1064,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                           ),
                         ),
                         TextButton(
-                          onPressed: () => setState(() {
+                          onPressed: () => _edit(() {
                             if (allSelected) {
                               _present.clear();
                             } else {
@@ -1087,7 +1094,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                               member: m,
                               rsvp: event.rsvps[m.id],
                               present: _present.contains(m.id),
-                              onChanged: (v) => setState(() {
+                              onChanged: (v) => _edit(() {
                                 if (v) {
                                   _present.add(m.id);
                                 } else {
@@ -1178,13 +1185,17 @@ class _AttendanceRow extends StatelessWidget {
       checked: present,
       label: '${member.name}, $details',
       excludeSemantics: true,
+      onTap: () => onChanged(!present),
       child: InkWell(
         onTap: () => onChanged(!present),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(4, 6, 16, 6),
           child: Row(
             children: [
-              Checkbox(value: present, onChanged: (v) => onChanged(v ?? false)),
+              SizedBox.square(
+                dimension: 48,
+                child: SelectMark(selected: present),
+              ),
               YbAvatar(member.initials, photoPath: member.photoPath, size: 40),
               const SizedBox(width: 12),
               Expanded(

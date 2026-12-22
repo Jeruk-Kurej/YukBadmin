@@ -2,12 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/data/load_state.dart';
 import '../../../app/theme.dart';
+import '../../../core/widgets/discard_guard.dart';
 import '../../../core/widgets/yb_brand.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../../competition/data/competition_models.dart' show shortDate;
 import '../../competition/pages/competition_review.dart' show askReason;
 import '../../gear/data/gear_models.dart';
+import '../../gear/pages/product_detail_page.dart' show gearLoadState;
 import '../../gear/state/gear_providers.dart';
 import '../../manage/pages/manage_widgets.dart' show openWhatsApp;
 import '../../manage/state/manage_providers.dart' show nowProvider;
@@ -109,7 +112,9 @@ class _AdminShopDetailPageState extends ConsumerState<AdminShopDetailPage> {
       context: context,
       isScrollControlled: true,
       useRootNavigator: true,
-      showDragHandle: true,
+      // Menarik lembar turun menutupnya tanpa bertanya (lihat DiscardGuard).
+      enableDrag: false,
+      useSafeArea: true,
       builder: (_) => _OfferSheet(initialPlan: shop.planRequest),
     );
     if (draft == null || !mounted) return;
@@ -172,8 +177,14 @@ class _AdminShopDetailPageState extends ConsumerState<AdminShopDetailPage> {
   Widget build(BuildContext context) {
     final shops = ref.watch(allShopsProvider);
     final shop = shops.value?.where((s) => s.id == widget.shopId).firstOrNull;
+    final allProducts = ref.watch(allProductsProvider);
+    final productState = gearLoadState(
+      ref,
+      title: 'Produk',
+      sources: [allProducts],
+    );
     final products = [
-      for (final p in ref.watch(allProductsProvider).value ?? const <Product>[])
+      for (final p in allProducts.value ?? const <Product>[])
         if (p.shopId == widget.shopId) p,
     ];
     final offers = ref.watch(shopOffersProvider(widget.shopId));
@@ -209,11 +220,14 @@ class _AdminShopDetailPageState extends ConsumerState<AdminShopDetailPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
+                // Wrap: status turun ke bawah nama di layar sempit.
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 6,
                   children: [
-                    Expanded(
-                      child: Text(shop.name, style: YbText.display(size: 18)),
-                    ),
+                    Text(shop.name, style: YbText.display(size: 18)),
                     YbTag(
                       shop.status.label,
                       tone: switch (shop.status) {
@@ -306,9 +320,13 @@ class _AdminShopDetailPageState extends ConsumerState<AdminShopDetailPage> {
             ),
           ),
           const SizedBox(height: 20),
-          YbSectionTitle('Produk (${products.length})'),
+          YbSectionTitle(
+            productState == null ? 'Produk (${products.length})' : 'Produk',
+          ),
           const SizedBox(height: 8),
-          if (products.isEmpty)
+          if (productState != null)
+            productState
+          else if (products.isEmpty)
             const YbEmptyState(
               look: YbCardLook.edged,
               icon: Icons.inventory_2_outlined,
@@ -334,7 +352,7 @@ class _AdminShopDetailPageState extends ConsumerState<AdminShopDetailPage> {
           const SizedBox(height: 20),
           const YbSectionTitle('Riwayat penawaran'),
           const SizedBox(height: 8),
-          offers.when(
+          offers.orFailed.when(
             loading: () => const Center(child: YbLoading()),
             error: (_, _) => YbEmptyState(
               look: YbCardLook.edged,
@@ -429,6 +447,12 @@ class _OfferSheetState extends State<_OfferSheet> {
   String? _priceError;
   String? _limitError;
   String? _discountError;
+  bool _dirty = false;
+
+  void _edit(VoidCallback change) => setState(() {
+    change();
+    _dirty = true;
+  });
 
   @override
   void dispose() {
@@ -449,7 +473,7 @@ class _OfferSheetState extends State<_OfferSheet> {
 
   /// Masa coba toko: Plus 1 bulan dengan potongan penuh, jadi gratis dan
   /// langsung aktif.
-  void _fillTrial() => setState(() {
+  void _fillTrial() => _edit(() {
     _plan = ShopPlan.plus;
     _months = 1;
     _discount.text = '${ShopPlan.plus.monthlyPrice}';
@@ -485,7 +509,10 @@ class _OfferSheetState extends State<_OfferSheet> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      DiscardGuard(dirty: _dirty, child: _sheet(context));
+
+  Widget _sheet(BuildContext context) {
     final digits = [FilteringTextInputFormatter.digitsOnly];
     final total = offerTotal(_monthly, _months, _num(_discount));
     return Padding(
@@ -493,11 +520,25 @@ class _OfferSheetState extends State<_OfferSheet> {
       child: SafeArea(
         top: false,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Kirim penawaran', style: YbText.display(size: 20)),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Kirim penawaran',
+                      style: YbText.display(size: 20),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Tutup',
+                    onPressed: () => Navigator.of(context).maybePop(),
+                    icon: Icon(Icons.close_rounded, color: YbColors.ink),
+                  ),
+                ],
+              ),
               const SizedBox(height: 4),
               Text(
                 'Isi sesuai kesepakatan di WhatsApp. Toko bisa membayar '
@@ -521,15 +562,15 @@ class _OfferSheetState extends State<_OfferSheet> {
                 runSpacing: 8,
                 children: [
                   for (final p in ShopPlan.values)
-                    ChoiceChip(
-                      label: Text(
-                        p == ShopPlan.khusus
-                            ? 'Khusus'
-                            : '${p.label} · ${formatRupiahShort(p.monthlyPrice)}'
-                                  ' · ${p.maxProducts} produk',
-                      ),
+                    YbChoiceChip(
+                      label: p == ShopPlan.khusus
+                          ? 'Khusus'
+                          : '${p.label} · ${formatRupiahShort(p.monthlyPrice)}'
+                                ' · ${p.maxProducts} produk',
                       selected: _plan == p,
-                      onSelected: (_) => setState(() => _plan = p),
+                      onTap: () {
+                        if (p != _plan) _edit(() => _plan = p);
+                      },
                     ),
                 ],
               ),
@@ -539,7 +580,7 @@ class _OfferSheetState extends State<_OfferSheet> {
                   controller: _price,
                   keyboardType: TextInputType.number,
                   inputFormatters: digits,
-                  onChanged: (_) => setState(() {}),
+                  onChanged: (_) => _edit(() {}),
                   decoration: InputDecoration(
                     labelText: 'Harga per bulan (Rp)',
                     errorText: _priceError,
@@ -548,6 +589,7 @@ class _OfferSheetState extends State<_OfferSheet> {
                 const SizedBox(height: 12),
                 TextField(
                   controller: _limit,
+                  onChanged: (_) => _edit(() {}),
                   keyboardType: TextInputType.number,
                   inputFormatters: digits,
                   decoration: InputDecoration(
@@ -563,10 +605,12 @@ class _OfferSheetState extends State<_OfferSheet> {
                 spacing: 8,
                 children: [
                   for (final m in offerMonths)
-                    ChoiceChip(
-                      label: Text('$m bulan'),
+                    YbChoiceChip(
+                      label: '$m bulan',
                       selected: _months == m,
-                      onSelected: (_) => setState(() => _months = m),
+                      onTap: () {
+                        if (m != _months) _edit(() => _months = m);
+                      },
                     ),
                 ],
               ),
@@ -575,7 +619,7 @@ class _OfferSheetState extends State<_OfferSheet> {
                 controller: _discount,
                 keyboardType: TextInputType.number,
                 inputFormatters: digits,
-                onChanged: (_) => setState(() {}),
+                onChanged: (_) => _edit(() {}),
                 decoration: InputDecoration(
                   labelText: 'Potongan total (Rp, opsional)',
                   errorText: _discountError,
@@ -584,6 +628,7 @@ class _OfferSheetState extends State<_OfferSheet> {
               const SizedBox(height: 12),
               TextField(
                 controller: _note,
+                onChanged: (_) => _edit(() {}),
                 maxLines: 2,
                 maxLength: 300,
                 decoration: const InputDecoration(

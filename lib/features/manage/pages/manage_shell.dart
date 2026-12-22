@@ -98,6 +98,7 @@ class DashboardPage extends ConsumerWidget {
     final next = state.upcoming(now).firstOrNull;
     final paid = state.paidPercent;
     final refundsToHandle = state.refundsToHandle;
+    final loadFailed = ref.watch(manageLoadErrorProvider) != null;
 
     return YbCollapsingTitle(
       title: pb.name,
@@ -196,11 +197,12 @@ class DashboardPage extends ConsumerWidget {
                     ),
                     const SizedBox(height: 14),
                   ],
-                  if (state.members.isEmpty)
+                  // Data yang gagal dimuat bukan berarti kosong.
+                  if (state.members.isEmpty && !loadFailed)
                     _ImportBanner(onTap: () => context.push('/impor'))
                   else if (next != null)
                     _NextSessionCard(event: next, members: state.members.length)
-                  else
+                  else if (!loadFailed)
                     YbEmptyState(
                       look: YbCardLook.edged,
                       icon: Icons.event_available_outlined,
@@ -214,20 +216,21 @@ class DashboardPage extends ConsumerWidget {
                     _Alert(
                       icon: Icons.cloud_off_outlined,
                       title: 'Perubahan belum terkirim',
-                      message: 'Tersimpan di HP ini. Tekan untuk mencoba kirim lagi.',
+                      message: 'Tersimpan di HP ini. Periksa koneksi internetmu, lalu kirim lagi.',
+                      action: 'Coba lagi',
                       onTap: () =>
                           ref.read(manageProvider.notifier).retrySync(),
                     ),
                   ],
-                  if (ref.watch(manageLoadErrorProvider) case final error?) ...[
+                  if (loadFailed) ...[
                     const SizedBox(height: 14),
                     _Alert(
                       icon: Icons.sync_problem_outlined,
                       title: 'Data PB belum termuat dari server',
                       message:
-                          'Yang tampil data terakhir di HP ini. Tekan untuk '
-                          'mencoba lagi. Kalau tetap gagal, kirim pesan ini ke '
-                          'tim: $error',
+                          'Yang tampil adalah data terakhir di HP ini. Periksa '
+                          'koneksi internetmu, lalu coba lagi.',
+                      action: 'Coba lagi',
                       onTap: () =>
                           ref.read(manageProvider.notifier).retrySync(),
                     ),
@@ -396,11 +399,16 @@ class _Alert extends StatelessWidget {
     required this.title,
     required this.message,
     required this.onTap,
+    this.action,
   });
 
   final IconData icon;
   final String title;
   final String message;
+
+  /// Tulisan aksi di bawah pesan, pengganti panah. Seluruh kartu tetap bisa
+  /// ditekan.
+  final String? action;
   final VoidCallback onTap;
 
   @override
@@ -437,10 +445,22 @@ class _Alert extends StatelessWidget {
                       message,
                       style: YbText.body(size: 13, color: YbColors.muted),
                     ),
+                    if (action != null) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        action!,
+                        style: YbText.body(
+                          size: 15,
+                          weight: FontWeight.w600,
+                          color: YbColors.primary,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
-              Icon(Icons.chevron_right, color: YbColors.ink),
+              if (action == null)
+                Icon(Icons.chevron_right, color: YbColors.ink),
             ],
           ),
         ),

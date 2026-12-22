@@ -11,6 +11,7 @@ import '../state/manage_providers.dart';
 import 'location_field.dart';
 import 'manage_widgets.dart';
 import '../../../core/widgets/covers.dart';
+import '../../../core/widgets/discard_guard.dart';
 import '../../../core/widgets/photo.dart';
 import '../../../core/widgets/yb_brand.dart';
 import '../../../core/widgets/yb_widgets.dart';
@@ -24,6 +25,14 @@ class PbProfilePage extends ConsumerStatefulWidget {
 }
 
 class _PbProfilePageState extends ConsumerState<PbProfilePage> {
+  /// Ada isian yang diubah dan belum disimpan.
+  var _dirty = false;
+
+  void _edit(VoidCallback change) => setState(() {
+    change();
+    _dirty = true;
+  });
+
   final _form = GlobalKey<FormState>();
   late final Pb _pb = ref.read(manageProvider).pb!;
   late final _name = TextEditingController(text: _pb.name);
@@ -122,6 +131,7 @@ class _PbProfilePageState extends ConsumerState<PbProfilePage> {
             ],
           ),
         );
+    setState(() => _dirty = false);
     FocusScope.of(context).unfocus();
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
@@ -142,11 +152,18 @@ class _PbProfilePageState extends ConsumerState<PbProfilePage> {
     );
     if (change == null) return;
     final path = change.path;
-    setState(() {
+    _edit(() {
       _photos = path == null
           ? _photos.skip(1).toList()
           : [path, ..._photos.skip(1)];
     });
+  }
+
+  /// Pindah mode menutup layar ini tanpa lewat tombol kembali, jadi isian yang
+  /// belum disimpan ditanyakan di sini.
+  Future<void> _leave() async {
+    if (_dirty && !await confirmDiscard(context)) return;
+    if (mounted) context.go('/beranda');
   }
 
   @override
@@ -154,6 +171,10 @@ class _PbProfilePageState extends ConsumerState<PbProfilePage> {
     final pb = ref.watch(manageProvider.select((s) => s.pb));
     if (pb == null) return const SizedBox.shrink();
 
+    return DiscardGuard(dirty: _dirty, child: _page(pb));
+  }
+
+  Widget _page(Pb pb) {
     return Scaffold(
       body: YbNightLayout(
         header: YbNightHeader(
@@ -168,6 +189,7 @@ class _PbProfilePageState extends ConsumerState<PbProfilePage> {
           bottom: false,
           child: Form(
             key: _form,
+            onChanged: () => _edit(() {}),
             // Bukan ListView, supaya bagian bawah sudah dibangun dan bisa
             // disorot tur pengurus.
             child: SingleChildScrollView(
@@ -232,7 +254,7 @@ class _PbProfilePageState extends ConsumerState<PbProfilePage> {
                             current: _logoPath,
                           );
                           if (change != null) {
-                            setState(() => _logoPath = change.path);
+                            _edit(() => _logoPath = change.path);
                           }
                         },
                       ),
@@ -251,7 +273,7 @@ class _PbProfilePageState extends ConsumerState<PbProfilePage> {
                     helper: 'Foto pertama jadi sampul di halaman PB. Maksimal 6 foto.',
                     child: PhotoStrip(
                       paths: _photos,
-                      onChanged: (paths) => setState(() => _photos = paths),
+                      onChanged: (paths) => _edit(() => _photos = paths),
                     ),
                   ),
                   LabeledField(
@@ -286,7 +308,7 @@ class _PbProfilePageState extends ConsumerState<PbProfilePage> {
                       value: _location,
                       markerPath: _logoPath,
                       onChanged: (v) {
-                        if (v != null) setState(() => _location = v);
+                        if (v != null) _edit(() => _location = v);
                       },
                     ),
                   ),
@@ -390,7 +412,7 @@ class _PbProfilePageState extends ConsumerState<PbProfilePage> {
                       style: YbText.label(),
                     ),
                     value: _open,
-                    onChanged: (v) => setState(() => _open = v),
+                    onChanged: (v) => _edit(() => _open = v),
                   ),
                   YbSwitchTile(
                     contentPadding: EdgeInsets.zero,
@@ -403,7 +425,7 @@ class _PbProfilePageState extends ConsumerState<PbProfilePage> {
                       style: YbText.label(),
                     ),
                     value: _levelTest,
-                    onChanged: (v) => setState(() => _levelTest = v),
+                    onChanged: (v) => _edit(() => _levelTest = v),
                   ),
                   const SizedBox(height: 8),
                   Consumer(
@@ -457,7 +479,7 @@ class _PbProfilePageState extends ConsumerState<PbProfilePage> {
                     style: OutlinedButton.styleFrom(
                       minimumSize: const Size.fromHeight(52),
                     ),
-                    onPressed: () => context.go('/beranda'),
+                    onPressed: _leave,
                     icon: const Icon(Icons.swap_horiz, size: 20),
                     label: const Text('Kembali ke mode pemain'),
                   ),

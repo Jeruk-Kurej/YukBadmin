@@ -58,7 +58,10 @@ class ManagersPage extends ConsumerWidget {
           : '${manager.name} tidak bisa lagi mengubah data PB. Data yang sudah dicatatnya tetap tersimpan.',
       confirmLabel: manager.status == CoManagerStatus.diundang
           ? 'Batalkan undangan'
-          : 'Keluarkan',
+          : 'Keluarkan pengurus',
+      cancelLabel: manager.status == CoManagerStatus.diundang
+          ? 'Biarkan undangan'
+          : 'Batal',
     );
     if (ok) ref.read(manageProvider.notifier).removeCoManager(manager.id);
   }
@@ -110,6 +113,7 @@ class ManagersPage extends ConsumerWidget {
     if (!context.mounted) return;
     await showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       showDragHandle: true,
       builder: (_) => const _InviteSheet(),

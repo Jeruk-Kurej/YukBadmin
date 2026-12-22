@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lapisan depan ikon app adaptif. Bentuknya sama dengan YbLogoMark di yb_brand.dart. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="0.33"
+        android:scaleY="0.33"
+        android:translateX="36.18"
+        android:translateY="71.16">
+        <group android:rotation="-62">
+            <path
+                android:fillColor="#FFFFFFFF"
+                android:strokeColor="#13283F"
+                android:strokeWidth="3"
+                android:pathData="M26,-6 L132,-12 Q143,0 132,12 L26,6 Z" />
+        </group>
+        <group android:rotation="-47">
+            <path
+                android:fillColor="#FF7FA6DD"
+                android:strokeColor="#13283F"
+                android:strokeWidth="3"
+                android:pathData="M26,-6 L136,-12 Q147,0 136,12 L26,6 Z" />
+        </group>
+        <group android:rotation="-32">
+            <path
+                android:fillColor="#FFA9C8EF"
+                android:strokeColor="#13283F"
+                android:strokeWidth="3"
+                android:pathData="M26,-6 L134,-12 Q145,0 134,12 L26,6 Z" />
+        </group>
+        <group android:rotation="-17">
+            <path
+                android:fillColor="#FFC6DC6E"
+                android:strokeColor="#13283F"
+                android:strokeWidth="3"
+                android:pathData="M26,-6 L130,-12 Q141,0 130,12 L26,6 Z" />
+        </group>
+        <group android:rotation="-3">
+            <path
+                android:fillColor="#FFD5E88A"
+                android:strokeColor="#13283F"
+                android:strokeWidth="3"
+                android:pathData="M26,-6 L124,-12 Q135,0 124,12 L26,6 Z" />
+        </group>
+        <group android:rotation="-32">
+            <path
+                android:fillColor="#FFFFFFFF"
+                android:pathData="M-4,-24 A24,24 0 0,0 -4,24 L4,23.3 L4,-23.3 Z" />
+            <path
+                android:fillColor="#FFFFFFFF"
+                android:pathData="M8,-22.7 L14,-21.7 L14,21.7 L8,22.7 Z" />
+            <path
+                android:fillColor="#FFFFFFFF"
+                android:pathData="M18,-21 L24,-20 L24,20 L18,21 Z" />
+        </group>
+    </group>
+</vector>

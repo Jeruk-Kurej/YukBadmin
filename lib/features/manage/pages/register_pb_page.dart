@@ -12,6 +12,7 @@ import '../state/manage_providers.dart';
 import 'location_field.dart';
 import 'manage_widgets.dart';
 import '../../pb/pages/pb_card.dart' show PbPhotoCard;
+import '../../../core/widgets/discard_guard.dart';
 import '../../../core/widgets/photo.dart';
 import '../../../core/widgets/pull_down.dart';
 import '../../../core/widgets/time_wheel.dart';
@@ -43,6 +44,15 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
   final _feeForm = GlobalKey<FormState>();
   var _step = 0;
 
+  /// Ada data yang sudah diisi. Menutup layar bertanya dulu; mundur antar
+  /// langkah tidak, karena isiannya tetap ada.
+  var _dirty = false;
+
+  void _edit(VoidCallback change) => setState(() {
+    change();
+    _dirty = true;
+  });
+
   final _name = TextEditingController();
   final _venue = TextEditingController();
   final _district = TextEditingController();
@@ -72,7 +82,7 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
       title: 'Logo PB',
       current: _logoPath,
     );
-    if (change != null) setState(() => _logoPath = change.path);
+    if (change != null) _edit(() => _logoPath = change.path);
   }
 
   @override
@@ -110,12 +120,10 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
     setState(() => _step++);
   }
 
-  void _back() {
-    if (_step == 0) {
-      context.pop();
-    } else {
-      setState(() => _step--);
-    }
+  Future<void> _back() async {
+    if (_step > 0) return setState(() => _step--);
+    if (_dirty && !await confirmDiscard(context)) return;
+    if (mounted) context.pop();
   }
 
   Pb _build() {
@@ -189,7 +197,7 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
     const titles = ['Daftarkan PB', 'Jadwal dan biaya', 'Periksa data PB'];
     const steps = ['Profil PB', 'Jadwal dan biaya', 'Periksa'];
     return PopScope(
-      canPop: _step == 0,
+      canPop: _step == 0 && !_dirty,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _back();
       },
@@ -216,9 +224,13 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
                               child: Container(
                                 height: 6,
                                 decoration: BoxDecoration(
-                                  color: i <= _step
-                                      ? YbColors.night
-                                      : YbColors.line,
+                                  // Biru malam tidak terlihat di latar
+                                  // gelap.
+                                  color: i > _step
+                                      ? YbColors.line
+                                      : YbColors.isDark
+                                      ? YbColors.primary
+                                      : YbColors.night,
                                   borderRadius: BorderRadius.circular(
                                     YbRadius.pill,
                                   ),
@@ -306,6 +318,7 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
     final user = ref.watch(sessionProvider);
     return Form(
       key: _basicForm,
+      onChanged: () => _edit(() {}),
       autovalidateMode: AutovalidateMode.onUserInteraction,
       child: SingleChildScrollView(
         // Bukan ListView: kolom yang belum terlihat harus tetap dibangun
@@ -411,7 +424,7 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
                   errorText: field.errorText,
                   markerPath: _logoPath,
                   onChanged: (v) {
-                    setState(() => _location = v);
+                    _edit(() => _location = v);
                     field.didChange(v);
                   },
                 ),
@@ -458,6 +471,7 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
   Widget _scheduleStep(double bottom) {
     return Form(
       key: _feeForm,
+      onChanged: () => _edit(() {}),
       autovalidateMode: AutovalidateMode.onUserInteraction,
       child: SingleChildScrollView(
         // Bukan ListView: kolom yang belum terlihat harus tetap dibangun
@@ -479,7 +493,7 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
                     round: true,
                     label: level.label,
                     selected: _levels.contains(level),
-                    onTap: () => setState(() {
+                    onTap: () => _edit(() {
                       if (!_levels.add(level)) _levels.remove(level);
                       _levelError = null;
                     }),
@@ -498,10 +512,10 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
             for (final (i, s) in _schedules.indexed) ...[
               _ScheduleRow(
                 draft: s,
-                onChanged: () => setState(() => _scheduleError = null),
+                onChanged: () => _edit(() => _scheduleError = null),
                 onRemove: _schedules.length == 1
                     ? null
-                    : () => setState(() => _schedules.removeAt(i)),
+                    : () => _edit(() => _schedules.removeAt(i)),
               ),
               const SizedBox(height: 8),
             ],
@@ -512,7 +526,7 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
               ),
               onPressed: _schedules.length >= 7
                   ? null
-                  : () => setState(() => _schedules.add(_ScheduleDraft())),
+                  : () => _edit(() => _schedules.add(_ScheduleDraft())),
               icon: const Icon(Icons.add, size: 20),
               label: const Text('Tambah jadwal lain'),
             ),
@@ -529,7 +543,7 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
                   YbChoiceChip(
                     label: type.label,
                     selected: _types.contains(type),
-                    onTap: () => setState(() {
+                    onTap: () => _edit(() {
                       // Minimal satu jenis harus tetap terpilih.
                       if (_types.contains(type)) {
                         if (_types.length > 1) _types.remove(type);
@@ -599,7 +613,7 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
               max: 80,
               divisions: 37,
               value: _quota,
-              onChanged: (v) => setState(() => _quota = v),
+              onChanged: (v) => _edit(() => _quota = v),
             ),
             YbSwitchTile(
               contentPadding: EdgeInsets.zero,
@@ -612,7 +626,7 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
                 style: YbText.label(),
               ),
               value: _open,
-              onChanged: (v) => setState(() => _open = v),
+              onChanged: (v) => _edit(() => _open = v),
             ),
             YbSwitchTile(
               contentPadding: EdgeInsets.zero,
@@ -625,7 +639,7 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
                 style: YbText.label(),
               ),
               value: _levelTest,
-              onChanged: (v) => setState(() => _levelTest = v),
+              onChanged: (v) => _edit(() => _levelTest = v),
             ),
           ],
         ),

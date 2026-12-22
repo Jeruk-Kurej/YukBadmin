@@ -1,13 +1,17 @@
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
+import '../../../core/widgets/discard_guard.dart';
 import '../../../core/widgets/yb_brand.dart';
 import '../../../core/widgets/yb_widgets.dart';
+import '../data/manage_codec.dart' show duesSystemToJson;
 import '../data/manage_models.dart';
 import '../state/manage_providers.dart';
+import 'manage_controls.dart';
 import 'manage_widgets.dart'
     show RupiahInputFormatter, YbAlertCard, groupRupiah, parseRupiah;
 
@@ -21,8 +25,15 @@ class DuesSystemPage extends ConsumerStatefulWidget {
 }
 
 class _DuesSystemPageState extends ConsumerState<DuesSystemPage> {
-  late DuesSystem _sys = ref.read(manageProvider).duesSystem;
-  late int _fee = ref.read(manageProvider).pb?.feePerSession ?? 0;
+  late final DuesSystem _savedSys = ref.read(manageProvider).duesSystem;
+  late final int _savedFee = ref.read(manageProvider).pb?.feePerSession ?? 0;
+  late DuesSystem _sys = _savedSys;
+  late int _fee = _savedFee;
+
+  /// Ada pengaturan yang berbeda dari yang tersimpan.
+  bool get _dirty =>
+      _fee != _savedFee ||
+      !mapEquals(duesSystemToJson(_sys), duesSystemToJson(_savedSys));
 
   void _save() {
     final notifier = ref.read(manageProvider.notifier);
@@ -57,7 +68,10 @@ class _DuesSystemPageState extends ConsumerState<DuesSystemPage> {
   );
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      DiscardGuard(dirty: _dirty, child: _page(context));
+
+  Widget _page(BuildContext context) {
     final sys = _sys;
     final range = sys.courtShareRange;
 
@@ -313,18 +327,16 @@ class _RadioRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      selected: selected,
-      inMutuallyExclusiveGroup: true,
-      child: YbListRow(
-        title: title,
-        subtitle: subtitle,
-        onTap: onTap,
-        chevron: false,
-        leading: Icon(
-          selected ? Icons.check_circle : Icons.radio_button_unchecked,
-          color: selected ? YbColors.primary : YbColors.control,
-          size: 26,
+    return MergeSemantics(
+      child: Semantics(
+        checked: selected,
+        inMutuallyExclusiveGroup: true,
+        child: YbListRow(
+          title: title,
+          subtitle: subtitle,
+          onTap: onTap,
+          chevron: false,
+          leading: SelectMark(selected: selected, single: true),
         ),
       ),
     );

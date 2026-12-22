@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
 import '../../../app/tours.dart';
+import '../../../core/widgets/discard_guard.dart';
 import '../../../core/widgets/photo.dart';
 import '../../../core/widgets/yb_brand.dart';
 import '../../../core/widgets/yb_widgets.dart';
@@ -15,6 +16,7 @@ import '../../pb/data/pb_models.dart';
 import '../data/manage_models.dart';
 import '../state/manage_providers.dart';
 import 'join_requests_section.dart';
+import 'manage_controls.dart';
 import 'pb_picker.dart';
 import 'manage_widgets.dart';
 
@@ -79,7 +81,9 @@ class _MembersPageState extends ConsumerState<MembersPage> {
           padding: EdgeInsets.fromLTRB(16, 0, 16, ybScrollBottom(context)),
           children: [
             const JoinRequestsSection(),
-            if (all.isEmpty)
+            if (all.isEmpty && ref.watch(manageLoadErrorProvider) != null)
+              const ManageLoadFailed()
+            else if (all.isEmpty)
               YbEmptyState(
                 look: YbCardLook.edged,
                 icon: Icons.people_outline,
@@ -89,24 +93,9 @@ class _MembersPageState extends ConsumerState<MembersPage> {
                 onAction: () => context.push('/impor'),
               )
             else ...[
-              TextField(
+              MemberSearchField(
                 controller: _search,
                 onChanged: (_) => setState(() => _page = 0),
-                style: YbText.body(size: 15),
-                decoration: InputDecoration(
-                  hintText: 'Cari nama member',
-                  prefixIcon: Icon(Icons.search_rounded, color: YbColors.muted),
-                  filled: true,
-                  fillColor: YbColors.surface,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(YbRadius.pill),
-                    borderSide: BorderSide.none,
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(YbRadius.pill),
-                    borderSide: BorderSide.none,
-                  ),
-                ),
               ),
               const SizedBox(height: 12),
               Wrap(
@@ -217,6 +206,14 @@ class MemberFormPage extends ConsumerStatefulWidget {
 }
 
 class _MemberFormPageState extends ConsumerState<MemberFormPage> {
+  /// Ada isian yang diubah dan belum disimpan.
+  var _dirty = false;
+
+  void _edit(VoidCallback change) => setState(() {
+    change();
+    _dirty = true;
+  });
+
   final _form = GlobalKey<FormState>();
   late final Member? _original = widget.memberId == null
       ? null
@@ -318,6 +315,7 @@ class _MemberFormPageState extends ConsumerState<MemberFormPage> {
         body: Builder(
           builder: (context) => Form(
             key: _form,
+            onChanged: () => _edit(() {}),
             child: SingleChildScrollView(
               padding: EdgeInsets.fromLTRB(
                 20,
@@ -356,7 +354,7 @@ class _MemberFormPageState extends ConsumerState<MemberFormPage> {
                               current: _photoPath,
                             );
                             if (change != null) {
-                              setState(() => _photoPath = change.path);
+                              _edit(() => _photoPath = change.path);
                             }
                           },
                         ),
@@ -424,7 +422,7 @@ class _MemberFormPageState extends ConsumerState<MemberFormPage> {
                           round: true,
                           label: level.label,
                           selected: _level == level,
-                          onTap: () => setState(
+                          onTap: () => _edit(
                             () => _level = _level == level ? null : level,
                           ),
                         ),
@@ -443,7 +441,9 @@ class _MemberFormPageState extends ConsumerState<MemberFormPage> {
                               ? 'Tetap'
                               : 'Insidental',
                           selected: _type == type,
-                          onTap: () => setState(() => _type = type),
+                          onTap: () {
+                            if (_type != type) _edit(() => _type = type);
+                          },
                         ),
                     ],
                   ),
@@ -464,20 +464,27 @@ class _MemberFormPageState extends ConsumerState<MemberFormPage> {
         ),
       ),
     );
-    return Scaffold(
-      body: editing
-          ? YbNightLayout(
-              header: YbNightHeader(
-                title: 'Detail member',
-                trailing: YbNightIconButton(
-                  icon: Icons.delete_outline,
-                  tooltip: 'Hapus member',
-                  onPressed: _delete,
+    return DiscardGuard(
+      dirty: _dirty,
+      child: Scaffold(
+        body: editing
+            ? YbNightLayout(
+                header: YbNightHeader(
+                  title: 'Detail member',
+                  trailing: YbNightIconButton(
+                    icon: Icons.delete_outline,
+                    tooltip: 'Hapus member',
+                    onPressed: _delete,
+                  ),
                 ),
+                body: form,
+              )
+            : YbCollapsingTitle(
+                title: 'Tambah member',
+                back: true,
+                child: form,
               ),
-              body: form,
-            )
-          : YbCollapsingTitle(title: 'Tambah member', back: true, child: form),
+      ),
     );
   }
 }

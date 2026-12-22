@@ -13,6 +13,7 @@ import '../../pb/data/pb_models.dart';
 import '../../pb/state/join_request_providers.dart';
 import '../data/manage_models.dart';
 import '../state/manage_providers.dart';
+import 'manage_controls.dart';
 import 'manage_widgets.dart' show confirmDestructive;
 
 /// Catatan member yang mungkin sama dengan pengirim permintaan: nomor
@@ -123,6 +124,7 @@ Future<void> showAcceptJoinSheet(BuildContext context, JoinRequest r) =>
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      useRootNavigator: true,
       showDragHandle: true,
       builder: (_) => _AcceptSheet(request: r),
     );
@@ -185,88 +187,100 @@ class _AcceptSheetState extends ConsumerState<_AcceptSheet> {
       _initialized = true;
     }
 
-    Widget option(String? id, String title, String subtitle) =>
-        RadioListTile<String?>(
-          contentPadding: EdgeInsets.zero,
-          value: id,
-          title: Text(title, style: YbText.body(weight: FontWeight.w600)),
-          subtitle: Text(
-            subtitle,
-            style: YbText.body(size: 13, color: YbColors.muted),
+    Widget option(String? id, String title, String subtitle) => MergeSemantics(
+      child: Semantics(
+        checked: _existing == id,
+        inMutuallyExclusiveGroup: true,
+        child: InkWell(
+          onTap: () => setState(() => _existing = id),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Row(
+              children: [
+                SelectMark(selected: _existing == id, single: true),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title, style: YbText.body(weight: FontWeight.w600)),
+                      Text(
+                        subtitle,
+                        style: YbText.body(size: 13, color: YbColors.muted),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
-        );
+        ),
+      ),
+    );
 
     return SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-        child: RadioGroup<String?>(
-          groupValue: _existing,
-          onChanged: (v) => setState(() => _existing = v),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text('Terima ${r.name}', style: YbText.display(size: 22)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Terima ${r.name}', style: YbText.display(size: 22)),
+            const SizedBox(height: 4),
+            Text(
+              'Sudah pernah kamu catat? Pilih catatannya supaya riwayat hadir dan iurannya ikut tertaut dan namanya tidak dobel.',
+              style: YbText.body(size: 14, color: YbColors.muted),
+            ),
+            const SizedBox(height: 12),
+            if (suggested.isNotEmpty) ...[
+              Text('Mungkin sama', style: YbText.label()),
+              for (final m in suggested)
+                option(
+                  m.id,
+                  m.name,
+                  [
+                    m.typeShort,
+                    if (m.whatsapp == r.whatsapp) 'nomor WhatsApp sama',
+                  ].join(' · '),
+                ),
+              const SizedBox(height: 8),
+            ],
+            option(null, 'Tambah sebagai member baru', 'Belum pernah dicatat'),
+            if (_existing == null) ...[
               const SizedBox(height: 4),
-              Text(
-                'Sudah pernah kamu catat? Pilih catatannya supaya riwayat hadir dan iurannya ikut tertaut dan namanya tidak dobel.',
-                style: YbText.body(size: 14, color: YbColors.muted),
-              ),
-              const SizedBox(height: 12),
-              if (suggested.isNotEmpty) ...[
-                Text('Mungkin sama', style: YbText.label()),
-                for (final m in suggested)
-                  option(
-                    m.id,
-                    m.name,
-                    [
-                      m.typeShort,
-                      if (m.whatsapp == r.whatsapp) 'nomor WhatsApp sama',
-                    ].join(' · '),
-                  ),
-                const SizedBox(height: 8),
-              ],
-              option(
-                null,
-                'Tambah sebagai member baru',
-                'Belum pernah dicatat',
-              ),
-              if (_existing == null) ...[
-                const SizedBox(height: 4),
-                Row(
-                  children: [
-                    for (final t in MemberType.values) ...[
-                      Expanded(
-                        child: YbChoiceChip(
-                          label: t.label,
-                          selected: _type == t,
-                          onTap: () => setState(() => _type = t),
-                        ),
+              Row(
+                children: [
+                  for (final t in MemberType.values) ...[
+                    Expanded(
+                      child: YbChoiceChip(
+                        label: t.label,
+                        selected: _type == t,
+                        onTap: () => setState(() => _type = t),
                       ),
-                      if (t != MemberType.values.last) const SizedBox(width: 8),
-                    ],
+                    ),
+                    if (t != MemberType.values.last) const SizedBox(width: 8),
                   ],
-                ),
-              ],
-              if (others.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                ExpansionTile(
-                  tilePadding: EdgeInsets.zero,
-                  title: Text(
-                    'Pilih dari member lain (${others.length})',
-                    style: YbText.body(size: 15),
-                  ),
-                  children: [
-                    for (final m in others) option(m.id, m.name, m.typeShort),
-                  ],
-                ),
-              ],
-              const SizedBox(height: 16),
-              FilledButton(
-                onPressed: _saving ? null : _accept,
-                child: Text(_saving ? 'Menyimpan…' : 'Terima'),
+                ],
               ),
             ],
-          ),
+            if (others.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                title: Text(
+                  'Pilih dari member lain (${others.length})',
+                  style: YbText.body(size: 15),
+                ),
+                children: [
+                  for (final m in others) option(m.id, m.name, m.typeShort),
+                ],
+              ),
+            ],
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: _saving ? null : _accept,
+              child: Text(_saving ? 'Menyimpan…' : 'Terima'),
+            ),
+          ],
         ),
       ),
     );

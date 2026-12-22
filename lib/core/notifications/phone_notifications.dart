@@ -33,7 +33,7 @@ class LocalPhoneNotifier implements PhoneNotifier {
       final plugin = FlutterLocalNotificationsPlugin();
       await plugin.initialize(
         settings: const InitializationSettings(
-          android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+          android: AndroidInitializationSettings('ic_stat_shuttle'),
           // Izin diminta saat notifikasi pertama, bukan saat app dibuka.
           iOS: DarwinInitializationSettings(
             requestAlertPermission: false,

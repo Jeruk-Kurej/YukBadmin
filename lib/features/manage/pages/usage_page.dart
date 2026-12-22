@@ -9,6 +9,7 @@ import '../../pb/data/pb_models.dart' show dayNames;
 import '../data/manage_models.dart';
 import '../state/manage_providers.dart';
 import 'manage_widgets.dart';
+import 'sessions_page.dart' show MissingSession;
 
 /// K23 Catat pemakaian (per orang) dan K23b Catat per match, untuk PB yang
 /// iurannya dihitung per orang setelah main.
@@ -189,9 +190,7 @@ class _UsageRow extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 10),
-          Wrap(
-            spacing: 16,
-            runSpacing: 8,
+          Column(
             children: [
               _Stepper(
                 label: 'Match',
@@ -211,7 +210,8 @@ class _UsageRow extends StatelessWidget {
   }
 }
 
-/// Penambah/pengurang angka kecil: "Match − 3 +".
+/// Penambah/pengurang angka kecil: "Match − 3 +". Labelnya memakai sisa
+/// lebar supaya "Shuttlecock" tidak terpenggal di layar kecil.
 class _Stepper extends StatelessWidget {
   const _Stepper({
     required this.label,
@@ -236,10 +236,8 @@ class _Stepper extends StatelessWidget {
       icon: Icon(icon, size: 18, color: YbColors.ink),
     );
     return Row(
-      mainAxisSize: MainAxisSize.min,
       children: [
-        SizedBox(
-          width: 48,
+        Expanded(
           child: Text(
             label,
             style: YbText.body(size: 14, color: YbColors.muted),
@@ -250,8 +248,8 @@ class _Stepper extends StatelessWidget {
           'Kurangi $label',
           value > 0 ? () => onChanged(value - 1) : null,
         ),
-        SizedBox(
-          width: 32,
+        ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 32),
           child: Text(
             '$value',
             textAlign: TextAlign.center,
@@ -342,6 +340,7 @@ Future<MatchRecord?> _editMatch(
   MatchRecord initial,
 ) => showModalBottomSheet<MatchRecord>(
   context: context,
+  useRootNavigator: true,
   isScrollControlled: true,
   builder: (_) => _MatchSheet(players: players, initial: initial),
 );
@@ -361,6 +360,21 @@ class _MatchSheetState extends State<_MatchSheet> {
   late int _shuttles = widget.initial.shuttles;
   late int _court = widget.initial.court;
   String? _error;
+
+  Future<void> _remove() async {
+    final navigator = Navigator.of(context);
+    final ok = await confirmDestructive(
+      context,
+      title: 'Hapus match ini?',
+      message:
+          'Pemain dan shuttlecock di match ini tidak lagi dihitung di tagihan.',
+      confirmLabel: 'Hapus match',
+    );
+    // Daftar pemain kosong berarti match dihapus.
+    if (ok && navigator.mounted) {
+      navigator.pop(MatchRecord(court: _court, players: const []));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -414,20 +428,15 @@ class _MatchSheetState extends State<_MatchSheet> {
               ),
               if (_error != null) FieldError(_error!),
               const SizedBox(height: 16),
-              Row(
-                children: [
-                  _Stepper(
-                    label: 'Shuttlecock',
-                    value: _shuttles,
-                    onChanged: (v) => setState(() => _shuttles = v),
-                  ),
-                  const Spacer(),
-                  _Stepper(
-                    label: 'Lap.',
-                    value: _court,
-                    onChanged: (v) => setState(() => _court = v.clamp(1, 20)),
-                  ),
-                ],
+              _Stepper(
+                label: 'Shuttlecock',
+                value: _shuttles,
+                onChanged: (v) => setState(() => _shuttles = v),
+              ),
+              _Stepper(
+                label: 'Lapangan',
+                value: _court,
+                onChanged: (v) => setState(() => _court = v.clamp(1, 20)),
               ),
               const SizedBox(height: 16),
               Row(
@@ -439,8 +448,7 @@ class _MatchSheetState extends State<_MatchSheet> {
                           foregroundColor: YbColors.error,
                           minimumSize: const Size(0, 52),
                         ),
-                        onPressed: () => Navigator.of(context)
-                            .pop(MatchRecord(court: _court, players: const [])),
+                        onPressed: _remove,
                         child: const Text('Hapus match'),
                       ),
                     ),
@@ -487,7 +495,7 @@ class BillSummaryPage extends ConsumerWidget {
     final state = ref.watch(manageProvider);
     final event = state.eventById(eventId);
     final sys = state.duesSystem;
-    if (event == null) return const Scaffold(body: SizedBox.shrink());
+    if (event == null) return const MissingSession();
     final rows = [
       for (final u in event.chargeableUsage)
         if (state.memberById(u.key) case final m? when sys.billFor(u.value) > 0)

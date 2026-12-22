@@ -4,12 +4,15 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
 import '../../../core/data/photo_upload.dart';
+import '../../../core/widgets/discard_guard.dart';
+import '../../../core/widgets/motion.dart';
 import '../../../core/widgets/photo.dart';
 import '../../../core/widgets/pull_down.dart';
 import '../../../core/widgets/yb_brand.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../../content/data/content_models.dart';
 import '../../content/state/content_providers.dart';
+import '../../../core/data/load_state.dart';
 import '../../manage/pages/manage_widgets.dart';
 import '../../manage/state/manage_providers.dart' show nowProvider;
 
@@ -31,6 +34,17 @@ class ArticleFormPage extends ConsumerStatefulWidget {
 
 class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
   final _form = GlobalKey<FormState>();
+
+  /// Data yang diubah sudah termuat, jadi [_original] dan kolomnya boleh
+  /// dibuat.
+  bool _ready = false;
+  bool _dirty = false;
+
+  /// Mengubah isian di luar kolom teks; ikut dihitung sebagai perubahan.
+  void _edit(VoidCallback change) => setState(() {
+    change();
+    _dirty = true;
+  });
   late final Article? _original = widget.articleId == null
       ? null
       : ref.read(articleByIdProvider(widget.articleId!)).value;
@@ -71,21 +85,23 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
 
   @override
   void dispose() {
-    for (final c in [
-      _title,
-      _summary,
-      _body,
-      _sourceName,
-      _sourceUrl,
-      _personName,
-      _personRole,
-      _photoCredit,
-      _itemsTitle,
-    ]) {
-      c.dispose();
-    }
-    for (final i in _items) {
-      i.dispose();
+    if (_ready) {
+      for (final c in [
+        _title,
+        _summary,
+        _body,
+        _sourceName,
+        _sourceUrl,
+        _personName,
+        _personRole,
+        _photoCredit,
+        _itemsTitle,
+      ]) {
+        c.dispose();
+      }
+      for (final i in _items) {
+        i.dispose();
+      }
     }
     super.dispose();
   }
@@ -117,20 +133,21 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
 
     _form.currentContext?.visitChildElements(visit);
     final target = first;
+    final duration = YbMotion.of(context, YbMotion.enter);
     if (target != null) {
       Scrollable.ensureVisible(
         target.context,
         alignment: 0.3,
-        duration: const Duration(milliseconds: 250),
+        duration: duration,
       );
     } else if (_topicMissing) {
       // Topik ada di paling atas; gulir ke sana.
-      final scroll = Scrollable.maybeOf(_form.currentContext!);
-      scroll?.position.animateTo(
-        0,
-        duration: const Duration(milliseconds: 250),
-        curve: Curves.easeOut,
-      );
+      final position = Scrollable.maybeOf(_form.currentContext!)?.position;
+      if (duration == Duration.zero) {
+        position?.jumpTo(0);
+      } else {
+        position?.animateTo(0, duration: duration, curve: Curves.easeOut);
+      }
     }
     // Tanpa pesan mengambang: pesan itu menutupi tombol Simpan.
   }
@@ -185,7 +202,7 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
               );
               // path null berarti admin memilih "Hapus foto".
               if (change != null && mounted) {
-                setState(() => _cover = change.path);
+                _edit(() => _cover = change.path);
               }
             },
           ),
@@ -280,7 +297,7 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
                     current: item.image,
                   );
                   if (change != null && mounted) {
-                    setState(() => item.image = change.path);
+                    _edit(() => item.image = change.path);
                   }
                 },
               ),
@@ -293,7 +310,7 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
       child: OutlinedButton.icon(
         onPressed: _busy || _items.length >= maxArticleItems
             ? null
-            : () => setState(() => _items.add(_ItemDraft(null))),
+            : () => _edit(() => _items.add(_ItemDraft(null))),
         icon: const Icon(Icons.add_rounded),
         label: Text(
           _items.length >= maxArticleItems
@@ -312,7 +329,7 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
       confirmLabel: 'Hapus',
     );
     if (!ok || !mounted) return;
-    setState(() => _items.remove(item));
+    _edit(() => _items.remove(item));
     item.dispose();
   }
 
@@ -376,7 +393,11 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
       sourceName: opt(_sourceName),
       sourceUrl: opt(_sourceUrl),
       author: _original?.author ?? Article.defaultAuthor,
-      hidden: _original?.hidden ?? false,
+      // Yang terbaru: artikel bisa diturunkan selama formulir ini terbuka.
+      hidden: _original == null
+          ? false
+          : (ref.read(articleByIdProvider(_original.id)).value ?? _original)
+                .hidden,
       personName: legend ? opt(_personName) : null,
       personRole: legend ? opt(_personRole) : null,
       photoPath: legend ? _photo : null,
@@ -468,32 +489,57 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
   @override
   Widget build(BuildContext context) {
     // Status terbaru (misalnya setelah diturunkan) dari provider.
-    final current = _editing
-        ? ref.watch(articleByIdProvider(widget.articleId!)).value
+    final async = _editing
+        ? ref.watch(articleByIdProvider(widget.articleId!))
         : null;
+    if (!_ready) {
+      if (async != null && async.value == null) return _unavailable(async);
+      _ready = true;
+    }
+    return DiscardGuard(dirty: _dirty, busy: _busy, child: _page(async?.value));
+  }
 
-    if (_editing && _original == null) {
-      return Scaffold(
-        body: YbNightLayout(
-          header: const YbNightHeader(title: 'Ubah artikel'),
-          body: const Padding(
-            padding: EdgeInsets.all(16),
-            child: YbEmptyState(
+  /// Artikel yang mau diubah belum bisa ditampilkan: gagal dimuat, masih
+  /// memuat, atau memang tidak ada.
+  Widget _unavailable(AsyncValue<Article?> async) => Scaffold(
+    body: YbNightLayout(
+      header: const YbNightHeader(title: 'Ubah artikel'),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          if (loadFailed(async))
+            YbEmptyState(
+              look: YbCardLook.edged,
+              icon: Icons.cloud_off_outlined,
+              title: 'Artikel gagal dimuat',
+              message: 'Periksa koneksi internet, lalu coba lagi.',
+              actionLabel: 'Coba lagi',
+              onAction: () => ref.invalidate(articlesProvider),
+            )
+          else if (!async.hasValue)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 48),
+              child: Center(child: YbLoading()),
+            )
+          else
+            const YbEmptyState(
               look: YbCardLook.edged,
               icon: Icons.article_outlined,
               title: 'Artikel tidak ditemukan',
               message: 'Mungkin sudah dihapus. Kembali ke daftar Konten.',
             ),
-          ),
-        ),
-      );
-    }
+        ],
+      ),
+    ),
+  );
 
+  Widget _page(Article? current) {
     // Builder: jarak bawah dibaca di bawah YbGlassBottomLayout.
     final fields = Builder(
       builder: (context) => Form(
         key: _form,
         autovalidateMode: AutovalidateMode.onUserInteraction,
+        onChanged: () => _edit(() {}),
         child: SingleChildScrollView(
           padding: EdgeInsets.fromLTRB(20, 12, 20, ybScrollBottom(context, 20)),
           child: Column(
@@ -507,10 +553,13 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
                     for (final k in ArticleKind.values) (k, k.label, null),
                   ],
                   selected: _kind,
-                  onChanged: (k) => setState(() {
-                    _kind = k;
-                    if (_topic?.kind != k) _topic = null;
-                  }),
+                  onChanged: (k) {
+                    if (k == _kind) return;
+                    _edit(() {
+                      _kind = k;
+                      if (_topic?.kind != k) _topic = null;
+                    });
+                  },
                 ),
                 const SizedBox(height: 16),
               ],
@@ -546,10 +595,13 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
                       options: [
                         for (final t in ArticleTopic.of(_kind)) (t, t.label),
                       ],
-                      onChanged: (t) => setState(() {
-                        _topic = t;
-                        _topicMissing = false;
-                      }),
+                      onChanged: (t) {
+                        if (t == _topic) return;
+                        _edit(() {
+                          _topic = t;
+                          _topicMissing = false;
+                        });
+                      },
                     ),
                     if (_topicMissing)
                       Padding(
@@ -622,8 +674,8 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
                                   title: 'Foto legenda',
                                   current: _photo,
                                 );
-                                if (change != null) {
-                                  setState(() => _photo = change.path);
+                                if (change != null && mounted) {
+                                  _edit(() => _photo = change.path);
                                 }
                               },
                         icon: const Icon(Icons.add_a_photo_outlined),

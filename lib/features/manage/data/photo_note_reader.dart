@@ -78,7 +78,9 @@ String mediaTypeFor(String path) {
 List<ImportRow> rowsFromJson(Object? data) {
   final map = data is String ? jsonDecode(data) : data;
   if (map is! Map || map['rows'] is! List) {
-    throw const PhotoNoteException('Jawaban server tidak bisa dibaca.');
+    throw const PhotoNoteException(
+      'Hasil baca foto tidak lengkap. Coba lagi, atau tempel teksnya.',
+    );
   }
   return [
     for (final r in map['rows'] as List)

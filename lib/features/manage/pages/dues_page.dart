@@ -6,12 +6,14 @@ import 'package:go_router/go_router.dart';
 import '../../../core/data/photo_upload.dart';
 import '../../../core/widgets/action_sheet.dart';
 import '../../../core/widgets/motion.dart';
+import '../../../app/platform.dart';
 import '../../../app/theme.dart';
 import '../../../core/widgets/photo.dart';
 import '../../../core/widgets/yb_brand.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../data/manage_models.dart';
 import '../state/manage_providers.dart';
+import 'manage_controls.dart';
 import 'manage_shell.dart' show formatSessionDate;
 import 'pb_picker.dart';
 import '../../pb_plus/pb_plus_widgets.dart' show PlusRowTrailing;
@@ -63,7 +65,10 @@ class DuesTabPage extends ConsumerWidget {
         child: ListView(
           padding: EdgeInsets.fromLTRB(16, 0, 16, ybScrollBottom(context)),
           children: [
-            if (sessions.isEmpty && toBill.isEmpty && unbilled.isEmpty)
+            if (state.events.isEmpty &&
+                ref.watch(manageLoadErrorProvider) != null)
+              const ManageLoadFailed()
+            else if (sessions.isEmpty && toBill.isEmpty && unbilled.isEmpty)
               YbEmptyState(
                 look: YbCardLook.edged,
                 icon: Icons.payments_outlined,
@@ -413,10 +418,11 @@ class SessionDuesPage extends ConsumerWidget {
   ) async {
     final ok = await confirmDestructive(
       context,
-      title: 'Batalkan status lunas?',
+      title: 'Tandai belum lunas?',
       message:
           '${member.name} akan kembali tercatat belum bayar ${formatRupiah(due.amount)}.',
-      confirmLabel: 'Ya',
+      confirmLabel: 'Tandai belum lunas',
+      cancelLabel: 'Tetap lunas',
     );
     if (ok) {
       ref.read(manageProvider.notifier).setPaid(event.id, member.id, false);
@@ -776,8 +782,10 @@ class _DueCard extends StatelessWidget {
                 ),
                 InkWell(
                   onTap: onEditAmount,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight: onEditAmount == null ? 0 : ybMinTap,
+                    ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [

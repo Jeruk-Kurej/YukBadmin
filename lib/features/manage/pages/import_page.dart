@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
+import '../../../core/widgets/discard_guard.dart';
 import '../../../core/widgets/photo.dart' show PhotoSource, photoPickerProvider;
 import '../../../core/widgets/yb_brand.dart';
 import '../../../core/widgets/yb_widgets.dart';
@@ -35,6 +36,12 @@ class _ImportPageState extends ConsumerState<ImportPage> {
   /// Null berarti masih di langkah menempel catatan.
   List<ImportRow>? _rows;
   var _onlyReview = false;
+
+  /// Hasil bacaan sudah diperbaiki atau ada baris yang dibuang.
+  var _rowsEdited = false;
+
+  /// Ada catatan yang diketik atau ditempel. Contoh bawaan tidak dihitung.
+  bool get _hasNotes => _text.text.trim().isNotEmpty && _text.text != _example;
 
   static const _example =
       '1. Andi Pratama - tetap - 300rb lunas\n'
@@ -68,6 +75,7 @@ class _ImportPageState extends ConsumerState<ImportPage> {
         _inputError = 'Tidak ada nama yang terbaca. Pastikan tiap baris berisi satu nama.';
       } else {
         _rows = rows;
+        _rowsEdited = false;
         _onlyReview = false;
       }
     });
@@ -113,6 +121,7 @@ class _ImportPageState extends ConsumerState<ImportPage> {
       _photoError = error;
       if (error == null) {
         _rows = rows;
+        _rowsEdited = false;
         _onlyReview = false;
       }
     });
@@ -166,15 +175,17 @@ class _ImportPageState extends ConsumerState<ImportPage> {
   Future<void> _editRow(int index) async {
     final row = _rows![index];
     var type = row.type;
+    String? nameError;
     final result = await showModalBottomSheet<ImportRow>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       showDragHandle: true,
       builder: (_) => TextControllerScope(
         initialText: row.name,
         builder: (_, controller) => StatefulBuilder(
           builder: (context, setSheet) => SafeArea(
-            child: Padding(
+            child: SingleChildScrollView(
               padding: EdgeInsets.fromLTRB(
                 20,
                 0,
@@ -193,7 +204,14 @@ class _ImportPageState extends ConsumerState<ImportPage> {
                     controller: controller,
                     autofocus: true,
                     textCapitalization: TextCapitalization.words,
-                    decoration: const InputDecoration(labelText: 'Nama member'),
+                    onChanged: (_) {
+                      if (nameError != null) setSheet(() => nameError = null);
+                    },
+                    decoration: InputDecoration(
+                      labelText: 'Nama member',
+                      errorText: nameError,
+                      errorMaxLines: 2,
+                    ),
                   ),
                   const SizedBox(height: 12),
                   Wrap(
@@ -211,7 +229,12 @@ class _ImportPageState extends ConsumerState<ImportPage> {
                   FilledButton(
                     onPressed: () {
                       final name = controller.text.trim();
-                      if (name.length < 2) return;
+                      if (name.length < 2) {
+                        setSheet(
+                          () => nameError = 'Isi nama member, minimal 2 huruf.',
+                        );
+                        return;
+                      }
                       Navigator.of(context).pop(
                         row.copyWith(
                           name: name,
@@ -230,7 +253,11 @@ class _ImportPageState extends ConsumerState<ImportPage> {
         ),
       ),
     );
-    if (result != null) setState(() => _rows![index] = result);
+    if (result == null) return;
+    setState(() {
+      _rows![index] = result;
+      _rowsEdited = true;
+    });
   }
 
   Future<void> _save() async {
@@ -250,18 +277,49 @@ class _ImportPageState extends ConsumerState<ImportPage> {
     context.go('/kelola/member');
   }
 
+  /// Mengisi kolom dengan contoh. Catatan yang sudah ada tidak ditimpa tanpa
+  /// bertanya.
+  Future<void> _useExample() async {
+    if (_hasNotes &&
+        !await confirmDestructive(
+          context,
+          title: 'Ganti catatanmu dengan contoh?',
+          message: 'Catatan yang sudah kamu tulis akan hilang.',
+          confirmLabel: 'Ganti catatan',
+        )) {
+      return;
+    }
+    if (!mounted) return;
+    setState(() {
+      _text.text = _example;
+      _inputError = null;
+    });
+  }
+
+  /// Kembali dari "Periksa hasil" ke catatan. Perbaikan yang sudah dibuat
+  /// hilang, jadi ditanyakan dulu.
+  Future<void> _backToNotes() async {
+    if (_rowsEdited && !await confirmDiscard(context)) return;
+    if (mounted) setState(() => _rows = null);
+  }
+
+  Future<void> _onPop(bool didPop) async {
+    if (didPop) return;
+    if (_rows != null) return _backToNotes();
+    final navigator = Navigator.of(context);
+    if (await confirmDiscard(context) && navigator.mounted) navigator.pop();
+  }
+
   @override
   Widget build(BuildContext context) {
     return PopScope(
-      canPop: _rows == null,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) setState(() => _rows = null);
-      },
+      canPop: _rows == null && !_hasNotes,
+      onPopInvokedWithResult: (didPop, _) => _onPop(didPop),
       child: Scaffold(
         body: YbNightLayout(
           header: YbNightHeader(
             title: _rows == null ? 'Impor catatan' : 'Periksa hasil',
-            onBack: _rows == null ? null : () => setState(() => _rows = null),
+            onBack: _rows == null ? null : _backToNotes,
             bottom: Text(
               _rows == null
                   ? 'Pindahkan daftar member lama.'
@@ -331,10 +389,7 @@ class _ImportPageState extends ConsumerState<ImportPage> {
                   // sempat mendesak label sampai tidak terlihat.
                   Flexible(
                     child: TextButton(
-                      onPressed: () => setState(() {
-                        _text.text = _example;
-                        _inputError = null;
-                      }),
+                      onPressed: _useExample,
                       child: const Text(
                         'Isi dengan contoh',
                         textAlign: TextAlign.end,
@@ -348,9 +403,7 @@ class _ImportPageState extends ConsumerState<ImportPage> {
                 minLines: 7,
                 maxLines: 12,
                 style: YbText.body(height: 1.5),
-                onChanged: (_) {
-                  if (_inputError != null) setState(() => _inputError = null);
-                },
+                onChanged: (_) => setState(() => _inputError = null),
                 decoration: InputDecoration(
                   hintText: 'Tempel daftar member dari grup WhatsApp atau Sheets di sini',
                   hintMaxLines: 3,
@@ -510,6 +563,7 @@ class _ImportPageState extends ConsumerState<ImportPage> {
                       onEdit: () => _editRow(i),
                       onRemove: () => setState(() {
                         rows.removeAt(i);
+                        _rowsEdited = true;
                         if (rows.isEmpty) _rows = null;
                       }),
                     ),
@@ -523,7 +577,7 @@ class _ImportPageState extends ConsumerState<ImportPage> {
             const SizedBox(height: 8),
             TextButton(
               style: TextButton.styleFrom(foregroundColor: YbColors.ink),
-              onPressed: () => setState(() => _rows = null),
+              onPressed: _backToNotes,
               child: const Text('Ulangi dari awal'),
             ),
           ],
