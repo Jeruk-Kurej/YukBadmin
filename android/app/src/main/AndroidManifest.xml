@@ -43,6 +43,20 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <!-- Notifikasi dari server: ikon dan saluran yang sama dengan
+             notifikasi buatan app. Alamat HP baru dibuat setelah masuk. -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_stat_shuttle"/>
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="yukbadmin_umum"/>
+        <meta-data
+            android:name="firebase_messaging_installation_id_enabled"
+            android:value="true"/>
+        <meta-data
+            android:name="firebase_messaging_auto_init_enabled"
+            android:value="false"/>
         <!-- Layar potong foto dari paket image_cropper. -->
         <activity
             android:name="com.yalantis.ucrop.UCropActivity"

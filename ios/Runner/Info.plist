@@ -90,5 +90,8 @@
 	<!-- Tautan diproses supabase_flutter, bukan go_router. -->
 	<key>FlutterDeepLinkingEnabled</key>
 	<false/>
+	<!-- Notifikasi dari server belum dipakai di iPhone. -->
+	<key>FirebaseMessagingAutoInitEnabled</key>
+	<false/>
 </dict>
 </plist>
