@@ -391,7 +391,8 @@ Kartu "Ringkasan <bulan>": pemasukan bulan ini (promosi lomba dan paket toko), r
 - **Di app**: halaman Notifikasi dan lonceng di Beranda (status gabung, iuran, bukti, pengembalian, masuk dari daftar tunggu, dan lainnya).
 - **Notifikasi HP** (`flutter_local_notifications`): dibuat di HP dari data yang tersinkron. Setiap notifikasi punya kunci supaya tidak dikirim dua kali; saat pertama dicek, yang sudah ada tidak dikirim sekaligus. Menekan notifikasi membuka halaman Notifikasi.
 - **Untuk admin**: notifikasi permintaan ganti paket toko.
-- **Batasan**: belum ada push dari server, jadi notifikasi HP hanya muncul saat app terbuka. Yang terlewat selagi app diminimalkan atau tertutup muncul begitu app dibuka lagi.
+- **Pengingat iuran dari server** (Android, Firebase Cloud Messaging): masuk ke HP walau app tertutup. HP didaftarkan setelah masuk dan diputus saat keluar; izin diminta begitu akun punya PB. Cara memasang dan mengecek ada di `docs/SUPABASE.md`.
+- **Batasan**: selain pengingat iuran, notifikasi HP hanya muncul saat app terbuka, dan yang terlewat muncul begitu app dibuka lagi. Di iPhone semuanya masih begitu. App yang dihentikan paksa lewat Setelan, atau HP dengan penghemat baterai ketat, bisa tidak menerima.
 
 ---
 
@@ -425,7 +426,7 @@ Kartu "Ringkasan <bulan>": pemasukan bulan ini (promosi lomba dan paket toko), r
 - **Keamanan**: Row Level Security per peran di semua tabel. Pemilik toko tidak bisa mengubah status, batas produk, masa langganan, atau kolom permintaan ganti paket sendiri (trigger `shops_guard_update`); penyelenggara tidak bisa menayangkan lombanya sendiri. Fungsi penting memakai `security definer` dengan `search_path` kosong.
 - **Fungsi penting**: `is_admin`, `apply_partner`, `admin_send_offer`, `admin_reject_shop`, `decline_offer`, `activate_offer`, `request_plan_change`, `mark_payment_paid`.
 - **Storage**: `pb-media`, `toko-media`, `profil-media`, `lomba-media`, `artikel-media`.
-- **Edge Functions**: `baca-catatan` (Gemini), `buat-pembayaran`, `cek-pembayaran`, `notifikasi-midtrans`. Secret `GEMINI_API_KEY` dan `MIDTRANS_SERVER_KEY` hanya di Supabase.
+- **Edge Functions**: `baca-catatan` (Gemini), `buat-pembayaran`, `cek-pembayaran`, `notifikasi-midtrans`, `kirim-notifikasi` (Firebase). Secret `GEMINI_API_KEY`, `MIDTRANS_SERVER_KEY`, dan `FIREBASE_SERVICE_ACCOUNT` hanya di Supabase.
 - **Realtime**: `lib/app/realtime_sync.dart` mendengarkan `join_requests`, `members`, `session_events`, `rsvps`, `attendance`, `dues`, `competitions`, `shops`, `payments`, `articles`. Perubahan beruntun digabung dengan jeda 400 ms.
 - **Migrasi** di `supabase/migrations/`, dijalankan berurutan di SQL Editor oleh Hanzelius. Terakhir: `20261210090000_harga_paket_toko.sql` (sudah dijalankan 11 Desember 2026).
 - **Pop up akun Google (Android)**: isi `GOOGLE_WEB_CLIENT_ID` di `env/dev.json` dengan client ID jenis Web, lalu buat OAuth client jenis Android di Google Cloud (package `com.oheb.yukbadmin` dan SHA-1 kunci di laptop yang membuat APK). Tanpa itu, login Google tetap lewat browser. iOS masih lewat browser.
@@ -477,7 +478,7 @@ Acuan lengkap di `docs/DESIGN.md` dan Figma file `tHtwD5zOj78nGucjBPecnc`, halam
 ## 16. Batasan dan pekerjaan berikutnya
 
 **Batasan yang diketahui:**
-- Notifikasi HP belum push dari server.
+- Notifikasi dari server baru untuk pengingat iuran, dan baru di Android.
 - Pemilih tanggal masih bawaan Material berbahasa Inggris.
 - Ubin peta OpenStreetMap punya batas pemakaian; untuk rilis publik perlu penyedia dengan kunci sendiri.
 - OAuth Google masih "Testing"; untuk rilis App Store perlu dicek apakah "Sign in with Apple" wajib (aturan 4.8).

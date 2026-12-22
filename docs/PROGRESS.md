@@ -2,6 +2,15 @@
 
 Terakhir diperbarui: 22 Desember 2026, oleh Hanzelius. Sebelumnya oleh Bryan.
 
+## Pembaruan 22 Desember 2026: pengingat iuran masuk walau app tertutup
+
+- **Android saja**, lewat Firebase Cloud Messaging. Supabase tetap satu-satunya database. Alur, cara memasang, dan cara mengecek ada di `docs/SUPABASE.md`, bagian "Notifikasi HP dari server".
+- **Baru:** `push_notifications.dart` (Firebase), `push_registration.dart` (mendaftarkan HP per akun), Edge Function `kirim-notifikasi`, migrasi `20261222090000_notifikasi_hp.sql`.
+- **Tidak dobel:** kalau HP terdaftar di server, app tidak lagi membuat sendiri notifikasi pengingat iuran. Kalau pendaftarannya gagal, cara lama tetap jadi cadangan.
+- **Hasil:** 881 tes app lolos, 30 pemeriksaan database lolos. Pendaftaran HP dicoba dengan Firebase sungguhan di emulator. **Pengiriman dari server ke HP belum dicoba:** menunggu fungsi dan migrasinya dipasang.
+- **iPhone:** berhasil dibangun dengan paket Firebase, tapi belum dibuka di simulator atau HP. Build iOS pertama mengunduh sekitar 2 GB, jadi siapkan ruang disk.
+- **Tes database lama yang ketinggalan** (bukan akibat perubahan ini): satu pemeriksaan di `rls_test.sql`, `gabung_test.sql`, dan `tinjau_test.sql` belum mengikuti perubahan pengurus-jadi-member dan harga paket.
+
 ## Pembaruan 22 Desember 2026: satu app, dua gaya platform
 
 
@@ -17,7 +26,7 @@ Terakhir diperbarui: 22 Desember 2026, oleh Hanzelius. Sebelumnya oleh Bryan.
 - **Keterbacaan:** level PB di atas foto diberi alas biru malam, tombol Filter aktif berwarna limau, dan beberapa warna mode gelap diperbaiki (`test/contrast_test.dart`).
 - **Aset Android:** ikon adaptif dan bertema, logo layar pembuka Android 12+, dan ikon notifikasi putih. HP dikunci tegak di kedua platform; tablet bebas diputar.
 - **Bug lama yang diperbaiki:** menyimpan artikel atau lomba setelah "Turunkan" menayangkannya lagi.
-- **Pengingat iuran yang terlewat.** Sambungan realtime putus begitu app diminimalkan dan perubahan selama itu tidak dikirim ulang. Sekarang semua data dimuat ulang saat app dibuka lagi (`realtime_sync.dart`), jadi pengingat tetap muncul. Kolom `dues.reminded_at` sudah ada di server. **Belum ada push:** saat app diminimalkan atau tertutup, HP belum berbunyi.
+- **Pengingat iuran yang terlewat.** Sambungan realtime putus begitu app diminimalkan dan perubahan selama itu tidak dikirim ulang. Sekarang semua data dimuat ulang saat app dibuka lagi (`realtime_sync.dart`), jadi pengingat tetap muncul. Kolom `dues.reminded_at` sudah ada di server. Saat app tertutup, lihat bagian di atas.
 - **Galat langsung tampil:** pakai `.orFailed` (`core/data/load_state.dart`) sebelum `when` atau `whenData`. Tanpa itu, percobaan ulang otomatis Riverpod menahan pesan galat sekitar 39 detik.
 - **Hasil:** 869 tes lolos, `flutter analyze` bersih. Android dicoba di emulator (Android 16); iPhone baru dibangun dan dilihat lewat gambar dari kode, **belum dicoba di simulator atau HP asli**.
 - **Belum dikerjakan:** hapus akun dan atur ulang kata sandi (butuh server), tata letak khusus tablet, dan Figma.
