@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../app/theme.dart';
+
 /// Ilustrasi lapangan badminton, dipakai selama PB belum punya foto sendiri.
 /// [seed] memilih variasi warna supaya tiap PB terlihat berbeda.
 class CourtArt extends StatelessWidget {
@@ -10,18 +12,19 @@ class CourtArt extends StatelessWidget {
   /// Matikan saat gambar berada di balik status bar supaya tidak bertabrakan.
   final bool showLamps;
 
-  static const _palettes = [
+  @visibleForTesting
+  static const palettes = [
     [Color(0xFF1F8F6A), Color(0xFF156B50), Color(0xFF22313A)],
     [Color(0xFFD98A2B), Color(0xFFA85F12), Color(0xFF3A2414)],
     [Color(0xFF2F5FA8), Color(0xFF1A3A70), Color(0xFF0D1524)],
-    [Color(0xFF7A4CA8), Color(0xFF4F2D75), Color(0xFF1D1330)],
+    [YbBrand.featherBlueLight, YbBrand.nightGlow, YbBrand.nightRaised],
     [Color(0xFFB8323A), Color(0xFF7C1A20), Color(0xFF2A1012)],
     [Color(0xFF2E9AA3), Color(0xFF1B6A72), Color(0xFF10262A)],
   ];
 
   @override
   Widget build(BuildContext context) {
-    final palette = _palettes[seed % _palettes.length];
+    final palette = palettes[seed % palettes.length];
     return ExcludeSemantics(
       child: CustomPaint(
         painter: _CourtPainter(palette, showLamps),

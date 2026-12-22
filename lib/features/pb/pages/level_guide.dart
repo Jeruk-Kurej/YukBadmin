@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../app/platform.dart';
 import '../../../app/theme.dart';
 import '../../../core/widgets/half_sheet.dart';
 import '../../../core/widgets/yb_widgets.dart';
@@ -68,8 +69,7 @@ class LevelHeading extends StatelessWidget {
         IconButton(
           tooltip: 'Apa arti level?',
           onPressed: () => showLevelGuide(context),
-          visualDensity: VisualDensity.compact,
-          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+          constraints: BoxConstraints(minWidth: ybMinTap, minHeight: ybMinTap),
           icon: Icon(
             Icons.help_outline_rounded,
             size: 18,

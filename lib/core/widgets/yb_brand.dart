@@ -1,11 +1,10 @@
 import 'dart:math' as math;
-import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
-import 'package:go_router/go_router.dart';
 
+import '../../app/platform.dart';
 import '../../app/theme.dart';
 
 /// Logo YukBadmin: shuttlecock dengan lima bulu (biru malam, dua biru, dua limau),
@@ -156,7 +155,7 @@ class YbArcHero extends StatelessWidget {
   Widget build(BuildContext context) {
     final top = MediaQuery.paddingOf(context).top;
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
+      value: ybOverlay(lightStatus: true, lightNav: YbColors.isDark),
       child: PhysicalShape(
         clipper: _ArcClipper(depth),
         clipBehavior: Clip.antiAlias,
@@ -288,7 +287,7 @@ class YbSheetHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final top = MediaQuery.paddingOf(context).top;
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
+      value: ybOverlay(lightStatus: true, lightNav: YbColors.isDark),
       child: ColoredBox(
         color: YbColors.night,
         child: CustomPaint(
@@ -365,6 +364,7 @@ class YbHeroChip extends StatelessWidget {
       button: true,
       label: label,
       excludeSemantics: true,
+      onTap: onTap,
       child: Material(
         color: YbBrand.nightRaised,
         elevation: 4,
@@ -376,7 +376,7 @@ class YbHeroChip extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 44),
+            constraints: BoxConstraints(minHeight: ybMinTap),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12),
               child: Row(
@@ -420,7 +420,7 @@ class YbNightHeader extends StatelessWidget {
   final String title;
   final bool back;
 
-  /// Pengganti aksi kembali bawaan (`context.pop()`), misalnya untuk kembali
+  /// Pengganti aksi kembali bawaan (`maybePop`, jadi [DiscardGuard] tetap bertanya), misalnya untuk kembali
   /// ke langkah sebelumnya di layar yang sama.
   final VoidCallback? onBack;
   final Widget? trailing;
@@ -433,14 +433,20 @@ class YbNightHeader extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (back)
-            // Judul di tengah, sejajar tombol kembali.
+            // Sejajar tombol kembali, di tengah layar.
             SizedBox(
-              height: 48,
+              height: math.max(
+                48,
+                MediaQuery.textScalerOf(context).scale(20) * 1.4 + 4,
+              ),
               child: NavigationToolbar(
-                leading: YbNightIconButton(
-                  icon: Icons.chevron_left_rounded,
-                  tooltip: 'Kembali',
-                  onPressed: onBack ?? () => context.pop(),
+                leading: Center(
+                  widthFactor: 1,
+                  child: YbNightIconButton(
+                    icon: ybBackIcon,
+                    tooltip: 'Kembali',
+                    onPressed: onBack ?? () => Navigator.of(context).maybePop(),
+                  ),
                 ),
                 middle: Semantics(
                   header: true,
@@ -635,6 +641,14 @@ class YbNightTextButton extends StatelessWidget {
   );
 }
 
+/// Diberi tahu saat tab yang sedang aktif ditekan lagi: halamannya kembali ke
+/// atas.
+final ybTabReselected = YbSignal();
+
+class YbSignal extends ChangeNotifier {
+  void fire() => notifyListeners();
+}
+
 /// Judul besar gaya iOS: judul besar ikut tergulir bersama isi, lalu bilah
 /// judul ringkas di atas muncul pelan-pelan setelah judul besar lewat.
 /// [child] adalah isi halaman yang bisa digulir (gulirannya dibaca lewat
@@ -659,7 +673,7 @@ class YbCollapsingTitle extends StatefulWidget {
   /// Tampilkan tombol kembali di bilah ringkas (layar dorongan).
   final bool back;
 
-  /// Pengganti aksi kembali bawaan (`context.pop()`).
+  /// Pengganti aksi kembali bawaan (`maybePop`, jadi [DiscardGuard] tetap bertanya).
   final VoidCallback? onBack;
 
   /// Jarak gulir sampai bilah ringkas mulai tampil.
@@ -674,11 +688,57 @@ class YbCollapsingTitle extends StatefulWidget {
   State<YbCollapsingTitle> createState() => _YbCollapsingTitleState();
 }
 
-class _YbCollapsingTitleState extends State<YbCollapsingTitle> {
+class _YbCollapsingTitleState extends State<YbCollapsingTitle>
+    with WidgetsBindingObserver {
   bool _compact = false;
+
+  /// Posisi gulir halaman ini, dicatat saat pertama digulir.
+  ScrollPosition? _position;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    ybTabReselected.addListener(_toTop);
+  }
+
+  @override
+  void dispose() {
+    ybTabReselected.removeListener(_toTop);
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// iOS: menekan bilah status menggulir ke atas.
+  @override
+  void handleStatusBarTap() => _toTop();
+
+  void _toTop() {
+    final position = _position;
+    // Hanya halaman yang sedang terlihat: bukan tab lain, bukan halaman yang
+    // tertutup halaman lain.
+    if (position == null ||
+        !position.hasContentDimensions ||
+        position.pixels <= 0 ||
+        !TickerMode.valuesOf(context).enabled ||
+        !(ModalRoute.of(context)?.isCurrent ?? true)) {
+      return;
+    }
+    if (MediaQuery.disableAnimationsOf(context)) {
+      position.jumpTo(0);
+    } else {
+      position.animateTo(
+        0,
+        duration: const Duration(milliseconds: 350),
+        curve: Curves.easeOutCubic,
+      );
+    }
+  }
 
   bool _onScroll(ScrollNotification n) {
     if (n.depth != 0 || n.metrics.axis != Axis.vertical) return false;
+    final source = n.context;
+    if (source != null) _position = Scrollable.maybeOf(source)?.position;
     // Kepala yang lebih pendek dari ambang (misalnya kepala layar dorongan
     // di NestedScrollView) dianggap lewat begitu tergulir habis.
     final m = n.metrics;
@@ -705,9 +765,15 @@ class _YbCollapsingTitleState extends State<YbCollapsingTitle> {
   Widget build(BuildContext context) {
     final top = MediaQuery.paddingOf(context).top;
     // Ikon status bar gelap di latar terang, putih di atas latar gelap.
-    final style = YbColors.isDark || (widget.darkTop && !_compact)
-        ? SystemUiOverlayStyle.light
-        : SystemUiOverlayStyle.dark;
+    final style = ybOverlay(
+      lightStatus: YbColors.isDark || (widget.darkTop && !_compact),
+      lightNav: YbColors.isDark,
+    );
+    // Tinggi bilah mengikuti ukuran teks HP.
+    final height = math.max(
+      ybIos ? 44.0 : 56.0,
+      MediaQuery.textScalerOf(context).scale(17) * 1.4 + 8,
+    );
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: style,
       child: Stack(
@@ -728,44 +794,40 @@ class _YbCollapsingTitleState extends State<YbCollapsingTitle> {
                 duration: const Duration(milliseconds: 180),
                 child: ExcludeSemantics(
                   excluding: !_compact,
-                  child: ClipRect(
-                    child: BackdropFilter(
-                      filter: ImageFilter.blur(
-                        sigmaX: YbGlass.blur,
-                        sigmaY: YbGlass.blur,
-                      ),
-                      child: Container(
-                        height: top + 44,
-                        padding: EdgeInsets.only(top: top, left: 56, right: 56),
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          // Tembus pandang seperti bilah navigasi iOS: isi di
-                          // bawahnya samar terlihat.
-                          color: YbGlass.fill,
-                          border: Border(
-                            bottom: BorderSide(color: YbGlass.edge, width: 0.5),
-                          ),
+                  child: YbGlass.blurred(
+                    child: Container(
+                      height: top + height,
+                      // Judul di tengah di kedua platform. Jarak 56 di kedua
+                      // sisi: tempat tombol kembali, dan supaya tetap simetris.
+                      padding: EdgeInsets.fromLTRB(56, top, 56, 0),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        // Tembus pandang seperti bilah navigasi iOS: isi di
+                        // bawahnya samar terlihat.
+                        color: YbGlass.fill,
+                        border: Border(
+                          bottom: BorderSide(color: YbGlass.edge, width: 0.5),
                         ),
-                        // Teks hanya dibangun saat bilah tampil, supaya judul
-                        // tidak terbaca dua kali.
-                        // RichText, bukan Text: judul ini salinan judul besar,
-                        // jadi pencarian teks (find.text) tetap menemukan satu
-                        // judul saja, yaitu judul besar beserta tombolnya.
-                        child: !_compact
-                            ? null
-                            : RichText(
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                textScaler: MediaQuery.textScalerOf(context),
-                                text: TextSpan(
-                                  text: widget.title,
-                                  style: YbText.body(
-                                    size: 17,
-                                    weight: FontWeight.w600,
-                                  ),
+                      ),
+                      // Teks hanya dibangun saat bilah tampil, supaya judul
+                      // tidak terbaca dua kali.
+                      // RichText, bukan Text: judul ini salinan judul besar,
+                      // jadi pencarian teks (find.text) tetap menemukan satu
+                      // judul saja, yaitu judul besar beserta tombolnya.
+                      child: !_compact
+                          ? null
+                          : RichText(
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textScaler: MediaQuery.textScalerOf(context),
+                              text: TextSpan(
+                                text: widget.title,
+                                style: YbText.body(
+                                  size: 17,
+                                  weight: FontWeight.w600,
                                 ),
                               ),
-                      ),
+                            ),
                     ),
                   ),
                 ),
@@ -776,14 +838,15 @@ class _YbCollapsingTitleState extends State<YbCollapsingTitle> {
             Positioned(
               left: 4,
               top: top,
-              height: 44,
+              height: height,
               child: IconButton(
                 tooltip: 'Kembali',
-                onPressed: widget.onBack ?? () => context.pop(),
+                onPressed:
+                    widget.onBack ?? () => Navigator.of(context).maybePop(),
                 icon: Icon(
-                  Icons.chevron_left_rounded,
-                  size: 30,
-                  color: YbColors.primary,
+                  ybBackIcon,
+                  size: ybIos ? 26 : 24,
+                  color: ybIos ? YbColors.primary : YbColors.ink,
                 ),
               ),
             ),

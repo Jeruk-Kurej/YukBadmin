@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
 import '../../../core/widgets/date_picker.dart';
+import '../../../core/widgets/discard_guard.dart';
 import '../../../core/widgets/yb_brand.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../../manage/data/manage_models.dart'
@@ -48,6 +49,17 @@ class CompetitionFormPage extends ConsumerStatefulWidget {
 
 class _CompetitionFormPageState extends ConsumerState<CompetitionFormPage> {
   final _form = GlobalKey<FormState>();
+
+  /// Data yang diubah sudah termuat, jadi [_original] dan kolomnya boleh
+  /// dibuat.
+  bool _ready = false;
+  bool _dirty = false;
+
+  /// Mengubah isian di luar kolom teks; ikut dihitung sebagai perubahan.
+  void _edit(VoidCallback change) => setState(() {
+    change();
+    _dirty = true;
+  });
   late final Competition? _original = widget.competitionId == null
       ? null
       : ref.read(competitionByIdProvider(widget.competitionId!)).value;
@@ -98,16 +110,18 @@ class _CompetitionFormPageState extends ConsumerState<CompetitionFormPage> {
 
   @override
   void dispose() {
-    for (final c in [
-      _title,
-      _organizer,
-      _venue,
-      _otherCategory,
-      _fee,
-      _whatsapp,
-      _url,
-    ]) {
-      c.dispose();
+    if (_ready) {
+      for (final c in [
+        _title,
+        _organizer,
+        _venue,
+        _otherCategory,
+        _fee,
+        _whatsapp,
+        _url,
+      ]) {
+        c.dispose();
+      }
     }
     super.dispose();
   }
@@ -135,8 +149,8 @@ class _CompetitionFormPageState extends ConsumerState<CompetitionFormPage> {
       first: first,
       last: _today.add(const Duration(days: 730)),
     );
-    if (picked == null) return;
-    setState(() {
+    if (picked == null || !mounted || picked == current) return;
+    _edit(() {
       set(picked);
       _dateError = null;
     });
@@ -213,6 +227,11 @@ class _CompetitionFormPageState extends ConsumerState<CompetitionFormPage> {
     }
     final me = ref.read(myUserKeyProvider) ?? '';
     final url = _url.text.trim();
+    // Status bisa berubah selama formulir terbuka, misalnya lewat "Turunkan",
+    // jadi yang disimpan status terbaru, bukan status saat formulir dibuka.
+    final latest = _original == null
+        ? null
+        : ref.read(competitionByIdProvider(_original.id)).value ?? _original;
     final competition = Competition(
       id: _original?.id ?? '',
       title: _title.text.trim(),
@@ -231,16 +250,16 @@ class _CompetitionFormPageState extends ConsumerState<CompetitionFormPage> {
       registrationUrl: url.isEmpty ? null : webUri(url).toString(),
       // Penyelenggara selalu mengajukan untuk ditinjau; memperbaiki lomba
       // yang ditolak berarti mengajukan ulang.
-      status: _original == null
+      status: latest == null
           ? (widget.admin
                 ? CompetitionStatus.tayang
                 : CompetitionStatus.menungguTinjauan)
-          : (!widget.admin && _original.status == CompetitionStatus.ditolak
+          : (!widget.admin && latest.status == CompetitionStatus.ditolak
                 ? CompetitionStatus.menungguTinjauan
-                : _original.status),
-      reviewNote: _original?.reviewNote,
-      approvedAt: _original?.approvedAt,
-      promoted: _original?.promoted ?? false,
+                : latest.status),
+      reviewNote: latest?.reviewNote,
+      approvedAt: latest?.approvedAt,
+      promoted: latest?.promoted ?? false,
       createdBy: _original?.createdBy ?? me,
       createdAt: _original?.createdAt ?? ref.read(nowProvider)(),
       posterPath: _poster,
@@ -316,6 +335,7 @@ class _CompetitionFormPageState extends ConsumerState<CompetitionFormPage> {
       button: true,
       label: '$label, ${value == null ? 'belum dipilih' : shortDate(value)}',
       excludeSemantics: true,
+      onTap: () => _pick(help, value, set),
       child: OutlinedButton.icon(
         onPressed: () => _pick(help, value, set),
         style: OutlinedButton.styleFrom(
@@ -341,32 +361,56 @@ class _CompetitionFormPageState extends ConsumerState<CompetitionFormPage> {
 
   @override
   Widget build(BuildContext context) {
-    final current = _editing
-        ? ref.watch(competitionByIdProvider(widget.competitionId!)).value
+    final async = _editing
+        ? ref.watch(competitionByIdProvider(widget.competitionId!))
         : null;
+    if (!_ready) {
+      if (async != null && async.value == null) return _unavailable(async);
+      _ready = true;
+    }
+    return DiscardGuard(dirty: _dirty, busy: _busy, child: _page(async?.value));
+  }
 
-    if (_editing && _original == null) {
-      return Scaffold(
-        body: YbNightLayout(
-          header: const YbNightHeader(title: 'Ubah lomba'),
-          body: const Padding(
-            padding: EdgeInsets.all(16),
-            child: YbEmptyState(
+  /// Lomba yang mau diubah belum bisa ditampilkan: gagal dimuat, masih
+  /// memuat, atau memang tidak ada.
+  Widget _unavailable(AsyncValue<Competition?> async) => Scaffold(
+    body: YbNightLayout(
+      header: const YbNightHeader(title: 'Ubah lomba'),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          if (async.hasError && !async.hasValue)
+            YbEmptyState(
+              icon: Icons.cloud_off_outlined,
+              title: 'Lomba gagal dimuat',
+              message: 'Periksa koneksi internet, lalu coba lagi.',
+              actionLabel: 'Coba lagi',
+              onAction: () => ref.invalidate(competitionsProvider),
+            )
+          else if (!async.hasValue)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 48),
+              child: Center(child: YbLoading()),
+            )
+          else
+            const YbEmptyState(
               icon: Icons.emoji_events_outlined,
               title: 'Lomba tidak ditemukan',
               message: 'Kembali ke daftar Lomba.',
             ),
-          ),
-        ),
-      );
-    }
+        ],
+      ),
+    ),
+  );
 
+  Widget _page(Competition? current) {
     final title = widget.admin ? 'Tambah lomba' : 'Promosikan lomba';
     // Builder: jarak bawah dibaca di bawah YbGlassBottomLayout.
     final fields = Builder(
       builder: (context) => Form(
         key: _form,
         autovalidateMode: AutovalidateMode.onUserInteraction,
+        onChanged: () => _edit(() {}),
         child: SingleChildScrollView(
           padding: EdgeInsets.fromLTRB(20, 12, 20, ybScrollBottom(context, 20)),
           child: Column(
@@ -432,8 +476,8 @@ class _CompetitionFormPageState extends ConsumerState<CompetitionFormPage> {
                                 title: 'Poster lomba',
                                 current: _poster,
                               );
-                              if (change != null) {
-                                setState(() {
+                              if (change != null && mounted) {
+                                _edit(() {
                                   _poster = change.path;
                                   _posterError = null;
                                 });
@@ -551,7 +595,7 @@ class _CompetitionFormPageState extends ConsumerState<CompetitionFormPage> {
                     YbChoiceChip(
                       label: o,
                       selected: _picked.contains(o),
-                      onTap: () => setState(() {
+                      onTap: () => _edit(() {
                         _picked.contains(o)
                             ? _picked.remove(o)
                             : _picked.add(o);
@@ -561,7 +605,7 @@ class _CompetitionFormPageState extends ConsumerState<CompetitionFormPage> {
                   YbChoiceChip(
                     label: 'Lainnya',
                     selected: _otherOn,
-                    onTap: () => setState(() {
+                    onTap: () => _edit(() {
                       _otherOn = !_otherOn;
                       _categoryError = null;
                     }),

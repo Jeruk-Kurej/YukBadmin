@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../app/platform.dart';
 import '../../../app/theme.dart';
 import '../../../core/widgets/time_wheel.dart';
 import '../../../core/widgets/yb_widgets.dart';
@@ -179,6 +180,7 @@ class _DayToggle extends StatelessWidget {
       selected: selected,
       label: label,
       excludeSemantics: true,
+      onTap: onTap,
       child: Material(
         color: selected ? YbColors.accent : YbColors.surface,
         shape: RoundedRectangleBorder(
@@ -189,7 +191,7 @@ class _DayToggle extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           child: SizedBox(
-            height: 46,
+            height: ybIos ? 46 : ybMinTap,
             child: Center(
               child: FittedBox(
                 fit: BoxFit.scaleDown,
@@ -280,9 +282,11 @@ class _DayRow extends StatelessWidget {
                   'Tutup',
                   style: YbText.body(size: 14, color: YbColors.muted),
                 ),
-              Semantics(
-                label: '$name buka',
-                child: Switch.adaptive(value: h != null, onChanged: onToggle),
+              MergeSemantics(
+                child: Semantics(
+                  label: '$name buka',
+                  child: YbSwitch(value: h != null, onChanged: onToggle),
+                ),
               ),
             ],
           ),
@@ -316,7 +320,7 @@ class _DayRow extends StatelessWidget {
   }
 }
 
-/// Tombol jam berbentuk pil, membuka roda jam iOS.
+/// Tombol jam berbentuk pil, membuka pemilih jam.
 class _TimeButton extends StatelessWidget {
   const _TimeButton({
     super.key,
@@ -336,6 +340,7 @@ class _TimeButton extends StatelessWidget {
       button: true,
       label: '$label, $text',
       excludeSemantics: true,
+      onTap: onTap,
       child: Material(
         color: YbColors.primarySoft,
         shape: const StadiumBorder(),
@@ -343,7 +348,7 @@ class _TimeButton extends StatelessWidget {
           customBorder: const StadiumBorder(),
           onTap: onTap,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 40, minWidth: 72),
+            constraints: BoxConstraints(minHeight: ybMinTap, minWidth: 72),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               child: Center(

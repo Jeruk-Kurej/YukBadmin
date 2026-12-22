@@ -1,16 +1,33 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
+import '../../app/platform.dart';
 import '../../app/theme.dart';
 
-/// Lembar pemilih jam gaya iOS (Apple HIG, "Pickers"): roda jam dan menit
-/// 24 jam, dengan "Batal" di kiri dan "Selesai" (tebal) di kanan.
+/// Pemilih jam 24 jam. iOS: lembar berisi roda jam dan menit (Apple HIG,
+/// "Pickers") dengan "Batal" di kiri dan "Selesai" di kanan. Android: jam
+/// Material, menitnya bebas.
 /// Mengembalikan menit sejak tengah malam, atau null kalau dibatalkan.
 Future<int?> showYbTimeWheel(
   BuildContext context, {
   required String title,
   required int initialMinutes,
-}) {
+}) async {
+  if (!ybIos) {
+    final time = await showTimePicker(
+      context: context,
+      helpText: title,
+      initialTime: TimeOfDay(
+        hour: initialMinutes ~/ 60 % 24,
+        minute: initialMinutes % 60,
+      ),
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
+        child: child!,
+      ),
+    );
+    return time == null ? null : time.hour * 60 + time.minute;
+  }
   // Roda menit berjarak 5; jam awal dibulatkan supaya cocok.
   final start = (initialMinutes ~/ 5) * 5;
   var picked = start;

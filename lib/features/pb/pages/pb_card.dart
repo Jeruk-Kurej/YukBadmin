@@ -347,6 +347,38 @@ class PbCoverShade extends StatelessWidget {
   }
 }
 
+/// Level PB di pojok foto. Alas biru malamnya menjaga tulisan putih tetap
+/// terbaca walau fotonya terang.
+class PbLevelBadge extends StatelessWidget {
+  const PbLevelBadge({super.key, required this.range, this.size = 32});
+
+  final String range;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: 'Level $range',
+    excludeSemantics: true,
+    child: Container(
+      padding: const EdgeInsets.fromLTRB(10, 4, 10, 4),
+      decoration: BoxDecoration(
+        color: YbColors.night.withValues(alpha: 0.72),
+        borderRadius: BorderRadius.circular(YbRadius.md),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Text('Level', style: YbText.body(size: 12, color: YbColors.onNight)),
+          Text(
+            range,
+            style: YbText.hero(size: size, color: YbColors.onNight),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
 /// Kartu PB berfoto (Final Design v4): nama di atas foto, level di pojok
 /// kanan atas, lalu jadwal, iuran, dan jumlah member di bawah foto.
 class PbPhotoCard extends ConsumerWidget {
@@ -414,25 +446,9 @@ class PbPhotoCard extends ConsumerWidget {
                 else if (tag != null)
                   Positioned(left: 12, top: 12, child: PbHighlightTag(tag)),
                 Positioned(
-                  right: 14,
-                  top: 10,
-                  child: Semantics(
-                    label: 'Level ${pb.levelRange}',
-                    excludeSemantics: true,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Text(
-                          'Level',
-                          style: YbText.body(size: 12, color: Colors.white70),
-                        ),
-                        Text(
-                          pb.levelRange,
-                          style: YbText.hero(size: 32, color: Colors.white),
-                        ),
-                      ],
-                    ),
-                  ),
+                  right: 8,
+                  top: 8,
+                  child: PbLevelBadge(range: pb.levelRange),
                 ),
                 Positioned(
                   left: 14,
@@ -459,7 +475,7 @@ class PbPhotoCard extends ConsumerWidget {
                       ),
                       Text(
                         '${pb.district} · ${pb.area}',
-                        style: YbText.body(size: 13, color: Colors.white70),
+                        style: YbText.body(size: 13, color: YbColors.onNight),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),

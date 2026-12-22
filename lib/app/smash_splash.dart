@@ -10,6 +10,7 @@ import 'splash/player_painter.dart';
 import 'splash/player_pose.dart';
 import 'splash/player_sprites.dart';
 import 'splash/reveal_effect.dart';
+import 'platform.dart';
 import 'theme.dart';
 
 /// Animasi pembuka hanya di app sungguhan (diisi `main`); tes langsung
@@ -126,7 +127,7 @@ class _SmashSplashState extends State<SmashSplash>
         // putih di atas latar biru malam.
         Positioned.fill(
           child: AnnotatedRegion<SystemUiOverlayStyle>(
-            value: SystemUiOverlayStyle.light,
+            value: ybOverlay(lightStatus: true, lightNav: true),
             child: AbsorbPointer(
               child: Semantics(
                 label: 'YukBadmin',

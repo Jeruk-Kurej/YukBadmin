@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/tours.dart' show TourKeys;
+import '../../core/widgets/tab_back.dart';
 import '../../core/widgets/yb_widgets.dart';
 
 /// Kerangka empat tab pemain: Beranda, Cari PB, Perlengkapan, Akun.
@@ -11,30 +12,53 @@ class HomeShell extends StatelessWidget {
 
   final StatefulNavigationShell shell;
 
-  // Ikon gaya SF Symbols: garis saat tidak aktif, isi saat aktif.
+  // Garis saat tidak aktif, isi saat aktif.
   static const _tabs = [
-    (CupertinoIcons.house, CupertinoIcons.house_fill, 'Beranda'),
-    (CupertinoIcons.search, YbTabBar.searchFill, 'Cari PB'),
-    (CupertinoIcons.bag, CupertinoIcons.bag_fill, 'Perlengkapan'),
-    (
-      CupertinoIcons.person_crop_circle,
-      CupertinoIcons.person_crop_circle_fill,
-      'Akun',
+    YbTab(
+      cupertino: CupertinoIcons.house,
+      cupertinoActive: CupertinoIcons.house_fill,
+      material: Icons.home_outlined,
+      materialActive: Icons.home_rounded,
+      label: 'Beranda',
+    ),
+    YbTab(
+      cupertino: CupertinoIcons.search,
+      cupertinoActive: YbTabBar.searchFill,
+      material: Icons.search_rounded,
+      materialActive: Icons.search_rounded,
+      label: 'Cari PB',
+    ),
+    YbTab(
+      cupertino: CupertinoIcons.bag,
+      cupertinoActive: CupertinoIcons.bag_fill,
+      material: Icons.shopping_bag_outlined,
+      materialActive: Icons.shopping_bag,
+      label: 'Perlengkapan',
+    ),
+    YbTab(
+      cupertino: CupertinoIcons.person_crop_circle,
+      cupertinoActive: CupertinoIcons.person_crop_circle_fill,
+      material: Icons.account_circle_outlined,
+      materialActive: Icons.account_circle,
+      label: 'Akun',
     ),
   ];
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      // Tab bar mengambang: isi tetap terlihat di balik kacanya.
-      extendBody: true,
-      body: shell,
-      bottomNavigationBar: YbTabBar(
-        tabs: _tabs,
-        currentIndex: shell.currentIndex,
-        itemKeys: {1: TourKeys.searchTab},
-        onTap: (i) =>
-            shell.goBranch(i, initialLocation: i == shell.currentIndex),
+    return YbTabBack(
+      shell: shell,
+      child: Scaffold(
+        // Tab bar mengambang: isi tetap terlihat di balik kacanya.
+        extendBody: true,
+        body: shell,
+        bottomNavigationBar: YbTabBar(
+          tabs: _tabs,
+          currentIndex: shell.currentIndex,
+          itemKeys: {1: TourKeys.searchTab},
+          onTap: (i) =>
+              shell.goBranch(i, initialLocation: i == shell.currentIndex),
+        ),
       ),
     );
   }

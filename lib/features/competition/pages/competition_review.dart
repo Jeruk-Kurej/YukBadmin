@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../app/platform.dart';
 import '../../../app/theme.dart';
+import '../../../core/widgets/discard_guard.dart';
 import '../../../core/widgets/yb_widgets.dart';
-import '../../manage/pages/manage_widgets.dart' show confirmDestructive;
+import '../../manage/pages/manage_widgets.dart'
+    show YbAlertCard, confirmDestructive;
 import '../../manage/state/manage_providers.dart' show nowProvider;
 import '../data/competition_models.dart';
 import '../state/competition_providers.dart';
@@ -62,7 +65,8 @@ class OrganizerStatusCard extends ConsumerWidget {
       context,
       title: 'Batalkan pengajuan?',
       message: 'Lomba tidak akan ditinjau atau ditayangkan. Kamu bisa mengajukannya lagi nanti.',
-      confirmLabel: 'Ya',
+      confirmLabel: 'Batalkan pengajuan',
+      cancelLabel: 'Tetap ajukan',
     );
     if (!ok) return;
     try {
@@ -254,6 +258,8 @@ Future<String?> askReason(
   required String hint,
 }) => showDialog<String>(
   context: context,
+  // Sama dengan alert lain: di iOS hanya ditutup lewat tombolnya.
+  barrierDismissible: !ybIos,
   builder: (context) => _ReasonDialog(title: title, hint: hint),
 );
 
@@ -280,13 +286,19 @@ class _ReasonDialogState extends State<_ReasonDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
+  Widget build(BuildContext context) => DiscardGuard(
+    dirty: _controller.text.trim().isNotEmpty,
+    child: _dialog(context),
+  );
+
+  Widget _dialog(BuildContext context) => YbAlertCard(
     title: Text(widget.title),
     content: TextField(
       controller: _controller,
       autofocus: true,
       maxLines: 3,
       maxLength: 300,
+      onChanged: (_) => setState(() {}),
       decoration: InputDecoration(hintText: widget.hint, errorText: _error),
     ),
     actions: [
@@ -294,7 +306,8 @@ class _ReasonDialogState extends State<_ReasonDialog> {
         onPressed: () => Navigator.of(context).pop(),
         child: const Text('Batal'),
       ),
-      FilledButton(
+      TextButton(
+        style: TextButton.styleFrom(foregroundColor: YbColors.error),
         onPressed: () {
           final text = _controller.text.trim();
           if (text.isEmpty) {

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/platform.dart';
 import '../../app/theme.dart';
 import 'mascot.dart';
 import 'motion.dart';
@@ -83,13 +84,21 @@ class _YbPaywallState extends ConsumerState<YbPaywall>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_started) return;
+    if (_started) {
+      // Kurangi Gerakan dinyalakan saat paywall terbuka: berhenti berganti.
+      if (_reduce && (_play.isAnimating || _dwell.isAnimating)) {
+        _dwell.stop();
+        _play.value = 1;
+      }
+      return;
+    }
     _started = true;
     _start();
   }
 
   void _start() {
     if (_reduce) {
+      _dwell.stop();
       _play.value = 1;
       return;
     }
@@ -101,7 +110,7 @@ class _YbPaywallState extends ConsumerState<YbPaywall>
     if (status != AnimationStatus.completed || !_pages.hasClients) return;
     _pages.animateToPage(
       (_scene + 1) % widget.scenes.length,
-      duration: const Duration(milliseconds: 360),
+      duration: YbMotion.of(context, const Duration(milliseconds: 360)),
       curve: YbMotion.curve,
     );
   }
@@ -120,7 +129,7 @@ class _YbPaywallState extends ConsumerState<YbPaywall>
     final height = MediaQuery.sizeOf(context).height;
     final soft = YbColors.onNight.withValues(alpha: 0.75);
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
+      value: ybOverlay(lightStatus: true, lightNav: true),
       child: Scaffold(
         backgroundColor: YbColors.night,
         body: SafeArea(
@@ -340,7 +349,8 @@ class _Compare extends StatelessWidget {
                 child: AnimatedContainer(
                   duration: duration,
                   decoration: BoxDecoration(
-                    color: on ? YbColors.accent : YbColors.surface,
+                    // Selalu putih: tulisannya gelap di kedua mode.
+                    color: on ? YbColors.accent : YbPalette.light.surface,
                     borderRadius: BorderRadius.circular(YbRadius.pill),
                   ),
                 ),

@@ -1,6 +1,9 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 
+import 'platform.dart';
 import 'slider_shapes.dart';
 
 /// Satu set warna YukBadmin, mengikuti koleksi variabel "YukBadmin Warna v3"
@@ -270,14 +273,26 @@ abstract final class YbRadius {
   static const pill = 999.0;
 }
 
-/// Kaca buram gaya iOS untuk bilah yang melayang di atas isi (bilah judul
-/// ringkas dan tab bar). Keduanya memakai nilai yang sama supaya serasi.
+/// Latar bilah yang melayang di atas isi (bilah judul ringkas, tab bar, dan
+/// bar tombol bawah). iOS: kaca buram. Android: warna penuh tanpa buram.
 abstract final class YbGlass {
   /// Kekuatan buram latar di balik kaca.
   static const blur = 24.0;
 
-  /// Isi kaca: tembus pandang, jadi isi di bawahnya samar terlihat.
-  static Color get fill => YbColors.bg.withValues(alpha: 0.72);
+  /// Isi kaca: di iOS tembus pandang, jadi isi di bawahnya samar terlihat.
+  static Color get fill =>
+      ybIos ? YbColors.bg.withValues(alpha: 0.72) : YbColors.bg;
+
+  /// Membungkus bilah dengan latar buram di iOS; di Android [child] apa
+  /// adanya.
+  static Widget blurred({required Widget child}) => ybIos
+      ? ClipRect(
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+            child: child,
+          ),
+        )
+      : child;
 
   /// Garis tipis di tepi kaca.
   static Color get edge => YbColors.line.withValues(alpha: 0.6);
@@ -392,6 +407,7 @@ ThemeData buildYbTheme() {
   final dark = YbColors.isDark;
   final base = ThemeData(
     useMaterial3: true,
+    platform: ybPlatform,
     brightness: dark ? Brightness.dark : Brightness.light,
     colorScheme: ColorScheme.fromSeed(
       brightness: dark ? Brightness.dark : Brightness.light,
@@ -405,17 +421,24 @@ ThemeData buildYbTheme() {
       onError: YbColors.onError,
     ),
     scaffoldBackgroundColor: YbColors.bg,
-    // Rasa iOS: tanpa riak tinta. Saat ditekan cukup redup sebentar.
-    splashFactory: NoSplash.splashFactory,
-    highlightColor: YbColors.ink.withValues(alpha: 0.06),
-    hoverColor: Colors.transparent,
-    focusColor: Colors.transparent,
-    // Semua platform memakai transisi iOS: halaman baru masuk dari kanan
-    // dan bisa digeser dari tepi kiri untuk kembali.
+    // iOS: tanpa riak tinta, saat ditekan cukup redup sebentar. Android: riak
+    // bawaan Material (null).
+    splashFactory: ybIos ? NoSplash.splashFactory : null,
+    splashColor: ybIos ? null : YbColors.ink.withValues(alpha: 0.10),
+    highlightColor: YbColors.ink.withValues(alpha: ybIos ? 0.06 : 0.04),
+    hoverColor: YbColors.ink.withValues(alpha: 0.04),
+    // Terlihat hanya saat memakai papan ketik fisik atau pengendali lain.
+    focusColor: YbColors.ink.withValues(alpha: 0.12),
+    // iOS: halaman baru masuk dari kanan dan bisa digeser dari tepi kiri.
+    // Android: transisi Android dengan gestur kembali prediktif.
     pageTransitionsTheme: PageTransitionsTheme(
       builders: {
         for (final p in TargetPlatform.values)
-          p: const CupertinoPageTransitionsBuilder(),
+          p: p == TargetPlatform.iOS || p == TargetPlatform.macOS
+              ? const CupertinoPageTransitionsBuilder()
+              : PredictiveBackPageTransitionsBuilder(
+                  fallbackColor: YbColors.bg,
+                ),
       },
     ),
   );
@@ -461,8 +484,8 @@ ThemeData buildYbTheme() {
       fillColor: YbColors.surface,
       hintStyle: YbText.body(color: YbColors.muted),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-      border: border(YbColors.line),
-      enabledBorder: border(YbColors.line),
+      border: border(YbColors.control),
+      enabledBorder: border(YbColors.control),
       // Saat diisi, kolom tampil seperti stiker: tepi tegas dan bayangan
       // padat kecil, senada dengan kartu stiker.
       focusedBorder: YbStickerInputBorder(
@@ -504,13 +527,74 @@ ThemeData buildYbTheme() {
       ),
     ),
     sliderTheme: ybSliderTheme(),
+    progressIndicatorTheme: ProgressIndicatorThemeData(color: YbColors.primary),
+    // Sakelar Material, dipakai di Android ([YbSwitch]).
     switchTheme: SwitchThemeData(
-      thumbColor: WidgetStatePropertyAll(YbColors.surface),
-      trackColor: WidgetStateProperty.resolveWith(
-        (s) =>
-            s.contains(WidgetState.selected) ? YbColors.success : YbColors.line,
+      thumbColor: WidgetStateProperty.resolveWith(
+        (s) => s.contains(WidgetState.selected)
+            ? YbColors.onPrimary
+            : YbColors.control,
       ),
-      trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+      trackColor: WidgetStateProperty.resolveWith(
+        (s) => s.contains(WidgetState.selected)
+            ? YbColors.primary
+            : YbColors.surface,
+      ),
+      trackOutlineColor: WidgetStateProperty.resolveWith(
+        (s) => s.contains(WidgetState.selected)
+            ? Colors.transparent
+            : YbColors.control,
+      ),
+    ),
+    // Tab bar Android. Penanda aktif biru lembut, bukan limau.
+    navigationBarTheme: NavigationBarThemeData(
+      height: 68,
+      backgroundColor: YbColors.surface,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      indicatorColor: YbColors.primarySoft,
+      iconTheme: WidgetStateProperty.resolveWith(
+        (s) => IconThemeData(
+          size: 24,
+          color: s.contains(WidgetState.selected)
+              ? YbColors.primaryDark
+              : YbColors.muted,
+        ),
+      ),
+      labelTextStyle: WidgetStateProperty.resolveWith(
+        (s) => YbText.body(
+          size: 12,
+          height: 1.2,
+          weight: s.contains(WidgetState.selected)
+              ? FontWeight.w700
+              : FontWeight.w500,
+          color: s.contains(WidgetState.selected)
+              ? YbColors.primaryDark
+              : YbColors.muted,
+        ),
+      ),
+    ),
+    timePickerTheme: TimePickerThemeData(
+      backgroundColor: YbColors.surface,
+      dialBackgroundColor: YbColors.bg,
+      dialHandColor: YbColors.primary,
+      dialTextColor: WidgetStateColor.resolveWith(
+        (s) => s.contains(WidgetState.selected)
+            ? YbColors.onPrimary
+            : YbColors.ink,
+      ),
+      hourMinuteColor: WidgetStateColor.resolveWith(
+        (s) => s.contains(WidgetState.selected)
+            ? YbColors.primarySoft
+            : YbColors.bg,
+      ),
+      hourMinuteTextColor: WidgetStateColor.resolveWith(
+        (s) => s.contains(WidgetState.selected)
+            ? YbColors.primaryDark
+            : YbColors.ink,
+      ),
+      entryModeIconColor: YbColors.muted,
+      helpTextStyle: YbText.body(size: 14, weight: FontWeight.w600),
     ),
     checkboxTheme: CheckboxThemeData(
       fillColor: WidgetStateProperty.resolveWith(
@@ -541,7 +625,7 @@ ThemeData buildYbTheme() {
       backgroundColor: YbColors.surface,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(YbRadius.lg),
+        borderRadius: BorderRadius.circular(ybIos ? YbRadius.lg : 28),
       ),
       titleTextStyle: YbText.display(size: 20),
       contentTextStyle: YbText.body(color: YbColors.muted),

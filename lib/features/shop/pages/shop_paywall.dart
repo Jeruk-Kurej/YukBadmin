@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
 import '../../../core/widgets/mascot.dart';
+import '../../../core/widgets/motion.dart';
 import '../../../core/widgets/paywall.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../data/shop_offer.dart';
@@ -99,7 +100,7 @@ class _VisibleDemo extends StatelessWidget {
         child: AnimatedScale(
           scale: t > 0.45 ? 1 : 0,
           alignment: Alignment.centerRight,
-          duration: const Duration(milliseconds: 260),
+          duration: YbMotion.of(context, const Duration(milliseconds: 260)),
           curve: Curves.easeOutBack,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -152,7 +153,7 @@ class _SlotsDemo extends StatelessWidget {
           children: [
             for (var i = 0; i < max; i++)
               AnimatedContainer(
-                duration: const Duration(milliseconds: 160),
+                duration: YbMotion.of(context, YbMotion.exit),
                 width: 34,
                 height: 34,
                 decoration: BoxDecoration(

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/widgets/discard_guard.dart';
 import '../../../core/widgets/motion.dart';
 import '../../../app/theme.dart';
 import '../../../core/widgets/photo.dart';
@@ -81,6 +82,7 @@ class ClubMemberView extends ConsumerWidget {
     final checking = due?.awaitingCheck ?? false;
     final ok = await showModalBottomSheet<bool>(
       context: context,
+      useRootNavigator: true,
       builder: (context) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
@@ -133,7 +135,10 @@ class ClubMemberView extends ConsumerWidget {
   Future<void> _requestRefund(BuildContext context, SessionEvent e) async {
     final reason = await showModalBottomSheet<String>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
+      // Menarik lembar turun menutupnya tanpa bertanya (lihat DiscardGuard).
+      enableDrag: false,
       builder: (_) => const _RefundSheet(),
     );
     if (reason == null || !context.mounted) return;
@@ -653,7 +658,10 @@ class _RefundSheetState extends State<_RefundSheet> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      DiscardGuard(dirty: _reason != null, child: _sheet(context));
+
+  Widget _sheet(BuildContext context) {
     return SafeArea(
       child: Padding(
         padding: EdgeInsets.fromLTRB(

@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../app/platform.dart';
 import '../../app/theme.dart';
 
 /// Kanal ke kalender bawaan iOS (`YbDatePickerSheet` di AppDelegate.swift).
@@ -18,7 +19,9 @@ Future<DateTime?> pickYbDate(
   required DateTime first,
   required DateTime last,
 }) async {
-  if (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS) {
+  // Kalender asli iOS hanya ada di iPhone, juga saat admin memilih gaya iOS
+  // di Android.
+  if (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS || !ybIos) {
     return showDatePicker(
       context: context,
       initialDate: initial,

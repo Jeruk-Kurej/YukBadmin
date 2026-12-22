@@ -101,7 +101,7 @@ class SavedPage extends ConsumerWidget {
                   YbEmptyState(
                     icon: Icons.cloud_off_outlined,
                     title: 'Daftar PB gagal dimuat',
-                    message: 'Tutup lalu buka lagi halaman ini.',
+                    message: 'Periksa koneksimu, lalu coba lagi.',
                     actionLabel: 'Coba lagi',
                     onAction: () => ref.invalidate(pbListProvider),
                   ),
@@ -178,6 +178,7 @@ class JoinStageTag extends StatelessWidget {
 Future<void> showJoinStatusSheet(BuildContext context, Pb pb, DateTime at) =>
     showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       showDragHandle: true,
       builder: (_) => _JoinStatusSheet(pb: pb, contactedAt: at),

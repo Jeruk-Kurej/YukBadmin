@@ -1,11 +1,11 @@
 import 'dart:math' as math;
-import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../app/platform.dart';
 import '../../../app/theme.dart';
 import '../../../core/widgets/yb_widgets.dart';
 
@@ -85,32 +85,29 @@ class BottomActionBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ClipRect(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: YbGlass.blur, sigmaY: YbGlass.blur),
-        child: Container(
-          padding: EdgeInsets.fromLTRB(
-            16,
-            12,
-            16,
-            12 + MediaQuery.viewPaddingOf(context).bottom,
-          ),
-          decoration: BoxDecoration(
-            color: YbGlass.fill,
-            border: Border(top: BorderSide(color: YbGlass.edge, width: 0.5)),
-          ),
-          // Tombol utama di bar bawah bergaya stiker limau. Saat ditekan,
-          // bayangannya menyusut seperti stiker yang ditekan.
-          child: Theme(
-            data: Theme.of(context).copyWith(
-              filledButtonTheme: FilledButtonThemeData(
-                style: _stickerButton.merge(
-                  Theme.of(context).filledButtonTheme.style,
-                ),
+    return YbGlass.blurred(
+      child: Container(
+        padding: EdgeInsets.fromLTRB(
+          16,
+          12,
+          16,
+          12 + MediaQuery.viewPaddingOf(context).bottom,
+        ),
+        decoration: BoxDecoration(
+          color: YbGlass.fill,
+          border: Border(top: BorderSide(color: YbGlass.edge, width: 0.5)),
+        ),
+        // Tombol utama di bar bawah bergaya stiker limau. Saat ditekan,
+        // bayangannya menyusut seperti stiker yang ditekan.
+        child: Theme(
+          data: Theme.of(context).copyWith(
+            filledButtonTheme: FilledButtonThemeData(
+              style: _stickerButton.merge(
+                Theme.of(context).filledButtonTheme.style,
               ),
             ),
-            child: Row(children: children),
           ),
+          child: Row(children: children),
         ),
       ),
     );
@@ -338,17 +335,21 @@ class FieldError extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(top: 6, bottom: 4),
-      child: Row(
-        children: [
-          Icon(Icons.error_outline, size: 16, color: YbColors.error),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Text(
-              message,
-              style: YbText.body(size: 13, color: YbColors.error),
+      // Dibacakan begitu muncul.
+      child: Semantics(
+        liveRegion: true,
+        child: Row(
+          children: [
+            Icon(Icons.error_outline, size: 16, color: YbColors.error),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                message,
+                style: YbText.body(size: 13, color: YbColors.error),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -372,10 +373,9 @@ class PageHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!back) return YbPageTitle(title, trailing: trailing);
-    // Tata letak bilah navigasi iOS: kembali di kiri, judul di tengah,
-    // tombol aksi rapat ke kanan.
+    // Kembali di kiri, judul di tengah, tombol aksi rapat ke kanan.
     return SizedBox(
-      height: 52,
+      height: _headerHeight(context),
       child: NavigationToolbar(
         leading: const YbBackButton(),
         middle: Semantics(
@@ -394,9 +394,12 @@ class PageHeader extends StatelessWidget {
   }
 }
 
-/// Kepala formulir terang (DESIGN.md §5a): judul di tengah, sejajar tombol
-/// kembali (seperti bilah navigasi iOS), dan subjudul opsional di bawahnya.
-/// Tanpa ikon di atas judul.
+/// Tinggi bilah atas: 52, atau lebih kalau teks HP besar.
+double _headerHeight(BuildContext context, {int lines = 1}) =>
+    math.max(52, MediaQuery.textScalerOf(context).scale(17) * 1.4 * lines + 4);
+
+/// Kepala formulir terang (DESIGN.md §5a): judul di tengah, sejajar
+/// tombol kembali, dan subjudul opsional di bawahnya. Tanpa ikon di atas judul.
 class YbFormHeader extends StatelessWidget {
   const YbFormHeader({
     super.key,
@@ -425,7 +428,7 @@ class YbFormHeader extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SizedBox(
-          height: 52,
+          height: _headerHeight(context, lines: 2),
           child: NavigationToolbar(
             leading: back ? YbBackButton(onPressed: onBack) : null,
             middle: Semantics(
@@ -485,8 +488,9 @@ class StatTile extends StatelessWidget {
   }
 }
 
-/// Kartu alert gaya iOS 26, dipakai semua dialog di app: sudut membulat 32,
-/// judul dan isi rata kiri, tombol pil berdampingan. Parameternya sama
+/// Dialog tanya untuk semua layar. iOS: kartu gaya iOS 26 bersudut 32 dengan
+/// tombol pil berdampingan (bertumpuk kalau tulisannya panjang). Android:
+/// dialog Material dengan tombol teks di kanan bawah. Parameternya sama
 /// dengan `AlertDialog`, jadi tombol di [actions] cukup `TextButton` biasa.
 class YbAlertCard extends StatelessWidget {
   const YbAlertCard({
@@ -502,6 +506,13 @@ class YbAlertCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!ybIos) {
+      return AlertDialog(
+        title: title,
+        content: content == null ? null : SingleChildScrollView(child: content),
+        actions: actions,
+      );
+    }
     return Dialog(
       backgroundColor: YbColors.surface,
       surfaceTintColor: Colors.transparent,
@@ -543,13 +554,26 @@ class YbAlertCard extends StatelessWidget {
                     textStyle: YbText.body(size: 16, weight: FontWeight.w600),
                   ),
                 ),
-                child: Row(
-                  children: [
-                    for (final (i, a) in actions.indexed) ...[
-                      if (i > 0) const SizedBox(width: 10),
-                      Expanded(child: a),
-                    ],
-                  ],
+                child: LayoutBuilder(
+                  builder: (context, box) => _fitsInRow(context, box.maxWidth)
+                      ? Row(
+                          children: [
+                            for (final (i, a) in actions.indexed) ...[
+                              if (i > 0) const SizedBox(width: 10),
+                              Expanded(child: a),
+                            ],
+                          ],
+                        )
+                      // Bertumpuk: tindakan utama di atas, seperti alert iOS.
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (final (i, a) in actions.reversed.indexed) ...[
+                              if (i > 0) const SizedBox(height: 8),
+                              a,
+                            ],
+                          ],
+                        ),
                 ),
               ),
             ],
@@ -560,23 +584,50 @@ class YbAlertCard extends StatelessWidget {
   }
 }
 
+/// Tombol di [YbAlertCard] muat berdampingan dalam satu baris tulisan.
+extension on YbAlertCard {
+  bool _fitsInRow(BuildContext context, double width) {
+    final each = (width - 10 * (actions.length - 1)) / actions.length;
+    for (final a in actions) {
+      if (a is! ButtonStyleButton) continue;
+      final child = a.child;
+      if (child is! Text) continue;
+      final painter = TextPainter(
+        text: TextSpan(
+          text: child.data,
+          style: YbText.body(size: 16, weight: FontWeight.w600),
+        ),
+        textScaler: MediaQuery.textScalerOf(context),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      final needed = painter.width + 24;
+      painter.dispose();
+      if (needed > each) return false;
+    }
+    return true;
+  }
+}
+
 Future<bool> _ybAlert(
   BuildContext context, {
   required String title,
   required String message,
   required String confirmLabel,
+  String cancelLabel = 'Batal',
   bool destructive = false,
 }) async {
   final result = await showDialog<bool>(
     context: context,
     barrierColor: Colors.black.withValues(alpha: 0.4),
+    // Alert iOS hanya ditutup lewat tombolnya.
+    barrierDismissible: !ybIos,
     builder: (context) => YbAlertCard(
       title: Text(title),
       content: Text(message),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('Batal', textAlign: TextAlign.center),
+          child: Text(cancelLabel, textAlign: TextAlign.center),
         ),
         TextButton(
           style: destructive
@@ -597,11 +648,13 @@ Future<bool> confirmDestructive(
   required String title,
   required String message,
   required String confirmLabel,
+  String cancelLabel = 'Batal',
 }) => _ybAlert(
   context,
   title: title,
   message: message,
   confirmLabel: confirmLabel,
+  cancelLabel: cancelLabel,
   destructive: true,
 );
 
@@ -612,11 +665,13 @@ Future<bool> confirmProceed(
   required String title,
   required String message,
   required String confirmLabel,
+  String cancelLabel = 'Batal',
 }) => _ybAlert(
   context,
   title: title,
   message: message,
   confirmLabel: confirmLabel,
+  cancelLabel: cancelLabel,
 );
 
 /// Memeriksa isian tahun berdiri. Kosong boleh; kalau diisi harus tahun

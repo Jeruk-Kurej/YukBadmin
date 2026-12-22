@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
+import '../../core/widgets/motion.dart';
 import '../../core/widgets/mascot.dart';
 import '../../core/widgets/paywall.dart';
 import '../../core/widgets/yb_widgets.dart';
@@ -224,7 +225,10 @@ class _MemberDemo extends StatelessWidget {
             for (var i = 0; i < 12; i++)
               AnimatedScale(
                 scale: i < 6 || i - 6 < extra ? 1 : 0,
-                duration: const Duration(milliseconds: 200),
+                duration: YbMotion.of(
+                  context,
+                  const Duration(milliseconds: 200),
+                ),
                 curve: Curves.easeOutBack,
                 child: CircleAvatar(
                   radius: 20,

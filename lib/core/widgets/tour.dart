@@ -1,9 +1,11 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../app/theme.dart';
 import 'mascot.dart';
+import 'motion.dart';
 
 /// Satu langkah tur: bagian layar yang disorot dan penjelasan singkatnya.
 class TourStep {
@@ -103,6 +105,10 @@ class _TourOverlayState extends State<_TourOverlay> {
     await WidgetsBinding.instance.endOfFrame;
     await WidgetsBinding.instance.endOfFrame;
     if (!mounted) return;
+    // Tur bukan halaman, jadi di Beranda Android mengira tidak ada yang bisa
+    // ditutup dan langsung keluar app. Diulang tiap langkah karena pindah tab
+    // mengatur ulang nilai ini.
+    SystemNavigator.setFrameworkHandlesBack(true);
 
     final target = step.targets
         .map((k) => k.currentContext)
@@ -117,7 +123,7 @@ class _TourOverlayState extends State<_TourOverlay> {
     await Scrollable.ensureVisible(
       target,
       alignment: 0.4,
-      duration: const Duration(milliseconds: 250),
+      duration: YbMotion.of(context, const Duration(milliseconds: 250)),
     );
     if (!mounted || !target.mounted) return;
     var box = target.findRenderObject() as RenderBox?;
@@ -159,20 +165,19 @@ class _TourOverlayState extends State<_TourOverlay> {
     final padding = MediaQuery.paddingOf(context);
     final hole = _hole?.inflate(6);
     final shown = _hole?.inflate(6) ?? _last?.inflate(6);
-    final move = MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : const Duration(milliseconds: 320);
+    final move = YbMotion.of(context, const Duration(milliseconds: 320));
     final place = shown == null ? null : _Placement(shown, size, padding);
     final guide = place == null ? 0.0 : place.guideHeight;
     // Ruang yang diambil maskot di antara sasaran dan balon.
     final gap = guide == 0 ? 12.0 : guide + 4;
 
-    return Stack(
+    final content = Stack(
       children: [
         // Menahan sentuhan ke layar di bawahnya selama tur berjalan.
         Positioned.fill(
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
+            excludeFromSemantics: true,
             onTap: () {},
             child: shown == null
                 ? CustomPaint(painter: _SpotlightPainter(null))
@@ -251,6 +256,15 @@ class _TourOverlayState extends State<_TourOverlay> {
             ),
           ),
       ],
+    );
+    // Tombol kembali menutup tur, bukan halaman di belakangnya, dan pembaca
+    // layar hanya membaca balon tur.
+    return BackButtonListener(
+      onBackButtonPressed: () async {
+        widget.onClose();
+        return true;
+      },
+      child: BlockSemantics(child: content),
     );
   }
 }

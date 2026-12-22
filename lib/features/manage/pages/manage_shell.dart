@@ -10,6 +10,7 @@ import '../../../app/theme.dart';
 import '../../../app/tours.dart';
 import '../../../core/widgets/tour.dart' show TourBanner;
 import '../../../core/widgets/yb_brand.dart';
+import '../../../core/widgets/tab_back.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../../pb/data/pb_models.dart' show dayNames;
 import '../data/manage_models.dart';
@@ -22,31 +23,60 @@ class ManageShell extends StatelessWidget {
 
   final StatefulNavigationShell shell;
 
-  // Ikon gaya SF Symbols: garis saat tidak aktif, isi saat aktif.
+  // Garis saat tidak aktif, isi saat aktif.
   static const _tabs = [
-    (CupertinoIcons.house, CupertinoIcons.house_fill, 'Beranda'),
-    (CupertinoIcons.person_2, CupertinoIcons.person_2_fill, 'Member'),
-    (CupertinoIcons.calendar, CupertinoIcons.calendar, 'Jadwal'),
-    (CupertinoIcons.creditcard, CupertinoIcons.creditcard_fill, 'Iuran'),
-    (
-      CupertinoIcons.person_crop_circle,
-      CupertinoIcons.person_crop_circle_fill,
-      'Akun',
+    YbTab(
+      cupertino: CupertinoIcons.house,
+      cupertinoActive: CupertinoIcons.house_fill,
+      material: Icons.home_outlined,
+      materialActive: Icons.home_rounded,
+      label: 'Beranda',
+    ),
+    YbTab(
+      cupertino: CupertinoIcons.person_2,
+      cupertinoActive: CupertinoIcons.person_2_fill,
+      material: Icons.group_outlined,
+      materialActive: Icons.group,
+      label: 'Member',
+    ),
+    YbTab(
+      cupertino: CupertinoIcons.calendar,
+      cupertinoActive: CupertinoIcons.calendar,
+      material: Icons.calendar_month_outlined,
+      materialActive: Icons.calendar_month,
+      label: 'Jadwal',
+    ),
+    YbTab(
+      cupertino: CupertinoIcons.creditcard,
+      cupertinoActive: CupertinoIcons.creditcard_fill,
+      material: Icons.payments_outlined,
+      materialActive: Icons.payments,
+      label: 'Iuran',
+    ),
+    YbTab(
+      cupertino: CupertinoIcons.person_crop_circle,
+      cupertinoActive: CupertinoIcons.person_crop_circle_fill,
+      material: Icons.account_circle_outlined,
+      materialActive: Icons.account_circle,
+      label: 'Akun',
     ),
   ];
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      // Tab bar mengambang: isi tetap terlihat di balik kacanya.
-      extendBody: true,
-      body: shell,
-      bottomNavigationBar: YbTabBar(
-        tabs: _tabs,
-        currentIndex: shell.currentIndex,
-        itemKeys: {3: TourKeys.duesTab},
-        onTap: (i) =>
-            shell.goBranch(i, initialLocation: i == shell.currentIndex),
+    return YbTabBack(
+      shell: shell,
+      child: Scaffold(
+        // Tab bar mengambang: isi tetap terlihat di balik kacanya.
+        extendBody: true,
+        body: shell,
+        bottomNavigationBar: YbTabBar(
+          tabs: _tabs,
+          currentIndex: shell.currentIndex,
+          itemKeys: {3: TourKeys.duesTab},
+          onTap: (i) =>
+              shell.goBranch(i, initialLocation: i == shell.currentIndex),
+        ),
       ),
     );
   }

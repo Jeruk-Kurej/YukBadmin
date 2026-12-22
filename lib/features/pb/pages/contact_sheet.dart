@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme.dart';
+import '../../../core/widgets/discard_guard.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../../manage/state/manage_providers.dart' show nowProvider;
 import '../../manage/pages/manage_widgets.dart' show openExternal;
@@ -16,8 +17,11 @@ Future<void> showContactSheet(BuildContext context, Pb pb) async {
   if (!context.mounted) return;
   await showModalBottomSheet<void>(
     context: context,
+    useRootNavigator: true,
     isScrollControlled: true,
-    showDragHandle: true,
+    // Menarik lembar turun menutupnya tanpa bertanya (lihat DiscardGuard).
+    enableDrag: false,
+    showDragHandle: false,
     builder: (_) => _ContactSheet(pb: pb),
   );
 }
@@ -32,7 +36,8 @@ class _ContactSheet extends ConsumerStatefulWidget {
 }
 
 class _ContactSheetState extends ConsumerState<_ContactSheet> {
-  late final _message = TextEditingController(text: _defaultMessage());
+  late final _initial = _defaultMessage();
+  late final _message = TextEditingController(text: _initial);
   String? _error;
 
   String _defaultMessage() {
@@ -88,13 +93,20 @@ class _ContactSheetState extends ConsumerState<_ContactSheet> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: _message,
+    builder: (context, child) =>
+        DiscardGuard(dirty: _message.text != _initial, child: child!),
+    child: _sheet(context),
+  );
+
+  Widget _sheet(BuildContext context) {
     final manager = widget.pb.manager;
     return SafeArea(
       child: SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(
           20,
-          0,
+          24,
           20,
           12 + MediaQuery.viewInsetsOf(context).bottom,
         ),

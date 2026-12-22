@@ -1,8 +1,10 @@
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
+import '../../core/widgets/discard_guard.dart';
 import '../../core/widgets/yb_widgets.dart';
 import '../manage/pages/manage_widgets.dart' show YbFormHeader;
 import '../pb/data/pb_models.dart';
@@ -40,7 +42,8 @@ class PreferencesPage extends ConsumerStatefulWidget {
 }
 
 class _PreferencesPageState extends ConsumerState<PreferencesPage> {
-  late PlayerPreferences _draft = ref.read(preferencesProvider);
+  late final _initial = ref.read(preferencesProvider);
+  late PlayerPreferences _draft = _initial;
   // Level kosong (dulu "Belum tahu" atau dilewati) dibuka sebagai F.
   late Level _level = _draft.playLevel;
 
@@ -61,8 +64,19 @@ class _PreferencesPageState extends ConsumerState<PreferencesPage> {
     }
   }
 
+  /// Hanya saat mengubah dari Akun: di alur pertama masuk tidak ada halaman
+  /// sebelumnya, dan "Lewati" memang membuang pilihan.
+  bool get _dirty =>
+      widget.editing &&
+      (_level != _initial.playLevel ||
+          _draft.area != _initial.area ||
+          !setEquals(_draft.weekdays, _initial.weekdays));
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      DiscardGuard(dirty: _dirty, child: _page(context));
+
+  Widget _page(BuildContext context) {
     return Scaffold(
       body: SafeArea(
         // Bar aksi putih di bawah diteruskan sampai tepi layar.

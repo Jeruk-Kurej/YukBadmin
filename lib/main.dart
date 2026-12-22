@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -5,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'app/look.dart';
+import 'app/platform.dart';
 import 'app/realtime_sync.dart';
 import 'app/router.dart';
 import 'app/smash_splash.dart';
@@ -21,6 +24,11 @@ import 'features/auth/signing_in.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Android 14 ke bawah belum otomatis menggambar sampai ke balik bilah
+  // navigasi; tanpa ini tombolnya bisa berwarna sama dengan latarnya.
+  if (defaultTargetPlatform == TargetPlatform.android) {
+    await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  }
   // Cache dibuka sebelum app tampil supaya data tersimpan langsung terbaca.
   final store = await PrefsLocalStore.open();
   photoDocumentsDir = (await getApplicationDocumentsDirectory()).path;
@@ -62,6 +70,10 @@ class _YukBadminAppState extends ConsumerState<YukBadminApp>
     with WidgetsBindingObserver {
   Brightness? _applied;
 
+  /// Berganti setiap kali gaya app diganti. Semua layar dibuang dan dibuat
+  /// baru, termasuk pembuka smash, seperti app yang baru dibuka.
+  var _run = 0;
+
   @override
   void initState() {
     super.initState();
@@ -94,6 +106,9 @@ class _YukBadminAppState extends ConsumerState<YukBadminApp>
   @override
   void didChangePlatformBrightness() => _apply();
 
+  @override
+  void didChangeAccessibilityFeatures() => setState(() {});
+
   /// Mengganti palet lalu membangun ulang semua widget. Warna YukBadmin
   /// dibaca langsung dari [YbColors], jadi widget yang tidak bergantung pada
   /// Theme juga perlu dibangun ulang. Isian form tetap tersimpan.
@@ -111,15 +126,25 @@ class _YukBadminAppState extends ConsumerState<YukBadminApp>
     setState(() {});
   }
 
+  /// Gaya app diganti (iOS, Android, atau ikuti HP): mulai ulang dari halaman
+  /// awal. Data tetap, karena tersimpan di provider.
+  void _restart(YbLook look) {
+    ybUseLook(look);
+    ref.invalidate(routerProvider);
+    setState(() => _run++);
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.listen(themeModeProvider, (_, _) => _apply());
+    ref.listen(lookProvider, (_, look) => _restart(look));
     // Perubahan di server (mode Supabase) langsung terlihat tanpa membuka
     // ulang halaman.
     ref.watch(realtimeSyncProvider);
     // Notifikasi baru juga dikirim ke HP.
     ref.watch(phoneAlertDeliveryProvider);
     if (_applied == null) {
+      ybUseLook(ref.read(lookProvider));
       _applied = _wanted;
       YbColors.use(_applied!);
     }
@@ -127,6 +152,7 @@ class _YukBadminAppState extends ConsumerState<YukBadminApp>
     final splash = ref.watch(splashEnabledProvider);
     final signingIn = ref.watch(signingInProvider);
     return MaterialApp.router(
+      key: ValueKey(_run),
       title: 'YukBadmin',
       debugShowCheckedModeBanner: false,
       theme: buildYbTheme(),
@@ -136,11 +162,12 @@ class _YukBadminAppState extends ConsumerState<YukBadminApp>
       supportedLocales: const [Locale('id')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       routerConfig: ref.watch(routerProvider),
+      scrollBehavior: const _YbScrollBehavior(),
       // Ikon status bar mengikuti latar app. Layar berlatar gelap (Masuk,
       // hero detail PB) menimpanya sendiri.
       builder: (context, child) {
         final app = AnnotatedRegion<SystemUiOverlayStyle>(
-          value: dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+          value: ybOverlay(lightStatus: dark, lightNav: dark),
           child: Stack(
             children: [
               child!,
@@ -149,8 +176,40 @@ class _YukBadminAppState extends ConsumerState<YukBadminApp>
           ),
         );
         // Pembuka smash melanjutkan layar pembuka bawaan HP, lalu membuka app.
-        return splash ? SmashSplash(child: app) : app;
+        final body = splash ? SmashSplash(child: app) : app;
+        final media = MediaQuery.of(context);
+        return MediaQuery(
+          // "Kurangi Gerakan" di iPhone dilaporkan terpisah dari "hapus
+          // animasi" di Android. Keduanya mematikan animasi app.
+          data: media.copyWith(
+            disableAnimations:
+                media.disableAnimations ||
+                WidgetsBinding
+                    .instance
+                    .platformDispatcher
+                    .accessibilityFeatures
+                    .reduceMotion,
+          ),
+          // Menekan bagian kosong menutup papan ketik. Papan angka iOS tidak
+          // punya tombol selesai, jadi ini satu-satunya jalan keluarnya.
+          child: GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            excludeFromSemantics: true,
+            onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+            child: body,
+          ),
+        );
       },
     );
   }
+}
+
+/// Menggulir halaman juga menutup papan ketik.
+class _YbScrollBehavior extends MaterialScrollBehavior {
+  const _YbScrollBehavior();
+
+  @override
+  ScrollViewKeyboardDismissBehavior getKeyboardDismissBehavior(
+    BuildContext context,
+  ) => ScrollViewKeyboardDismissBehavior.onDrag;
 }

@@ -81,11 +81,12 @@ class HomePage extends ConsumerWidget {
             const SizedBox(height: 20),
             if (pbs.hasError && !pbs.hasValue) ...[
               pad(
-                const YbEmptyState(
+                YbEmptyState(
                   icon: Icons.cloud_off_outlined,
                   title: 'Data PB gagal dimuat',
-                  message:
-                      'Periksa koneksi internet, lalu buka lagi aplikasinya.',
+                  message: 'Periksa koneksimu, lalu coba lagi.',
+                  actionLabel: 'Coba lagi',
+                  onAction: () => ref.invalidate(pbListProvider),
                 ),
               ),
               gap,
@@ -334,6 +335,7 @@ class _ScoreCellView extends StatelessWidget {
       button: cell.onTap != null,
       label: '${cell.value} ${cell.label}',
       excludeSemantics: true,
+      onTap: cell.onTap,
       child: InkWell(
         onTap: cell.onTap,
         child: Padding(
@@ -493,6 +495,7 @@ class _DayCell extends StatelessWidget {
       label:
           '$name ${day.day}, ${count == 0 ? 'tidak ada sesi' : '$count sesi'}',
       excludeSemantics: true,
+      onTap: onTap,
       child: InkResponse(
         onTap: onTap,
         radius: 26,
@@ -517,7 +520,10 @@ class _DayCell extends StatelessWidget {
               // Gaya kalender iOS: tanggal dalam lingkaran, terisi saat
               // dipilih, bergaris saat hari ini.
               AnimatedContainer(
-                duration: const Duration(milliseconds: 160),
+                duration: YbMotion.of(
+                  context,
+                  const Duration(milliseconds: 160),
+                ),
                 width: 34,
                 height: 34,
                 alignment: Alignment.center,
@@ -719,6 +725,7 @@ class _BigFigureCard extends StatelessWidget {
       button: true,
       label: '$semanticLabel. $caption',
       excludeSemantics: true,
+      onTap: onTap,
       child: Container(
         // Ruang untuk bayangan padat yang bergeser ke kanan bawah.
         margin: const EdgeInsets.only(right: 3, bottom: 5),
@@ -749,7 +756,9 @@ class _BigFigureCard extends StatelessWidget {
                             vertical: 4,
                           ),
                           decoration: BoxDecoration(
-                            color: YbDepth.popEdge,
+                            // Bukan warna tepi: di mode gelap tepinya terang
+                            // dan tulisan lime di atasnya hilang.
+                            color: YbColors.night,
                             borderRadius: BorderRadius.circular(YbRadius.pill),
                           ),
                           child: Text(

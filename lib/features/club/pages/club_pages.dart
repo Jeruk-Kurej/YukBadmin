@@ -212,10 +212,12 @@ class _ClubListPageState extends ConsumerState<ClubListPage> {
               ...pbs.when(
                 loading: () => [const Center(child: YbLoading())],
                 error: (_, _) => [
-                  const YbEmptyState(
+                  YbEmptyState(
                     icon: Icons.cloud_off_outlined,
                     title: 'PB-ku gagal dimuat',
-                    message: 'Tutup lalu buka lagi aplikasinya.',
+                    message: 'Periksa koneksimu, lalu coba lagi.',
+                    actionLabel: 'Coba lagi',
+                    onAction: () => ref.invalidate(pbListProvider),
                   ),
                 ],
                 data: (list) {
@@ -324,10 +326,12 @@ class ClubDetailPage extends ConsumerWidget {
     return pb.when(
       loading: () => body('PB-ku', [const Center(child: YbLoading())]),
       error: (_, _) => body('PB-ku', [
-        const YbEmptyState(
+        YbEmptyState(
           icon: Icons.cloud_off_outlined,
           title: 'Data PB gagal dimuat',
-          message: 'Tutup lalu buka lagi aplikasinya.',
+          message: 'Periksa koneksimu, lalu coba lagi.',
+          actionLabel: 'Coba lagi',
+          onAction: () => ref.invalidate(pbListProvider),
         ),
       ]),
       data: (pb) => pb == null || membership == null

@@ -91,10 +91,15 @@ class _IntroPageState extends ConsumerState<IntroPage> {
       context.push('/kenalan/sekilas');
       return;
     }
+    _goTo(_index + 1);
+  }
+
+  void _goTo(int page) {
     if (MediaQuery.disableAnimationsOf(context)) {
-      _pages.jumpToPage(_index + 1);
+      _pages.jumpToPage(page);
     } else {
-      _pages.nextPage(
+      _pages.animateToPage(
+        page,
         duration: const Duration(milliseconds: 320),
         curve: Curves.easeOutCubic,
       );
@@ -103,6 +108,17 @@ class _IntroPageState extends ConsumerState<IntroPage> {
 
   @override
   Widget build(BuildContext context) {
+    return PopScope(
+      // Tombol kembali Android mundur satu langkah dulu, baru keluar.
+      canPop: _index == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _goTo(_index - 1);
+      },
+      child: _page(context),
+    );
+  }
+
+  Widget _page(BuildContext context) {
     final top = MediaQuery.paddingOf(context).top;
     return Scaffold(
       body: Stack(

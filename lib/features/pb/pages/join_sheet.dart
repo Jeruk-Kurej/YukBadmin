@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
+import '../../../core/widgets/discard_guard.dart';
 import '../../club/state/club_providers.dart' show membershipProvider;
 import '../../manage/data/manage_models.dart' show normalizeWhatsapp;
 import '../../manage/pages/manage_widgets.dart'
@@ -121,7 +122,8 @@ class JoinBar extends ConsumerWidget {
       title: 'Batalkan permintaan gabung?',
       message:
           'Pengurus ${pb.name} tidak akan melihat permintaanmu lagi. Kamu bisa mengirim ulang kapan saja.',
-      confirmLabel: 'Ya',
+      confirmLabel: 'Batalkan permintaan',
+      cancelLabel: 'Tetap menunggu',
     );
     if (!ok) return;
     await ref.read(joinRequestsProvider.notifier).cancel(r);
@@ -131,8 +133,12 @@ class JoinBar extends ConsumerWidget {
 Future<void> showJoinSheet(BuildContext context, Pb pb) =>
     showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
-      showDragHandle: true,
+      useSafeArea: true,
+      // Menarik lembar turun menutupnya tanpa bertanya (lihat DiscardGuard).
+      enableDrag: false,
+      showDragHandle: false,
       builder: (_) => _JoinSheet(pb: pb),
     );
 
@@ -147,9 +153,8 @@ class _JoinSheet extends ConsumerStatefulWidget {
 
 class _JoinSheetState extends ConsumerState<_JoinSheet> {
   final _form = GlobalKey<FormState>();
-  late final _name = TextEditingController(
-    text: ref.read(sessionProvider)?.name ?? '',
-  );
+  late final _initialName = ref.read(sessionProvider)?.name ?? '';
+  late final _name = TextEditingController(text: _initialName);
   final _whatsapp = TextEditingController();
   var _sending = false;
   String? _error;
@@ -196,13 +201,23 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([_name, _whatsapp]),
+    builder: (context, child) => DiscardGuard(
+      dirty: _name.text != _initialName || _whatsapp.text.isNotEmpty,
+      busy: _sending,
+      child: child!,
+    ),
+    child: _sheet(context),
+  );
+
+  Widget _sheet(BuildContext context) {
     final pb = widget.pb;
     return SafeArea(
       child: SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(
           20,
-          0,
+          12,
           20,
           20 + MediaQuery.viewInsetsOf(context).bottom,
         ),
@@ -211,8 +226,22 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Gabung ${pb.name}', style: YbText.display(size: 22)),
-              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Gabung ${pb.name}',
+                      style: YbText.display(size: 22),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Tutup',
+                    onPressed: () => Navigator.of(context).maybePop(),
+                    icon: Icon(Icons.close_rounded, color: YbColors.ink),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
               Text(
                 'Aku sudah main di PB ini',
                 style: YbText.body(size: 17, weight: FontWeight.w600),

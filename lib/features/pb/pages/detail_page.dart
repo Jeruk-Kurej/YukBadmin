@@ -32,10 +32,53 @@ class PbDetailPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final pb = ref.watch(pbByIdProvider(pbId));
     return pb.when(
-      loading: () => const Scaffold(body: Center(child: YbLoading())),
-      error: (_, _) => const _NotFound(),
+      loading: () => const _Placeholder(center: YbLoading()),
+      error: (_, _) => _Placeholder(
+        child: YbEmptyState(
+          icon: Icons.cloud_off_outlined,
+          title: 'PB gagal dimuat',
+          message: 'Periksa koneksimu, lalu coba lagi.',
+          actionLabel: 'Coba lagi',
+          onAction: () => ref.invalidate(pbListProvider),
+        ),
+      ),
       data: (pb) =>
           pb == null ? const _NotFound() : _Detail(pb: pb, heroTag: heroTag),
+    );
+  }
+}
+
+/// Halaman pengganti selama isi PB belum ada, selalu dengan tombol kembali.
+class _Placeholder extends StatelessWidget {
+  const _Placeholder({this.child, this.center});
+
+  /// Kartu di bawah tombol kembali.
+  final Widget? child;
+
+  /// Isi di tengah layar, misalnya pemuat.
+  final Widget? center;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: Stack(
+          children: [
+            if (center != null) Center(child: center),
+            SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const YbBackButton(),
+                  const SizedBox(height: 20),
+                  ?child,
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -44,30 +87,15 @@ class _NotFound extends StatelessWidget {
   const _NotFound();
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const YbBackButton(),
-              const SizedBox(height: 20),
-              YbEmptyState(
-                icon: Icons.search_off,
-                title: 'PB ini tidak ditemukan',
-                message:
-                    'Mungkin sudah dihapus pengurusnya. Coba cari PB lain.',
-                actionLabel: 'Cari PB',
-                onAction: () => context.go('/cari'),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => _Placeholder(
+    child: YbEmptyState(
+      icon: Icons.search_off,
+      title: 'PB ini tidak ditemukan',
+      message: 'Mungkin sudah dihapus pengurusnya. Coba cari PB lain.',
+      actionLabel: 'Cari PB',
+      onAction: () => context.go('/cari'),
+    ),
+  );
 }
 
 class _Detail extends StatefulWidget {
@@ -438,26 +466,7 @@ class _Hero extends StatelessWidget {
         Positioned(
           right: 16,
           top: top,
-          child: Semantics(
-            label: 'Level ${pb.levelRange}',
-            excludeSemantics: true,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  'Level',
-                  style: YbText.body(
-                    size: 12,
-                    color: YbColors.onNight.withValues(alpha: 0.75),
-                  ),
-                ),
-                Text(
-                  pb.levelRange,
-                  style: YbText.hero(size: 40, color: YbColors.onNight),
-                ),
-              ],
-            ),
-          ),
+          child: PbLevelBadge(range: pb.levelRange, size: 40),
         ),
         Positioned(
           left: 16,
@@ -503,10 +512,7 @@ class _Hero extends StatelessWidget {
               const SizedBox(height: 4),
               Text(
                 place,
-                style: YbText.body(
-                  size: 14,
-                  color: YbColors.onNight.withValues(alpha: 0.8),
-                ),
+                style: YbText.body(size: 14, color: YbColors.onNight),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),

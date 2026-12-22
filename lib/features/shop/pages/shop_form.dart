@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
+import '../../../core/widgets/discard_guard.dart';
 import '../../../core/widgets/photo.dart';
 import '../../../core/widgets/yb_brand.dart'
     show YbCollapsingTitle, YbRacketArt;
@@ -19,10 +20,18 @@ import 'opening_hours_field.dart';
 
 /// Kolom-kolom profil toko, dipakai bersama oleh T1 (daftar) dan T2 (profil).
 class ShopFields extends ConsumerStatefulWidget {
-  const ShopFields({super.key, required this.formKey, this.initial});
+  const ShopFields({
+    super.key,
+    required this.formKey,
+    this.initial,
+    required this.onChanged,
+  });
 
   final GlobalKey<FormState> formKey;
   final Shop? initial;
+
+  /// Dipanggil setiap kali isian atau foto diubah pengguna.
+  final VoidCallback onChanged;
 
   @override
   ConsumerState<ShopFields> createState() => ShopFieldsState();
@@ -88,7 +97,9 @@ class ShopFieldsState extends ConsumerState<ShopFields> {
       title: 'Logo toko',
       current: _logoPath,
     );
-    if (change != null) setState(() => _logoPath = change.path);
+    if (change == null || !mounted) return;
+    setState(() => _logoPath = change.path);
+    widget.onChanged();
   }
 
   Future<void> _pickCover() async {
@@ -98,7 +109,9 @@ class ShopFieldsState extends ConsumerState<ShopFields> {
       title: 'Foto sampul toko',
       current: _coverPath,
     );
-    if (change != null) setState(() => _coverPath = change.path);
+    if (change == null || !mounted) return;
+    setState(() => _coverPath = change.path);
+    widget.onChanged();
   }
 
   @override
@@ -113,6 +126,7 @@ class ShopFieldsState extends ConsumerState<ShopFields> {
   Widget build(BuildContext context) {
     return Form(
       key: widget.formKey,
+      onChanged: widget.onChanged,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -256,6 +270,7 @@ class _RegisterShopPageState extends ConsumerState<RegisterShopPage> {
   final _fields = GlobalKey<ShopFieldsState>();
 
   bool _busy = false;
+  bool _dirty = false;
   String? _error;
 
   /// Pesan galat tampil tepat di atas tombol kirim, yang selalu terlihat.
@@ -284,7 +299,10 @@ class _RegisterShopPageState extends ConsumerState<RegisterShopPage> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      DiscardGuard(dirty: _dirty, busy: _busy, child: _page());
+
+  Widget _page() {
     return Scaffold(
       body: YbCollapsingTitle(
         title: 'Daftarkan toko',
@@ -309,7 +327,11 @@ class _RegisterShopPageState extends ConsumerState<RegisterShopPage> {
                         'menghubungimu lewat WhatsApp untuk membicarakan paket.',
                   ),
                   const SizedBox(height: 20),
-                  ShopFields(key: _fields, formKey: _form),
+                  ShopFields(
+                    key: _fields,
+                    formKey: _form,
+                    onChanged: () => setState(() => _dirty = true),
+                  ),
                 ],
               ),
             ),

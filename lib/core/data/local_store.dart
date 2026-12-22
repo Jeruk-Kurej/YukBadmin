@@ -65,6 +65,7 @@ abstract final class CacheKeys {
   static const guideSeen = 'v1.guideSeen';
   static const ownShop = 'v1.ownShop';
   static const themeMode = 'v1.themeMode';
+  static const look = 'v1.look';
   static const membership = 'v1.membership';
   static const playerTourSeen = 'v1.playerTourSeen';
   static const profilePublic = 'v1.profilePublic';

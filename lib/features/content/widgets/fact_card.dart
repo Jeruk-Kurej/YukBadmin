@@ -49,6 +49,7 @@ class FactCard extends StatelessWidget {
       button: true,
       label: 'Tahukah kamu: ${a.title}',
       excludeSemantics: true,
+      onTap: () => context.push('/artikel/${a.id}'),
       // Kartu bertepi tegas dengan bayangan padat kecil dan garis di bawah
       // ilustrasi, seperti kartu catatan yang ditempel. Isinya tidak berubah.
       child: Material(

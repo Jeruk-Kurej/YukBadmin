@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/look.dart';
+import '../../app/platform.dart';
 import '../../app/theme.dart';
 import '../../app/theme_mode.dart';
 import '../../app/tours.dart';
+import '../../core/widgets/discard_guard.dart';
 import '../../core/widgets/yb_brand.dart';
 import '../../core/widgets/yb_widgets.dart';
 import '../../core/widgets/photo.dart' show YbPhoto, changePhoto;
@@ -461,15 +464,45 @@ class AccountPage extends ConsumerWidget {
                   YbSectionTitle('Tampilan'),
                   const SizedBox(height: 10),
                   YbSegmented<ThemeMode>(
-                    options: const [
-                      (ThemeMode.system, 'Sistem', Icons.phone_iphone),
-                      (ThemeMode.light, 'Terang', Icons.light_mode_outlined),
-                      (ThemeMode.dark, 'Gelap', Icons.dark_mode_outlined),
+                    options: [
+                      (
+                        ThemeMode.system,
+                        'Sistem',
+                        ybIos ? Icons.phone_iphone : Icons.smartphone,
+                      ),
+                      const (
+                        ThemeMode.light,
+                        'Terang',
+                        Icons.light_mode_outlined,
+                      ),
+                      const (ThemeMode.dark, 'Gelap', Icons.dark_mode_outlined),
                     ],
                     selected: themeMode,
                     onChanged: (m) =>
                         ref.read(themeModeProvider.notifier).set(m),
                   ),
+                  // Hanya admin: memeriksa gaya iOS dan Android di satu HP.
+                  if (isAdmin) ...[
+                    const SizedBox(height: 24),
+                    YbSectionTitle('Gaya app'),
+                    const SizedBox(height: 10),
+                    YbSegmented<YbLook>(
+                      options: const [
+                        (YbLook.system, 'Sistem', Icons.smartphone),
+                        (YbLook.ios, 'iOS', Icons.phone_iphone),
+                        (YbLook.android, 'Android', Icons.android),
+                      ],
+                      selected: ref.watch(lookProvider),
+                      onChanged: (look) =>
+                          ref.read(lookProvider.notifier).set(look),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Khusus admin dan hanya di HP ini. App dimulai ulang '
+                      'dengan gaya yang dipilih.',
+                      style: YbText.body(size: 13, color: YbColors.muted),
+                    ),
+                  ],
                   const SizedBox(height: 28),
                   OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
@@ -567,7 +600,10 @@ class _NameBlock extends StatelessWidget {
             context: context,
             isScrollControlled: true,
             useRootNavigator: true,
-            showDragHandle: true,
+            // Menarik lembar turun menutupnya tanpa bertanya (lihat
+            // DiscardGuard).
+            enableDrag: false,
+            showDragHandle: false,
             builder: (_) => _NameSheet(name: name),
           ),
         ),
@@ -621,13 +657,23 @@ class _NameSheetState extends ConsumerState<_NameSheet> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: _controller,
+    builder: (context, child) => DiscardGuard(
+      dirty: _controller.text.trim() != widget.name,
+      busy: _saving,
+      child: child!,
+    ),
+    child: _sheet(context),
+  );
+
+  Widget _sheet(BuildContext context) {
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SafeArea(
         top: false,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
           child: Form(
             key: _form,
             child: Column(
@@ -761,7 +807,8 @@ class _ModePanel extends StatelessWidget {
     final faint = YbColors.onNight.withValues(alpha: 0.8);
     final current = options.where((o) => o.mode == selected).firstOrNull;
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+      // Area sentuh "Panduan level" sudah memberi ruang di bawahnya.
+      padding: EdgeInsets.fromLTRB(16, 12, 12, onGuide == null ? 12 : 2),
       decoration: BoxDecoration(
         color: YbBrand.nightGlow.withValues(alpha: 0.7),
         borderRadius: BorderRadius.circular(YbRadius.lg),
@@ -783,14 +830,19 @@ class _ModePanel extends StatelessWidget {
                 if (onGuide != null)
                   InkWell(
                     onTap: onGuide,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      child: Text(
-                        'Panduan level ›',
-                        style: YbText.body(
-                          size: 13,
-                          weight: FontWeight.w600,
-                          color: YbColors.accent,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(minHeight: ybMinTap),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        widthFactor: 1,
+                        heightFactor: 1,
+                        child: Text(
+                          'Panduan level ›',
+                          style: YbText.body(
+                            size: 13,
+                            weight: FontWeight.w600,
+                            color: YbColors.accent,
+                          ),
                         ),
                       ),
                     ),
@@ -808,6 +860,7 @@ class _ModePanel extends StatelessWidget {
                 button: true,
                 label: 'Ganti mode, sekarang ${current?.title ?? '-'}',
                 excludeSemantics: true,
+                onTap: () => menu.isOpen ? menu.close() : menu.open(),
                 child: OutlinedButton(
                   style: OutlinedButton.styleFrom(
                     foregroundColor: YbColors.onNight,
@@ -817,7 +870,7 @@ class _ModePanel extends StatelessWidget {
                     side: BorderSide(
                       color: Colors.white.withValues(alpha: 0.3),
                     ),
-                    minimumSize: const Size(0, 44),
+                    minimumSize: Size(0, ybMinTap),
                     padding: const EdgeInsets.fromLTRB(14, 0, 8, 0),
                   ),
                   onPressed: () => menu.isOpen ? menu.close() : menu.open(),
@@ -946,6 +999,7 @@ class _AvatarButton extends ConsumerWidget {
       button: true,
       label: avatar == null ? 'Tambah foto profil' : 'Ubah foto profil',
       excludeSemantics: true,
+      onTap: edit,
       child: GestureDetector(
         onTap: edit,
         child: SizedBox(
@@ -1043,6 +1097,7 @@ class _RoleInvite extends StatelessWidget {
       button: true,
       label: semanticLabel,
       excludeSemantics: true,
+      onTap: onTap,
       child: Container(
         margin: const EdgeInsets.only(right: 3, bottom: 5),
         decoration: YbDepth.pop(background).copyWith(

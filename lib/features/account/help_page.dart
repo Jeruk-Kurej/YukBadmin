@@ -4,7 +4,7 @@ import '../../app/theme.dart';
 import '../../core/widgets/yb_brand.dart' show YbNightHeader, YbNightLayout;
 import '../../core/widgets/yb_widgets.dart';
 
-/// P26 Bantuan: pertanyaan umum dan kontak tim. Hanya satu jawaban terbuka;
+/// P26 Bantuan: pertanyaan umum dan ke mana harus bertanya. Hanya satu jawaban terbuka;
 /// membuka pertanyaan lain menutup yang sebelumnya.
 class HelpPage extends StatefulWidget {
   const HelpPage({super.key});
@@ -100,20 +100,11 @@ class _HelpPageState extends State<HelpPage> {
               const SizedBox(height: 24),
               YbSectionTitle('Masih bingung?'),
               const SizedBox(height: 10),
-              OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(52),
-                ),
-                // Belum ada nomor resmi tim; jangan arahkan ke nomor karangan.
-                onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text(
-                      'Kontak tim YukBadmin menyusul saat app dirilis. Untuk urusan PB, hubungi pengurusnya.',
-                    ),
-                  ),
-                ),
-                icon: const Icon(Icons.chat_bubble_outline, size: 20),
-                label: const Text('Hubungi tim YukBadmin'),
+              // Belum ada nomor resmi tim; jangan arahkan ke nomor karangan.
+              Text(
+                'Tim YukBadmin belum punya kontak resmi yang bisa dihubungi dari app. '
+                'Untuk urusan jadwal, iuran, atau keanggotaan, buka halaman PB-nya lalu tanya pengurusnya lewat WhatsApp.',
+                style: YbText.body(size: 15, color: YbColors.muted),
               ),
             ],
           ),

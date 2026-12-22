@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
+import '../../core/data/supabase_config.dart' show supabaseClientProvider;
 import '../../core/widgets/yb_brand.dart';
 import '../../core/widgets/yb_widgets.dart';
-import '../manage/pages/manage_widgets.dart' show LabeledField, PageHeader;
+import '../manage/pages/manage_widgets.dart'
+    show LabeledField, PageHeader, YbAlertCard;
 import 'state/auth_providers.dart';
 
 /// P1 Masuk. Penjelasan fitur sudah ada di pengenalan, jadi layar ini
@@ -226,6 +229,8 @@ class _EmailSignInPageState extends ConsumerState<EmailSignInPage> {
       }
       return;
     }
+    // Berhasil: HP boleh menawarkan menyimpan email dan kata sandi ini.
+    TextInput.finishAutofillContext();
     if (outcome.needsVerification) {
       // Akun dibuat; masuk setelah tautan verifikasi di email dibuka.
       _password.clear();
@@ -242,6 +247,33 @@ class _EmailSignInPageState extends ConsumerState<EmailSignInPage> {
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(content: Text(text)));
 
+  /// Atur ulang kata sandi belum ada, jadi jelaskan jalan yang memang bisa
+  /// dipakai sekarang.
+  Future<void> _forgotPassword() {
+    final google = ref.read(supabaseClientProvider) != null;
+    return showDialog<void>(
+      context: context,
+      builder: (context) => YbAlertCard(
+        title: const Text('Lupa kata sandi?'),
+        content: Text(
+          [
+            'Kata sandi belum bisa diatur ulang di app ini. Yang bisa kamu coba sekarang:',
+            '• Tekan ikon mata di kolom kata sandi, lalu periksa ketikanmu.',
+            '• Cari di kata sandi yang tersimpan di HP-mu.',
+            if (google) '• Kalau dulu daftar lewat Google, kembali lalu pilih Masuk dengan Google.',
+            '• Kalau tetap tidak bisa, daftar dengan email lain. Data akun lama tidak ikut pindah.',
+          ].join('\n\n'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Mengerti'),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _switchMode(bool newAccount) => setState(() {
     _newAccount = newAccount;
     _authError = null;
@@ -254,138 +286,144 @@ class _EmailSignInPageState extends ConsumerState<EmailSignInPage> {
         title: _newAccount ? 'Daftar' : 'Masuk',
         back: true,
         child: SafeArea(
-          child: Form(
-            key: _form,
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  PageHeader(title: _newAccount ? 'Daftar' : 'Masuk'),
-                  const SizedBox(height: 12),
-                  YbPageTitle(
-                    _newAccount ? 'Buat akun' : 'Masuk dengan email',
-                    subtitle: _newAccount
-                        ? 'Akun disimpan di HP ini sampai app tersambung ke server.'
-                        : 'Pakai email yang sudah terdaftar.',
-                  ),
-                  const SizedBox(height: 20),
-                  YbSegmented<bool>(
-                    options: const [
-                      (false, 'Masuk', null),
-                      (true, 'Daftar', null),
-                    ],
-                    selected: _newAccount,
-                    onChanged: _switchMode,
-                  ),
-                  const SizedBox(height: 20),
-                  if (_newAccount)
-                    LabeledField(
-                      label: 'Nama',
-                      child: TextFormField(
-                        controller: _name,
-                        textCapitalization: TextCapitalization.words,
-                        textInputAction: TextInputAction.next,
-                        autofillHints: const [AutofillHints.name],
-                        decoration: const InputDecoration(
-                          hintText: 'Nama lengkap',
-                        ),
-                        validator: (v) => (v ?? '').trim().length < 2
-                            ? 'Isi namamu, minimal 2 huruf.'
-                            : null,
-                      ),
+          child: AutofillGroup(
+            // Keluar tanpa berhasil masuk: jangan tawarkan menyimpan sandi.
+            // Layar bisa tertutup sendiri begitu sesi masuk, sebelum [_submit]
+            // selesai; itu berarti berhasil.
+            onDisposeAction: _busy
+                ? AutofillContextAction.commit
+                : AutofillContextAction.cancel,
+            child: Form(
+              key: _form,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    PageHeader(title: _newAccount ? 'Daftar' : 'Masuk'),
+                    const SizedBox(height: 12),
+                    YbPageTitle(
+                      _newAccount ? 'Buat akun' : 'Masuk dengan email',
+                      subtitle: _newAccount
+                          ? 'Akun disimpan di HP ini sampai app tersambung ke server.'
+                          : 'Pakai email yang sudah terdaftar.',
                     ),
-                  LabeledField(
-                    label: 'Email',
-                    child: TextFormField(
-                      controller: _email,
-                      keyboardType: TextInputType.emailAddress,
-                      textInputAction: TextInputAction.next,
-                      autofillHints: const [AutofillHints.email],
-                      onChanged: (_) {
-                        if (_authError != null) {
-                          setState(() => _authError = null);
-                        }
-                      },
-                      forceErrorText: _authError?.onEmail == true
-                          ? _authError!.message
-                          : null,
-                      decoration: const InputDecoration(
-                        hintText: 'nama@email.com',
-                        errorMaxLines: 3,
-                      ),
-                      validator: (v) => _emailPattern.hasMatch((v ?? '').trim())
-                          ? null
-                          : 'Isi email yang benar, misalnya nama@email.com.',
-                    ),
-                  ),
-                  LabeledField(
-                    label: 'Kata sandi',
-                    child: TextFormField(
-                      controller: _password,
-                      obscureText: _hidden,
-                      textInputAction: TextInputAction.done,
-                      onChanged: (_) {
-                        if (_authError != null) {
-                          setState(() => _authError = null);
-                        }
-                      },
-                      forceErrorText: _authError?.onPassword == true
-                          ? _authError!.message
-                          : null,
-                      onFieldSubmitted: (_) => _submit(),
-                      autofillHints: [
-                        _newAccount
-                            ? AutofillHints.newPassword
-                            : AutofillHints.password,
+                    const SizedBox(height: 20),
+                    YbSegmented<bool>(
+                      options: const [
+                        (false, 'Masuk', null),
+                        (true, 'Daftar', null),
                       ],
-                      decoration: InputDecoration(
-                        hintText: _newAccount ? 'Minimal 8 karakter' : null,
-                        errorMaxLines: 3,
-                        suffixIcon: IconButton(
-                          tooltip: _hidden
-                              ? 'Tampilkan kata sandi'
-                              : 'Sembunyikan kata sandi',
-                          onPressed: () => setState(() => _hidden = !_hidden),
-                          icon: Icon(
-                            _hidden
-                                ? Icons.visibility_outlined
-                                : Icons.visibility_off_outlined,
+                      selected: _newAccount,
+                      onChanged: _switchMode,
+                    ),
+                    const SizedBox(height: 20),
+                    if (_newAccount)
+                      LabeledField(
+                        label: 'Nama',
+                        child: TextFormField(
+                          controller: _name,
+                          textCapitalization: TextCapitalization.words,
+                          textInputAction: TextInputAction.next,
+                          autofillHints: const [AutofillHints.name],
+                          decoration: const InputDecoration(
+                            hintText: 'Nama lengkap',
                           ),
+                          validator: (v) => (v ?? '').trim().length < 2
+                              ? 'Isi namamu, minimal 2 huruf.'
+                              : null,
                         ),
                       ),
-                      validator: (v) {
-                        final value = v ?? '';
-                        if (!_newAccount) {
-                          return value.isEmpty ? 'Isi kata sandimu.' : null;
-                        }
-                        return value.length < 8
-                            ? 'Kata sandi minimal 8 karakter.'
-                            : null;
-                      },
+                    LabeledField(
+                      label: 'Email',
+                      child: TextFormField(
+                        controller: _email,
+                        keyboardType: TextInputType.emailAddress,
+                        textInputAction: TextInputAction.next,
+                        autofillHints: const [
+                          AutofillHints.username,
+                          AutofillHints.email,
+                        ],
+                        onChanged: (_) {
+                          if (_authError != null) {
+                            setState(() => _authError = null);
+                          }
+                        },
+                        forceErrorText: _authError?.onEmail == true
+                            ? _authError!.message
+                            : null,
+                        decoration: const InputDecoration(
+                          hintText: 'nama@email.com',
+                          errorMaxLines: 3,
+                        ),
+                        validator: (v) =>
+                            _emailPattern.hasMatch((v ?? '').trim())
+                            ? null
+                            : 'Isi email yang benar, misalnya nama@email.com.',
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  FilledButton(
-                    onPressed: _submit,
-                    child: Text(
-                      _busy ? 'Memuat…' : (_newAccount ? 'Buat akun' : 'Masuk'),
-                    ),
-                  ),
-                  if (!_newAccount)
-                    TextButton(
-                      onPressed: () => ScaffoldMessenger.of(context)
-                        ..hideCurrentSnackBar()
-                        ..showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              'Atur ulang kata sandi tersedia setelah app tersambung ke server.',
+                    LabeledField(
+                      label: 'Kata sandi',
+                      child: TextFormField(
+                        controller: _password,
+                        obscureText: _hidden,
+                        textInputAction: TextInputAction.done,
+                        onChanged: (_) {
+                          if (_authError != null) {
+                            setState(() => _authError = null);
+                          }
+                        },
+                        forceErrorText: _authError?.onPassword == true
+                            ? _authError!.message
+                            : null,
+                        onFieldSubmitted: (_) => _submit(),
+                        autofillHints: [
+                          _newAccount
+                              ? AutofillHints.newPassword
+                              : AutofillHints.password,
+                        ],
+                        decoration: InputDecoration(
+                          hintText: _newAccount ? 'Minimal 8 karakter' : null,
+                          errorMaxLines: 3,
+                          suffixIcon: IconButton(
+                            tooltip: _hidden
+                                ? 'Tampilkan kata sandi'
+                                : 'Sembunyikan kata sandi',
+                            onPressed: () => setState(() => _hidden = !_hidden),
+                            icon: Icon(
+                              _hidden
+                                  ? Icons.visibility_outlined
+                                  : Icons.visibility_off_outlined,
                             ),
                           ),
                         ),
-                      child: const Text('Lupa kata sandi?'),
+                        validator: (v) {
+                          final value = v ?? '';
+                          if (!_newAccount) {
+                            return value.isEmpty ? 'Isi kata sandimu.' : null;
+                          }
+                          return value.length < 8
+                              ? 'Kata sandi minimal 8 karakter.'
+                              : null;
+                        },
+                      ),
                     ),
-                ],
+                    const SizedBox(height: 8),
+                    FilledButton(
+                      onPressed: _submit,
+                      child: Text(
+                        _busy
+                            ? 'Memuat…'
+                            : (_newAccount ? 'Buat akun' : 'Masuk'),
+                      ),
+                    ),
+                    if (!_newAccount)
+                      TextButton(
+                        onPressed: _forgotPassword,
+                        child: const Text('Lupa kata sandi?'),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),

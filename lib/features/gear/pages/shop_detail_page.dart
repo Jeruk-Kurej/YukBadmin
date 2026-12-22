@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme.dart';
 import '../../../core/widgets/photo.dart';
+import '../../../core/widgets/yb_brand.dart' show YbCollapsingTitle;
 import '../../../core/widgets/yb_widgets.dart';
 import '../data/gear_models.dart';
 import '../state/gear_providers.dart';
@@ -66,8 +66,12 @@ class _ShopDetailPageState extends ConsumerState<ShopDetailPage> {
 
     final top = MediaQuery.viewPaddingOf(context).top;
     return Scaffold(
-      body: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle.light,
+      // Setelah kepala gelap tergulir, bilah ringkas berisi nama toko dan
+      // tombol kembali menggantikannya.
+      body: YbCollapsingTitle(
+        title: shop.name,
+        back: true,
+        darkTop: true,
         child: ListView(
           padding: EdgeInsets.zero,
           children: [
@@ -127,7 +131,8 @@ class _ShopDetailPageState extends ConsumerState<ShopDetailPage> {
                                     style: YbText.body(
                                       size: 14,
                                       color: YbColors.onNight.withValues(
-                                        alpha: 0.75,
+                                        // Terbaca juga di atas sampul terang.
+                                        alpha: 0.85,
                                       ),
                                     ),
                                   ),

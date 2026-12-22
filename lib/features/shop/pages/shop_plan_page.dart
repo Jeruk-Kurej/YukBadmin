@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
 import '../../../core/data/local_store.dart';
+import '../../../core/widgets/discard_guard.dart';
 import '../../../core/widgets/yb_brand.dart' show YbCollapsingTitle;
 import '../../../core/widgets/yb_widgets.dart';
 import '../../competition/data/competition_models.dart' show shortDate;
@@ -114,21 +115,8 @@ class ShopPlanPage extends ConsumerWidget {
             children: [
               const PageHeader(title: 'Paket toko'),
               const SizedBox(height: 16),
-              if (shop == null && own.loading)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 48),
-                  child: Center(child: YbLoading()),
-                )
-              else if (shop == null)
-                YbEmptyState(
-                  look: YbCardLook.edged,
-                  icon: Icons.cloud_off_outlined,
-                  title: 'Data toko belum termuat',
-                  message: 'Periksa koneksi internetmu, lalu coba lagi.',
-                  actionLabel: 'Coba lagi',
-                  onAction: () =>
-                      ref.read(ownShopProvider.notifier).reloadFromServer(),
-                )
+              if (shop == null)
+                const ShopUnavailable()
               else ...[
                 const TrialReminder(showLink: false),
                 if (shop.status == ShopStatus.aktif && shop.isSubscribed(now))
@@ -154,6 +142,30 @@ class ShopPlanPage extends ConsumerWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Pengganti isi halaman selama data toko sendiri belum ada: masih dimuat,
+/// atau gagal dimuat dengan tombol "Coba lagi".
+class ShopUnavailable extends ConsumerWidget {
+  const ShopUnavailable({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(ownShopProvider.select((s) => s.loading))) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 48),
+        child: Center(child: YbLoading()),
+      );
+    }
+    return YbEmptyState(
+      look: YbCardLook.edged,
+      icon: Icons.cloud_off_outlined,
+      title: 'Data toko belum termuat',
+      message: 'Periksa koneksi internetmu, lalu coba lagi.',
+      actionLabel: 'Coba lagi',
+      onAction: () => ref.read(ownShopProvider.notifier).reloadFromServer(),
     );
   }
 }
@@ -334,7 +346,9 @@ class _PlanRequestState extends ConsumerState<_PlanRequest> {
       context: context,
       isScrollControlled: true,
       useRootNavigator: true,
-      showDragHandle: true,
+      // Menarik lembar turun menutupnya tanpa bertanya (lihat DiscardGuard).
+      enableDrag: false,
+      useSafeArea: true,
       builder: (_) => _PlanRequestSheet(current: current),
     );
     if (draft == null || !mounted) return;
@@ -351,7 +365,8 @@ class _PlanRequestState extends ConsumerState<_PlanRequest> {
       context,
       title: 'Batalkan permintaan?',
       message: 'Tim YukBadmin tidak akan menindaklanjuti permintaan ini.',
-      confirmLabel: 'Batalkan',
+      confirmLabel: 'Batalkan permintaan',
+      cancelLabel: 'Tetap minta',
     );
     if (!ok) return;
     await _run(
@@ -463,16 +478,37 @@ class _PlanRequestSheetState extends State<_PlanRequestSheet> {
 
   @override
   Widget build(BuildContext context) {
+    return DiscardGuard(
+      dirty: _plan != null || _note.text.trim().isNotEmpty,
+      child: _sheet(context),
+    );
+  }
+
+  Widget _sheet(BuildContext context) {
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SafeArea(
         top: false,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Minta ganti paket', style: YbText.display(size: 20)),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Minta ganti paket',
+                      style: YbText.display(size: 20),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Tutup',
+                    onPressed: () => Navigator.of(context).maybePop(),
+                    icon: Icon(Icons.close_rounded, color: YbColors.ink),
+                  ),
+                ],
+              ),
               const SizedBox(height: 4),
               Text(
                 'Permintaanmu langsung sampai ke tim YukBadmin. Harga akhir '
@@ -505,6 +541,7 @@ class _PlanRequestSheetState extends State<_PlanRequestSheet> {
               const SizedBox(height: 16),
               TextField(
                 controller: _note,
+                onChanged: (_) => setState(() {}),
                 maxLines: 2,
                 maxLength: 300,
                 decoration: const InputDecoration(

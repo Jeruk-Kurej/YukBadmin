@@ -69,6 +69,7 @@ class LegendTipCard extends StatelessWidget {
         button: true,
         label: 'Tips ${a.personName}: ${a.title}',
         excludeSemantics: true,
+        onTap: () => context.push('/artikel/${a.id}'),
         // Poster bertepi limau. Isinya tidak berubah.
         child: Material(
           color: YbColors.night,
@@ -177,6 +178,7 @@ class LegendTipRow extends StatelessWidget {
       button: true,
       label: 'Tips ${a.personName}: ${a.title}',
       excludeSemantics: true,
+      onTap: () => context.push('/artikel/${a.id}'),
       child: Material(
         color: YbColors.night,
         borderRadius: BorderRadius.circular(YbRadius.lg),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/platform.dart';
 import '../../app/theme.dart';
 
 /// Tampilan tombol pembuka [YbPullDown].
@@ -28,9 +29,9 @@ MenuStyle ybPullDownMenuStyle() => MenuStyle(
 Widget ybPullDownDivider() =>
     Divider(height: 0.5, thickness: 0.5, color: YbColors.line);
 
-/// Pilihan dari daftar pendek dengan pull-down menu gaya iOS (Apple HIG,
-/// "Pull-down buttons"): menu muncul menempel di tombolnya, bukan lembar dari
-/// bawah, dan pilihan yang aktif ditandai centang di kiri.
+/// Pilihan dari daftar pendek: menu muncul menempel di tombolnya, bukan lembar
+/// dari bawah, dan pilihan yang aktif ditandai centang di kiri. iOS mengikuti
+/// "Pull-down buttons" di Apple HIG, Android mengikuti menu Material.
 class YbPullDown<T> extends StatelessWidget {
   const YbPullDown({
     super.key,
@@ -81,13 +82,19 @@ class YbPullDown<T> extends StatelessWidget {
     return MenuAnchor(
       alignmentOffset: const Offset(0, 6),
       style: ybPullDownMenuStyle(),
+      // Di atas menu bawah dan bar tombol, bukan di baliknya.
+      useRootOverlay: true,
       menuChildren: [
         for (final (i, (v, l)) in options.indexed) ...[
           if (i > 0) ybPullDownDivider(),
           MenuItemButton(
             onPressed: () => onChanged(v),
             style: ButtonStyle(
-              minimumSize: WidgetStatePropertyAll(Size(menuWidth, 46)),
+              minimumSize: WidgetStatePropertyAll(Size(menuWidth, ybMinTap)),
+              // Pilihan yang panjang turun baris, bukan keluar layar.
+              maximumSize: WidgetStatePropertyAll(
+                Size(pill ? 280 : menuWidth, double.infinity),
+              ),
               padding: const WidgetStatePropertyAll(
                 EdgeInsets.symmetric(horizontal: 14),
               ),
@@ -121,14 +128,15 @@ class YbPullDown<T> extends StatelessWidget {
           ),
         );
         final chevron = Icon(
-          Icons.unfold_more_rounded,
-          size: pill ? 18 : 20,
+          ybIos ? Icons.unfold_more_rounded : Icons.arrow_drop_down_rounded,
+          size: ybIos ? (pill ? 18 : 20) : 24,
           color: YbColors.muted,
         );
         return Semantics(
           button: true,
           label: [?semanticLabel, label ?? placeholder].join(', '),
           excludeSemantics: true,
+          onTap: toggle,
           child: Material(
             color: YbColors.surface,
             shape: pill
@@ -141,7 +149,7 @@ class YbPullDown<T> extends StatelessWidget {
             child: InkWell(
               onTap: toggle,
               child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: pill ? 40 : 52),
+                constraints: BoxConstraints(minHeight: pill ? ybMinTap : 52),
                 child: Padding(
                   padding: EdgeInsets.symmetric(horizontal: pill ? 12 : 14),
                   child: Row(

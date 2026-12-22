@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'platform.dart';
 import 'theme.dart';
 
 /// Ukuran pegangan slider gaya iOS 26: kapsul putih lebih lebar daripada
@@ -92,7 +93,25 @@ class YbCapsuleRangeThumb extends RangeSliderThumbShape {
 /// Tema slider gaya iOS: jalur 6 pt membulat, tanpa titik langkah, tanpa
 /// riak, dan tanpa label melayang (nilainya sudah tertulis di samping
 /// judul). Area sentuh tetap 44 pt lewat overlay transparan.
-SliderThemeData ybSliderTheme() => SliderThemeData(
+///
+/// Di Android memakai bentuk slider Material 3 dengan warna app.
+SliderThemeData ybSliderTheme() => ybIos ? _iosSlider() : _materialSlider();
+
+SliderThemeData _materialSlider() => SliderThemeData(
+  // ignore: deprecated_member_use, satu-satunya cara memakai bentuk M3 terbaru
+  year2023: false,
+  activeTrackColor: YbColors.primary,
+  inactiveTrackColor: YbSliderColors.track,
+  disabledActiveTrackColor: YbColors.primary.withValues(alpha: 0.4),
+  disabledInactiveTrackColor: YbSliderColors.track,
+  thumbColor: YbColors.primary,
+  activeTickMarkColor: YbColors.onPrimary,
+  inactiveTickMarkColor: YbColors.control,
+  // Nilainya sudah tertulis di samping judul.
+  showValueIndicator: ShowValueIndicator.never,
+);
+
+SliderThemeData _iosSlider() => SliderThemeData(
   trackHeight: 6,
   activeTrackColor: YbColors.primary,
   inactiveTrackColor: YbSliderColors.track,

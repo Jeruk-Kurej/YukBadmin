@@ -1,20 +1,24 @@
-import 'package:flutter/cupertino.dart' show CupertinoIcons, CupertinoSwitch;
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../app/platform.dart';
 import '../../../app/theme.dart';
 import '../../../core/widgets/yb_brand.dart' show YbCollapsingTitle;
+import '../../../core/widgets/tab_back.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../../gear/data/gear_models.dart';
 import '../../gear/state/gear_providers.dart';
 import '../../manage/pages/manage_widgets.dart';
 import '../../manage/state/manage_providers.dart' show SyncStatus;
 import 'shop_form.dart';
-import 'shop_plan_page.dart' show ShopPlanRow, TrialReminder;
+import 'shop_plan_page.dart' show ShopPlanRow, ShopUnavailable, TrialReminder;
 import 'shop_stats_page.dart' show ShopStatsRow;
 import '../../../core/widgets/covers.dart';
+import '../../../core/widgets/discard_guard.dart';
 import '../../../core/widgets/photo.dart';
+import '../../../core/widgets/pull_down.dart';
 
 /// Kerangka dua tab toko: Profil dan Produk.
 class ShopShell extends StatelessWidget {
@@ -24,24 +28,35 @@ class ShopShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Ikon gaya SF Symbols: garis saat tidak aktif, isi saat aktif.
+    // Garis saat tidak aktif, isi saat aktif.
     const tabs = [
-      (CupertinoIcons.cube_box, CupertinoIcons.cube_box_fill, 'Produk'),
-      (
-        CupertinoIcons.person_crop_circle,
-        CupertinoIcons.person_crop_circle_fill,
-        'Akun',
+      YbTab(
+        cupertino: CupertinoIcons.cube_box,
+        cupertinoActive: CupertinoIcons.cube_box_fill,
+        material: Icons.inventory_2_outlined,
+        materialActive: Icons.inventory_2,
+        label: 'Produk',
+      ),
+      YbTab(
+        cupertino: CupertinoIcons.person_crop_circle,
+        cupertinoActive: CupertinoIcons.person_crop_circle_fill,
+        material: Icons.account_circle_outlined,
+        materialActive: Icons.account_circle,
+        label: 'Akun',
       ),
     ];
-    return Scaffold(
-      // Tab bar mengambang: isi tetap terlihat di balik kacanya.
-      extendBody: true,
-      body: shell,
-      bottomNavigationBar: YbTabBar(
-        tabs: tabs,
-        currentIndex: shell.currentIndex,
-        onTap: (i) =>
-            shell.goBranch(i, initialLocation: i == shell.currentIndex),
+    return YbTabBack(
+      shell: shell,
+      child: Scaffold(
+        // Tab bar mengambang: isi tetap terlihat di balik kacanya.
+        extendBody: true,
+        body: shell,
+        bottomNavigationBar: YbTabBar(
+          tabs: tabs,
+          currentIndex: shell.currentIndex,
+          onTap: (i) =>
+              shell.goBranch(i, initialLocation: i == shell.currentIndex),
+        ),
       ),
     );
   }
@@ -58,6 +73,7 @@ class ShopProfilePage extends ConsumerStatefulWidget {
 class _ShopProfilePageState extends ConsumerState<ShopProfilePage> {
   final _form = GlobalKey<FormState>();
   final _fields = GlobalKey<ShopFieldsState>();
+  bool _dirty = false;
 
   void _save() {
     if (!_form.currentState!.validate()) return;
@@ -65,6 +81,8 @@ class _ShopProfilePageState extends ConsumerState<ShopProfilePage> {
     ref
         .read(ownShopProvider.notifier)
         .updateShop(_fields.currentState!.read(shop.id));
+    // Halaman tetap terbuka setelah disimpan, jadi penjaganya dimatikan.
+    setState(() => _dirty = false);
     FocusScope.of(context).unfocus();
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
@@ -77,7 +95,11 @@ class _ShopProfilePageState extends ConsumerState<ShopProfilePage> {
   @override
   Widget build(BuildContext context) {
     final shop = ref.watch(ownShopProvider.select((s) => s.shop));
-    if (shop == null) return const SizedBox.shrink();
+    if (shop == null) return const _ShopUnavailablePage('Profil toko');
+    return DiscardGuard(dirty: _dirty, child: _page(shop));
+  }
+
+  Widget _page(Shop shop) {
     return Scaffold(
       body: YbCollapsingTitle(
         title: 'Profil toko',
@@ -95,7 +117,12 @@ class _ShopProfilePageState extends ConsumerState<ShopProfilePage> {
                 ),
               ),
               const SizedBox(height: 16),
-              ShopFields(key: _fields, formKey: _form, initial: shop),
+              ShopFields(
+                key: _fields,
+                formKey: _form,
+                initial: shop,
+                onChanged: () => setState(() => _dirty = true),
+              ),
               FilledButton(
                 onPressed: _save,
                 child: const Text('Simpan profil'),
@@ -106,6 +133,27 @@ class _ShopProfilePageState extends ConsumerState<ShopProfilePage> {
       ),
     );
   }
+}
+
+/// Halaman toko yang dibuka sebelum data tokonya termuat.
+class _ShopUnavailablePage extends StatelessWidget {
+  const _ShopUnavailablePage(this.title);
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(
+      child: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          PageHeader(title: title),
+          const SizedBox(height: 16),
+          const ShopUnavailable(),
+        ],
+      ),
+    ),
+  );
 }
 
 /// T3 Daftar produk.
@@ -180,7 +228,9 @@ class _ShopProductsPageState extends ConsumerState<ShopProductsPage> {
             ),
             const _ShopSyncLine(),
             const SizedBox(height: 16),
-            if (all.isEmpty)
+            if (shop == null)
+              const ShopUnavailable()
+            else if (all.isEmpty)
               YbEmptyState(
                 look: YbCardLook.edged,
                 icon: Icons.inventory_2_outlined,
@@ -201,11 +251,11 @@ class _ShopProductsPageState extends ConsumerState<ShopProductsPage> {
                   fillColor: YbColors.surface,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(YbRadius.pill),
-                    borderSide: BorderSide.none,
+                    borderSide: BorderSide(color: YbColors.control),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(YbRadius.pill),
-                    borderSide: BorderSide.none,
+                    borderSide: BorderSide(color: YbColors.control),
                   ),
                 ),
               ),
@@ -332,12 +382,24 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
   late StringType? _stringType = _original?.stringType;
   late List<String> _photos = _original?.photoPaths ?? const [];
   String? _specError;
+  bool _dirty = false;
+
+  /// Produknya sudah ditemukan, jadi [_original] dan kolomnya boleh dibuat.
+  bool _ready = false;
+
+  /// Mengubah pilihan di luar kolom teks; ikut dihitung sebagai perubahan.
+  void _edit(VoidCallback change) => setState(() {
+    change();
+    _dirty = true;
+  });
 
   @override
   void dispose() {
-    _name.dispose();
-    _price.dispose();
-    _description.dispose();
+    if (_ready) {
+      _name.dispose();
+      _price.dispose();
+      _description.dispose();
+    }
     super.dispose();
   }
 
@@ -404,13 +466,33 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
         YbChoiceChip(
           label: label(v),
           selected: selected == v,
-          onTap: () => onTap(v),
+          // Menekan pilihan yang sudah aktif bukan perubahan.
+          onTap: () {
+            if (selected != v) _edit(() => onTap(v));
+          },
         ),
     ],
   );
 
   @override
   Widget build(BuildContext context) {
+    if (!_ready) {
+      final own = ref.watch(ownShopProvider);
+      final id = widget.productId;
+      if (own.shop == null) {
+        return _ShopUnavailablePage(
+          id == null ? 'Tambah produk' : 'Ubah produk',
+        );
+      }
+      if (id != null && !own.products.any((p) => p.id == id)) {
+        return const _ProductGone();
+      }
+      _ready = true;
+    }
+    return DiscardGuard(dirty: _dirty, child: _page());
+  }
+
+  Widget _page() {
     final editing = _original != null;
     return Scaffold(
       body: YbCollapsingTitle(
@@ -423,6 +505,7 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
             body: Builder(
               builder: (context) => Form(
                 key: _form,
+                onChanged: () => _edit(() {}),
                 child: SingleChildScrollView(
                   padding: EdgeInsets.fromLTRB(
                     16,
@@ -461,7 +544,7 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
                           removeMessage:
                               'Foto tidak lagi tampil di halaman produk.',
                           coverLabel: 'Utama',
-                          onChanged: (paths) => setState(() => _photos = paths),
+                          onChanged: (paths) => _edit(() => _photos = paths),
                         ),
                       ),
                       LabeledField(
@@ -503,15 +586,12 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
                       ),
                       Text('Kategori', style: YbText.label()),
                       const SizedBox(height: 8),
-                      _chips(
-                        GearCategory.values,
-                        (c) => c.label,
-                        _category,
-                        (c) => setState(() {
-                          _category = c;
-                          _specError = null;
-                        }),
-                      ),
+                      _chips(GearCategory.values, (c) => c.label, _category, (
+                        c,
+                      ) {
+                        _category = c;
+                        _specError = null;
+                      }),
                       const SizedBox(height: 18),
                       if (_category == GearCategory.raket) ...[
                         Text('Berat', style: YbText.label()),
@@ -520,7 +600,7 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
                           RacketWeight.values,
                           (w) => '${w.label} · ${w.grams}',
                           _weight,
-                          (w) => setState(() => _weight = w),
+                          (w) => _weight = w,
                         ),
                         const SizedBox(height: 14),
                         Text('Titik berat', style: YbText.label()),
@@ -529,7 +609,7 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
                           RacketBalance.values,
                           (b) => b.label,
                           _balance,
-                          (b) => setState(() => _balance = b),
+                          (b) => _balance = b,
                         ),
                         const SizedBox(height: 14),
                         Text('Kelenturan batang', style: YbText.label()),
@@ -538,7 +618,7 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
                           RacketFlex.values,
                           (f) => f.label,
                           _flex,
-                          (f) => setState(() => _flex = f),
+                          (f) => _flex = f,
                         ),
                       ],
                       if (_category == GearCategory.sepatu) ...[
@@ -553,7 +633,7 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
                                 round: true,
                                 label: '$size',
                                 selected: _sizes.contains(size),
-                                onTap: () => setState(() {
+                                onTap: () => _edit(() {
                                   if (!_sizes.add(size)) _sizes.remove(size);
                                 }),
                               ),
@@ -567,7 +647,7 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
                           StringType.values,
                           (t) => t.label,
                           _stringType,
-                          (t) => setState(() => _stringType = t),
+                          (t) => _stringType = t,
                         ),
                       ],
                       if (_category == GearCategory.lainnya)
@@ -616,12 +696,16 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
                             icon: Icons.check,
                             label: 'Tersedia',
                             selected: _inStock,
-                            onTap: () => setState(() => _inStock = true),
+                            onTap: () {
+                              if (!_inStock) _edit(() => _inStock = true);
+                            },
                           ),
                           YbChoiceChip(
                             label: _category.isService ? 'Penuh' : 'Habis',
                             selected: !_inStock,
-                            onTap: () => setState(() => _inStock = false),
+                            onTap: () {
+                              if (_inStock) _edit(() => _inStock = false);
+                            },
                           ),
                         ],
                       ),
@@ -645,6 +729,32 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
       ),
     );
   }
+}
+
+/// Produk yang mau diubah sudah tidak ada di daftar toko.
+class _ProductGone extends StatelessWidget {
+  const _ProductGone();
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(
+      child: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          const PageHeader(title: 'Ubah produk'),
+          const SizedBox(height: 16),
+          YbEmptyState(
+            look: YbCardLook.edged,
+            icon: Icons.search_off,
+            title: 'Produk tidak ditemukan',
+            message: 'Produk ini sudah tidak ada di daftar produkmu.',
+            actionLabel: 'Kembali',
+            onAction: () => Navigator.of(context).maybePop(),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 /// Status kirim ke server (mode Supabase): hanya tampil kalau sedang
@@ -688,7 +798,6 @@ String stockLabel(bool inStock, {bool service = false}) => inStock
     ? 'Penuh'
     : 'Habis';
 
-/// Sakelar stok di daftar produk, dengan teks keadaannya di bawah.
 /// Tombol ⋮ di tiap baris produk, supaya terlihat bahwa produk bisa diubah
 /// dan dihapus.
 class _ProductMenu extends ConsumerWidget {
@@ -698,39 +807,53 @@ class _ProductMenu extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return PopupMenuButton<bool>(
-      tooltip: 'Ubah atau hapus ${product.name}',
-      icon: Icon(Icons.more_vert_rounded, color: YbColors.muted),
-      padding: EdgeInsets.zero,
-      onSelected: (delete) async {
-        if (!delete) {
-          context.push('/toko-saya/produk/${product.id}');
-          return;
-        }
-        final ok = await confirmDestructive(
-          context,
-          title: 'Hapus ${product.name}?',
-          message:
-              'Produk ini hilang dari tab Perlengkapan dan saran untuk pemain.',
-          confirmLabel: 'Hapus',
-        );
-        if (!ok || !context.mounted) return;
-        ref.read(ownShopProvider.notifier).removeProduct(product.id);
-      },
-      itemBuilder: (_) => [
-        const PopupMenuItem(value: false, child: Text('Ubah produk')),
-        PopupMenuItem(
-          value: true,
-          child: Text(
-            'Hapus produk',
-            style: YbText.body(color: YbColors.error),
+    Future<void> delete() async {
+      final ok = await confirmDestructive(
+        context,
+        title: 'Hapus ${product.name}?',
+        message:
+            'Produk ini hilang dari tab Perlengkapan dan saran untuk pemain.',
+        confirmLabel: 'Hapus',
+      );
+      if (!ok || !context.mounted) return;
+      ref.read(ownShopProvider.notifier).removeProduct(product.id);
+    }
+
+    Widget item(String label, Color color, VoidCallback onPressed) =>
+        MenuItemButton(
+          onPressed: onPressed,
+          style: MenuItemButton.styleFrom(
+            minimumSize: Size(180, ybMinTap),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            foregroundColor: color,
           ),
+          child: Text(label, style: YbText.body(size: 16, color: color)),
+        );
+
+    return MenuAnchor(
+      style: ybPullDownMenuStyle(),
+      // Di atas bilah tab dan pesan bawah, bukan di baliknya.
+      useRootOverlay: true,
+      menuChildren: [
+        item(
+          'Ubah produk',
+          YbColors.ink,
+          () => context.push('/toko-saya/produk/${product.id}'),
         ),
+        ybPullDownDivider(),
+        item('Hapus produk', YbColors.error, delete),
       ],
+      builder: (context, controller, _) => IconButton(
+        tooltip: 'Ubah atau hapus ${product.name}',
+        onPressed: () =>
+            controller.isOpen ? controller.close() : controller.open(),
+        icon: Icon(Icons.more_vert_rounded, color: YbColors.muted),
+      ),
     );
   }
 }
 
+/// Sakelar stok di daftar produk, dengan teks keadaannya di bawah.
 class _StockSwitch extends StatelessWidget {
   const _StockSwitch({required this.product, required this.onChanged});
 
@@ -754,13 +877,7 @@ class _StockSwitch extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            CupertinoSwitch(
-              value: p.inStock,
-              activeTrackColor: YbColors.success,
-              inactiveTrackColor: YbColors.ink.withValues(alpha: 0.16),
-              thumbColor: Colors.white,
-              onChanged: onChanged,
-            ),
+            YbSwitch(value: p.inStock, onChanged: onChanged),
             const SizedBox(height: 2),
             Text(
               label,

@@ -3,6 +3,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
 
+import '../../../app/platform.dart';
 import '../../../app/theme.dart';
 import '../../../core/widgets/photo.dart';
 import '../../../core/widgets/yb_widgets.dart';
@@ -181,7 +182,7 @@ class _PbMapViewState extends ConsumerState<PbMapView> {
                         style: IconButton.styleFrom(
                           backgroundColor: YbColors.surface,
                           side: BorderSide(color: YbColors.line),
-                          fixedSize: const Size(44, 44),
+                          fixedSize: Size.square(ybMinTap),
                         ),
                         icon: Icon(
                           Icons.zoom_out_map,
@@ -249,7 +250,8 @@ class _PbMapViewState extends ConsumerState<PbMapView> {
                       key: ValueKey(pb.id),
                       point: _pointOf(pb),
                       width: 200,
-                      height: 92,
+                      // Nama PB di atas pin ikut meninggi bersama skala teks.
+                      height: 75 + MediaQuery.textScalerOf(context).scale(17),
                       alignment: Alignment.topCenter,
                       child: _PbPin(
                         pb: pb,
@@ -260,8 +262,8 @@ class _PbMapViewState extends ConsumerState<PbMapView> {
                   : Marker(
                       key: ValueKey(pb.id),
                       point: _pointOf(pb),
-                      width: 44,
-                      height: 44,
+                      width: ybMinTap,
+                      height: ybMinTap,
                       child: _PbPin(
                         pb: pb,
                         selected: false,
@@ -287,7 +289,7 @@ class _PbPin extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final size = selected ? 52.0 : 42.0;
+    final size = selected ? 52.0 : 44.0;
     final dot = Container(
       width: size,
       height: size,
@@ -312,7 +314,7 @@ class _PbPin extends StatelessWidget {
           fallback: Icon(
             Icons.sports_tennis,
             size: selected ? 24 : 18,
-            color: selected ? Colors.white : YbColors.accent,
+            color: selected ? YbColors.onPrimary : YbColors.accent,
           ),
         ),
       ),
@@ -323,7 +325,9 @@ class _PbPin extends StatelessWidget {
       selected: selected,
       label: pb.name,
       excludeSemantics: true,
+      onTap: onTap,
       child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: selected
             ? Column(
@@ -354,7 +358,7 @@ class _PbPin extends StatelessWidget {
                   dot,
                 ],
               )
-            : dot,
+            : Center(child: dot),
       ),
     );
   }
@@ -384,7 +388,7 @@ class _FloatingPill extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 40),
+          constraints: BoxConstraints(minHeight: ybMinTap),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14),
             child: Row(
@@ -487,7 +491,7 @@ class _Attribution extends StatelessWidget {
       ),
       child: Text(
         '© kontributor OpenStreetMap',
-        style: YbText.body(size: 10, color: YbColors.muted),
+        style: YbText.body(size: 11, color: YbColors.muted),
       ),
     );
   }

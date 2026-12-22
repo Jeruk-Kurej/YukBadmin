@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/platform.dart';
 import '../../app/theme.dart';
+import '../../core/widgets/motion.dart';
 import '../../core/widgets/yb_brand.dart';
 import '../../core/widgets/yb_widgets.dart';
 import '../club/state/club_providers.dart';
@@ -103,19 +105,21 @@ class _TransactionsPageState extends ConsumerState<TransactionsPage> {
                     ],
                   ),
                   const SizedBox(height: 16),
-                  if (shown.isEmpty)
+                  if (entries.isEmpty)
                     YbEmptyState(
                       icon: Icons.receipt_long_outlined,
-                      title: entries.isEmpty
-                          ? 'Belum ada transaksi'
-                          : 'Tidak ada iuran di pilihan ini',
-                      message: entries.isEmpty
-                          ? 'Iuran dari PB-ku muncul di sini setelah kamu ikut sesi.'
-                          : 'Pilih "Semua" untuk melihat seluruh iuranmu.',
-                      actionLabel: entries.isEmpty ? 'Cari PB' : 'Lihat semua',
-                      onAction: entries.isEmpty
-                          ? () => context.go('/cari')
-                          : () => setState(() => _filter = _TxFilter.all),
+                      title: 'Belum ada transaksi',
+                      message: 'Iuran dari PB-ku muncul di sini setelah kamu ikut sesi.',
+                      actionLabel: 'Cari PB',
+                      onAction: () => context.go('/cari'),
+                    )
+                  else if (shown.isEmpty)
+                    YbEmptyState(
+                      icon: Icons.receipt_long_outlined,
+                      title: 'Tidak ada iuran di pilihan ini',
+                      message: 'Pilih "Semua" untuk melihat seluruh iuranmu.',
+                      actionLabel: 'Lihat semua',
+                      onAction: () => setState(() => _filter = _TxFilter.all),
                     )
                   else
                     for (final MapEntry(key: month, value: items)
@@ -349,12 +353,16 @@ class _NightSegmented<T> extends StatelessWidget {
                 selected: value == selected,
                 label: label,
                 excludeSemantics: true,
+                onTap: () => onChanged(value),
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: () => onChanged(value),
                   child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 180),
-                    constraints: const BoxConstraints(minHeight: 40),
+                    duration: YbMotion.of(
+                      context,
+                      const Duration(milliseconds: 180),
+                    ),
+                    constraints: BoxConstraints(minHeight: ybMinTap),
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: value == selected
@@ -401,6 +409,13 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
   @override
   Widget build(BuildContext context) {
     final all = ref.watch(playerNoticesProvider);
+    final empty = YbEmptyState(
+      icon: Icons.notifications_none_rounded,
+      title: _actionOnly
+          ? 'Tidak ada yang perlu ditindaklanjuti'
+          : 'Belum ada notifikasi',
+      message: 'Pengingat sesi dan kabar iuran dari PB-ku muncul di sini.',
+    );
     final shown = _actionOnly ? all.where((n) => n.needsAction).toList() : all;
     final action = shown.where((n) => n.needsAction).toList();
     final info = shown.where((n) => !n.needsAction).toList();
@@ -427,14 +442,7 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (shown.isEmpty)
-                    YbEmptyState(
-                      icon: Icons.notifications_none_rounded,
-                      title: _actionOnly
-                          ? 'Tidak ada yang perlu ditindaklanjuti'
-                          : 'Belum ada notifikasi',
-                      message: 'Pengingat sesi dan kabar iuran dari PB-ku muncul di sini.',
-                    ),
+                  if (shown.isEmpty) empty,
                   for (final (title, items) in [
                     ('Perlu tindakan', action),
                     ('Info', info),
@@ -540,9 +548,14 @@ class _NoticeRow extends StatelessWidget {
                   const SizedBox(height: 10),
                   FilledButton(
                     style: FilledButton.styleFrom(
-                      backgroundColor: YbColors.night,
-                      foregroundColor: YbColors.onNight,
-                      minimumSize: const Size(0, 40),
+                      // Biru malam tenggelam di kartu mode gelap.
+                      backgroundColor: YbColors.isDark
+                          ? YbColors.primary
+                          : YbColors.night,
+                      foregroundColor: YbColors.isDark
+                          ? YbColors.onPrimary
+                          : YbColors.onNight,
+                      minimumSize: Size(0, ybMinTap),
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       textStyle: YbText.body(size: 13, weight: FontWeight.w700),
                     ),

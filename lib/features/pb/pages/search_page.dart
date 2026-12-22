@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../app/platform.dart';
 import '../../../app/theme.dart';
 import '../../../app/tours.dart';
+import '../../../core/widgets/motion.dart';
 import '../../../core/widgets/yb_brand.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../../manage/pages/manage_widgets.dart' show PageHeader;
@@ -48,7 +50,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
       if (ctx != null && ctx.mounted) {
         Scrollable.ensureVisible(
           ctx,
-          duration: const Duration(milliseconds: 250),
+          duration: YbMotion.of(ctx, const Duration(milliseconds: 250)),
         );
       }
     });
@@ -304,7 +306,9 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                   const _PendingJoins(),
                   Text(
                     key: _listTop,
-                    count == null
+                    results.hasError && count == null
+                        ? 'Daftar PB'
+                        : count == null
                         ? 'Memuat PB…'
                         : filtering
                         ? '$count PB cocok'
@@ -405,6 +409,7 @@ class _LevelSquare extends StatelessWidget {
       selected: selected,
       label: 'Level ${level.label}${mine ? ', levelmu' : ''}',
       excludeSemantics: true,
+      onTap: onTap,
       child: Material(
         color: onNight
             ? (selected
@@ -424,19 +429,23 @@ class _LevelSquare extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
-          child: SizedBox(
-            height: 48,
+          // Ikut meninggi saat teks HP diperbesar.
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
             child: Stack(
               alignment: Alignment.center,
               children: [
-                Text(
-                  level.label,
-                  style: YbText.body(
-                    size: 18,
-                    weight: FontWeight.w700,
-                    color: onNight
-                        ? (selected ? YbColors.onAccent : YbColors.onNight)
-                        : (selected ? YbColors.onPrimary : YbColors.ink),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 11),
+                  child: Text(
+                    level.label,
+                    style: YbText.body(
+                      size: 18,
+                      weight: FontWeight.w700,
+                      color: onNight
+                          ? (selected ? YbColors.onAccent : YbColors.onNight)
+                          : (selected ? YbColors.onPrimary : YbColors.ink),
+                    ),
                   ),
                 ),
                 // Titik kecil menandai level pemain sendiri.
@@ -465,7 +474,8 @@ class _LevelSquare extends StatelessWidget {
   }
 }
 
-/// Tombol "Filter · n" biru tua.
+/// Tombol "Filter · n". Saat aktif warnanya lime bertepi, sama dengan chip
+/// terpilih, supaya terlihat di kepala biru malam maupun di halaman peta.
 class _FilterButton extends StatelessWidget {
   const _FilterButton({super.key, required this.count, required this.onTap});
 
@@ -476,15 +486,17 @@ class _FilterButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final active = count > 0;
     return Material(
-      color: active ? YbColors.night : YbColors.surface,
+      color: active ? YbColors.accent : YbColors.surface,
       shape: StadiumBorder(
-        side: active ? BorderSide.none : BorderSide(color: YbColors.line),
+        side: active
+            ? BorderSide(color: YbDepth.popEdge, width: 1.5)
+            : BorderSide(color: YbColors.line),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 44),
+          constraints: BoxConstraints(minHeight: ybMinTap),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Row(
@@ -493,7 +505,7 @@ class _FilterButton extends StatelessWidget {
                 Icon(
                   Icons.tune,
                   size: 18,
-                  color: active ? Colors.white : YbColors.ink,
+                  color: active ? YbColors.onAccent : YbColors.ink,
                 ),
                 const SizedBox(width: 6),
                 Text(
@@ -501,7 +513,7 @@ class _FilterButton extends StatelessWidget {
                   style: YbText.body(
                     size: 14,
                     weight: FontWeight.w600,
-                    color: active ? Colors.white : YbColors.ink,
+                    color: active ? YbColors.onAccent : YbColors.ink,
                   ),
                 ),
               ],

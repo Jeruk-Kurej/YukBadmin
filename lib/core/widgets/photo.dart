@@ -7,9 +7,12 @@ import 'package:image_picker/image_picker.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../../app/platform.dart';
 import '../../app/theme.dart';
 import '../../features/manage/pages/manage_widgets.dart'
     show confirmDestructive, confirmProceed;
+import 'action_sheet.dart';
+import 'motion.dart';
 
 enum PhotoSource { camera, gallery }
 
@@ -121,48 +124,19 @@ Future<PhotoChange?> changePhoto(
   String? current,
 }) async {
   final hasPhoto = current != null && current.isNotEmpty;
-  final choice = await showModalBottomSheet<String>(
-    context: context,
-    useRootNavigator: true,
-    showDragHandle: true,
-    builder: (context) => SafeArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-            child: Text(title, style: YbText.display(size: 19)),
-          ),
-          if (hasPhoto)
-            ListTile(
-              leading: const Icon(Icons.zoom_out_map_rounded),
-              title: Text('Lihat foto', style: YbText.body(size: 15)),
-              onTap: () => Navigator.of(context).pop('view'),
-            ),
-          ListTile(
-            leading: const Icon(Icons.photo_camera_outlined),
-            title: Text('Ambil foto', style: YbText.body(size: 15)),
-            onTap: () => Navigator.of(context).pop('camera'),
-          ),
-          ListTile(
-            leading: const Icon(Icons.photo_library_outlined),
-            title: Text('Pilih dari galeri', style: YbText.body(size: 15)),
-            onTap: () => Navigator.of(context).pop('gallery'),
-          ),
-          if (hasPhoto)
-            ListTile(
-              leading: Icon(Icons.delete_outline, color: YbColors.primary),
-              title: Text(
-                'Hapus foto',
-                style: YbText.body(size: 15, color: YbColors.primary),
-              ),
-              onTap: () => Navigator.of(context).pop('remove'),
-            ),
-          const SizedBox(height: 8),
-        ],
-      ),
-    ),
+  final choice = await showYbActionSheet<String>(
+    context,
+    title: title,
+    message: hasPhoto
+        ? 'Lihat, ganti, atau hapus foto yang sekarang.'
+        : 'Ambil foto baru atau pilih yang sudah ada.',
+    actions: [
+      if (hasPhoto) (label: 'Lihat foto', value: 'view'),
+      (label: 'Ambil foto', value: 'camera'),
+      (label: 'Pilih dari galeri', value: 'gallery'),
+      if (hasPhoto) (label: 'Hapus foto', value: 'remove'),
+    ],
+    destructiveValue: 'remove',
   );
   if (choice == null || !context.mounted) return null;
 
@@ -176,7 +150,7 @@ Future<PhotoChange?> changePhoto(
       context,
       title: 'Hapus foto ini?',
       message: 'Foto dihapus dari profil. Kamu bisa menambahkan foto lain kapan saja.',
-      confirmLabel: 'Hapus',
+      confirmLabel: 'Hapus foto',
     );
     return ok ? (path: null) : null;
   }
@@ -304,6 +278,7 @@ class PhotoCircle extends StatelessWidget {
         button: true,
         label: tooltip,
         excludeSemantics: true,
+        onTap: onTap,
         child: InkWell(
           customBorder: const CircleBorder(),
           onTap: onTap,
@@ -333,10 +308,10 @@ class PhotoCircle extends StatelessWidget {
                         shape: BoxShape.circle,
                         border: Border.all(color: YbColors.surface, width: 2),
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.photo_camera_outlined,
                         size: 14,
-                        color: Colors.white,
+                        color: YbColors.onPrimary,
                       ),
                     ),
                   ),
@@ -387,6 +362,10 @@ class PhotoStrip extends ConsumerWidget {
   /// Label di foto pertama, misalnya "Sampul" atau "Utama".
   final String coverLabel;
 
+  /// Sisi kotak foto. Dua kali area sentuh tombol hapus, supaya menekan
+  /// tengah foto tidak mengenai tombol itu.
+  static const _side = 96.0;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     Future<void> add() async {
@@ -400,7 +379,7 @@ class PhotoStrip extends ConsumerWidget {
         context,
         title: 'Hapus foto ini?',
         message: removeMessage,
-        confirmLabel: 'Hapus',
+        confirmLabel: 'Hapus foto',
       );
       if (ok) onChanged([...paths]..removeAt(index));
     }
@@ -410,13 +389,13 @@ class PhotoStrip extends ConsumerWidget {
         context,
         title: 'Jadikan ${coverLabel.toLowerCase()}?',
         message: 'Foto ini dipindah ke urutan pertama dan tampil paling depan.',
-        confirmLabel: 'Ya',
+        confirmLabel: 'Jadikan ${coverLabel.toLowerCase()}',
       );
       if (ok) onChanged([paths[index], ...paths]..removeAt(index + 1));
     }
 
     return SizedBox(
-      height: 84,
+      height: _side,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: paths.length + (paths.length < max ? 1 : 0),
@@ -429,7 +408,7 @@ class PhotoStrip extends ConsumerWidget {
                 borderRadius: BorderRadius.circular(YbRadius.sm),
                 onTap: add,
                 child: Container(
-                  width: 84,
+                  width: _side,
                   decoration: BoxDecoration(
                     color: YbColors.surface,
                     borderRadius: BorderRadius.circular(YbRadius.sm),
@@ -444,7 +423,7 @@ class PhotoStrip extends ConsumerWidget {
             );
           }
           return SizedBox(
-            width: 84,
+            width: _side,
             child: Stack(
               children: [
                 Semantics(
@@ -454,6 +433,7 @@ class PhotoStrip extends ConsumerWidget {
                       : 'Foto ${i + 1}. Tekan untuk menjadikan '
                             '${coverLabel.toLowerCase()}.',
                   excludeSemantics: true,
+                  onTap: i == 0 ? null : () => makeCover(i),
                   child: GestureDetector(
                     onTap: i == 0 ? null : () => makeCover(i),
                     child: ClipRRect(
@@ -484,7 +464,7 @@ class PhotoStrip extends ConsumerWidget {
                       ),
                       child: Text(
                         coverLabel,
-                        style: YbText.body(size: 10, color: Colors.white),
+                        style: YbText.body(size: 11, color: YbColors.onNight),
                       ),
                     ),
                   ),
@@ -493,15 +473,24 @@ class PhotoStrip extends ConsumerWidget {
                   top: 0,
                   child: IconButton(
                     tooltip: 'Hapus foto ${i + 1}',
-                    visualDensity: VisualDensity.compact,
                     onPressed: () => remove(i),
+                    // Lingkarannya tetap kecil supaya foto tidak tertutup,
+                    // area sentuhnya penuh.
                     style: IconButton.styleFrom(
-                      backgroundColor: YbColors.surface,
-                      fixedSize: const Size(28, 28),
-                      minimumSize: const Size(28, 28),
-                      padding: EdgeInsets.zero,
+                      fixedSize: Size.square(ybMinTap),
+                      minimumSize: Size.square(ybMinTap),
+                      padding: const EdgeInsets.all(4),
+                      alignment: Alignment.topRight,
                     ),
-                    icon: const Icon(Icons.close, size: 16),
+                    icon: Container(
+                      width: 28,
+                      height: 28,
+                      decoration: BoxDecoration(
+                        color: YbColors.surface,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(Icons.close, size: 16, color: YbColors.ink),
+                    ),
                   ),
                 ),
               ],
@@ -531,6 +520,7 @@ class PhotoGallery extends StatelessWidget {
           button: true,
           label: 'Foto ${i + 1} dari ${paths.length}. Tekan untuk memperbesar.',
           excludeSemantics: true,
+          onTap: () => showPhotoViewer(context, paths, initialIndex: i),
           child: InkWell(
             borderRadius: BorderRadius.circular(YbRadius.sm),
             onTap: () => showPhotoViewer(context, paths, initialIndex: i),
@@ -631,6 +621,7 @@ class _PhotoCarouselState extends State<PhotoCarousel> {
                 '${widget.semanticLabel ?? 'Foto'}, ${i + 1} dari '
                 '${paths.length}. Tekan untuk memperbesar.',
             excludeSemantics: true,
+            onTap: () => showPhotoViewer(context, paths, initialIndex: i),
             child: GestureDetector(
               onTap: () => showPhotoViewer(context, paths, initialIndex: i),
               child: YbPhoto(path: paths[i], fallback: widget.fallback),
@@ -698,6 +689,14 @@ Future<void> showPhotoViewer(
       barrierColor: Colors.black87,
       barrierDismissible: true,
       barrierLabel: 'Tutup foto',
+      transitionDuration: YbMotion.of(
+        context,
+        const Duration(milliseconds: 300),
+      ),
+      reverseTransitionDuration: YbMotion.of(
+        context,
+        const Duration(milliseconds: 300),
+      ),
       pageBuilder: (_, _, _) => _PhotoViewer(
         paths: list,
         initialIndex: initialIndex.clamp(0, list.length - 1),

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
+import '../../../core/widgets/discard_guard.dart';
 import '../../../core/widgets/yb_brand.dart' show YbCollapsingTitle;
 import '../../../core/widgets/yb_widgets.dart';
 import '../../manage/pages/manage_widgets.dart';
@@ -46,20 +47,35 @@ class _AdvisorPageState extends ConsumerState<AdvisorPage> {
   String? _sizeError;
   var _showResult = false;
 
+  /// Ada jawaban yang diubah dan sarannya belum dilihat.
+  var _dirty = false;
+
+  void _answer(VoidCallback change) => setState(() {
+    change();
+    _dirty = true;
+  });
+
   void _submit() {
     if (_need == _Need.sepatu && _shoeSize == null) {
       setState(() => _sizeError = 'Pilih ukuran sepatumu dulu.');
       return;
     }
-    setState(() => _showResult = true);
+    setState(() {
+      _showResult = true;
+      _dirty = false;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     return PopScope(
-      canPop: !_showResult,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) setState(() => _showResult = false);
+      canPop: !_showResult && !_dirty,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) return;
+        // Dari hasil, kembali ke pertanyaan dulu.
+        if (_showResult) return setState(() => _showResult = false);
+        final navigator = Navigator.of(context);
+        if (await confirmDiscard(context) && navigator.mounted) navigator.pop();
       },
       child: Scaffold(
         // Bilah judul kaca berada di luar SafeArea supaya tahu tinggi status
@@ -128,7 +144,7 @@ class _AdvisorPageState extends ConsumerState<AdvisorPage> {
                       icon: Icons.sports_tennis,
                       label: 'Raket',
                       selected: _need == _Need.raket,
-                      onTap: () => setState(() => _need = _Need.raket),
+                      onTap: () => _answer(() => _need = _Need.raket),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -137,7 +153,7 @@ class _AdvisorPageState extends ConsumerState<AdvisorPage> {
                       icon: Icons.directions_run,
                       label: 'Sepatu',
                       selected: _need == _Need.sepatu,
-                      onTap: () => setState(() => _need = _Need.sepatu),
+                      onTap: () => _answer(() => _need = _Need.sepatu),
                     ),
                   ),
                 ],
@@ -154,7 +170,7 @@ class _AdvisorPageState extends ConsumerState<AdvisorPage> {
                         title: s.label,
                         subtitle: s.tiers,
                         selected: _skill == s,
-                        onTap: () => setState(() => _skill = s),
+                        onTap: () => _answer(() => _skill = s),
                       ),
                   ],
                 ),
@@ -169,7 +185,7 @@ class _AdvisorPageState extends ConsumerState<AdvisorPage> {
                         title: s.label,
                         subtitle: s.hint,
                         selected: _style == s,
-                        onTap: () => setState(() => _style = s),
+                        onTap: () => _answer(() => _style = s),
                       ),
                   ],
                 ),
@@ -185,7 +201,7 @@ class _AdvisorPageState extends ConsumerState<AdvisorPage> {
                       YbChoiceChip(
                         label: p.label,
                         selected: _position == p,
-                        onTap: () => setState(() => _position = p),
+                        onTap: () => _answer(() => _position = p),
                       ),
                   ],
                 ),
@@ -207,7 +223,7 @@ class _AdvisorPageState extends ConsumerState<AdvisorPage> {
                             round: true,
                             label: '$size',
                             selected: _shoeSize == size,
-                            onTap: () => setState(() {
+                            onTap: () => _answer(() {
                               _shoeSize = size;
                               _sizeError = null;
                             }),
@@ -431,6 +447,7 @@ class _OptionTile extends StatelessWidget {
         selected: selected,
         label: '$title, $subtitle',
         excludeSemantics: true,
+        onTap: onTap,
         child: Material(
           color: selected ? YbColors.primarySoft : YbColors.surface,
           shape: RoundedRectangleBorder(
@@ -688,7 +705,22 @@ class _SuggestionCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  Positioned(right: 14, top: 8, child: score),
+                  // Alas sendiri supaya terbaca di atas foto apa pun.
+                  Positioned(
+                    right: 14,
+                    top: 14,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: YbColors.surface,
+                        borderRadius: BorderRadius.circular(YbRadius.sm),
+                      ),
+                      child: score,
+                    ),
+                  ),
                 ],
               ),
             ),

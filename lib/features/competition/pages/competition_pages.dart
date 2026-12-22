@@ -181,13 +181,17 @@ class CompetitionDetailPage extends ConsumerWidget {
     final c = async.value;
     final now = ref.watch(nowProvider)();
     final me = ref.watch(myUserKeyProvider);
-    final isAdmin = ref.watch(isAdminProvider).value ?? false;
+    final admin = ref.watch(isAdminProvider);
+    final isAdmin = admin.value ?? false;
     final mine = c != null && me != null && c.createdBy == me;
     final visible =
         c != null && (c.status == CompetitionStatus.tayang || mine || isAdmin);
 
     Widget body;
-    if (async.isLoading && !async.hasValue) {
+    // Lomba yang belum tayang mungkin boleh dilihat admin, jadi status admin
+    // ditunggu dulu sebelum menyatakan lombanya tidak tersedia.
+    final checkingAdmin = c != null && !visible && !admin.hasValue;
+    if ((async.isLoading && !async.hasValue) || checkingAdmin) {
       body = const Center(child: YbLoading());
     } else if (async.hasError && !async.hasValue) {
       body = YbEmptyState(
@@ -263,6 +267,7 @@ class CompetitionDetailPage extends ConsumerWidget {
               button: true,
               label: 'Perbesar poster',
               excludeSemantics: true,
+              onTap: () => showPhotoViewer(context, [c.posterPath!]),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(YbRadius.lg),
                 child: AspectRatio(

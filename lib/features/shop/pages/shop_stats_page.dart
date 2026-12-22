@@ -10,6 +10,7 @@ import '../../gear/state/gear_providers.dart';
 import '../../manage/pages/manage_widgets.dart' show PageHeader;
 import '../data/stats_models.dart';
 import '../state/stats_providers.dart';
+import 'shop_plan_page.dart' show ShopUnavailable;
 
 /// Baris "Statistik Pengunjung" yang membuka halaman statistik toko.
 class ShopStatsRow extends StatelessWidget {
@@ -47,12 +48,7 @@ class ShopStatsPage extends ConsumerWidget {
               const PageHeader(title: 'Statistik Pengunjung'),
               const SizedBox(height: 16),
               if (shop == null)
-                const YbEmptyState(
-                  look: YbCardLook.edged,
-                  icon: Icons.storefront_outlined,
-                  title: 'Toko belum terdaftar',
-                  message: 'Statistik muncul setelah tokomu terdaftar.',
-                )
+                const ShopUnavailable()
               else if (repo == null)
                 const YbEmptyState(
                   look: YbCardLook.edged,
