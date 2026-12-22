@@ -329,7 +329,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Tutup Minggu'), findsOneWidget);
       // Kolom pertama roda adalah jam (kolom menit juga punya "20").
-      await tester.drag(find.text('20').first, const Offset(0, -32));
+      await tester.drag(find.text('20').first, const Offset(0, -40));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Selesai'));
       await tester.pumpAndSettle();
@@ -473,7 +473,7 @@ void main() {
           .singleWhere((p) => p.name == 'Pasang Senar Uji');
       expect(jasa.category, GearCategory.jasa);
       expect(jasa.racket, isNull);
-    });
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
     testWidgets('layar kecil dan teks besar tidak meluber', (tester) async {
       tester.platformDispatcher.textScaleFactorTestValue = 1.3;

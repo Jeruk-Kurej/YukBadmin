@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/cupertino.dart' show CupertinoDatePicker;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -124,7 +123,8 @@ void main() {
           .first,
     );
     expect(find.text('Jam mulai'), findsOneWidget);
-    expect(find.byType(CupertinoDatePicker), findsOneWidget);
+    // Tes berjalan sebagai Android; roda jam iOS dites di platform_test.
+    expect(find.byType(TimePickerDialog), findsOneWidget);
     expect(find.text('Batal'), findsOneWidget);
     expect(find.text('Cancel'), findsNothing);
     expect(tester.takeException(), isNull);

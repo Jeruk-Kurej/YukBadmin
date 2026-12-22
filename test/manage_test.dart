@@ -391,8 +391,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Lunas'));
       await tester.pumpAndSettle();
-      expect(find.text('Batalkan status lunas?'), findsOneWidget);
-      await tester.tap(find.text('Batal'));
+      expect(find.text('Tandai belum lunas?'), findsOneWidget);
+      await tester.tap(find.text('Tetap lunas'));
       await tester.pumpAndSettle();
       expect(find.text('Lunas'), findsOneWidget);
     });

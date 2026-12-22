@@ -112,7 +112,7 @@ void main() {
     await tester.tap(find.text('Profilku terlihat member lain'));
     await tester.pumpAndSettle();
     expect(tester.widget<CupertinoSwitch>(sw.first).value, !before);
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
   testWidgets('layar kecil dan teks besar: Daftarkan PB tidak meluber', (
     tester,
@@ -237,7 +237,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(value, greaterThan(10));
       expect(tester.takeException(), isNull);
-    });
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
     testWidgets('layar kecil dan teks besar: judul seksi panjang tidak '
         'meluber', (tester) async {

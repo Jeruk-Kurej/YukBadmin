@@ -1,4 +1,3 @@
-import 'package:flutter/cupertino.dart' show CupertinoSwitch;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -477,7 +476,7 @@ void main() {
       // Stok diganti dengan sakelar yang jelas bisa ditekan.
       c.read(routerProvider).go('/toko-saya/produk');
       await tester.pumpAndSettle();
-      final toggle = find.byType(CupertinoSwitch);
+      final toggle = find.byType(YbSwitch);
       await tester.ensureVisible(toggle.first);
       await tester.pumpAndSettle();
       expect(find.text('Tersedia'), findsWidgets);
@@ -715,7 +714,10 @@ void main() {
         expect(find.text('Paketmu sekarang'), findsOneWidget);
         // Beda tiap paket dari yang sedang berlaku langsung tertulis.
         expect(find.text('+5 produk, tambah Rp20rb per bulan'), findsOneWidget);
-        expect(find.text('+20 produk, tambah Rp70rb per bulan'), findsOneWidget);
+        expect(
+          find.text('+20 produk, tambah Rp70rb per bulan'),
+          findsOneWidget,
+        );
 
         // Tanpa memilih paket: ditolak dengan pesan.
         await tester.tap(find.text('Kirim permintaan'));
@@ -748,7 +750,7 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text('Batalkan permintaan'));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Batalkan').last);
+        await tester.tap(find.text('Batalkan permintaan').last);
         await tester.pumpAndSettle();
         expect(c.read(ownShopProvider).shop!.planRequest, isNull);
         expect(find.text('Minta ganti paket'), findsOneWidget);
@@ -772,10 +774,10 @@ void main() {
         expect(find.textContaining('Butuh 25 produk.'), findsOneWidget);
         await tester.tap(find.text('Kirim penawaran perpanjangan'));
         await tester.pumpAndSettle();
-        final pro = tester.widget<ChoiceChip>(
+        final pro = tester.widget<YbChoiceChip>(
           find.ancestor(
             of: find.textContaining('Pro ·'),
-            matching: find.byType(ChoiceChip),
+            matching: find.byType(YbChoiceChip),
           ),
         );
         expect(pro.selected, isTrue);

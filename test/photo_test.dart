@@ -129,7 +129,7 @@ void main() {
     await tap(tester, find.byTooltip('Ubah foto member'));
     await tap(tester, find.text('Hapus foto'));
     expect(find.text('Hapus foto ini?'), findsOneWidget);
-    await tap(tester, find.text('Hapus'));
+    await tap(tester, find.text('Hapus foto'));
     expect(find.text('Tambah foto'), findsOneWidget);
     await tap(tester, find.text('Simpan'));
     expect(c.read(manageProvider).members.single.photoPath, isNull);
@@ -219,7 +219,7 @@ void main() {
     }
     await tap(tester, find.text('Ganti sampul'));
     await tap(tester, find.text('Hapus foto'));
-    await tap(tester, find.text('Hapus'));
+    await tap(tester, find.text('Hapus foto'));
     expect(find.text('Pasang sampul'), findsOneWidget);
   });
 

@@ -623,7 +623,7 @@ void main() {
 
       // Tolak tanpa alasan tidak bisa.
       await tapVisible(tester, find.widgetWithText(OutlinedButton, 'Tolak'));
-      await tester.tap(find.widgetWithText(FilledButton, 'Tolak'));
+      await tester.tap(find.widgetWithText(TextButton, 'Tolak'));
       await tester.pumpAndSettle();
       expect(
         find.text('Tulis alasannya supaya bisa diperbaiki.'),

@@ -139,7 +139,7 @@ void main() {
     for (final icon in icons) {
       expect(icon.icon!.fontFamily, 'CupertinoIcons');
     }
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
   testWidgets('kaca tab bar tembus pandang seperti bilah judul ringkas', (
     tester,
@@ -167,7 +167,7 @@ void main() {
         .first;
     expect(box.color, YbGlass.fill);
     expect(box.color!.a, lessThan(1));
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
   testWidgets('tab bar mengambang di layar kecil dan teks besar', (
     tester,

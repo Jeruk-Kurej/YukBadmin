@@ -1,8 +1,8 @@
-import 'package:flutter/cupertino.dart' show CupertinoSwitch;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yukbadmin/app/router.dart';
+import 'package:yukbadmin/core/widgets/yb_widgets.dart' show YbSwitch;
 import 'package:yukbadmin/features/account/state/phone_alerts.dart';
 import 'package:yukbadmin/features/gear/data/gear_models.dart';
 import 'package:yukbadmin/features/manage/state/manage_providers.dart'
@@ -261,7 +261,7 @@ void main() {
       expect(c.read(shareInterestProvider), isTrue);
       expect(
         tester
-            .widgetList<CupertinoSwitch>(find.byType(CupertinoSwitch))
+            .widgetList<YbSwitch>(find.byType(YbSwitch))
             .where((w) => w.value)
             .length,
         1,

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yukbadmin/app/realtime_sync.dart';
@@ -25,6 +26,7 @@ class _FakeSource implements RealtimeSource {
 }
 
 void main() {
+  final binding = TestWidgetsFlutterBinding.ensureInitialized();
   late MemoryLocalStore store;
   late _FakeSource source;
 
@@ -102,6 +104,42 @@ void main() {
     }
     await wait();
     expect(loads, 1);
+  });
+
+  test('kembali dari latar belakang mengambil yang terlewat', () async {
+    final c = make();
+    await c.read(articlesProvider.future);
+    void go(List<AppLifecycleState> states) =>
+        states.forEach(binding.handleAppLifecycleStateChanged);
+
+    // Berubah selagi app diminimalkan: server tidak mengirim kabarnya.
+    go([
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+    ]);
+    await store.write(CacheKeys.articles, jsonEncode(<Object>[]));
+    go([
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]);
+    await wait();
+    expect(await c.read(articlesProvider.future), isEmpty);
+  });
+
+  test('gangguan sebentar tanpa diminimalkan tidak memuat ulang', () async {
+    final c = make();
+    await c.read(competitionsProvider.future);
+    var loads = 0;
+    c.listen(competitionsProvider, (_, next) {
+      if (next.hasValue) loads++;
+    });
+    // Misalnya Pusat Kontrol dibuka lalu ditutup.
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await wait();
+    expect(loads, 0);
   });
 
   test('tabel lain tidak memuat ulang lomba', () async {

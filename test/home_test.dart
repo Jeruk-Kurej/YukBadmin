@@ -1,9 +1,7 @@
-import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yukbadmin/app/router.dart';
-import 'package:yukbadmin/app/theme.dart';
 import 'package:yukbadmin/core/widgets/yb_brand.dart';
 import 'package:yukbadmin/core/widgets/yb_widgets.dart';
 import 'package:yukbadmin/features/club/data/club_models.dart';
@@ -336,13 +334,6 @@ void main() {
     });
   });
 
-  test('semua platform memakai transisi halaman iOS', () {
-    final builders = buildYbTheme().pageTransitionsTheme.builders;
-    for (final p in TargetPlatform.values) {
-      expect(builders[p], isA<CupertinoPageTransitionsBuilder>());
-    }
-  });
-
   testWidgets('kapsul tab bar bergeser ke tab yang ditekan', (tester) async {
     await start(tester);
     double x() => tester
@@ -364,7 +355,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(x(), closeTo(1 / 3, 0.001));
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
   testWidgets('Perlengkapan: produk sudah terlihat tanpa menggulir', (
     tester,

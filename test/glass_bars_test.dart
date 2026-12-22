@@ -148,7 +148,7 @@ void main() {
       find.descendant(of: list, matching: find.byType(InkWell)).last,
     );
     expect(lastLink.bottom, lessThanOrEqualTo(barTop));
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
   testWidgets('kepala biru malam menutup saat kolom teks ditekan, '
       'tapi tidak saat layar dibuka', (tester) async {
