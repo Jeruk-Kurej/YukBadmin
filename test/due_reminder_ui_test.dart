@@ -103,6 +103,31 @@ void main() {
     expect(find.text('Andi Pratama'), findsNothing);
   });
 
+  testWidgets('iuran Rp0: tidak ditagih, tapi nominalnya bisa diisi', (
+    tester,
+  ) async {
+    final (c, e) = await start(tester);
+    final n = c.read(manageProvider.notifier);
+    for (final m in c.read(manageProvider).members) {
+      n.setDue(e, m.id, const Due(amount: 0));
+    }
+    await tester.pumpAndSettle();
+    expect(find.text('Tanpa iuran (2)'), findsOneWidget);
+    expect(find.textContaining('Belum bayar'), findsNothing);
+    expect(find.textContaining('Ingatkan'), findsNothing);
+    expect(find.text('Tandai lunas'), findsNothing);
+    expect(c.read(manageProvider).eventById(e)!.unpaidCount, 0);
+    expect(c.read(manageProvider).paidPercent, isNull);
+
+    // Begitu nominalnya diisi, iurannya kembali ditagih.
+    final andi = c.read(manageProvider).members.first.id;
+    n.setDue(e, andi, const Due(amount: 25000));
+    await tester.pumpAndSettle();
+    expect(find.text('Belum bayar (1)'), findsOneWidget);
+    expect(find.text('Tandai lunas'), findsOneWidget);
+    expect(find.text('Tanpa iuran (1)'), findsOneWidget);
+  });
+
   testWidgets('semua punya akun: tidak pindah halaman', (tester) async {
     await start(tester, bothKinds: false);
     await tester.tap(find.text('Ingatkan semua (1)'));
