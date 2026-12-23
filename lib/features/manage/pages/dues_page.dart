@@ -133,6 +133,8 @@ class DuesTabPage extends ConsumerWidget {
                                 '${e.proofsToCheck} bukti baru',
                                 tone: YbTagTone.pending,
                               )
+                            : e.dues.values.every((d) => d.free)
+                            ? const YbTag('Tanpa iuran')
                             : e.unpaidCount == 0
                             ? const YbTag(
                                 'Lunas',
@@ -518,9 +520,18 @@ class SessionDuesPage extends ConsumerWidget {
           ? checking
           : a.$1.name.toLowerCase().compareTo(b.$1.name.toLowerCase());
     });
+    // Yang belum punya tagihan ikut iuran PB, kecuali kalau iurannya dihitung
+    // dari pemakaian: nominalnya memang belum diketahui.
+    final freeByDefault =
+        fee == 0 && state.duesSystem.timing != DuesTiming.perOrang;
+    bool isFree(Due? due) => due?.free ?? freeByDefault;
     final unpaid = [
       for (final r in rows)
-        if (!(r.$2?.paid ?? false) && r.$2?.refund == null) r,
+        if (!(r.$2?.paid ?? false) && r.$2?.refund == null && !isFree(r.$2)) r,
+    ];
+    final free = [
+      for (final r in rows)
+        if (isFree(r.$2)) r,
     ];
     final settled = [
       for (final r in rows)
@@ -638,6 +649,7 @@ class SessionDuesPage extends ConsumerWidget {
                     ],
                     for (final (title, group) in [
                       ('Belum bayar', unpaid),
+                      ('Tanpa iuran', free),
                       ('Sudah beres', settled),
                     ])
                       if (group.isNotEmpty) ...[
@@ -666,14 +678,16 @@ class SessionDuesPage extends ConsumerWidget {
                                     member,
                                     due,
                                   ),
-                            onPay: () => _pay(
-                              context,
-                              ref,
-                              event,
-                              member,
-                              due,
-                              due?.amount ?? fee,
-                            ),
+                            onPay: isFree(due)
+                                ? null
+                                : () => _pay(
+                                    context,
+                                    ref,
+                                    event,
+                                    member,
+                                    due,
+                                    due?.amount ?? fee,
+                                  ),
                             onUnpay: () =>
                                 _unmarkPaid(context, ref, event, member, due!),
                             onCheck: () => showProofReviewSheet(
@@ -742,7 +756,9 @@ class _DueCard extends StatelessWidget {
   /// Null kalau iuran ini tidak perlu diingatkan (lunas, bukti terkirim).
   final VoidCallback? onRemind;
   final VoidCallback? onEditAmount;
-  final VoidCallback onPay;
+
+  /// Null kalau iurannya Rp0, jadi tidak ada yang perlu ditandai.
+  final VoidCallback? onPay;
   final VoidCallback onUnpay;
   final VoidCallback onCheck;
 
@@ -893,6 +909,7 @@ class _DueCard extends StatelessWidget {
         child: const Text('Cek bukti', textAlign: TextAlign.center),
       );
     }
+    if (onPay == null) return const SizedBox.shrink();
     return OutlinedButton(
       style: OutlinedButton.styleFrom(
         padding: const EdgeInsets.symmetric(horizontal: 14),
