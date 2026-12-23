@@ -150,6 +150,8 @@ class _AdminShopsPageState extends ConsumerState<AdminShopsPage> {
               )
             else
               YbPagedGroup(
+                // Ganti kelompok mulai lagi dari halaman pertama.
+                key: ValueKey(_group),
                 items: shown,
                 itemBuilder: (s) => YbListRow(
                   icon: Icons.storefront_outlined,

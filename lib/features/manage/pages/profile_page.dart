@@ -106,6 +106,7 @@ class _PbProfilePageState extends ConsumerState<PbProfilePage> {
             manager: PbManager(
               name: current.manager.name,
               whatsapp: normalizeWhatsapp(_whatsapp.text)!,
+              photoPath: current.manager.photoPath,
             ),
             openForNewMembers: _open,
             levelTest: _levelTest,

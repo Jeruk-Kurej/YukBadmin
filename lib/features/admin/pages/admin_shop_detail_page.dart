@@ -55,6 +55,9 @@ class AdminShopDetailPage extends ConsumerStatefulWidget {
 class _AdminShopDetailPageState extends ConsumerState<AdminShopDetailPage> {
   var _busy = false;
 
+  static const _pageSize = 10;
+  int _productPage = 0;
+
   void _say(String message) =>
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(message)));
@@ -187,6 +190,8 @@ class _AdminShopDetailPageState extends ConsumerState<AdminShopDetailPage> {
       for (final p in allProducts.value ?? const <Product>[])
         if (p.shopId == widget.shopId) p,
     ];
+    final productPages = ybPageCount(products.length, _pageSize);
+    if (_productPage >= productPages) _productPage = productPages - 1;
     final offers = ref.watch(shopOffersProvider(widget.shopId));
     final now = ref.watch(nowProvider)();
 
@@ -335,10 +340,16 @@ class _AdminShopDetailPageState extends ConsumerState<AdminShopDetailPage> {
                   'Minta pemilik toko mengisi produknya dulu supaya paketnya '
                   'bisa disesuaikan.',
             )
-          else
+          else ...[
             YbGroup(
               children: [
-                for (final (i, p) in products.indexed)
+                // Urutan dari seluruh produk, karena batas paket dihitung
+                // dari urutan itu.
+                for (final (i, p) in ybPageSlice(
+                  products.indexed.toList(),
+                  _productPage,
+                  _pageSize,
+                ))
                   YbListRow(
                     icon: Icons.inventory_2_outlined,
                     title: p.name,
@@ -349,6 +360,17 @@ class _AdminShopDetailPageState extends ConsumerState<AdminShopDetailPage> {
                   ),
               ],
             ),
+            if (productPages > 1) ...[
+              const SizedBox(height: 14),
+              Center(
+                child: YbPager(
+                  page: _productPage,
+                  pageCount: productPages,
+                  onChanged: (p) => setState(() => _productPage = p),
+                ),
+              ),
+            ],
+          ],
           const SizedBox(height: 20),
           const YbSectionTitle('Riwayat penawaran'),
           const SizedBox(height: 8),

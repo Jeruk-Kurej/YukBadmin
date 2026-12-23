@@ -11,15 +11,26 @@ import 'manage_widgets.dart';
 
 /// K24 Pembatalan dan pengembalian: member yang batal setelah bayar.
 /// Pengurus mentransfer balik di luar app, lalu menandainya di sini.
-class RefundsPage extends ConsumerWidget {
+class RefundsPage extends ConsumerStatefulWidget {
   const RefundsPage({super.key});
+
+  @override
+  ConsumerState<RefundsPage> createState() => _RefundsPageState();
+}
+
+class _RefundsPageState extends ConsumerState<RefundsPage> {
+  static const _pageSize = 10;
+
+  /// Halaman tiap bagian. Disimpan di sini, bukan di bagiannya, supaya tidak
+  /// kembali ke awal saat bagian itu tergulir jauh.
+  final _pages = <RefundStatus, int>{};
 
   static String _when(DateTime t) =>
       '${dayNames[t.weekday]}, ${t.day} ${monthNames[t.month - 1].substring(0, 3)} '
       '${t.hour.toString().padLeft(2, '0')}.${t.minute.toString().padLeft(2, '0')}';
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final state = ref.watch(manageProvider);
     final notifier = ref.read(manageProvider.notifier);
     final all = state.refunds;
@@ -70,10 +81,14 @@ class RefundsPage extends ConsumerWidget {
 
     Widget section(
       String heading,
-      List<(SessionEvent, String, Due)> rows,
+      RefundStatus status,
       Widget Function((SessionEvent, String, Due) r) actions,
     ) {
+      final rows = by(status);
       if (rows.isEmpty) return const SizedBox.shrink();
+      final pageCount = ybPageCount(rows.length, _pageSize);
+      // Baris terakhir di halaman terakhir bisa pindah ke bagian lain.
+      final page = (_pages[status] ?? 0).clamp(0, pageCount - 1);
       return Padding(
         padding: const EdgeInsets.only(bottom: 24),
         child: Column(
@@ -81,7 +96,7 @@ class RefundsPage extends ConsumerWidget {
           children: [
             YbSectionTitle(heading),
             const SizedBox(height: 10),
-            for (final r in rows) ...[
+            for (final r in ybPageSlice(rows, page, _pageSize)) ...[
               YbGroup(
                 children: [
                   YbListRow(
@@ -106,15 +121,20 @@ class RefundsPage extends ConsumerWidget {
               actions(r),
               const SizedBox(height: 4),
             ],
+            if (pageCount > 1) ...[
+              const SizedBox(height: 10),
+              Center(
+                child: YbPager(
+                  page: page,
+                  pageCount: pageCount,
+                  onChanged: (p) => setState(() => _pages[status] = p),
+                ),
+              ),
+            ],
           ],
         ),
       );
     }
-
-    final perlu = by(RefundStatus.perlu);
-    final diajukan = by(RefundStatus.diajukan);
-    final tidak = by(RefundStatus.tidakKembali);
-    final selesai = by(RefundStatus.selesai);
 
     return Scaffold(
       body: YbNightLayout(
@@ -135,7 +155,7 @@ class RefundsPage extends ConsumerWidget {
                 ),
               section(
                 'Perlu dikembalikan',
-                perlu,
+                RefundStatus.perlu,
                 (r) => OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size.fromHeight(44),
@@ -159,7 +179,7 @@ class RefundsPage extends ConsumerWidget {
               ),
               section(
                 'Pengajuan pengembalian',
-                diajukan,
+                RefundStatus.diajukan,
                 (r) => Row(
                   children: [
                     Expanded(
@@ -208,12 +228,12 @@ class RefundsPage extends ConsumerWidget {
               ),
               section(
                 'Tidak dikembalikan',
-                tidak,
+                RefundStatus.tidakKembali,
                 (_) => const SizedBox.shrink(),
               ),
               section(
                 'Sudah dikembalikan',
-                selesai,
+                RefundStatus.selesai,
                 (_) => const SizedBox.shrink(),
               ),
             ],

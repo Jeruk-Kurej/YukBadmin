@@ -112,6 +112,8 @@ class _AdminCompetitionsPageState extends ConsumerState<AdminCompetitionsPage> {
               )
             else
               YbPagedGroup(
+                // Ganti kelompok mulai lagi dari halaman pertama.
+                key: ValueKey(_group),
                 items: shown,
                 itemBuilder: (c) => YbListRow(
                   icon: Icons.emoji_events_outlined,

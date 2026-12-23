@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Dipanggil lewat nama dari Dart sebagai ikon notifikasi HP; jangan dibuang
-     saat rilis. -->
+<!-- Dipanggil lewat nama: ikon notifikasi dari Dart, gambar maskot notifikasi
+     dari Mood.kt, dan ikon app dari AndroidManifest. Jangan dibuang saat rilis. -->
 <resources xmlns:tools="http://schemas.android.com/tools"
-    tools:keep="@drawable/ic_stat_shuttle" />
+    tools:keep="@drawable/ic_stat_shuttle,@drawable/notif_*,@mipmap/ic_mood_*" />

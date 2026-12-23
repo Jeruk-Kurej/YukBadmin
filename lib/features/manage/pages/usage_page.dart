@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
+import '../../../core/widgets/motion.dart';
 import '../../../core/widgets/yb_brand.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../../pb/data/pb_models.dart' show dayNames;
@@ -94,18 +95,24 @@ class UsagePage extends ConsumerWidget {
                     style: YbText.body(size: 13, color: YbColors.muted),
                   ),
                   const SizedBox(height: 8),
-                  YbGroup(
-                    children: [
-                      for (final m in players)
-                        _UsageRow(
-                          member: m,
-                          usage: event.usage[m.id] ?? const Usage(),
-                          bill: sys.billFor(event.usage[m.id] ?? const Usage()),
-                          onChanged: (u) => ref
-                              .read(manageProvider.notifier)
-                              .setUsage(eventId, m.id, u),
-                        ),
-                    ],
+                  _Paged(
+                    items: players,
+                    builder: (shown) => YbGroup(
+                      children: [
+                        for (final m in shown)
+                          _UsageRow(
+                            key: ValueKey(m.id),
+                            member: m,
+                            usage: event.usage[m.id] ?? const Usage(),
+                            bill: sys.billFor(
+                              event.usage[m.id] ?? const Usage(),
+                            ),
+                            onChanged: (u) => ref
+                                .read(manageProvider.notifier)
+                                .setUsage(eventId, m.id, u),
+                          ),
+                      ],
+                    ),
                   ),
                 ],
               ],
@@ -146,8 +153,57 @@ class UsagePage extends ConsumerWidget {
   }
 }
 
+/// Daftar pemain yang dibagi 10 per halaman. Angka dan pilihannya disimpan
+/// di luar, jadi tidak hilang saat pindah halaman.
+class _Paged<T> extends StatefulWidget {
+  const _Paged({required this.items, required this.builder});
+
+  final List<T> items;
+  final Widget Function(List<T> shown) builder;
+
+  @override
+  State<_Paged<T>> createState() => _PagedState<T>();
+}
+
+class _PagedState<T> extends State<_Paged<T>> {
+  static const _size = 10;
+  int _page = 0;
+
+  void _goToPage(int page) {
+    setState(() => _page = page);
+    // Barisnya tinggi: kembali ke atas supaya halaman baru terbaca dari awal.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      Scrollable.ensureVisible(
+        context,
+        duration: YbMotion.of(context, const Duration(milliseconds: 250)),
+      );
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final count = ybPageCount(widget.items.length, _size);
+    // Yang hadir bisa berkurang selagi halaman terakhir terbuka.
+    if (_page >= count) _page = count - 1;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        widget.builder(ybPageSlice(widget.items, _page, _size)),
+        if (count > 1) ...[
+          const SizedBox(height: 14),
+          Center(
+            child: YbPager(page: _page, pageCount: count, onChanged: _goToPage),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
 class _UsageRow extends StatelessWidget {
   const _UsageRow({
+    super.key,
     required this.member,
     required this.usage,
     required this.bill,
@@ -361,6 +417,20 @@ class _MatchSheetState extends State<_MatchSheet> {
   late int _court = widget.initial.court;
   String? _error;
 
+  /// Kalau pemainnya dibagi per halaman, yang dipilih di halaman lain tidak
+  /// terlihat, jadi namanya ditulis.
+  String get _pickedText {
+    final count = '${_picked.length} dari 4 dipilih';
+    if (widget.players.length <= _PagedState._size || _picked.isEmpty) {
+      return count;
+    }
+    final names = [
+      for (final m in widget.players)
+        if (_picked.contains(m.id)) m.name.split(' ').first,
+    ];
+    return '$count: ${names.join(', ')}';
+  }
+
   Future<void> _remove() async {
     final navigator = Navigator.of(context);
     final ok = await confirmDestructive(
@@ -397,32 +467,35 @@ class _MatchSheetState extends State<_MatchSheet> {
               Text('Pilih 4 pemain', style: YbText.display(size: 20)),
               const SizedBox(height: 4),
               Text(
-                '${_picked.length} dari 4 dipilih',
+                _pickedText,
                 style: YbText.body(size: 13, color: YbColors.muted),
               ),
               const SizedBox(height: 12),
               Flexible(
                 child: SingleChildScrollView(
-                  child: Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final m in widget.players)
-                        YbChoiceChip(
-                          label: m.name.split(' ').first,
-                          selected: _picked.contains(m.id),
-                          onTap: () => setState(() {
-                            _error = null;
-                            if (!_picked.remove(m.id)) {
-                              if (_picked.length >= 4) {
-                                _error = 'Satu match berisi 4 pemain. Lepas satu dulu.';
-                              } else {
-                                _picked.add(m.id);
+                  child: _Paged(
+                    items: widget.players,
+                    builder: (shown) => Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final m in shown)
+                          YbChoiceChip(
+                            label: m.name.split(' ').first,
+                            selected: _picked.contains(m.id),
+                            onTap: () => setState(() {
+                              _error = null;
+                              if (!_picked.remove(m.id)) {
+                                if (_picked.length >= 4) {
+                                  _error = 'Satu match berisi 4 pemain. Lepas satu dulu.';
+                                } else {
+                                  _picked.add(m.id);
+                                }
                               }
-                            }
-                          }),
-                        ),
-                    ],
+                            }),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -528,27 +601,30 @@ class BillSummaryPage extends ConsumerWidget {
                     onAction: () => context.pop(),
                   )
                 else
-                  YbGroup(
-                    children: [
-                      for (final (m, u, bill) in rows)
-                        YbListRow(
-                          leading: YbAvatar(
-                            m.initials,
-                            size: 40,
-                            photoPath: m.photoPath,
-                          ),
-                          title: m.name,
-                          subtitle:
-                              '${u.matches} match · ${u.shuttles} shuttlecock',
-                          trailing: Text(
-                            formatRupiah(bill),
-                            style: YbText.body(
-                              size: 16,
-                              weight: FontWeight.w600,
+                  _Paged(
+                    items: rows,
+                    builder: (shown) => YbGroup(
+                      children: [
+                        for (final (m, u, bill) in shown)
+                          YbListRow(
+                            leading: YbAvatar(
+                              m.initials,
+                              size: 40,
+                              photoPath: m.photoPath,
+                            ),
+                            title: m.name,
+                            subtitle:
+                                '${u.matches} match · ${u.shuttles} shuttlecock',
+                            trailing: Text(
+                              formatRupiah(bill),
+                              style: YbText.body(
+                                size: 16,
+                                weight: FontWeight.w600,
+                              ),
                             ),
                           ),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
                 if (event.billsSent) ...[
                   const SizedBox(height: 12),
