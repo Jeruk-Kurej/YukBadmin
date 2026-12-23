@@ -51,7 +51,7 @@ class HomeShell extends StatelessWidget {
       child: Scaffold(
         // Tab bar mengambang: isi tetap terlihat di balik kacanya.
         extendBody: true,
-        body: shell,
+        body: YbTabFade(index: shell.currentIndex, child: shell),
         bottomNavigationBar: YbTabBar(
           tabs: _tabs,
           currentIndex: shell.currentIndex,

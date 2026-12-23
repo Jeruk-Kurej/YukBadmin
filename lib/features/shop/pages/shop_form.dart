@@ -240,6 +240,7 @@ class ShopFieldsState extends ConsumerState<ShopFields> {
           const SizedBox(height: 18),
           LabeledField(
             label: 'Deskripsi toko',
+            optional: true,
             child: TextFormField(
               controller: _description,
               minLines: 2,

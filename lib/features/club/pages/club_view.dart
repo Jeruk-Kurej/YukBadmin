@@ -6,10 +6,14 @@ import '../../../core/widgets/discard_guard.dart';
 import '../../../core/widgets/motion.dart';
 import '../../../app/theme.dart';
 import '../../../core/widgets/photo.dart';
+import '../../../core/widgets/comic.dart';
+import '../../../core/widgets/ticket.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../../manage/data/manage_models.dart';
 import '../../manage/pages/manage_widgets.dart';
 import '../../pb/data/pb_models.dart';
+import '../data/payment_info.dart';
+import 'session_ticket.dart' show TicketDateStub;
 
 String _dateLong(DateTime d) =>
     '${dayNames[d.weekday]}, ${d.day} ${monthNames[d.month - 1].substring(0, 3)}';
@@ -67,11 +71,7 @@ class ClubMemberView extends ConsumerWidget {
   void _sendProof(BuildContext context, SessionEvent event, String path) {
     onProof(event.id, path);
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Bukti terkirim. Pengurus akan mengeceknya.'),
-      ),
-    );
+    showProofSent(context, pb.name);
   }
 
   Future<void> _cancel(BuildContext context, SessionEvent e) async {
@@ -172,6 +172,14 @@ class ClubMemberView extends ConsumerWidget {
     }
     open.sort((a, b) => a.$1.start.compareTo(b.$1.start));
     history.sort((a, b) => b.$1.start.compareTo(a.$1.start));
+    // Tidak ada yang perlu dibayar: tagihan terakhir tampil dengan cap lunas,
+    // jadi tidak diulang di Riwayat.
+    final lastPaid = open.isEmpty
+        ? history
+              .where((h) => h.$2.paid && h.$2.refund == null && h.$2.amount > 0)
+              .firstOrNull
+        : null;
+    history.remove(lastPaid);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -213,20 +221,15 @@ class ClubMemberView extends ConsumerWidget {
         YbSectionTitle('Tagihan'),
         const SizedBox(height: 10),
         if (open.isEmpty)
-          YbCard(
-            child: Row(
-              children: [
-                Icon(Icons.check_circle_outline, color: YbColors.success),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    'Tidak ada tagihan. Semua beres.',
-                    style: YbText.body(weight: FontWeight.w500),
-                  ),
-                ),
-              ],
+          if (lastPaid case (final e, final due))
+            _PaidCard(event: e, due: due)
+          else
+            YbCard(
+              child: Text(
+                'Belum ada tagihan',
+                style: YbText.body(color: YbColors.muted),
+              ),
             ),
-          ),
         for (final (e, due) in open) ...[
           _BillCard(
             event: e,
@@ -238,7 +241,7 @@ class ClubMemberView extends ConsumerWidget {
             onSendProof: (path) => _sendProof(context, e, path),
             onRequestRefund: () => _requestRefund(context, e),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 16),
         ],
         if (history.isNotEmpty) ...[
           const SizedBox(height: 18),
@@ -251,12 +254,11 @@ class ClubMemberView extends ConsumerWidget {
                   title: _dateLong(e.start),
                   subtitle: '${e.title} · ${formatRupiah(due.amount)}',
                   trailing: due.refund?.status == RefundStatus.selesai
-                      ? const YbTag('Dikembalikan', tone: YbTagTone.neutral)
-                      : const YbTag(
-                          'Lunas',
-                          tone: YbTagTone.success,
-                          icon: Icons.check,
-                        ),
+                      ? const YbStatusText(
+                          'Dikembalikan',
+                          tone: YbTagTone.neutral,
+                        )
+                      : const YbStatusText('Lunas', tone: YbTagTone.success),
                 ),
             ],
           ),
@@ -271,7 +273,7 @@ class ClubMemberView extends ConsumerWidget {
               title: system.timingShort,
               subtitle: system.explain(pb.feePerSession),
             ),
-            _PaymentInfoRow(info: pb.paymentInfo),
+            ..._paymentRows(context, pb.paymentInfo),
           ],
         ),
         const SizedBox(height: 10),
@@ -414,7 +416,7 @@ class _NextSessionCard extends StatelessWidget {
   }
 }
 
-/// Kartu satu tagihan: status, nominal besar, rincian (kalau dihitung per
+/// Tiket satu tagihan: nominal besar, status, rincian (kalau dihitung per
 /// orang), lalu satu aksi yang sesuai statusnya.
 class _BillCard extends StatelessWidget {
   const _BillCard({
@@ -455,21 +457,25 @@ class _BillCard extends StatelessWidget {
     final proof = due.proof;
     final rejected = proof?.status == ProofStatus.ditolak;
 
-    final (YbTag tag, String? note, Widget? action) = switch (refund?.status) {
+    final (
+      YbStatusText status,
+      String? note,
+      Widget? action,
+    ) = switch (refund?.status) {
       RefundStatus.perlu => (
-        const YbTag('Akan dikembalikan', tone: YbTagTone.pending),
+        const YbStatusText('Akan dikembalikan', tone: YbTagTone.pending),
         refund!.requested
             ? 'Pengajuanmu disetujui. $managerShort akan mentransfer balik.'
             : 'Kamu batal tepat waktu. $managerShort akan mentransfer balik.',
         null,
       ),
       RefundStatus.diajukan => (
-        const YbTag('Pengembalian diajukan', tone: YbTagTone.pending),
+        const YbStatusText('Pengembalian diajukan', tone: YbTagTone.pending),
         'Alasan: ${refund!.reason?.toLowerCase() ?? '-'}. $managerShort akan memutuskan dan bisa menghubungimu.',
         null,
       ),
       RefundStatus.tidakKembali => (
-        const YbTag('Tidak dikembalikan', tone: YbTagTone.neutral),
+        const YbStatusText('Tidak dikembalikan', tone: YbTagTone.neutral),
         refund!.rejected
             ? 'Pengajuanmu ditolak $managerShort.'
             : 'Batal kurang dari ${system.cancelHours} jam. Ada alasan mendesak? Ajukan ke pengurus.',
@@ -484,47 +490,30 @@ class _BillCard extends StatelessWidget {
               ),
       ),
       _ when due.awaitingCheck => (
-        const YbTag(
-          'Menunggu dicek',
-          tone: YbTagTone.pending,
-          icon: Icons.hourglass_empty,
-        ),
+        const YbStatusText('Menunggu dicek', tone: YbTagTone.pending),
         'Bukti terkirim. Status jadi lunas setelah pengurus mengeceknya.',
         null,
       ),
       _ when rejected => (
-        const YbTag(
-          'Bukti perlu diganti',
-          tone: YbTagTone.error,
-          icon: Icons.error_outline,
-        ),
+        const YbStatusText('Bukti perlu diganti', tone: YbTagTone.error),
         'Alasan pengurus: ${proof!.reason ?? '-'}',
         _proofButton('Kirim bukti baru'),
       ),
       _ => (
-        const YbTag(
-          'Belum bayar',
-          tone: YbTagTone.warning,
-          icon: Icons.schedule,
-        ),
+        const YbStatusText('Belum dibayar', tone: YbTagTone.warning),
         system.timing == DuesTiming.sebelum
-            ? 'Batas bayar ${dayShort[event.start.weekday]}, ${event.start.day} ${monthNames[event.start.month - 1].substring(0, 3)} ${_hm(event.start)}'
+            ? 'Bayar sebelum jam ${_hm(event.start)}.'
             : null,
         _proofButton('Kirim bukti transfer'),
       ),
     };
 
-    return YbCard(
+    return _BillTicket(
+      event: event,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Align(alignment: Alignment.centerLeft, child: tag),
-          const SizedBox(height: 10),
-          Text(
-            '${event.title} · ${_dateLong(event.start)}',
-            style: YbText.body(size: 14, color: YbColors.muted),
-          ),
-          const SizedBox(height: 2),
+          Text(event.title, style: YbText.body(weight: FontWeight.w600)),
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
@@ -533,6 +522,8 @@ class _BillCard extends StatelessWidget {
               style: YbText.score(size: 34),
             ),
           ),
+          const SizedBox(height: 4),
+          status,
           if (usage case final u? when u.matches + u.shuttles > 0) ...[
             const SizedBox(height: 12),
             _Line(
@@ -547,7 +538,7 @@ class _BillCard extends StatelessWidget {
             ),
           ],
           if (note != null) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: 4),
             Text(note, style: YbText.body(size: 14, color: YbColors.muted)),
           ],
           if (action != null) ...[const SizedBox(height: 14), action],
@@ -556,6 +547,100 @@ class _BillCard extends StatelessWidget {
     );
   }
 }
+
+/// Tagihan terakhir yang sudah lunas, dengan cap seperti di kuitansi.
+class _PaidCard extends StatelessWidget {
+  const _PaidCard({required this.event, required this.due});
+
+  final SessionEvent event;
+  final Due due;
+
+  @override
+  Widget build(BuildContext context) => _BillTicket(
+    event: event,
+    child: Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(event.title, style: YbText.body(weight: FontWeight.w600)),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  formatRupiah(due.amount),
+                  style: YbText.score(size: 34),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 12),
+        const YbStamp('Lunas'),
+      ],
+    ),
+  );
+}
+
+/// Tagihan sebagai tiket sesinya: tanggal di potongan, isinya di kanan.
+class _BillTicket extends StatelessWidget {
+  const _BillTicket({required this.event, required this.child});
+
+  final SessionEvent event;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => YbTicket(
+    stubWidth: 74,
+    fill: YbColors.surface,
+    edge: YbDepth.popEdge,
+    stub: TicketDateStub(date: event.start),
+    body: Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 14, 16),
+      child: child,
+    ),
+  );
+}
+
+/// Lembar setelah bukti transfer dikirim.
+Future<void> showProofSent(BuildContext context, String pbName) =>
+    showModalBottomSheet<void>(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      builder: (context) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const YbComicCard(
+                child: SizedBox(height: 172, child: YbSmashScene()),
+              ),
+              const SizedBox(height: 24),
+              Semantics(
+                liveRegion: true,
+                header: true,
+                child: Text('Bukti terkirim', style: YbText.display(size: 24)),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Pengurus $pbName akan mengeceknya. Statusnya jadi lunas '
+                'setelah disetujui.',
+                style: YbText.body(color: YbColors.muted),
+              ),
+              const SizedBox(height: 20),
+              FilledButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('Oke'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
 
 class _Line extends StatelessWidget {
   const _Line(this.title, this.amount, this.hint);
@@ -586,34 +671,42 @@ class _Line extends StatelessWidget {
   }
 }
 
-class _PaymentInfoRow extends StatelessWidget {
-  const _PaymentInfoRow({required this.info});
-
-  final String? info;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = info?.trim() ?? '';
-    return YbListRow(
-      icon: Icons.account_balance_outlined,
-      title: text.isEmpty ? 'Cara transfer belum ditulis' : text,
-      titleMaxLines: null,
-      subtitle: text.isEmpty ? 'Tanyakan ke pengurus lewat WhatsApp.' : null,
-      trailing: text.isEmpty
-          ? null
-          : TextButton(
-              onPressed: () async {
-                await Clipboard.setData(ClipboardData(text: text));
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Cara bayar disalin')),
-                  );
-                }
-              },
-              child: const Text('Salin'),
-            ),
-    );
+/// Satu baris per cara bayar: judul pendek, rincian kecil di bawahnya.
+List<Widget> _paymentRows(BuildContext context, String? info) {
+  final ways = paymentWays(info);
+  if (ways.isEmpty) {
+    return const [
+      YbListRow(
+        icon: Icons.account_balance_outlined,
+        title: 'Cara transfer belum ditulis',
+        subtitle: 'Tanyakan ke pengurus lewat WhatsApp.',
+      ),
+    ];
   }
+  return [
+    for (final way in ways)
+      YbListRow(
+        icon: way.cash
+            ? Icons.payments_outlined
+            : Icons.account_balance_outlined,
+        title: way.title,
+        subtitle: way.detail,
+        subtitleMaxLines: null,
+        trailing: way.copy == null
+            ? null
+            : TextButton(
+                onPressed: () async {
+                  await Clipboard.setData(ClipboardData(text: way.copy!));
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('Disalin: ${way.copy}')),
+                    );
+                  }
+                },
+                child: const Text('Salin'),
+              ),
+      ),
+  ];
 }
 
 /// P28b: alasan mengajukan pengembalian setelah batal mendadak.

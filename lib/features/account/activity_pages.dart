@@ -10,10 +10,9 @@ import '../../core/widgets/yb_widgets.dart';
 import '../club/pages/membership_empty.dart';
 import '../club/state/club_providers.dart';
 import '../manage/data/manage_models.dart';
-import '../pb/data/pb_models.dart' show Pb;
+import '../pb/data/pb_models.dart' show Pb, dayShort;
 import 'data/activity_feed.dart';
 import 'state/notices.dart';
-import 'state/push_registration.dart';
 import '../pb/state/providers.dart';
 
 /// Riwayat transaksi pemain: iuran per sesi dari semua PB-ku.
@@ -89,26 +88,9 @@ class _TransactionsPageState extends ConsumerState<TransactionsPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _SumCard(
-                          label: 'Sudah dibayar',
-                          value: unknown ? '–' : formatRupiahShort(paidTotal),
-                          background: YbColors.accentSoft,
-                          foreground: YbColors.ink,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: _SumCard(
-                          label: 'Belum lunas',
-                          value: unknown ? '–' : formatRupiahShort(openTotal),
-                          background: YbColors.warningSoft,
-                          foreground: YbColors.warning,
-                        ),
-                      ),
-                    ],
+                  _DuesBoard(
+                    paid: unknown ? '–' : formatRupiahShort(paidTotal),
+                    open: unknown ? '–' : formatRupiahShort(openTotal),
                   ),
                   const SizedBox(height: 16),
                   if (entries.isEmpty)
@@ -165,37 +147,47 @@ class _TransactionsPageState extends ConsumerState<TransactionsPage> {
   }
 }
 
-class _SumCard extends StatelessWidget {
-  const _SumCard({
-    required this.label,
-    required this.value,
-    required this.background,
-    required this.foreground,
-  });
+/// Papan ringkasan iuran, sama dengan ringkasan iuran pengurus.
+class _DuesBoard extends StatelessWidget {
+  const _DuesBoard({required this.paid, required this.open});
 
-  final String label;
-  final String value;
-  final Color background;
-  final Color foreground;
+  final String paid;
+  final String open;
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      label: '$label $value',
-      excludeSemantics: true,
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: background,
-          borderRadius: BorderRadius.circular(YbRadius.lg),
-        ),
+    Widget sum(String label, String value, Color color) => Expanded(
+      child: Semantics(
+        label: '$label $value',
+        excludeSemantics: true,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(label, style: YbText.body(size: 12, color: foreground)),
-            Text(value, style: YbText.score(size: 22, color: foreground)),
+            Text(
+              label,
+              style: YbText.body(
+                size: 13,
+                color: YbColors.onNight.withValues(alpha: 0.8),
+              ),
+            ),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(value, style: YbText.score(size: 28, color: color)),
+            ),
           ],
         ),
+      ),
+    );
+    return YbCard(
+      look: YbCardLook.board,
+      padding: const EdgeInsets.all(18),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          sum('Sudah dibayar', paid, YbColors.accent),
+          const SizedBox(width: 12),
+          sum('Belum lunas', open, YbColors.onNight),
+        ],
       ),
     );
   }
@@ -210,94 +202,103 @@ class _DueRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = entry.state;
-    final (icon, bg, fg) = switch (state) {
-      DueState.paid => (
-        Icons.check_rounded,
-        YbColors.successSoft,
-        YbColors.success,
-      ),
-      DueState.checking => (
-        Icons.schedule,
-        YbColors.pendingSoft,
-        YbColors.pending,
-      ),
-      DueState.rejected => (
-        Icons.error_outline,
-        YbColors.errorSoft,
-        YbColors.error,
-      ),
-      DueState.unpaid => (
-        Icons.receipt_long_outlined,
-        YbColors.warningSoft,
-        YbColors.warning,
-      ),
-      DueState.cancelled || DueState.refund => (
-        Icons.undo_rounded,
-        YbColors.pendingSoft,
-        YbColors.pending,
-      ),
-    };
     return InkWell(
       onTap: () => context.push('/pb-ku/${entry.pbId}'),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         child: Row(
           children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
-              child: Icon(icon, size: 20, color: fg),
-            ),
+            _DateBlock(entry.event.start),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Iuran $pbName',
+                    pbName,
                     style: YbText.body(size: 14, weight: FontWeight.w700),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
                   Text(
-                    '${entry.event.title} · ${formatDate(entry.event.start)}',
-                    style: YbText.body(size: 12, color: YbColors.muted),
-                    maxLines: 2,
+                    entry.event.title,
+                    style: YbText.body(size: 13, color: YbColors.muted),
+                    maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 6),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: bg,
-                      borderRadius: BorderRadius.circular(YbRadius.sm),
-                    ),
-                    child: Text(
-                      state.label,
-                      style: YbText.body(
-                        size: 11,
-                        weight: FontWeight.w600,
-                        color: fg,
-                      ),
-                    ),
                   ),
                 ],
               ),
             ),
             const SizedBox(width: 8),
-            Text(
-              formatRupiahShort(entry.due.amount),
-              style: YbText.body(size: 14, weight: FontWeight.w700),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 124),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      formatRupiahShort(entry.due.amount),
+                      style: YbText.score(size: 20),
+                    ),
+                  ),
+                  YbStatusText(
+                    state.label,
+                    textAlign: TextAlign.end,
+                    tone: switch (state) {
+                      DueState.paid => YbTagTone.success,
+                      DueState.unpaid => YbTagTone.warning,
+                      DueState.rejected => YbTagTone.error,
+                      DueState.checking ||
+                      DueState.cancelled ||
+                      DueState.refund => YbTagTone.neutral,
+                    },
+                  ),
+                ],
+              ),
             ),
           ],
         ),
       ),
     );
   }
+}
+
+/// Tanggal sesi di kiri baris; bulannya sudah ada di judul kelompok.
+class _DateBlock extends StatelessWidget {
+  const _DateBlock(this.date);
+
+  final DateTime date;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: formatDate(date),
+    excludeSemantics: true,
+    child: Container(
+      width: 48,
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      decoration: BoxDecoration(
+        color: YbColors.primarySoft,
+        borderRadius: BorderRadius.circular(YbRadius.sm),
+      ),
+      child: Column(
+        children: [
+          Text(
+            dayShort[date.weekday]!.toUpperCase(),
+            style: YbText.body(
+              size: 11,
+              weight: FontWeight.w700,
+              color: YbColors.primaryDark,
+            ),
+          ),
+          Text(
+            '${date.day}',
+            style: YbText.score(size: 20, color: YbColors.primaryDark),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class _InfoNote extends StatelessWidget {
@@ -474,15 +475,6 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
                       ),
                       const SizedBox(height: 14),
                     ],
-                  _InfoNote(
-                    icon: Icons.info_outline,
-                    text: ref.watch(pushRegistrationProvider)
-                        ? 'Pengingat iuran dari pengurus tetap masuk ke HP walau '
-                              'YukBadmin ditutup. Notifikasi lain muncul saat '
-                              'YukBadmin terbuka.'
-                        : 'Notifikasi HP muncul saat YukBadmin terbuka. Yang '
-                              'terlewat muncul begitu kamu membukanya lagi.',
-                  ),
                 ],
               ),
             ),

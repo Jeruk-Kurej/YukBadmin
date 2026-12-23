@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/platform.dart';
 import '../../../app/theme.dart';
-import '../../../core/widgets/yb_brand.dart' show YbCollapsingTitle;
 import '../../../core/widgets/tab_back.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../../gear/data/gear_models.dart';
@@ -19,6 +18,7 @@ import '../../../core/widgets/covers.dart';
 import '../../../core/widgets/discard_guard.dart';
 import '../../../core/widgets/photo.dart';
 import '../../../core/widgets/pull_down.dart';
+import '../../../core/widgets/yb_brand.dart';
 
 /// Kerangka dua tab toko: Profil dan Produk.
 class ShopShell extends StatelessWidget {
@@ -50,7 +50,7 @@ class ShopShell extends StatelessWidget {
       child: Scaffold(
         // Tab bar mengambang: isi tetap terlihat di balik kacanya.
         extendBody: true,
-        body: shell,
+        body: YbTabFade(index: shell.currentIndex, child: shell),
         bottomNavigationBar: YbTabBar(
           tabs: tabs,
           currentIndex: shell.currentIndex,
@@ -199,28 +199,21 @@ class _ShopProductsPageState extends ConsumerState<ShopProductsPage> {
         .where((p) => q.isEmpty || p.name.toLowerCase().contains(q))
         .toList();
 
-    return YbCollapsingTitle(
-      title: 'Produk',
-      child: SafeArea(
+    return YbNightLayout(
+      header: YbNightHeader(
+        title: 'Produk',
+        back: false,
+        trailing: YbNightPill(
+          icon: Icons.add_rounded,
+          label: 'Tambah',
+          onPressed: add,
+        ),
+      ),
+      body: SafeArea(
         bottom: false,
         child: ListView(
-          padding: EdgeInsets.fromLTRB(16, 12, 16, ybScrollBottom(context)),
+          padding: EdgeInsets.fromLTRB(16, 0, 16, ybScrollBottom(context)),
           children: [
-            YbPageTitle(
-              'Produk',
-              trailing: FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: YbColors.surface,
-                  foregroundColor: YbColors.ink,
-                  minimumSize: const Size(0, 44),
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                ),
-                onPressed: add,
-                icon: const Icon(Icons.add_rounded, size: 20),
-                label: const Text('Tambah'),
-              ),
-            ),
-            const SizedBox(height: 16),
             const TrialReminder(),
             const YbGroup(
               look: YbCardLook.edged,
@@ -532,8 +525,9 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
                       const SizedBox(height: 20),
                       LabeledField(
                         label: 'Foto produk',
+                        optional: true,
                         helper:
-                            'Opsional, maksimal ${Product.maxPhotos} foto. Foto '
+                            'Maksimal ${Product.maxPhotos} foto. Foto '
                             'pertama jadi foto utama di Perlengkapan; tekan foto '
                             'lain untuk menjadikannya utama. Tanpa foto, gambar '
                             'contoh sesuai kategori yang dipakai.',
@@ -671,6 +665,7 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
                       const SizedBox(height: 18),
                       LabeledField(
                         label: 'Deskripsi',
+                        optional: true,
                         child: TextFormField(
                           controller: _description,
                           minLines: 2,

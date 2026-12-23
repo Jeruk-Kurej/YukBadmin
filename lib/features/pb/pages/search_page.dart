@@ -320,9 +320,9 @@ class _SearchPageState extends ConsumerState<SearchPage> {
               ),
             ),
             results.when(
-              loading: () => const SliverFillRemaining(
-                hasScrollBody: false,
-                child: Center(child: YbLoading()),
+              loading: () => const SliverPadding(
+                padding: EdgeInsets.symmetric(horizontal: 16),
+                sliver: SliverToBoxAdapter(child: YbListSkeleton()),
               ),
               error: (_, _) => SliverPadding(
                 padding: const EdgeInsets.all(20),
@@ -544,8 +544,7 @@ class _PendingJoins extends ConsumerWidget {
       for (final r in pending)
         if (pbs.where((pb) => pb.id == r.pbId).firstOrNull case final pb?)
           YbListRow(
-            icon: Icons.hourglass_top_rounded,
-            iconTone: YbTagTone.pending,
+            icon: Icons.groups_outlined,
             title: pb.name,
             subtitle: 'Menunggu pengurus menerima permintaanmu',
             onTap: () => context.push('/pb/${pb.id}'),

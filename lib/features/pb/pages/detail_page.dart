@@ -11,6 +11,7 @@ import '../state/providers.dart';
 import 'join_sheet.dart';
 import 'public_members.dart';
 import 'level_guide.dart';
+import 'fee_cards.dart';
 import 'pb_card.dart';
 import '../../../core/widgets/covers.dart';
 import '../../manage/data/manage_models.dart' show initialsOf;
@@ -253,30 +254,7 @@ class _DetailState extends State<_Detail> {
                           ],
                         ),
                         const _Heading('Iuran'),
-                        YbGroup(
-                          children: [
-                            if (pb.monthlyFee != null &&
-                                pb.memberTypes.contains(MemberType.tetap))
-                              _FeeRow(
-                                type: MemberType.tetap,
-                                amount: pb.monthlyFee!,
-                                unit: 'per bulan',
-                              ),
-                            _FeeRow(
-                              type:
-                                  pb.memberTypes.contains(MemberType.insidental)
-                                  ? MemberType.insidental
-                                  : MemberType.tetap,
-                              amount: pb.feePerSession,
-                              unit: 'per sesi',
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'Sewa lapangan sudah termasuk. Pembayaran di luar app.',
-                          style: YbText.body(size: 13, color: YbColors.muted),
-                        ),
+                        FeeCards(pb: pb),
                         const _Heading('Lokasi'),
                         YbGroup(
                           children: [
@@ -582,39 +560,6 @@ class _Stat extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _FeeRow extends StatelessWidget {
-  const _FeeRow({required this.type, required this.amount, required this.unit});
-
-  final MemberType type;
-  final int amount;
-  final String unit;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      child: Row(
-        children: [
-          Expanded(
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: memberTypeTag(type),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(formatRupiah(amount), style: YbText.display(size: 18)),
-              Text(unit, style: YbText.body(size: 13, color: YbColors.muted)),
-            ],
-          ),
-        ],
       ),
     );
   }

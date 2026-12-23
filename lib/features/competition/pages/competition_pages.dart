@@ -23,46 +23,50 @@ import '../../auth/guest_gate.dart';
 
 /// Tag status lomba untuk pembuat dan admin.
 class CompetitionStatusTag extends ConsumerWidget {
-  const CompetitionStatusTag({super.key, required this.competition});
+  const CompetitionStatusTag({
+    super.key,
+    required this.competition,
+    this.plain = false,
+  });
 
   final Competition competition;
+
+  /// Teks berwarna tanpa pil, untuk baris daftar.
+  final bool plain;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final now = ref.watch(nowProvider)();
     if (competition.isFinished(now)) {
-      return const YbTag('Selesai', tone: YbTagTone.neutral);
+      return _status('Selesai', tone: YbTagTone.neutral);
     }
     if (competition.isExpired(now)) {
-      return const YbTag('Lewat batas bayar', tone: YbTagTone.neutral);
+      return _status('Lewat batas bayar', tone: YbTagTone.neutral);
     }
     return switch (competition.status) {
-      CompetitionStatus.tayang => const YbTag(
-        'Tayang',
-        tone: YbTagTone.success,
-      ),
-      CompetitionStatus.menungguTinjauan => const YbTag(
+      CompetitionStatus.tayang => _status('Tayang', tone: YbTagTone.success),
+      CompetitionStatus.menungguTinjauan => _status(
         'Menunggu tinjauan',
         tone: YbTagTone.pending,
       ),
-      CompetitionStatus.ditolak => const YbTag(
-        'Ditolak',
-        tone: YbTagTone.warning,
-      ),
-      CompetitionStatus.menungguBayar => const YbTag(
+      CompetitionStatus.ditolak => _status('Ditolak', tone: YbTagTone.warning),
+      CompetitionStatus.menungguBayar => _status(
         'Disetujui, menunggu bayar',
         tone: YbTagTone.primarySoft,
       ),
-      CompetitionStatus.dibatalkan => const YbTag(
+      CompetitionStatus.dibatalkan => _status(
         'Dibatalkan',
         tone: YbTagTone.neutral,
       ),
-      CompetitionStatus.diturunkan => const YbTag(
+      CompetitionStatus.diturunkan => _status(
         'Diturunkan',
         tone: YbTagTone.neutral,
       ),
     };
   }
+
+  Widget _status(String text, {required YbTagTone tone}) =>
+      plain ? YbStatusText(text, tone: tone) : YbTag(text, tone: tone);
 }
 
 /// Semua lomba yang tayang, terdekat dulu, dan ajakan mempromosikan lomba.
@@ -85,7 +89,7 @@ class CompetitionListPage extends ConsumerWidget {
             padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
             children: [
               if (async.isLoading && !async.hasValue)
-                const Center(child: YbLoading())
+                const YbListSkeleton(itemHeight: 120)
               else if (async.hasError && !async.hasValue)
                 YbEmptyState(
                   icon: Icons.cloud_off_outlined,
@@ -553,7 +557,7 @@ class MyCompetitionsPage extends ConsumerWidget {
             padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
             children: [
               if (async.isLoading && !async.hasValue)
-                const Center(child: YbLoading())
+                const YbListSkeleton(itemHeight: 120)
               else if (async.hasError && !async.hasValue)
                 YbEmptyState(
                   icon: Icons.cloud_off_outlined,
@@ -580,7 +584,10 @@ class MyCompetitionsPage extends ConsumerWidget {
                         icon: Icons.emoji_events_outlined,
                         title: c.title,
                         subtitle: competitionDateRange(c.startDate, c.endDate),
-                        trailing: CompetitionStatusTag(competition: c),
+                        footer: CompetitionStatusTag(
+                          competition: c,
+                          plain: true,
+                        ),
                         chevron: true,
                         onTap: () => context.push('/info-lomba/${c.id}'),
                       ),
