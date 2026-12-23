@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yukbadmin/app/router.dart';
@@ -338,6 +339,41 @@ void main() {
       expect(dues.last.$2.proof, isNull);
       // Member tidak punya tombol untuk mengubah iuran.
       expect(find.text('Tandai lunas'), findsNothing);
+    });
+
+    testWidgets('Cara bayar terbaca utuh, isi sampai tepi bawah layar', (
+      tester,
+    ) async {
+      final c = await start(tester);
+      // Garis Home iPhone.
+      tester.view.padding = const FakeViewPadding(top: 59, bottom: 34);
+      final pbId = c.read(membershipProvider).single.pbId;
+      c.read(routerProvider).push('/pb-ku/$pbId');
+      await tester.pumpAndSettle();
+      final list = find.byType(ListView).last;
+      expect(tester.getBottomLeft(list).dy, 844);
+
+      final info = find.textContaining('Transfer BCA');
+      await tester.scrollUntilVisible(
+        info,
+        200,
+        scrollable: find.descendant(
+          of: list,
+          matching: find.byType(Scrollable),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.widget<Text>(info).data, endsWith('tunai saat sesi.'));
+      final text = tester.renderObject<RenderParagraph>(
+        find.descendant(of: info, matching: find.byType(RichText)),
+      );
+      expect(text.didExceedMaxLines, isFalse);
+
+      // Isi terakhir tetap bisa digulir ke atas garis Home.
+      await tester.drag(list, const Offset(0, -3000));
+      await tester.pumpAndSettle();
+      final last = find.widgetWithText(OutlinedButton, 'Tanya Pak Hendra');
+      expect(tester.getBottomLeft(last).dy, lessThanOrEqualTo(844 - 34));
     });
 
     testWidgets('PB-ku kosong menawarkan cari PB', (tester) async {

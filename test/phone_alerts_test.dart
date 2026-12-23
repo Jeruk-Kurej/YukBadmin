@@ -5,7 +5,12 @@ import 'package:yukbadmin/features/admin/state/admin_providers.dart';
 import 'package:yukbadmin/features/gear/data/gear_models.dart';
 import 'package:yukbadmin/features/gear/state/gear_providers.dart';
 import 'package:yukbadmin/features/shop/data/shop_offer.dart';
+import 'package:yukbadmin/features/account/data/activity_feed.dart';
+import 'package:yukbadmin/features/account/state/notices.dart';
 import 'package:yukbadmin/features/account/state/phone_alerts.dart';
+import 'package:yukbadmin/features/club/state/club_providers.dart';
+import 'package:yukbadmin/features/manage/state/manage_providers.dart'
+    show nowProvider;
 import 'package:yukbadmin/features/pb/state/providers.dart';
 
 class _FakePhone implements PhoneNotifier {
@@ -114,6 +119,39 @@ void main() {
     c.read(_alerts.notifier).set([_a('baru'), _a('lama')]);
     await settle();
     expect(phone.sent, ['Judul baru']);
+  });
+
+  test('tagihan yang baru dibuat tidak langsung masuk ke HP', () {
+    final now = DateTime(2026, 12, 22, 10);
+    PlayerNotice notice(NoticeKind kind, DateTime time) => PlayerNotice(
+      pbId: 'pb',
+      title: '${kind.name} ${time.day}',
+      message: 'Isi',
+      time: time,
+      kind: kind,
+    );
+    final c = ProviderContainer(
+      overrides: [
+        nowProvider.overrideWithValue(() => now),
+        promotionNoticesProvider.overrideWithValue(const []),
+        planRequestAlertsProvider.overrideWithValue(const []),
+        shopReportAlertsProvider.overrideWithValue(const []),
+        pbPlusAlertsProvider.overrideWithValue(const []),
+        playerNoticesProvider.overrideWithValue([
+          notice(NoticeKind.unpaid, DateTime(2026, 12, 26, 8)),
+          notice(NoticeKind.unpaid, DateTime(2026, 12, 20, 8)),
+          notice(NoticeKind.session, DateTime(2026, 12, 23, 19)),
+          notice(NoticeKind.reminder, now),
+        ]),
+      ],
+    );
+    addTearDown(c.dispose);
+    // Sesi tanggal 26 belum main: tagihannya dibuat pemain sendiri.
+    expect(c.read(phoneAlertsProvider).map((a) => a.title), [
+      'unpaid 20',
+      'session 23',
+      'reminder 22',
+    ]);
   });
 
   test('tanpa akun masuk tidak ada yang dikirim', () async {
