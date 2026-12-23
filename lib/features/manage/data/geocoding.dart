@@ -9,7 +9,32 @@ class GeoPlace {
     required this.label,
     required this.district,
     required this.area,
+    this.name,
   });
+
+  /// Nama tempatnya, misalnya "GOR Kertajaya". Null berarti tidak diberi tahu
+  /// sumbernya; kosong berarti memang tidak bernama.
+  final String? name;
+
+  /// Nama yang pantas dipakai sebagai nama tempat main, atau kosong kalau
+  /// hasilnya hanya jalan, nomor, atau koordinat.
+  String get venueName {
+    final text = (name ?? label.split(',').first).trim();
+    final notVenue = RegExp(
+      r'^(jalan|jl|jln|gang|gg|rt|rw|no|nomor)\b|^[-\d]|°',
+      caseSensitive: false,
+    );
+    return notVenue.hasMatch(text) ? '' : text;
+  }
+
+  GeoPlace named(String name) => GeoPlace(
+    latitude: latitude,
+    longitude: longitude,
+    label: label,
+    district: district,
+    area: area,
+    name: name,
+  );
 
   final double latitude;
   final double longitude;
@@ -343,6 +368,10 @@ class NominatimGeocoding implements GeocodingService {
       label: r['display_name'] as String? ?? '',
       district: district,
       area: area,
+      // Jalan dan wilayah bukan nama tempat main.
+      name: const {'highway', 'boundary', 'place'}.contains(r['category'])
+          ? ''
+          : r['name'] as String?,
     );
   }
 
@@ -397,8 +426,14 @@ class NominatimGeocoding implements GeocodingService {
   Future<GeoPlace?> fromMapsLink(String url) async {
     final full = await _expand(url);
     final coords = coordsFromMapsUrl(full);
-    if (coords != null) return reverse(coords.$1, coords.$2);
     final name = placeFromMapsUrl(full);
+    if (coords != null) {
+      // Nama diambil dari link, bukan dari bangunan terdekat di peta.
+      final place = await reverse(coords.$1, coords.$2);
+      return place?.named(
+        name == null ? '' : mapsAddressParts(name).firstOrNull ?? '',
+      );
+    }
     if (name == null || name.isEmpty) return null;
     return placeFromAddress(name, search, pause: _pause);
   }
@@ -428,6 +463,7 @@ Future<GeoPlace?> placeFromAddress(
       label: mapsAddressParts(place).join(', '),
       district: known?.$1 ?? hit.district,
       area: known?.$2 ?? hit.area,
+      name: mapsAddressParts(place).firstOrNull ?? '',
     );
   }
   return null;

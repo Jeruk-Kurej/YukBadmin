@@ -609,9 +609,6 @@ class _PromotionCard extends ConsumerWidget {
     final d = event.start;
     final day =
         '${dayNames[d.weekday]}, ${d.day} ${monthNames[d.month - 1].substring(0, 3)}';
-    final message =
-        'Kamu telah tergabung dalam ${event.title} hari $day. Ada yang batal, '
-        'jadi kamu otomatis masuk dari daftar tunggu.';
     return Material(
       color: YbColors.successSoft,
       borderRadius: BorderRadius.circular(YbRadius.lg),
@@ -635,9 +632,19 @@ class _PromotionCard extends ConsumerWidget {
               Expanded(
                 child: Semantics(
                   liveRegion: true,
-                  child: Text(
-                    message,
-                    style: YbText.body(size: 14, weight: FontWeight.w500),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Kamu masuk dari daftar tunggu',
+                        style: YbText.body(size: 15, weight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${event.title} · $day',
+                        style: YbText.body(size: 13, color: YbColors.muted),
+                      ),
+                    ],
                   ),
                 ),
               ),

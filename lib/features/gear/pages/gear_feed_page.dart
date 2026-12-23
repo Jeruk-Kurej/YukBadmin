@@ -337,7 +337,7 @@ class _GearFeedPageState extends ConsumerState<GearFeedPage> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: products.when(
-                loading: () => const Center(child: YbLoading()),
+                loading: () => const YbListSkeleton(itemHeight: 140),
                 error: (_, _) => YbEmptyState(
                   icon: Icons.cloud_off_outlined,
                   title: 'Produk gagal dimuat',
