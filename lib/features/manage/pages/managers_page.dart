@@ -251,14 +251,13 @@ class ManagersPage extends ConsumerWidget {
                               ),
                               const SizedBox(height: 4),
                               c.status == CoManagerStatus.aktif
-                                  ? const YbTag(
+                                  ? const YbStatusText(
                                       'Aktif',
                                       tone: YbTagTone.success,
-                                      icon: Icons.check,
                                     )
-                                  : const YbTag(
+                                  : const YbStatusText(
                                       'Menunggu diterima',
-                                      tone: YbTagTone.accent,
+                                      tone: YbTagTone.neutral,
                                     ),
                             ],
                           ),

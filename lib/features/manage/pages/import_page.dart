@@ -624,22 +624,6 @@ class _ImportRowCard extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 10, 4, 10),
       child: Row(
         children: [
-          if (row.needsReview) ...[
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: YbColors.warningSoft,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                Icons.priority_high_rounded,
-                size: 20,
-                color: YbColors.warning,
-              ),
-            ),
-            const SizedBox(width: 12),
-          ],
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

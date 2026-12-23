@@ -11,7 +11,9 @@ import '../../../app/tours.dart';
 import '../../../core/widgets/tour.dart' show TourBanner;
 import '../../../core/widgets/yb_brand.dart';
 import '../../../core/widgets/tab_back.dart';
+import '../../../core/widgets/ticket.dart';
 import '../../../core/widgets/yb_widgets.dart';
+import '../../club/pages/session_ticket.dart' show TicketDateStub;
 import '../../pb/data/pb_models.dart' show dayNames;
 import '../data/manage_models.dart';
 import '../state/manage_providers.dart';
@@ -69,7 +71,7 @@ class ManageShell extends StatelessWidget {
       child: Scaffold(
         // Tab bar mengambang: isi tetap terlihat di balik kacanya.
         extendBody: true,
-        body: shell,
+        body: YbTabFade(index: shell.currentIndex, child: shell),
         bottomNavigationBar: YbTabBar(
           tabs: _tabs,
           currentIndex: shell.currentIndex,
@@ -106,8 +108,6 @@ class DashboardPage extends ConsumerWidget {
         padding: EdgeInsets.only(bottom: ybScrollBottom(context, 0)),
         children: [
           YbArcHero(
-            // Tanpa garis miring: bertabrakan dengan nama PB dan tombol tur.
-            slashes: false,
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 64),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -351,43 +351,51 @@ class _NextSessionCard extends StatelessWidget {
       ],
     );
 
-    // Kartu ringkasan utama dasbor: siku garis lapangan di sudutnya.
-    return YbCard(
-      look: YbCardLook.edged,
-      padding: const EdgeInsets.all(18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            '${formatSessionDate(event.start)} · ${SessionEvent.hmOf(event.start)}',
-            style: YbText.display(size: 20),
-          ),
-          const SizedBox(height: 14),
-          Semantics(
-            label: '$going ikut, $notGoing tidak ikut, $unanswered belum jawab',
-            excludeSemantics: true,
-            child: Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [for (var i = 0; i < dots; i++) dot(i)],
+    // Tiket yang sama dengan milik member, tapi putih dan polos supaya angka
+    // dan tombolnya cepat terbaca.
+    return YbTicket(
+      stubWidth: 74,
+      fill: YbColors.surface,
+      edge: YbDepth.popEdge,
+      stub: TicketDateStub(date: event.start),
+      body: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 14, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(event.title, style: YbText.display(size: 18)),
+            Text(
+              '${SessionEvent.hmOf(event.start)} · ${event.venue}',
+              style: YbText.body(size: 14, color: YbColors.muted),
             ),
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 14,
-            runSpacing: 6,
-            children: [
-              legend(YbColors.success, '$going ikut'),
-              legend(YbColors.control, '$notGoing tidak ikut'),
-              legend(YbColors.line, '$unanswered belum jawab', hollow: true),
-            ],
-          ),
-          const SizedBox(height: 16),
-          FilledButton(
-            onPressed: () => context.push('/sesi/${event.id}/kehadiran'),
-            child: const Text('Catat kehadiran'),
-          ),
-        ],
+            const SizedBox(height: 14),
+            Semantics(
+              label:
+                  '$going ikut, $notGoing tidak ikut, $unanswered belum jawab',
+              excludeSemantics: true,
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [for (var i = 0; i < dots; i++) dot(i)],
+              ),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 14,
+              runSpacing: 6,
+              children: [
+                legend(YbColors.success, '$going ikut'),
+                legend(YbColors.control, '$notGoing tidak ikut'),
+                legend(YbColors.line, '$unanswered belum jawab', hollow: true),
+              ],
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: () => context.push('/sesi/${event.id}/kehadiran'),
+              child: const Text('Catat kehadiran'),
+            ),
+          ],
+        ),
       ),
     );
   }

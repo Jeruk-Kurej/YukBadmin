@@ -10,6 +10,7 @@ import '../../pb/state/providers.dart';
 import '../data/manage_models.dart';
 import '../state/manage_providers.dart';
 import 'location_field.dart';
+import 'venue_field.dart';
 import 'manage_widgets.dart';
 import '../../pb/pages/pb_card.dart' show PbPhotoCard;
 import '../../../core/widgets/discard_guard.dart';
@@ -57,7 +58,7 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
   final _venue = TextEditingController();
   final _district = TextEditingController();
 
-  /// Lokasi dari kolom "Lokasi GOR": titik, kecamatan, dan wilayah.
+  /// Lokasi dari kolom "Tempat main": titik, kecamatan, dan wilayah.
   PbLocation? _location;
   final _whatsapp = TextEditingController();
   final _sessionFee = TextEditingController();
@@ -342,12 +343,22 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        _logoPath == null ? 'Unggah logo PB' : 'Logo PB',
+                      Text.rich(
+                        TextSpan(
+                          text: _logoPath == null
+                              ? 'Unggah logo PB'
+                              : 'Logo PB',
+                          children: [
+                            TextSpan(
+                              text: ' (opsional)',
+                              style: YbText.label(),
+                            ),
+                          ],
+                        ),
                         style: YbText.body(size: 15, weight: FontWeight.w700),
                       ),
                       Text(
-                        'Opsional. Logo membantu calon member mengenali PB-mu.',
+                        'Logo membantu calon member mengenali PB-mu.',
                         style: YbText.label(),
                       ),
                     ],
@@ -397,37 +408,13 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
               ),
             ),
             LabeledField(
-              label: 'Nama GOR atau lapangan',
-              child: TextFormField(
-                controller: _venue,
-                textCapitalization: TextCapitalization.words,
-                textInputAction: TextInputAction.next,
-                decoration: InputDecoration(
-                  hintText: 'Misal: GOR Kertajaya',
-                  prefixIcon: Icon(Icons.place_outlined, color: YbColors.ink),
-                ),
-                validator: (v) => (v ?? '').trim().isEmpty
-                    ? 'Isi tempat PB biasa main.'
-                    : null,
-              ),
-            ),
-            LabeledField(
-              label: 'Lokasi GOR',
-              child: FormField<PbLocation>(
-                initialValue: _location,
-                validator: (_) =>
-                    _location == null || _location!.district.isEmpty
-                    ? 'Cari lokasi GOR atau tempel link Google Maps, lalu pilih hasilnya.'
-                    : null,
-                builder: (field) => LocationField(
-                  value: _location,
-                  errorText: field.errorText,
-                  markerPath: _logoPath,
-                  onChanged: (v) {
-                    _edit(() => _location = v);
-                    field.didChange(v);
-                  },
-                ),
+              label: 'Tempat main',
+              child: VenueField(
+                name: _venue,
+                location: _location,
+                markerPath: _logoPath,
+                onNameChanged: () => _edit(() {}),
+                onChanged: (v) => _edit(() => _location = v),
               ),
             ),
             LabeledField(

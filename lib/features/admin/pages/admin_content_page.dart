@@ -56,7 +56,7 @@ class _AdminContentPageState extends ConsumerState<AdminContentPage> {
             ),
             const SizedBox(height: 16),
             if (articles.isLoading && !articles.hasValue)
-              const Center(child: YbLoading())
+              const YbListSkeleton(itemHeight: 88)
             else if (articles.hasError && !articles.hasValue)
               YbEmptyState(
                 look: YbCardLook.edged,

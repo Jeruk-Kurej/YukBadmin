@@ -120,7 +120,7 @@ class _AdminShopsPageState extends ConsumerState<AdminShopsPage> {
             ),
             const SizedBox(height: 16),
             if (async.isLoading && !async.hasValue)
-              const Center(child: YbLoading())
+              const YbListSkeleton(itemHeight: 88)
             else if (async.hasError && !async.hasValue)
               YbEmptyState(
                 look: YbCardLook.edged,
