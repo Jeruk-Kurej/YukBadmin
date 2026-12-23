@@ -24,7 +24,8 @@ abstract interface class PushService {
   Stream<String> get addresses;
 
   /// Notifikasi yang masuk saat app sedang dibuka. HP tidak menampilkannya
-  /// sendiri dalam keadaan ini.
+  /// sendiri dalam keadaan ini. Pengingat iuran bergambar tidak lewat sini:
+  /// selalu ditampilkan DuesMessageReceiver.kt, juga saat app dibuka.
   Stream<PushMessage> get whileOpen;
 
   /// Membuat alamat HP ini tidak berlaku lagi.

@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'app_icon.dart' show phoneChannel;
+
 /// Mengirim notifikasi ke HP (pusat notifikasi Android atau iOS).
 abstract interface class PhoneNotifier {
   Future<void> show({required int id, required String title, String? body});
@@ -29,6 +31,7 @@ class LocalPhoneNotifier implements PhoneNotifier {
   /// Menyiapkan plugin. Null kalau gagal (misalnya di tes), supaya app tetap
   /// jalan tanpa notifikasi HP.
   static Future<LocalPhoneNotifier?> create() async {
+    await _listenToTaps();
     try {
       final plugin = FlutterLocalNotificationsPlugin();
       await plugin.initialize(
@@ -66,6 +69,28 @@ class LocalPhoneNotifier implements PhoneNotifier {
     }
   }
 
+  static bool get _android =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+  /// Ketukan pada notifikasi yang dibuat bagian Android app, baik yang
+  /// membuka app maupun yang datang saat app sudah terbuka.
+  static Future<void> _listenToTaps() async {
+    if (!_android) return;
+    Future<void> take() async {
+      final opened = await phoneChannel.invokeMethod<bool>('takeOpened');
+      if (opened ?? false) onOpened.value++;
+    }
+
+    phoneChannel.setMethodCallHandler((call) async {
+      if (call.method == 'opened') await take();
+    });
+    try {
+      await take();
+    } catch (error) {
+      debugPrint('Ketukan notifikasi tidak terbaca: $error');
+    }
+  }
+
   Future<void> _ensurePermission() async {
     if (_askedPermission) return;
     _askedPermission = true;
@@ -89,6 +114,17 @@ class LocalPhoneNotifier implements PhoneNotifier {
   }) async {
     try {
       await _ensurePermission();
+      // Di Android tidak lewat plugin: plugin membuka app lewat ikon yang
+      // sedang menyala, dan ketukannya tidak berfungsi lagi setelah ikonnya
+      // berganti ekspresi.
+      if (_android) {
+        await phoneChannel.invokeMethod<void>('show', {
+          'id': id,
+          'title': title,
+          'body': body,
+        });
+        return;
+      }
       await _plugin.show(
         id: id,
         title: title,

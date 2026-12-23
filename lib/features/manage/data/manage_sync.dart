@@ -1,3 +1,5 @@
+import 'dart:async' show TimeoutException;
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/widgets/photo.dart' show storagePrefix;
@@ -38,7 +40,9 @@ const _keys = {
 String _two(int n) => n.toString().padLeft(2, '0');
 
 /// [ManageState] sebagai baris tabel Supabase. `user_id` member tidak pernah
-/// dikirim: penautan hanya lewat permintaan gabung.
+/// dikirim: penautan hanya lewat permintaan gabung. Foto member yang punya
+/// akun juga tidak: server mengisinya dari foto profil akun itu, dan salinan
+/// lama di HP pengurus tidak boleh menimpanya.
 TableRows manageRows(ManageState s) {
   final pb = s.pb;
   final rows = <String, Map<String, Map<String, Object?>>>{
@@ -80,7 +84,7 @@ TableRows manageRows(ManageState s) {
       'type': m.type.name,
       'level': m.level?.name,
       'whatsapp': m.whatsapp,
-      'photo_url': _remote(m.photoPath),
+      if (m.account == null) 'photo_url': _remote(m.photoPath),
     };
   }
   for (final e in s.events) {
@@ -158,7 +162,33 @@ Map<String, Object?> _dueColumns(Due d) => {
   'refund_requested': d.refund?.requested ?? false,
   'refund_rejected': d.refund?.rejected ?? false,
   'refund_done_at': d.refund?.doneAt?.toUtc().toIso8601String(),
+  'remind_next_at': d.remindNextAt?.toUtc().toIso8601String(),
+  'remind_every_days': d.remindEveryDays,
 };
+
+/// Kolom pengingat otomatis. Dikirim terpisah dari kolom iuran lain, supaya
+/// server yang belum mengenalnya tidak ikut menolak status bayarnya.
+const _reminderColumns = {'remind_next_at', 'remind_every_days'};
+
+/// Tagihannya sudah beres, jadi server mengosongkan jadwalnya sendiri.
+bool _reminderEnded(Map<String, Object?> due) =>
+    due['paid'] == true ||
+    due['cancelled_at'] != null ||
+    due['refund_status'] != null ||
+    due['amount'] == 0;
+
+/// Perubahan jadwal pengingat satu iuran, atau null kalau tidak ada.
+SyncOp? _reminderOp(
+  Map<String, Object?> key,
+  Map<String, Object?>? before,
+  Map<String, Object?> after,
+) {
+  if (_reminderEnded(after)) return null;
+  final values = {for (final c in _reminderColumns) c: after[c]};
+  if (values.entries.every((v) => v.value == before?[v.key])) return null;
+  // Waktu dan pengulangan selalu sepasang.
+  return SyncOp('dues', SyncKind.update, key, values);
+}
 
 enum SyncKind { insert, update, delete }
 
@@ -175,9 +205,58 @@ class SyncOp {
   /// Kolom yang dikirim (semua untuk insert, yang berubah saja untuk update).
   final Map<String, Object?> values;
 
+  Map<String, Object?> toJson() => {
+    'table': table,
+    'kind': kind.name,
+    'key': key,
+    'values': values,
+  };
+
+  static SyncOp fromJson(Object? json) {
+    final m = json! as Map<String, Object?>;
+    return SyncOp(
+      m['table']! as String,
+      SyncKind.values.byName(m['kind']! as String),
+      (m['key']! as Map).cast<String, Object?>(),
+      (m['values']! as Map).cast<String, Object?>(),
+    );
+  }
+
   @override
   String toString() => '$kind $table $key $values';
 }
+
+/// Batas tunggu satu kiriman, supaya sambungan yang macet tidak menahan
+/// antrean selamanya.
+const syncTimeout = Duration(seconds: 20);
+
+/// True kalau server menolak isi perubahannya, jadi mencobanya lagi percuma.
+/// Internet putus, server sibuk, dan sesi masuk yang kedaluwarsa bukan
+/// penolakan: perubahannya tetap disimpan.
+bool isRejected(Object error, {required bool signedIn}) {
+  if (error is TimeoutException || error is! PostgrestException) return false;
+  final code = error.code ?? '';
+  // Izin ditolak saat sesi habis berarti perlu masuk lagi, bukan salah isi.
+  if (code == '42501') return signedIn;
+  // Server belum punya hubungan, fungsi, kolom, atau tabelnya. Tanpa ini satu
+  // perubahan menahan semua yang mengantre di belakangnya.
+  if (const {'PGRST200', 'PGRST202', 'PGRST204', 'PGRST205'}.contains(code)) {
+    return true;
+  }
+  return RegExp(r'^(22|23|42|P0)[0-9A-Z]{3}$').hasMatch(code);
+}
+
+/// Yang tetap perlu dikirim saat barisnya ternyata sudah ada di server,
+/// misalnya tagihan yang dibuat server waktu member menekan Ikut. Untuk
+/// tagihan hanya kolom yang diisi pengurus, supaya bukti transfer dari member
+/// tidak terhapus.
+Map<String, Object?> valuesForExisting(SyncOp op) => {
+  for (final v in op.values.entries)
+    if (!op.key.containsKey(v.key) &&
+        (op.table != 'dues' ||
+            (v.key != 'amount' && v.value != null && v.value != false)))
+      v.key: v.value,
+};
 
 bool _same(Object? a, Object? b) {
   if (a is List && b is List) {
@@ -213,17 +292,27 @@ List<SyncOp> diffManage(ManageState before, ManageState after) {
     for (final entry in now.entries) {
       final prev = old[entry.key];
       final key = {for (final k in keyCols) k: entry.value[k]};
-      if (prev == null) {
-        upserts.add(SyncOp(table, SyncKind.insert, key, entry.value));
-        continue;
-      }
-      final changed = {
+      final values = {
         for (final c in entry.value.entries)
-          if (!keyCols.contains(c.key) && !_same(prev[c.key], c.value))
-            c.key: c.value,
+          if (!_reminderColumns.contains(c.key)) c.key: c.value,
       };
-      if (changed.isNotEmpty) {
-        upserts.add(SyncOp(table, SyncKind.update, key, changed));
+      if (prev == null) {
+        upserts.add(SyncOp(table, SyncKind.insert, key, values));
+      } else {
+        final changed = {
+          for (final c in values.entries)
+            if (!keyCols.contains(c.key) && !_same(prev[c.key], c.value))
+              c.key: c.value,
+        };
+        if (changed.isNotEmpty) {
+          upserts.add(SyncOp(table, SyncKind.update, key, changed));
+        }
+      }
+      // Sesudah status bayarnya: jadwal yang dipasang selagi masih lunas akan
+      // langsung dikosongkan server.
+      if (table == 'dues') {
+        final reminder = _reminderOp(key, prev, entry.value);
+        if (reminder != null) upserts.add(reminder);
       }
     }
     for (final entry in old.entries) {
@@ -288,7 +377,15 @@ Future<void> pushOps(SupabaseClient client, List<SyncOp> ops) async {
             op.key,
           );
         } else {
-          await client.from(op.table).insert(op.values);
+          try {
+            await client.from(op.table).insert(op.values);
+          } on PostgrestException catch (error) {
+            if (error.code != '23505') rethrow;
+            final values = valuesForExisting(op);
+            if (values.isNotEmpty) {
+              await _match(client.from(op.table).update(values), op.key);
+            }
+          }
         }
       case SyncKind.update:
         await _match(client.from(op.table).update(op.values), op.key);
@@ -513,6 +610,8 @@ Due dueFromRow(Map<String, dynamic> d) => Due(
   paidAt: _time(d['paid_at']),
   cancelledAt: _time(d['cancelled_at']),
   remindedAt: _time(d['reminded_at']),
+  remindNextAt: _time(d['remind_next_at']),
+  remindEveryDays: d['remind_every_days'] as int?,
   proof: d['proof_path'] == null
       ? null
       : PaymentProof(

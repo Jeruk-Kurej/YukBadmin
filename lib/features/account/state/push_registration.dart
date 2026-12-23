@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../../../app/smash_splash.dart';
 import '../../../core/data/local_store.dart';
@@ -19,11 +20,30 @@ typedef PushRegistrar = Future<void> Function(String address, String platform);
 final pushRegistrarProvider = Provider<PushRegistrar?>((ref) {
   final client = ref.watch(supabaseClientProvider);
   if (client == null) return null;
-  return (address, platform) => client.rpc(
-    'register_push_device',
-    params: {'p_fid': address, 'p_platform': platform},
+  return (address, platform) => registerPushDevice(
+    (params) => client.rpc('register_push_device', params: params),
+    address,
+    platform,
   );
 });
+
+/// Mendaftarkan HP sekaligus memberi tahu server bahwa app ini menampilkan
+/// pengingat bergambar maskot dan mengganti ekspresi ikon. Hanya Android; HP
+/// lain tetap menerima notifikasi biasa.
+Future<void> registerPushDevice(
+  Future<void> Function(Map<String, Object?> params) call,
+  String address,
+  String platform,
+) async {
+  final params = {'p_fid': address, 'p_platform': platform};
+  try {
+    await call({...params, 'p_mascot': platform == 'android'});
+  } on PostgrestException catch (error) {
+    // Server belum mengenal p_mascot: tetap terdaftar dengan cara lama.
+    if (error.code != 'PGRST202') rethrow;
+    await call(params);
+  }
+}
 
 /// Menghubungkan HP ini dengan akun yang masuk, dan memutuskannya saat akun
 /// keluar. True berarti pengingat iuran untuk akun ini dikirim server.
@@ -80,8 +100,14 @@ class PushRegistrationNotifier extends Notifier<bool> {
   void _cache(String key, String? value) =>
       writeCached(ref.read(localStoreProvider), key, value);
 
+  /// Yang dilihat [_recorded], bukan [_registered]: HP yang terdaftar lewat
+  /// versi app lama harus mendaftar ulang sekali supaya mendapat pengingat
+  /// bergambar, walau percobaan saat app dibuka gagal karena tanpa internet.
   void _retry() {
-    if (_registered != ref.read(sessionProvider)?.email) _sync();
+    final account = ref.read(sessionProvider)?.email;
+    if (account == null ? _registered != null : _recorded?.$1 != account) {
+      _sync();
+    }
   }
 
   Future<void> _run(Future<void> Function() job) =>

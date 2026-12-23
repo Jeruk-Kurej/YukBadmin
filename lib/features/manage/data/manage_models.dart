@@ -153,6 +153,8 @@ class Due {
     this.paidAt,
     this.cancelledAt,
     this.remindedAt,
+    this.remindNextAt,
+    this.remindEveryDays,
   });
 
   final int amount;
@@ -161,6 +163,18 @@ class Due {
   /// Terakhir kali pengurus mengingatkan iuran ini (notifikasi di app atau
   /// WhatsApp). Null kalau belum pernah.
   final DateTime? remindedAt;
+
+  /// Kapan pengingat otomatis berikutnya dikirim. Null kalau tidak diatur.
+  /// Server yang mengirim lalu memajukan waktunya, jadi tetap jalan walau app
+  /// pengurus tertutup.
+  final DateTime? remindNextAt;
+
+  /// Diulang tiap berapa hari. Null berarti sekali saja.
+  final int? remindEveryDays;
+
+  /// Pengingat otomatis masih berguna: tagihannya berlaku dan belum lunas.
+  /// Selama bukti transfer menunggu dicek jadwalnya tetap disimpan.
+  bool get canSchedule => billable && !paid;
 
   /// Jeda minimal sebelum iuran yang sama diingatkan lagi.
   static const remindCooldown = Duration(hours: 24);
@@ -172,6 +186,9 @@ class Due {
   /// Baru diingatkan kurang dari [remindCooldown] yang lalu.
   bool remindedRecently(DateTime now) =>
       remindedAt != null && now.difference(remindedAt!) < remindCooldown;
+
+  /// Kapan boleh diingatkan lagi. Null kalau belum pernah diingatkan.
+  DateTime? get remindAgainAt => remindedAt?.add(remindCooldown);
 
   /// Bukti transfer terakhir, kalau member mengirimnya.
   final PaymentProof? proof;
@@ -224,7 +241,25 @@ class Due {
     paidAt: clearPaidAt ? null : (paidAt ?? this.paidAt),
     cancelledAt: clearCancelledAt ? null : (cancelledAt ?? this.cancelledAt),
     remindedAt: remindedAt ?? this.remindedAt,
-  );
+  ).withReminder(remindNextAt, remindEveryDays);
+
+  /// Mengatur pengingat otomatis mulai [at], diulang tiap [everyDays] hari
+  /// (null berarti sekali). [at] null mematikannya. Tagihan yang sudah beres
+  /// tidak pernah punya jadwal.
+  Due withReminder(DateTime? at, [int? everyDays]) {
+    final next = canSchedule ? at : null;
+    return Due(
+      amount: amount,
+      paid: paid,
+      proof: proof,
+      refund: refund,
+      paidAt: paidAt,
+      cancelledAt: cancelledAt,
+      remindedAt: remindedAt,
+      remindNextAt: next,
+      remindEveryDays: next == null ? null : everyDays,
+    );
+  }
 }
 
 /// Status pengembalian uang (K24 Pembatalan dan pengembalian).
@@ -553,9 +588,16 @@ class SessionEvent {
       _active.where((d) => !d.paid).fold(0, (sum, d) => sum + d.amount);
   int get unpaidCount => _active.where((d) => !d.paid).length;
 
-  /// Belum lunas dan belum mengirim bukti: yang perlu diingatkan.
-  int get remindableCount =>
-      _active.where((d) => !d.paid && !d.awaitingCheck).length;
+  /// Belum lunas dan belum mengirim bukti: yang perlu diingatkan, termasuk
+  /// yang baru saja diingatkan.
+  int get remindableCount => dues.values.where((d) => d.remindable).length;
+
+  /// Kapan jeda pengingat yang paling dulu habis. Null kalau tidak ada yang
+  /// sedang dalam jeda.
+  DateTime? nextRemindAt(DateTime now) => dues.values
+      .where((d) => d.remindable && d.remindedRecently(now))
+      .map((d) => d.remindAgainAt!)
+      .fold(null, (a, b) => a == null || b.isBefore(a) ? b : a);
 
   /// Konfirmasi ikut. Kalau iuran dibayar sebelum main, tagihan dibuat saat
   /// itu juga.
