@@ -597,6 +597,7 @@ class _PaymentInfoRow extends StatelessWidget {
     return YbListRow(
       icon: Icons.account_balance_outlined,
       title: text.isEmpty ? 'Cara transfer belum ditulis' : text,
+      titleMaxLines: null,
       subtitle: text.isEmpty ? 'Tanyakan ke pengurus lewat WhatsApp.' : null,
       trailing: text.isEmpty
           ? null

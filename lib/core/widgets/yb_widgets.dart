@@ -374,6 +374,7 @@ class YbListRow extends StatelessWidget {
     this.onTap,
     this.chevron,
     this.iconTone = YbTagTone.primarySoft,
+    this.titleMaxLines = 2,
   });
 
   final String title;
@@ -390,6 +391,10 @@ class YbListRow extends StatelessWidget {
   /// Panah ke kanan. Bawaan: tampil kalau baris bisa ditekan dan tidak ada
   /// [trailing].
   final bool? chevron;
+
+  /// Batas baris [title]. Null untuk isi yang harus terbaca utuh, misalnya
+  /// nomor dan nama rekening.
+  final int? titleMaxLines;
 
   @override
   Widget build(BuildContext context) {
@@ -430,8 +435,12 @@ class YbListRow extends StatelessWidget {
                     Text(
                       title,
                       style: YbText.body(size: 16, weight: FontWeight.w600),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
+                      maxLines: titleMaxLines,
+                      // Elipsis tanpa batas baris justru memotong di baris
+                      // pertama.
+                      overflow: titleMaxLines == null
+                          ? null
+                          : TextOverflow.ellipsis,
                     ),
                     if (subtitle != null) ...[
                       const SizedBox(height: 2),

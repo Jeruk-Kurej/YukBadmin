@@ -208,8 +208,9 @@ class _ClubListPageState extends ConsumerState<ClubListPage> {
           ),
         ),
         body: SafeArea(
+          bottom: false,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
+            padding: EdgeInsets.fromLTRB(16, 20, 16, ybScrollBottom(context)),
             children: [
               ...pbs.orFailed.when(
                 loading: () => [const Center(child: YbLoading())],
@@ -307,8 +308,9 @@ class ClubDetailPage extends ConsumerWidget {
         title: title,
         back: true,
         child: SafeArea(
+          bottom: false,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+            padding: EdgeInsets.fromLTRB(20, 12, 20, ybScrollBottom(context)),
             children: [
               PageHeader(
                 title: title,
