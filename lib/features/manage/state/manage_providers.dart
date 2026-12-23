@@ -50,7 +50,19 @@ final managerGuideSeenProvider =
     );
 
 /// Status kirim perubahan pengurus ke server.
-enum SyncStatus { tersimpan, mengirim, tertunda }
+enum SyncStatus {
+  tersimpan,
+  mengirim,
+
+  /// Belum terkirim karena koneksi; dicoba lagi sendiri.
+  tertunda,
+
+  /// Server menolak sebagian perubahan. Yang tampil sudah data server lagi.
+  ditolak,
+}
+
+/// Jeda sebelum perubahan yang tertunda dicoba lagi.
+const syncRetryDelay = Duration(seconds: 30);
 
 class SyncStatusNotifier extends Notifier<SyncStatus> {
   @override
@@ -167,8 +179,16 @@ class ManageNotifier extends Notifier<ManageState> {
 
   /// True saat state diganti dari server, supaya tidak dikirim balik.
   var _applyingRemote = false;
-  final _pending = <SyncOp>[];
-  var _pushing = false;
+
+  /// Perubahan yang belum sampai ke server, per akun. Disimpan di HP supaya
+  /// tidak hilang saat app ditutup.
+  var _pending = <SyncOp>[];
+  void Function() _savePending = () {};
+  Future<void>? _pushing;
+
+  /// Bertambah tiap ada perubahan, untuk mengenali data server yang basi.
+  var _changes = 0;
+  Timer? _retry;
 
   @override
   ManageState build() {
@@ -177,21 +197,49 @@ class ManageNotifier extends Notifier<ManageState> {
     listenSelf((_, next) => writeCached(store, key, manageStateToJson(next)));
     final client = ref.watch(supabaseClientProvider);
     final signedIn = ref.watch(sessionProvider.select((s) => s != null));
-    if (client != null && signedIn) {
-      // Mode Supabase: setiap perubahan dikirim sebagai selisih baris.
-      listenSelf((prev, next) {
-        if (_applyingRemote || prev == null) return;
-        _pending.addAll(diffManage(prev, next));
-        unawaited(pushPending().then((_) => _uploadPhotos()));
-      });
-      Future.microtask(reloadFromServer);
-    }
     final restored = readCached(
       store,
       key,
       manageStateFromJson,
       const ManageState(),
     );
+    _retry?.cancel();
+    ref.onDispose(() => _retry?.cancel());
+    _pending = [];
+    if (client != null && signedIn) {
+      final queueKey = accountCacheKey(ref, CacheKeys.manageQueue);
+      final queue = _pending = readCached(
+        store,
+        queueKey,
+        (j) => [for (final op in j! as List) SyncOp.fromJson(op)],
+        <SyncOp>[],
+      );
+      _savePending = () =>
+          writeCached(store, queueKey, [for (final op in queue) op.toJson()]);
+      // Mode Supabase: setiap perubahan dikirim sebagai selisih baris.
+      listenSelf((prev, next) {
+        // Data yang baru dibuka dari HP saat akun masuk bukan perubahan.
+        // Kalau dibandingkan dengan keadaan sebelum masuk, seluruh PB
+        // terbaca sebagai baru dan server menolaknya.
+        if (_applyingRemote || prev == null || identical(next, restored)) {
+          return;
+        }
+        final ops = diffManage(prev, next);
+        if (ops.isNotEmpty) {
+          _changes++;
+          _pending.addAll(ops);
+          _savePending();
+        }
+        unawaited(pushPending().then((_) => _uploadPhotos()));
+      });
+      Future.microtask(() {
+        if (!ref.mounted) return;
+        if (queue.isEmpty) {
+          ref.read(syncStatusProvider.notifier).set(SyncStatus.tersimpan);
+        }
+        unawaited(reloadFromServer());
+      });
+    }
     _seq = _maxSeq(restored);
     return restored;
   }
@@ -289,8 +337,12 @@ class ManageNotifier extends Notifier<ManageState> {
   /// Mengambil ulang data PB dari server dan menggantikan cache.
   Future<void> reloadFromServer() async {
     final client = ref.read(supabaseClientProvider);
-    if (client == null || _pending.isNotEmpty) return;
+    if (client == null) return;
+    // Yang tertahan dikirim dulu, supaya tidak tertimpa data server.
+    await pushPending();
+    if (!ref.mounted || _pending.isNotEmpty) return;
     final local = state;
+    final changes = _changes;
     try {
       final pbs = await loadManagedPbs(client);
       // PB yang terakhir dibuka, atau yang pertama kalau aksesnya sudah
@@ -301,6 +353,8 @@ class ManageNotifier extends Notifier<ManageState> {
       final remote = id == null ? null : await loadManage(client, id);
       // Selagi menunggu, pengurus bisa sudah pindah ke PB lain.
       if (!ref.mounted || state.pb?.id != local.pb?.id) return;
+      // Ada perubahan baru selagi memuat: data yang datang sudah basi.
+      if (_changes != changes) return unawaited(reloadFromServer());
       ref.read(manageLoadErrorProvider.notifier).set(null);
       if (remote == null) return;
       ref.read(managedPbsProvider.notifier).replace(pbs);
@@ -388,25 +442,75 @@ class ManageNotifier extends Notifier<ManageState> {
     }
   }
 
-  /// Mengirim perubahan yang tertunda berurutan. Yang gagal disimpan untuk
-  /// dicoba lagi.
-  Future<void> pushPending() async {
-    final client = ref.read(supabaseClientProvider);
-    if (client == null || _pushing || _pending.isEmpty) return;
-    _pushing = true;
-    ref.read(syncStatusProvider.notifier).set(SyncStatus.mengirim);
+  /// Mengirim perubahan yang tertunda berurutan. Yang gagal karena koneksi
+  /// disimpan dan dicoba lagi. Yang ditolak server dilewati supaya tidak
+  /// menahan perubahan lain, lalu data di HP disamakan lagi dengan server.
+  Future<void> pushPending() {
+    if (ref.read(supabaseClientProvider) == null || _pending.isEmpty) {
+      return Future.value();
+    }
+    return _pushing ??= _pushQueue();
+  }
+
+  /// Menunggu perubahan terakhir sampai ke server. False kalau masih tertahan
+  /// di HP atau ditolak.
+  Future<bool> saved() async {
+    await pushPending();
+    return ref.mounted &&
+        _pending.isEmpty &&
+        ref.read(syncStatusProvider) != SyncStatus.ditolak;
+  }
+
+  Future<void> _pushQueue() async {
+    final client = ref.read(supabaseClientProvider)!;
+    final status = ref.read(syncStatusProvider.notifier);
+    var rejected = false;
+    // Setelah berganti akun, _pending adalah antrean akun yang lain.
+    final queue = _pending;
+    final save = _savePending;
+    _retry?.cancel();
+    status.set(SyncStatus.mengirim);
     try {
-      while (_pending.isNotEmpty) {
-        await pushOps(client, [_pending.first]);
-        _pending.removeAt(0);
+      while (queue.isNotEmpty) {
+        final op = queue.first;
+        try {
+          await pushOps(client, [op]).timeout(syncTimeout);
+        } on Object catch (error) {
+          debugPrint('Perubahan PB gagal dikirim: $error');
+          if (!ref.mounted) return;
+          if (!identical(queue, _pending)) return _pushOther();
+          final session = client.auth.currentSession;
+          if (!isRejected(
+            error,
+            signedIn: session != null && !session.isExpired,
+          )) {
+            status.set(SyncStatus.tertunda);
+            _retry = Timer(syncRetryDelay, () {
+              if (ref.mounted) unawaited(pushPending());
+            });
+            return;
+          }
+          rejected = true;
+        }
+        queue.remove(op);
+        save();
+        if (!ref.mounted) return;
+        if (!identical(queue, _pending)) return _pushOther();
       }
-      ref.read(syncStatusProvider.notifier).set(SyncStatus.tersimpan);
-    } on Object {
-      ref.read(syncStatusProvider.notifier).set(SyncStatus.tertunda);
+      status.set(rejected ? SyncStatus.ditolak : SyncStatus.tersimpan);
+      if (rejected) Future.microtask(reloadFromServer);
     } finally {
-      _pushing = false;
+      // Dilepas di sini, bukan sesudah Future-nya selesai: perubahan yang
+      // datang di sela itu akan menempel ke kiriman yang sudah usai dan tidak
+      // pernah berangkat.
+      _pushing = null;
     }
   }
+
+  /// Akun berganti selagi mengirim: lanjut ke antrean akun yang sekarang.
+  void _pushOther() => Timer.run(() {
+    if (ref.mounted) unawaited(pushPending());
+  });
 
   /// Mendaftarkan PB baru dan menyiapkan sesi untuk tiap jadwal rutinnya.
   void registerPb(Pb pb) {
@@ -713,6 +817,38 @@ class ManageNotifier extends Notifier<ManageState> {
     return ReminderOutcome(sent: sent, recent: recent, noAccount: noAccount);
   }
 
+  /// Mengatur pengingat otomatis [memberIds] sekaligus, mulai [at] dan diulang
+  /// tiap [everyDays] hari (null berarti sekali). [at] null mematikannya. Yang
+  /// iurannya sudah beres dilewati.
+  void setReminder(
+    String eventId,
+    Iterable<String> memberIds, {
+    required DateTime? at,
+    int? everyDays,
+  }) {
+    final event = state.eventById(eventId);
+    if (event == null) return;
+    _replaceEvent(
+      event.copyWith(
+        dues: {
+          ...event.dues,
+          for (final id in memberIds)
+            if (event.dues[id] case final due?)
+              id: due.withReminder(at, everyDays),
+        },
+      ),
+    );
+  }
+
+  /// Mengubah nominal iuran satu member. Kolom lain dibaca dari data terbaru,
+  /// bukan dari layar yang mungkin sudah lama terbuka.
+  void setAmount(String eventId, String memberId, int amount) {
+    final due =
+        state.eventById(eventId)?.dues[memberId] ??
+        Due(amount: state.pb?.feePerSession ?? 0);
+    setDue(eventId, memberId, due.copyWith(amount: amount));
+  }
+
   /// Menandai lunas atau membatalkannya, lengkap dengan waktunya.
   void setPaid(String eventId, String memberId, bool paid) {
     final due = state.eventById(eventId)?.dues[memberId];
@@ -843,6 +979,12 @@ class ManageNotifier extends Notifier<ManageState> {
   void setDue(String eventId, String memberId, Due due) {
     final event = state.eventById(eventId);
     if (event == null) return;
+    // Server juga mencatat pengingat yang dikirimnya sendiri. Waktu yang lebih
+    // lama tidak boleh dikirim balik, misalnya lewat tombol "Batalkan".
+    final last = event.dues[memberId]?.remindedAt;
+    if (last != null && (due.remindedAt?.isBefore(last) ?? true)) {
+      due = due.copyWith(remindedAt: last);
+    }
     final settled = event.settleCancelled(due, state.duesSystem);
     _replaceEvent(event.copyWith(dues: {...event.dues, memberId: settled}));
   }

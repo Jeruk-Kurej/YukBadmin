@@ -94,7 +94,7 @@ Tingkat gratis Gemini API punya batas pemakaian per hari (lihat AI Studio); kala
 
 Pengingat iuran masuk ke HP Android walau app tertutup. Data tetap di Supabase; Firebase Cloud Messaging hanya mengantar notifikasinya.
 
-Alurnya: pengurus menekan Ingatkan → `dues.reminded_at` berubah → trigger menaruh satu baris di `push_queue` dan memanggil Edge Function `kirim-notifikasi` → fungsi mengirim ke semua HP akun itu (`push_devices`) lewat Firebase. App mendaftarkan HP lewat `register_push_device` setelah masuk, dan memutusnya saat keluar.
+Alurnya: pengurus menekan Kirim sekarang, atau jadwal pengingatnya tiba → `dues.reminded_at` berubah → trigger menaruh satu baris di `push_queue` dan memanggil Edge Function `kirim-notifikasi` → fungsi mengirim ke semua HP akun itu (`push_devices`) lewat Firebase. App mendaftarkan HP lewat `register_push_device` setelah masuk, dan memutusnya saat keluar.
 
 Memasang (sekali):
 
@@ -112,10 +112,51 @@ from public.push_queue order by created_at desc limit 5;
 
 | Hasil | Artinya |
 | --- | --- |
-| Tidak ada baris | Member tidak punya akun, sudah lunas, atau baru diingatkan kurang dari 20 jam |
+| Tidak ada baris | Member tidak punya akun, sudah lunas, buktinya sedang dicek, baru diingatkan kurang dari 20 jam (Kirim sekarang), atau sudah 3 kali dalam 24 jam |
 | `claimed_at` kosong | Fungsi belum terpasang, namanya beda, atau Verify JWT masih menyala |
 | `error` terisi | Sebabnya tertulis di situ (secret salah, HP belum terdaftar, atau jawaban Firebase) |
 | `sent` 1 atau lebih | Sudah diterima Firebase. Cek izin notifikasi dan penghemat baterai di HP penerima |
+
+### Pengingat otomatis dan ikon berekspresi (23 Desember 2026)
+
+Migrasi `20261223110000_pengingat_otomatis.sql`. Pengurus mengisi `dues.remind_next_at` (kapan) dan `dues.remind_every_days` (ulang tiap berapa hari, kosong berarti sekali). `pg_cron` memanggil `run_due_reminders()` tiap menit, jadi pengingat tetap terkirim walau app pengurus tertutup.
+
+- Jadwal kosong sendiri begitu iuran lunas, batal, dikembalikan, atau Rp0. Selama bukti transfer dicek, jadwalnya digeser; kalau bukti ditolak, jalan lagi.
+- Paling banyak 3 pengingat per orang per sesi dalam 24 jam. Yang keempat ditunda ke hari berikutnya.
+- HP dengan app baru (`push_devices.mascot`) hanya menerima data, lalu menampilkan notifikasi dan mengganti ikonnya sendiri. Saat iurannya beres, HP itu dikirimi pesan diam (`push_queue.kind` = `iuran_ubah`). HP lain tetap menerima notifikasi biasa.
+
+Memasang (sekali, berurutan):
+
+1. SQL Editor → jalankan `supabase/migrations/20261223110000_pengingat_otomatis.sql`. File ini juga menyalakan ekstensi `pg_cron`. Sesudahnya, jangan menjalankan ulang `20261222090000_notifikasi_hp.sql`, karena file itu mengembalikan fungsi versi lama.
+2. Deploy ulang `kirim-notifikasi` dengan isi `index.ts` yang baru, **Verify JWT tetap dimatikan**: `npx supabase functions deploy kirim-notifikasi --no-verify-jwt`. Sebelum langkah ini, semua HP tetap menerima notifikasi biasa dan pesan diam tidak terkirim.
+
+Memeriksa apakah penjadwalnya jalan (baris terbaru paling lama 1 menit yang lalu, `status` = `succeeded`):
+
+```sql
+select j.jobname, j.active, d.status, d.return_message, d.start_time
+from cron.job j left join cron.job_run_details d using (jobid)
+where j.jobname = 'pengingat-iuran'
+order by d.start_time desc limit 5;
+```
+
+Memeriksa jadwal yang menunggu. Kalau `berikutnya` sudah lewat lebih dari beberapa menit, penjadwalnya tidak jalan:
+
+```sql
+select p.name as pb, m.name as member, e.title,
+       d.remind_next_at at time zone 'Asia/Jakarta' as berikutnya,
+       d.remind_every_days as ulang_hari,
+       d.reminded_at at time zone 'Asia/Jakarta' as terakhir, d.proof_status
+from public.dues d
+join public.members m on m.id = d.member_id
+join public.session_events e on e.id = d.event_id
+join public.pbs p on p.id = e.pb_id
+where d.remind_next_at is not null
+order by d.remind_next_at;
+```
+
+Menghentikan semua pengingat otomatis: `select cron.unschedule('pengingat-iuran');`. Menyalakannya lagi: jalankan ulang file migrasinya.
+
+Uji di Postgres sementara: `supabase/tests/pengingat_otomatis_test.sql`.
 
 iPhone menyusul: butuh akun Apple Developer berbayar, kunci APNs di Firebase, dan `GoogleService-Info.plist`. Server sudah siap; di app, `FirebasePushService.create` baru dinyalakan untuk Android.
 

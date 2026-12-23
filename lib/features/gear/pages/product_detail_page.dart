@@ -166,175 +166,195 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
         title: product.name,
         back: true,
         threshold: 256,
-        child: YbGlassBottomLayout(
-          body: Builder(
-            builder: (context) => ListView(
-              padding: EdgeInsets.only(bottom: ybScrollBottom(context, 0)),
-              children: [
-                SizedBox(
-                  height: 300 + top,
-                  child: Stack(
+        // Tombol kembali tetap di tempatnya selama foto tergulir, sampai bilah
+        // judul menutupinya. Kalau ikut tergulir, tombolnya masuk ke area jam
+        // dan tidak bisa ditekan.
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: YbGlassBottomLayout(
+                body: Builder(
+                  builder: (context) => ListView(
+                    padding: EdgeInsets.only(
+                      bottom: ybScrollBottom(context, 0),
+                    ),
                     children: [
-                      // Beberapa foto: digeser sendiri ke samping, penanda "2/5",
-                      // tekan untuk layar penuh.
-                      Positioned.fill(
-                        child: YbShared(
-                          tag: widget.heroTag,
-                          flight: ProductImage(product: product),
-                          child: PhotoCarousel(
-                            paths: product.photoPaths,
-                            semanticLabel: 'Foto ${product.name}',
-                            fallback: Semantics(
-                              label: 'Foto ${product.name}',
-                              image: true,
-                              child: ProductImage(product: product),
-                            ),
-                          ),
-                        ),
-                      ),
-                      Positioned(
-                        left: 16,
-                        top: top + 8,
-                        child: const YbBackButton(),
-                      ),
-                    ],
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: _StockPill(
-                          inStock: product.inStock,
-                          service: product.category.isService,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      Semantics(
-                        header: true,
-                        child: Text(
-                          product.name,
-                          style: YbText.display(size: 28),
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        formatRupiah(product.price),
-                        style: YbText.display(
-                          size: 26,
-                          color: YbColors.primary,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        product.category.label,
-                        style: YbText.body(size: 13, color: YbColors.muted),
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        product.description,
-                        style: YbText.body(height: 1.5),
-                      ),
-                      if (spec != null ||
-                          product.shoeSizes.isNotEmpty ||
-                          product.stringType != null) ...[
-                        const SizedBox(height: 24),
-                        YbSectionTitle('Spesifikasi'),
-                        const SizedBox(height: 10),
-                        YbCard(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 4,
-                          ),
-                          child: Column(
-                            children: [
-                              if (spec != null) ...[
-                                _SpecRow(
-                                  'Berat',
-                                  '${spec.weight.label} (${spec.weight.grams})',
-                                ),
-                                _SpecRow('Titik berat', spec.balance.label),
-                                _SpecRow('Batang', spec.flex.label, last: true),
-                              ],
-                              if (product.shoeSizes.isNotEmpty)
-                                _SpecRow(
-                                  'Ukuran tersedia',
-                                  'EU ${product.shoeSizes.join(', ')}',
-                                  last: true,
-                                ),
-                              if (product.stringType != null)
-                                _SpecRow(
-                                  'Jenis senar',
-                                  product.stringType!.label,
-                                  last: true,
-                                ),
-                            ],
-                          ),
-                        ),
-                      ],
-                      if (shop != null) ...[
-                        const SizedBox(height: 24),
-                        YbSectionTitle('Dijual oleh'),
-                        const SizedBox(height: 10),
-                        ShopTile(shop: shop),
-                        const SizedBox(height: 10),
-                        Row(
+                      SizedBox(
+                        height: 300 + top,
+                        child: Stack(
                           children: [
-                            Icon(
-                              Icons.info_outline_rounded,
-                              size: 16,
-                              color: YbColors.muted,
-                            ),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: Text(
-                                'Beli dan cek stok lewat WhatsApp toko.',
-                                style: YbText.body(
-                                  size: 13,
-                                  color: YbColors.muted,
+                            // Beberapa foto: digeser sendiri ke samping, penanda "2/5",
+                            // tekan untuk layar penuh.
+                            Positioned.fill(
+                              child: YbShared(
+                                tag: widget.heroTag,
+                                flight: ProductImage(product: product),
+                                child: PhotoCarousel(
+                                  paths: product.photoPaths,
+                                  semanticLabel: 'Foto ${product.name}',
+                                  fallback: Semantics(
+                                    label: 'Foto ${product.name}',
+                                    image: true,
+                                    child: ProductImage(product: product),
+                                  ),
                                 ),
                               ),
                             ),
                           ],
                         ),
-                      ],
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: _StockPill(
+                                inStock: product.inStock,
+                                service: product.category.isService,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            Semantics(
+                              header: true,
+                              child: Text(
+                                product.name,
+                                style: YbText.display(size: 28),
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              formatRupiah(product.price),
+                              style: YbText.display(
+                                size: 26,
+                                color: YbColors.primary,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              product.category.label,
+                              style: YbText.body(
+                                size: 13,
+                                color: YbColors.muted,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              product.description,
+                              style: YbText.body(height: 1.5),
+                            ),
+                            if (spec != null ||
+                                product.shoeSizes.isNotEmpty ||
+                                product.stringType != null) ...[
+                              const SizedBox(height: 24),
+                              YbSectionTitle('Spesifikasi'),
+                              const SizedBox(height: 10),
+                              YbCard(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 4,
+                                ),
+                                child: Column(
+                                  children: [
+                                    if (spec != null) ...[
+                                      _SpecRow(
+                                        'Berat',
+                                        '${spec.weight.label} (${spec.weight.grams})',
+                                      ),
+                                      _SpecRow(
+                                        'Titik berat',
+                                        spec.balance.label,
+                                      ),
+                                      _SpecRow(
+                                        'Batang',
+                                        spec.flex.label,
+                                        last: true,
+                                      ),
+                                    ],
+                                    if (product.shoeSizes.isNotEmpty)
+                                      _SpecRow(
+                                        'Ukuran tersedia',
+                                        'EU ${product.shoeSizes.join(', ')}',
+                                        last: true,
+                                      ),
+                                    if (product.stringType != null)
+                                      _SpecRow(
+                                        'Jenis senar',
+                                        product.stringType!.label,
+                                        last: true,
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                            if (shop != null) ...[
+                              const SizedBox(height: 24),
+                              YbSectionTitle('Dijual oleh'),
+                              const SizedBox(height: 10),
+                              ShopTile(shop: shop),
+                              const SizedBox(height: 10),
+                              Row(
+                                children: [
+                                  Icon(
+                                    Icons.info_outline_rounded,
+                                    size: 16,
+                                    color: YbColors.muted,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: Text(
+                                      'Beli dan cek stok lewat WhatsApp toko.',
+                                      style: YbText.body(
+                                        size: 13,
+                                        color: YbColors.muted,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
                     ],
                   ),
                 ),
-              ],
-            ),
-          ),
-          bar: shop == null
-              ? null
-              : BottomActionBar(
-                  children: [
-                    Expanded(
-                      child: FilledButton.icon(
-                        onPressed: () {
-                          ref
-                              .read(statsRecorderProvider)
-                              .contact(product.id, widget.source);
-                          contactShop(
-                            context,
-                            shop,
-                            product.inStock
-                                ? 'Halo ${shop.name}, saya lihat ${product.name} di YukBadmin. Apakah masih tersedia?'
-                                : 'Halo ${shop.name}, saya lihat ${product.name} di YukBadmin sedang habis. Kira-kira kapan ada lagi?',
-                          );
-                        },
-                        icon: const Icon(Icons.chat_bubble_outline, size: 20),
-                        label: Text(
-                          product.inStock
-                              ? 'Tanya stok via WhatsApp'
-                              : 'Tanya kapan ada lagi',
-                        ),
+                bar: shop == null
+                    ? null
+                    : BottomActionBar(
+                        children: [
+                          Expanded(
+                            child: FilledButton.icon(
+                              onPressed: () {
+                                ref
+                                    .read(statsRecorderProvider)
+                                    .contact(product.id, widget.source);
+                                contactShop(
+                                  context,
+                                  shop,
+                                  product.inStock
+                                      ? 'Halo ${shop.name}, saya lihat ${product.name} di YukBadmin. Apakah masih tersedia?'
+                                      : 'Halo ${shop.name}, saya lihat ${product.name} di YukBadmin sedang habis. Kira-kira kapan ada lagi?',
+                                );
+                              },
+                              icon: const Icon(
+                                Icons.chat_bubble_outline,
+                                size: 20,
+                              ),
+                              label: Text(
+                                product.inStock
+                                    ? 'Tanya stok via WhatsApp'
+                                    : 'Tanya kapan ada lagi',
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
-                  ],
-                ),
+              ),
+            ),
+            Positioned(left: 16, top: top + 8, child: const YbBackButton()),
+          ],
         ),
       ),
     );

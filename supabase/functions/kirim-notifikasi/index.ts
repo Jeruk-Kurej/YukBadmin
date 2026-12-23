@@ -1,10 +1,14 @@
 // Edge Function "kirim-notifikasi": mengantar satu notifikasi dari antrean
 // push_queue ke HP penerimanya lewat Firebase Cloud Messaging (FCM).
 //
-// Dipanggil trigger database (lihat migrasi 20261222090000_notifikasi_hp.sql),
-// bukan app, jadi di-deploy dengan --no-verify-jwt. Keamanannya: pemanggil
-// hanya mengirim id acak dari antrean, satu id hanya bisa diambil sekali, dan
-// isi serta penerimanya selalu dibaca dari database.
+// Dipanggil trigger database (lihat migrasi 20261222090000_notifikasi_hp.sql
+// dan 20261223110000_pengingat_otomatis.sql), bukan app, jadi di-deploy dengan
+// --no-verify-jwt. Keamanannya: pemanggil hanya mengirim id acak dari antrean,
+// satu id hanya bisa diambil sekali, dan isi serta penerimanya selalu dibaca
+// dari database.
+//
+// App yang mendukung ikon berekspresi (mascot) menampilkan notifikasinya
+// sendiri, jadi hanya dikirimi data. HP lain tetap menerima notifikasi biasa.
 //
 // Secret yang dibutuhkan: FIREBASE_SERVICE_ACCOUNT, yaitu seluruh isi file JSON
 // dari Firebase > Project settings > Service accounts.
@@ -21,7 +25,18 @@ type ServiceAccount = {
   project_id: string;
 };
 
-type Push = { topic: string; title: string; body: string; fids: string[] };
+type Device = { fid: string; mascot: boolean };
+
+type Push = {
+  topic: string;
+  title: string;
+  body: string;
+  fids: string[];
+  // Kosong kalau migrasi 20261223110000 belum dijalankan.
+  kind?: "iuran" | "iuran_ubah";
+  unpaid_since?: string;
+  devices?: Device[];
+};
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -121,9 +136,49 @@ async function accessToken(account: ServiceAccount): Promise<string> {
 
 type Result = "terkirim" | "mati" | { error: string };
 
+// HP yang mati atau tanpa internet tetap menerimanya selama 3 hari.
+const TTL = "259200s";
+
+/// Isi pesan untuk satu HP. Null kalau HP itu tidak perlu dikirimi.
+function buildMessage(push: Push, device: Device): object | null {
+  const kind = push.kind ?? "iuran";
+  if (device.mascot) {
+    return {
+      fid: device.fid,
+      data: {
+        kind,
+        topic: push.topic,
+        title: push.title,
+        body: push.body,
+        unpaid_since: push.unpaid_since ?? "",
+      },
+      android: { priority: "HIGH", ttl: TTL },
+    };
+  }
+  // Pesan diam hanya untuk ikon, yang tidak dikenal HP ini.
+  if (kind !== "iuran") return null;
+  return {
+    fid: device.fid,
+    notification: { title: push.title, body: push.body },
+    data: { topic: push.topic },
+    android: {
+      priority: "HIGH",
+      ttl: TTL,
+      notification: {
+        channel_id: "yukbadmin_umum",
+        tag: push.topic,
+        sound: "default",
+      },
+    },
+    apns: {
+      headers: { "apns-priority": "10" },
+      payload: { aps: { sound: "default" } },
+    },
+  };
+}
+
 async function send(
-  push: Push,
-  fid: string,
+  message: object,
   project: string,
   access: string,
 ): Promise<Result> {
@@ -135,27 +190,7 @@ async function send(
         Authorization: `Bearer ${access}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({
-        message: {
-          fid,
-          notification: { title: push.title, body: push.body },
-          data: { topic: push.topic },
-          android: {
-            priority: "HIGH",
-            // HP yang mati atau tanpa internet tetap menerimanya selama 3 hari.
-            ttl: "259200s",
-            notification: {
-              channel_id: "yukbadmin_umum",
-              tag: push.topic,
-              sound: "default",
-            },
-          },
-          apns: {
-            headers: { "apns-priority": "10" },
-            payload: { aps: { sound: "default" } },
-          },
-        },
-      }),
+      body: JSON.stringify({ message }),
     },
   );
   if (res.ok) {
@@ -187,20 +222,26 @@ async function handle(req: Request): Promise<Response> {
   const dead: string[] = [];
   const errors: string[] = [];
   try {
-    if (push.fids.length === 0) {
+    const targets = (push.devices ??
+      push.fids.map((fid): Device => ({ fid, mascot: false })))
+      .flatMap((device) => {
+        const message = buildMessage(push, device);
+        return message ? [{ fid: device.fid, message }] : [];
+      });
+    if (targets.length === 0) {
       errors.push("Akun ini belum punya HP yang terdaftar.");
     } else {
       const account = readAccount();
       const access = await accessToken(account);
       const results = await Promise.all(
-        push.fids.map((fid) =>
-          send(push, fid, account.project_id, access)
+        targets.map(({ message }) =>
+          send(message, account.project_id, access)
             .catch((error): Result => ({ error: String(error) }))
         ),
       );
       results.forEach((result, i) => {
         if (result === "terkirim") sent++;
-        else if (result === "mati") dead.push(push.fids[i]);
+        else if (result === "mati") dead.push(targets[i].fid);
         else errors.push(result.error);
       });
     }

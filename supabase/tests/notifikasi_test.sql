@@ -79,9 +79,9 @@ select public._okn('pengingat tersimpan', (select count(*) from public.dues wher
 reset role;
 select public._okn('satu notifikasi, hanya untuk member yang punya akun',
   (select array_agg(user_id::text) from public.push_queue) = array['66666666-0000-0000-0000-00000000000b']);
-select public._okn('judul', (select title from public.push_queue) = 'Pengurus PB Notif mengingatkan iuran');
-select public._okn('isi', (select body from public.push_queue)
-  = 'Rp150.000 untuk Latihan rutin, Sabtu, 19 Desember belum dibayar.');
+-- Kalimatnya bergantung umur sesi dan diuji di pengingat_otomatis_test.sql.
+select public._okn('isi menyebut PB, nominal, sesi, dan tanggalnya', (select body from public.push_queue)
+  like '%PB Notif: Rp150.000 untuk Latihan rutin Sabtu, 19 Desember%');
 select public._okn('fungsi pengirim dipanggil dengan id antreannya saja',
   (select body from net._panggilan) = (select jsonb_build_object('id', id) from public.push_queue));
 
@@ -94,7 +94,7 @@ update public.dues set reminded_at = now() where event_id = 'en-2' and member_id
 reset role;
 select public._okn('sesi lain tetap dikirim, tanggal ikut waktu Indonesia',
   (select body from public.push_queue where topic like 'iuran|en-2|%')
-  = 'Rp50.000 untuk Latihan malam, Minggu, 20 Desember belum dibayar.');
+  like '%PB Notif: Rp50.000 untuk Latihan malam Minggu, 20 Desember%');
 
 create function public._ingatkan(ubah text) returns bigint language plpgsql as $$
 begin
@@ -115,11 +115,11 @@ select public._okn('pengingat basi: tidak dikirim', public._ingatkan($q$reminded
 
 -- ---------------- Pengiriman ----------------
 select public._ingatkan('reminded_at = now()');
-select id as antre from public.push_queue \gset
+select id as antre, title as judul from public.push_queue \gset
 set role service_role;
 select public.claim_push(:'antre') as isi \gset
 select public._okn('pengirim mendapat isi dan semua HP penerima',
-  (:'isi')::jsonb ->> 'title' = 'Pengurus PB Notif mengingatkan iuran'
+  (:'isi')::jsonb ->> 'title' = :'judul'
   and jsonb_array_length((:'isi')::jsonb -> 'fids') = 2);
 select public._okn('antrean yang sama tidak bisa diambil dua kali', public.claim_push(:'antre') is null);
 select public._okn('id asal-asalan tidak menghasilkan apa pun', public.claim_push(gen_random_uuid()) is null);

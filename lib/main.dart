@@ -16,9 +16,11 @@ import 'app/theme_mode.dart';
 import 'core/widgets/mascot.dart';
 import 'core/data/local_store.dart';
 import 'core/data/supabase_config.dart';
+import 'core/notifications/app_icon.dart';
 import 'core/notifications/phone_notifications.dart';
 import 'core/notifications/push_notifications.dart';
 import 'core/widgets/photo.dart';
+import 'features/account/state/app_icon_sync.dart';
 import 'features/account/state/phone_alerts.dart';
 import 'features/account/state/push_registration.dart';
 import 'features/auth/intro_page.dart' show introEnabledProvider;
@@ -56,6 +58,8 @@ Future<void> main() async {
         localStoreProvider.overrideWithValue(store),
         phoneNotifierProvider.overrideWithValue(phone),
         pushServiceProvider.overrideWithValue(push),
+        if (SupabaseConfig.isConfigured)
+          appIconProvider.overrideWithValue(AndroidAppIcon.create()),
         introEnabledProvider.overrideWithValue(true),
         splashEnabledProvider.overrideWithValue(true),
         mascotLoopProvider.overrideWithValue(true),
@@ -152,6 +156,8 @@ class _YukBadminAppState extends ConsumerState<YukBadminApp>
     // HP ini didaftarkan ke server supaya pengingat iuran masuk walau app
     // tertutup.
     ref.watch(pushRegistrationProvider);
+    // Ekspresi ikon app mengikuti lama iuran belum dibayar.
+    ref.watch(appIconSyncProvider);
     if (_applied == null) {
       ybUseLook(ref.read(lookProvider));
       _applied = _wanted;
