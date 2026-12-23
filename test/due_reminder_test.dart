@@ -7,6 +7,8 @@ import 'package:yukbadmin/features/manage/data/manage_codec.dart';
 import 'package:yukbadmin/features/manage/data/manage_models.dart';
 import 'package:yukbadmin/features/manage/data/manage_sync.dart'
     show dueFromRow;
+import 'package:yukbadmin/features/manage/pages/reminder_sheet.dart'
+    show remindAgainLabel;
 import 'package:yukbadmin/features/manage/state/manage_providers.dart';
 import 'package:yukbadmin/features/pb/data/pb_models.dart' show MemberType;
 import 'package:yukbadmin/features/pb/data/pb_repository.dart';
@@ -89,6 +91,43 @@ void main() {
       final r = n.remindAll(e);
       expect([for (final m in r.sent) m.id], [withAccount]);
       expect(due(withAccount).remindedAt, now);
+    });
+
+    test('kapan jeda pengingat yang paling dulu habis', () {
+      SessionEvent event() => c.read(manageProvider).eventById(e)!;
+      expect(event().remindableCount, 2);
+      expect(event().nextRemindAt(now), isNull);
+      n.remind(e, withAccount);
+      expect(event().remindableCount, 2);
+      expect(due(withAccount).remindedRecently(now), isTrue);
+      expect(due(noAccount).remindedRecently(now), isFalse);
+      now = now.add(const Duration(hours: 1));
+      n.remind(e, noAccount);
+      // Yang paling dulu habis jedanya.
+      expect(event().nextRemindAt(now), DateTime(2026, 12, 21, 10));
+      final later = DateTime(2026, 12, 21, 10);
+      expect(due(withAccount).remindedRecently(later), isFalse);
+      expect(due(noAccount).remindedRecently(later), isTrue);
+      // Yang sudah lunas tidak lagi ditunggu.
+      n.markCash(e, withAccount);
+      expect(event().nextRemindAt(now), DateTime(2026, 12, 21, 11));
+    });
+
+    test('tulisan kapan bisa diingatkan lagi', () {
+      final at = DateTime(2026, 12, 21, 13, 53);
+      expect(
+        remindAgainLabel(at, DateTime(2026, 12, 20, 14)),
+        'lagi besok 13.53',
+      );
+      expect(remindAgainLabel(at, DateTime(2026, 12, 21)), 'lagi jam 13.53');
+      // Lewat beberapa detik: tidak menjanjikan menit yang belum bisa.
+      expect(
+        remindAgainLabel(
+          at.add(const Duration(seconds: 20)),
+          DateTime(2026, 12, 21, 9),
+        ),
+        'lagi jam 13.54',
+      );
     });
 
     test('member tanpa akun: ditandai setelah WhatsApp dibuka', () {

@@ -4,6 +4,9 @@ import 'package:yukbadmin/core/data/supabase_config.dart';
 import 'package:yukbadmin/features/auth/state/auth_providers.dart';
 import 'package:yukbadmin/features/gear/data/gear_models.dart';
 import 'package:yukbadmin/features/gear/data/supabase_gear_repository.dart';
+import 'package:yukbadmin/features/manage/data/manage_models.dart';
+import 'package:yukbadmin/features/manage/data/manage_sync.dart';
+import 'package:yukbadmin/features/pb/data/pb_codec.dart';
 import 'package:yukbadmin/features/pb/data/pb_models.dart';
 import 'package:yukbadmin/features/pb/data/supabase_pb_repository.dart';
 import 'package:yukbadmin/features/pb/state/providers.dart';
@@ -68,6 +71,35 @@ void main() {
     expect(pb.sessions.first.timeRange, '19.30–22.00');
     expect(pb.sessions.last.dayName, 'Sabtu');
     expect(pb.levelRange, 'D–B');
+  });
+
+  test('foto pengurus terbaca dari server dan bertahan di cache', () {
+    final pb = pbFromRow({
+      ..._pbRow(),
+      'manager_photo_url': 'https://contoh.id/hendra.jpg',
+    });
+    expect(pb.manager.photoPath, 'https://contoh.id/hendra.jpg');
+    expect(
+      pbFromJson(pbToJson(pb)).manager.photoPath,
+      'https://contoh.id/hendra.jpg',
+    );
+  });
+
+  test('server dan cache lama tanpa foto pengurus tetap terbaca', () {
+    final pb = pbFromRow(_pbRow());
+    expect(pb.manager.photoPath, isNull);
+    final json = pbToJson(pb);
+    (json['manager']! as Map).remove('photoPath');
+    expect(pbFromJson(json).manager.photoPath, isNull);
+  });
+
+  test('foto pengurus tidak dikirim app ke server', () {
+    final pb = pbFromRow({
+      ..._pbRow(),
+      'manager_photo_url': 'https://contoh.id/hendra.jpg',
+    });
+    final rows = manageRows(ManageState(pb: pb));
+    expect('$rows', isNot(contains('hendra.jpg')));
   });
 
   test('baris products menjadi model Product, termasuk spesifikasi raket', () {

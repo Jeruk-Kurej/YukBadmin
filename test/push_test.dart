@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'package:yukbadmin/core/data/local_store.dart';
 import 'package:yukbadmin/core/notifications/phone_notifications.dart';
 import 'package:yukbadmin/core/notifications/push_notifications.dart';
@@ -150,6 +151,78 @@ void main() {
     await settle();
     expect(registered, ['hp-1 android']);
     expect(c.read(pushRegistrationProvider), isTrue);
+  });
+
+  test(
+    'HP dari versi app lama didaftarkan ulang, juga setelah gagal',
+    () async {
+      // Versi lama sudah mencatat akun dan alamat HP ini.
+      final old = open();
+      signIn(old);
+      await settle();
+      old.dispose();
+      registered.clear();
+
+      serverDown = true;
+      final c = open();
+      signIn(c);
+      await settle();
+      expect(registered, isEmpty);
+      // Server tetap mengirim ke pendaftaran lama.
+      expect(c.read(pushRegistrationProvider), isTrue);
+
+      serverDown = false;
+      void reopen() => TestWidgetsFlutterBinding.instance
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      reopen();
+      await settle();
+      reopen();
+      await settle();
+      expect(registered, ['hp-1 android']);
+    },
+  );
+
+  group('pendaftaran ke server', () {
+    late List<Map<String, Object?>> calls;
+    setUp(() => calls = []);
+
+    Future<void> register(String platform, {String? errorCode}) =>
+        registerPushDevice(
+          (params) async {
+            calls.add(params);
+            if (errorCode != null && calls.length == 1) {
+              throw PostgrestException(message: 'galat', code: errorCode);
+            }
+          },
+          'hp-1',
+          platform,
+        );
+
+    test('Android meminta pengingat bergambar', () async {
+      await register('android');
+      expect(calls, [
+        {'p_fid': 'hp-1', 'p_platform': 'android', 'p_mascot': true},
+      ]);
+    });
+
+    test('iPhone tetap memakai notifikasi biasa', () async {
+      await register('ios');
+      expect(calls.single['p_mascot'], isFalse);
+    });
+
+    test('server lama: dicoba lagi tanpa p_mascot', () async {
+      await register('android', errorCode: 'PGRST202');
+      expect(calls.last, {'p_fid': 'hp-1', 'p_platform': 'android'});
+    });
+
+    test('galat lain tidak ditutupi', () async {
+      await expectLater(
+        register('android', errorCode: '42501'),
+        throwsA(isA<PostgrestException>()),
+      );
+      expect(calls, hasLength(1));
+    });
   });
 
   test('alamat baru dari Firebase didaftarkan lagi', () async {

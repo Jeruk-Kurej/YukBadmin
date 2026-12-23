@@ -129,6 +129,30 @@ void main() {
       expect(where(c), '/kelola/jadwal');
     });
 
+    testWidgets('menyimpan profil tidak menghapus foto pengurus', (
+      tester,
+    ) async {
+      final c = await start(tester);
+      final pb = c.read(manageProvider).pb!;
+      c
+          .read(manageProvider.notifier)
+          .updatePb(
+            copyPb(
+              pb,
+              manager: PbManager(
+                name: pb.manager.name,
+                whatsapp: pb.manager.whatsapp,
+                photoPath: 'foto-pengurus.jpg',
+              ),
+            ),
+          );
+      unawaited(c.read(routerProvider).push('/kelola/profil'));
+      await tester.pumpAndSettle();
+      await tap(tester, find.text('Pakai tes level'));
+      await tap(tester, find.text('Simpan perubahan'));
+      expect(c.read(manageProvider).pb!.manager.photoPath, 'foto-pengurus.jpg');
+    });
+
     testWidgets('"Kembali ke mode pemain" juga bertanya', (tester) async {
       final c = await start(tester, open: '/kelola/profil');
       await tap(tester, find.text('Pakai tes level'));
