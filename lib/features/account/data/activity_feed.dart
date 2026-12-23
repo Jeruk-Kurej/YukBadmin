@@ -38,11 +38,12 @@ enum DueState {
   bool get open => this == unpaid || this == rejected || this == checking;
 }
 
-/// Semua iuran pengguna di semua PB-ku, dari sesi terbaru.
+/// Semua iuran pengguna di semua PB-ku, dari sesi terbaru. Iuran Rp0 tidak
+/// ikut karena tidak ada yang perlu dibayar.
 List<DueEntry> dueEntries(List<Membership> memberships) => [
   for (final m in memberships)
     for (final e in m.events)
-      if (e.dues[m.memberId] case final due?)
+      if (e.dues[m.memberId] case final due? when !due.free)
         DueEntry(pbId: m.pbId, event: e, due: due),
 ]..sort((a, b) => b.event.start.compareTo(a.event.start));
 
