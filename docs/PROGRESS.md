@@ -31,6 +31,7 @@ Dari masukan Hanzelius setelah mencoba di HP. Aturan desainnya ada di `docs/DESI
 
 ## Pembaruan 22 Desember 2026: satu app, dua gaya platform
 
+Aturannya ada di `docs/DESIGN.md` §1a.
 
 - **iPhone mengikuti HIG, Android mengikuti Material 3**, dari satu kode. Hero, tiket, papan skor, kartu, warna, font, dan maskot sama di keduanya. Percabangan lewat `lib/app/platform.dart`.
 - **Tamu tidak bisa membuka detail PB.** Daftar PB dan peta tetap terlihat; menekan PB memunculkan "Masuk untuk melihat detail PB" (`openPb` di `pb_card.dart`). Setelah masuk, PB yang tadi ditekan langsung terbuka (`afterLoginProvider`).
@@ -66,7 +67,6 @@ Dari masukan Hanzelius setelah mencoba di HP. Aturan desainnya ada di `docs/DESI
 - Server tidak diubah. **Belum diuji dengan Supabase asli:** daftar PB kedua, undangan pengurus di PB lain, dan pindah PB.
 
 ## Pembaruan 5 Desember 2026 (malam): ditinjau dulu, bayar belakangan (belum di-commit)
-
 
 - **Promosi lomba:**
   - Penyelenggara mengisi formulir dan wajib menambah **poster** (bucket `lomba-media`), lalu status menjadi "Menunggu tinjauan". Belum ada tombol bayar.
@@ -313,6 +313,7 @@ Masukan dosen: YukBadmin harus terasa seperti komunitas dan punya pemasukan. Ara
 - **Belum:** login Google (butuh OAuth client), deploy Edge Function `baca-catatan` beserta secret `GEMINI_API_KEY`, dan aktifkan billing Gemini sebelum dipakai pengguna sungguhan (di tingkat gratis Google memakai isi foto untuk meningkatkan produknya), Site URL Supabase masih localhost, akun uji untuk tim.
 - Hasil terakhir: `flutter analyze` bersih, 171 tes lolos.
 
+Dokumen ini untuk anggota tim yang melanjutkan pekerjaan. Isinya keputusan yang sudah diambil, apa yang sudah jadi, dan apa yang belum.
 
 ## 1. Produk
 
@@ -404,7 +405,6 @@ Semua layar dari Figma sudah dibangun.
 
 ### V5 untuk Detail PB dan layar pengurus (28 November 2026, belum di-commit)
 
-
 - Komponen baru di `yb_brand.dart`: `YbNightHeader`, `YbNightLayout`, `YbNightPill`, `YbNightTextButton`. Kepala Riwayat transaksi dan Notifikasi ikut memakai `YbNightHeader`.
 - Detail PB mengikuti Figma P8/P9 (lihat DESIGN.md §5). Tombol bagikan dari Figma belum dibuat karena belum ada paket berbagi.
 - Beranda pengurus memakai hero berbusur; tab Member, Jadwal, Iuran dan semua layar tujuan pengurus memakai kepala biru malam. Form tetap terang.
@@ -470,6 +470,7 @@ Acuan tampilan sekarang halaman Figma **"Final Design v4"** (node `654:3932`). A
 
 ### Pembaruan front end 20–21 November 2026 (menunggu persetujuan tim)
 
+Fokusnya alur penuh tanpa backend, disesuaikan dengan Figma "Final Design" (`170:2`). Sudah dicoba di simulator iPhone 17 (21 November 2026): peta, pilih pin, "Cari di area ini", Akun, mode gelap, pilih foto dari galeri iOS, dan data tetap ada setelah app dibuka ulang. Layar pengurus dan toko dicek lewat render tes dalam mode terang dan gelap, belum ditekan satu per satu di simulator.
 
 - **Peta PB (P5)**, `pb/pages/map_page.dart` (`PbMapView`). Mengikuti Figma: peta adalah tampilan di tab Cari PB (tombol "Peta" dan "Daftar"), dengan kolom cari dan chip filter yang sama. Pin berikon kok; pin terpilih merah dengan label nama, dan kartu PB muncul di bawah. Setelah peta digeser, tombol "Cari di area ini" menyaring PB di area yang terlihat. Ubin OpenStreetMap lewat `flutter_map`, tanpa kunci API. Tes mematikan ubin lewat `mapTilesEnabledProvider`.
   - Izin `INTERNET` ditambahkan ke manifest Android utama (sebelumnya hanya di debug, jadi build rilis tidak bisa memuat peta dan font Google).
@@ -529,6 +530,7 @@ Di file Figma tim ada halaman baru "Implementasi Nov 2026" (node `430:4`) yang m
 
 ### Arah desain baru (22 November 2026)
 
+Tampilan lama dinilai terlalu polos. Arah baru ("sporty energik, tetap hangat") ditulis di [docs/DESIGN.md](DESIGN.md), dibaca sebelum mengubah tampilan. Sumbernya Web Interface Guidelines dari Vercel (diterjemahkan ke Flutter), dan pola dari DESIGN.md Nike, Airbnb, Spotify; tidak ada identitas merek yang disalin.
 
 - Figma, langsung di halaman **"Implementasi Nov 2026"** (atas permintaan Hanzelius, tidak di halaman terpisah): P1 Masuk, P3 Beranda, P4 Cari PB, P8 Detail PB, K4 Dashboard, dan P14 Akun sudah memakai desain baru, menggantikan versi lamanya di posisi yang sama. Semua link ke layar itu dialihkan, tombol di layar baru disambung ke layar lain seperti sebelumnya, frame tur yang memakai layar itu dibangun ulang, dan set gelap dibuat ulang (518 link, 14 flow).
 - Komponen desain baru ada di papan **"Komponen desain baru"** (y=10200, hanya mode terang): tombol pil utama/kedua/gelap, chip aktif/biasa, judul seksi berlabel kapital, papan skor, kartu PB berfoto kecil dan besar, tab bar pemain dan pengurus, gaya efek "Bayangan/Kartu" dan "Bayangan/Lembar".

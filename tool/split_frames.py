@@ -1,6 +1,7 @@
 """Memotong lembar 12 bingkai gerakan smash menjadi PNG transparan.
 
 Dev-only (butuh pillow dan numpy). Pemakaian:
+  python tool/split_frames.py pemain-gerakan-smash.webp assets/splash/smash
 """
 import sys
 from collections import deque

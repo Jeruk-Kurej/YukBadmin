@@ -1,6 +1,6 @@
 # YukBadmin: panduan lengkap aplikasi
 
-Dokumen ini menjelaskan seluruh aplikasi YukBadmin dalam satu file: masalah yang diselesaikan, siapa penggunanya, setiap fitur (layar, isian, alur, aturan), desain, data, server, dan batasannya. Ditulis supaya mudah dibaca manusia maupun AI.
+Dokumen ini menjelaskan seluruh aplikasi YukBadmin dalam satu file: masalah yang diselesaikan, siapa penggunanya, setiap fitur (layar, isian, alur, aturan), desain, data, server, dan batasannya. Ditulis supaya mudah dibaca.
 
 Keadaan per 11 Desember 2026 (commit `771e38c`). Kalau ada yang bertentangan, urutan acuannya: kode di `lib/`, lalu dokumen ini, lalu `docs/PROGRESS.md` (catatan harian, sebagian sudah usang), lalu `docs/DESIGN.md` untuk tampilan.
 
@@ -117,6 +117,7 @@ Aturan navigasi (Apple HIG): hanya layar di tab bar yang jadi halaman utama; sem
 
 ### 5.1 Splash
 
+Animasi pembuka 2,4 detik (`lib/app/smash_splash.dart`): kok di tengah (sama dengan layar bawaan HP), lalu seorang anak berikat kepala biru melompat naik dari bawah layar, melayang pelan ke tengah, dan men-smash kok tanpa sempat mendarat. Kok menghantam "kaca" layar di kanan bawah, retakan menjalar seperti sarang laba-laba dari titik itu, lalu kepingan kaca rontok satu per satu mulai dari titik hantam sampai seluruh layar terbuka dan menampakkan aplikasi. Latarnya biru malam polos, tanpa bidang bulat di belakang pemain. Karakter adalah 12 bingkai gerakan smash tampak samping (`assets/splash/smash/`, dipotong oleh `tool/split_frames.py` dari lembar `pemain-gerakan-smash.webp`) yang diputar berurutan: siap, langkah, muat, lepas landas, pukul, lanjutan, mendarat (`lib/app/splash/`). Kalau pengaturan "kurangi gerak" aktif, atau gambar karakter gagal dibaca dalam 1,5 detik, splash hanya memudarkan logo atau dilewati.
 
 ### 5.2 Pengenalan (`/kenalan`)
 
@@ -398,6 +399,7 @@ Kartu "Ringkasan <bulan>": pemasukan bulan ini (promosi lomba dan paket toko), r
 
 ## 11. Model bisnis dan pembayaran
 
+Rincian lengkap ada di dokumen model bisnis ("Model Bisnis YukBadmin: Freemium PB dan Paket Toko"). Yang sudah ada di app:
 
 | Sumber | Harga | Status di app |
 |---|---|---|
@@ -467,12 +469,15 @@ Acuan lengkap di `docs/DESIGN.md` dan Figma file `tHtwD5zOj78nGucjBPecnc`, halam
 - **Teks**: Bahasa Indonesia yang wajar, sapaan "kamu", kata "tekan" untuk interaksi, tombol kata kerja + benda, pesan galat menyebut cara memperbaiki. Tidak mengarang nomor, ulasan, atau jumlah.
 - **Aksesibilitas**: tombol ikon punya tooltip, judul seksi ditandai header, hormati "kurangi gerak", lolos layar 320 × 640 dengan skala teks 1,3.
 
-## 15. Aturan kerja untuk pengembang dan AI
+## 15. Aturan kerja untuk pengembang
 
+- Baca dokumen ini sebelum mengubah apa pun.
 - Setiap layar baru butuh keadaan kosong, keadaan galat, validasi isian dengan pesan yang menjelaskan cara memperbaiki, konfirmasi untuk tindakan yang menghapus data, dan tes layar kecil (320 × 640, teks 1,3).
 - Tambah tes untuk logika dan alur baru. Dalam tes widget, panggil `pumpAndSettle()` setelah setiap `tap` atau `ensureVisible` sebelum `enterText`, dan gulir dulu sebelum mencari teks di `ListView`.
 - Selesai berarti `flutter analyze` "No issues found!" dan `flutter test` lolos semua.
 - SQL ditulis sebagai file migrasi dan dijalankan Hanzelius; Edge Function di-deploy Hanzelius (lewat dashboard atau `npx supabase functions deploy <nama>`).
+- Jangan commit atau push tanpa diminta.
+- Jangan commit `env/dev.json`.
 - Gambar harus berlisensi bebas dan diberi kredit.
 
 ## 16. Batasan dan pekerjaan berikutnya
