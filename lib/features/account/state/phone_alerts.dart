@@ -29,6 +29,7 @@ String noticeAlertKey(PlayerNotice n) =>
 /// Semua yang layak jadi notifikasi HP sekarang: isi halaman Notifikasi dan
 /// kabar masuk dari daftar tunggu.
 final phoneAlertsProvider = Provider<List<PhoneAlert>>((ref) {
+  final now = ref.watch(nowProvider)();
   return [
     for (final p in ref.watch(promotionNoticesProvider))
       (
@@ -40,7 +41,11 @@ final phoneAlertsProvider = Provider<List<PhoneAlert>>((ref) {
             '${monthNames[p.event.start.month - 1].substring(0, 3)}.',
       ),
     for (final n in ref.watch(playerNoticesProvider))
-      (key: noticeAlertKey(n), title: n.title, body: n.message),
+      // Tagihan sesi mendatang dibuat saat pemain sendiri menekan Ikut, jadi
+      // cukup tampil di halaman Notifikasi. HP baru diberi tahu setelah
+      // sesinya mulai dan iurannya masih belum dibayar.
+      if (n.kind != NoticeKind.unpaid || !n.time.isAfter(now))
+        (key: noticeAlertKey(n), title: n.title, body: n.message),
     ...ref.watch(planRequestAlertsProvider),
     ...ref.watch(shopReportAlertsProvider),
     ...ref.watch(pbPlusAlertsProvider),

@@ -186,9 +186,15 @@ class Due {
   /// mungkin sudah terkirim, jadi catatannya disimpan sampai pengurus memeriksa.
   final DateTime? cancelledAt;
 
-  /// Masih dihitung sebagai iuran: tidak sedang dikembalikan dan bukan tagihan
-  /// belum lunas milik member yang sudah batal.
-  bool get billable => refund == null && (paid || cancelledAt == null);
+  /// Nominalnya Rp0, jadi tidak ada yang perlu dibayar. Catatannya disimpan
+  /// supaya pengurus masih bisa mengisi nominalnya.
+  bool get free =>
+      amount == 0 && !paid && refund == null && cancelledAt == null;
+
+  /// Masih dihitung sebagai iuran: ada nominalnya, tidak sedang dikembalikan,
+  /// dan bukan tagihan belum lunas milik member yang sudah batal.
+  bool get billable =>
+      refund == null && (paid || (cancelledAt == null && amount > 0));
 
   /// Lunas lewat transfer: ada bukti yang disetujui. Lunas tanpa bukti berarti
   /// tunai, jadi cara bayar tidak perlu kolom sendiri.
