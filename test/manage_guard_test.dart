@@ -328,8 +328,8 @@ void main() {
     testWidgets('mundur antar langkah tidak bertanya', (tester) async {
       final c = await start(tester, open: '/daftar-pb', withPb: false);
       await tester.enterText(field('Misal: PB Smash Surabaya'), 'PB Uji');
-      await tester.enterText(field('Misal: GOR Kertajaya'), 'GOR Uji');
       await pickLocation(tester);
+      await renameVenue(tester, 'GOR Uji');
       await tester.ensureVisible(field('Misal: 0812 3456 7890'));
       await tester.pumpAndSettle();
       await tester.enterText(field('Misal: 0812 3456 7890'), '081234567890');

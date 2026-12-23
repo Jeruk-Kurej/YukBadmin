@@ -301,10 +301,9 @@ void main() {
       );
       c.read(routerProvider).go('/beranda');
       await tester.pumpAndSettle();
-      final text = find.textContaining(
-        'Kamu telah tergabung dalam Main bareng hari Selasa, 17 Nov.',
-      );
+      final text = find.text('Kamu masuk dari daftar tunggu');
       expect(text, findsOneWidget);
+      expect(find.text('Main bareng · Selasa, 17 Nov'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tap(tester, find.byTooltip('Tutup pemberitahuan'));
       expect(text, findsNothing);

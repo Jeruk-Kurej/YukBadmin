@@ -427,11 +427,11 @@ void main() {
       unawaited(c.read(routerProvider).push('/sesi/$id/iuran'));
       await tester.pumpAndSettle();
       bool paid() => c.read(manageProvider).eventById(id)!.dues[andi.id]!.paid;
-      await tap(tester, find.text('Lunas'));
+      await tap(tester, find.text('Batalkan lunas'));
       expect(find.text('Ya'), findsNothing);
       await tap(tester, find.text('Tetap lunas'));
       expect(paid(), isTrue);
-      await tap(tester, find.text('Lunas'));
+      await tap(tester, find.text('Batalkan lunas'));
       await tap(tester, find.text('Tandai belum lunas'));
       expect(paid(), isFalse);
     }, variant: _both);

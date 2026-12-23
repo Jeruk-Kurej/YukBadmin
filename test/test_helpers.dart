@@ -52,7 +52,7 @@ class FakeGeocoding implements GeocodingService {
   Future<GeoPlace?> reverse(double latitude, double longitude) async => place;
 }
 
-/// Mengisi kolom "Lokasi GOR" lewat pencarian tiruan.
+/// Mengisi kolom "Tempat main" lewat pencarian tiruan.
 Future<void> pickLocation(
   WidgetTester tester, [
   String query = 'GOR Kertajaya',
@@ -66,5 +66,19 @@ Future<void> pickLocation(
   await tester.enterText(input, query);
   await tester.pumpAndSettle();
   await tester.tap(find.byTooltip('Cari lokasi'));
+  await tester.pumpAndSettle();
+}
+
+/// Mengganti nama tempat main yang terisi dari pencarian.
+Future<void> renameVenue(WidgetTester tester, String name) async {
+  final button = find.text('Ubah nama');
+  await tester.ensureVisible(button);
+  await tester.pumpAndSettle();
+  await tester.tap(button);
+  await tester.pumpAndSettle();
+  await tester.enterText(
+    find.widgetWithText(TextFormField, 'Nama tempat'),
+    name,
+  );
   await tester.pumpAndSettle();
 }

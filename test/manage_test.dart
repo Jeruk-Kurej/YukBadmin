@@ -305,8 +305,8 @@ void main() {
 
       Finder field(String hint) => find.widgetWithText(TextFormField, hint);
       await tester.enterText(field('Misal: PB Smash Surabaya'), 'PB Uji Coba');
-      await tester.enterText(field('Misal: GOR Kertajaya'), 'GOR Uji');
       await pickLocation(tester);
+      await renameVenue(tester, 'GOR Uji');
       await tester.scrollUntilVisible(
         field('Misal: 0812 3456 7890'),
         120,
@@ -376,7 +376,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Tunai'));
       await tester.pumpAndSettle();
-      expect(find.text('Lunas'), findsOneWidget);
+      expect(find.text('Batalkan lunas'), findsOneWidget);
       expect(find.text('Ingatkan semua (1)'), findsNothing);
 
       // Salah pencet: dibatalkan lewat snackbar.
@@ -389,12 +389,12 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Tunai'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Lunas'));
+      await tester.tap(find.text('Batalkan lunas'));
       await tester.pumpAndSettle();
       expect(find.text('Tandai belum lunas?'), findsOneWidget);
       await tester.tap(find.text('Tetap lunas'));
       await tester.pumpAndSettle();
-      expect(find.text('Lunas'), findsOneWidget);
+      expect(find.text('Batalkan lunas'), findsOneWidget);
     });
 
     testWidgets('impor catatan menahan simpan sampai baris dicek', (

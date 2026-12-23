@@ -160,7 +160,8 @@ void main() {
       await tester.tap(find.byTooltip(RegExp('^Notifikasi')));
       await tester.pumpAndSettle();
       expect(find.text('Perlu tindakan'), findsWidgets);
-      expect(find.textContaining('Notifikasi HP muncul'), findsOneWidget);
+      // Tidak ada catatan biru di bawah daftar.
+      expect(find.textContaining('Notifikasi HP muncul'), findsNothing);
     });
 
     testWidgets('layar kecil dan teks besar tidak meluber', (tester) async {

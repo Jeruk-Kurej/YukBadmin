@@ -109,6 +109,8 @@ void main() {
 
     // Dibatalkan lalu dibayar tunai: bukti lama tidak ikut.
     manage.setPaid(event.id, member.id, false);
+    // Tunggu pemberitahuan di bawah layar hilang dulu.
+    await tester.pump(const Duration(seconds: 6));
     await tester.pumpAndSettle();
     await tap(find.text('Tandai lunas'));
     await tap(find.text('Tunai'));

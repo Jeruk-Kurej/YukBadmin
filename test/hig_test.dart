@@ -68,8 +68,8 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.enterText(field('Nama PB'), 'PB Uji Cepat');
-    await tester.enterText(field('Nama GOR atau lapangan'), 'GOR Uji');
     await pickLocation(tester);
+    await renameVenue(tester, 'GOR Uji');
     await tester.enterText(field('Nomor WhatsApp pengurus'), '081234567890');
     await tester.pumpAndSettle();
     await tester.tap(find.text('Buat sekarang'));

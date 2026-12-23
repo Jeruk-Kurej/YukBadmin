@@ -30,7 +30,8 @@ void main() {
 
   testWidgets('belum masuk diarahkan ke layar Masuk', (tester) async {
     await pumpApp(tester);
-    expect(find.text('YukBadmin'), findsOneWidget);
+    // Nama app di gambar pembuka dibacakan pembaca layar.
+    expect(find.bySemanticsLabel('YukBadmin'), findsOneWidget);
     expect(find.text('Masuk dengan Google'), findsOneWidget);
   });
 

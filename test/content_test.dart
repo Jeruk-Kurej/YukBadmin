@@ -407,14 +407,16 @@ void main() {
           ),
         );
 
-    testWidgets('kartu Tahukah Kamu? bergambar di Beranda', (tester) async {
+    testWidgets('Tahukah Kamu? tampil sebagai kartu tanya di Beranda', (
+      tester,
+    ) async {
       await start(tester);
       await tester.scrollUntilVisible(
         section('Tahukah Kamu?'),
         300,
         scrollable: find.byType(Scrollable).first,
       );
-      expect(find.byType(FactCard), findsWidgets);
+      expect(find.byType(FactQuizCard), findsOneWidget);
     });
 
     testWidgets('detail menampilkan daftar jenis', (tester) async {

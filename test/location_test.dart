@@ -66,6 +66,11 @@ void main() {
     await tester.pumpAndSettle();
 
     // PB lama tanpa titik: cari lokasinya, pin dan alamat terisi.
+    expect(find.text('GOR Uji'), findsOneWidget);
+    await tester.ensureVisible(find.text('Cari di peta'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cari di peta'));
+    await tester.pumpAndSettle();
     await pickLocation(tester);
     expect(
       find.descendant(
@@ -74,7 +79,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.textContaining('Jalan Kertajaya'), findsOneWidget);
+    expect(find.text('Gubeng · Surabaya Timur'), findsOneWidget);
 
     await tester.ensureVisible(find.text('Simpan perubahan'));
     await tester.pumpAndSettle();

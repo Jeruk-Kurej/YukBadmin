@@ -37,11 +37,11 @@ void main() {
     ],
   );
 
-  testWidgets('bagian bernomor dan penanda Opsional tampil', (tester) async {
+  testWidgets('bagian bernomor dan tanda (opsional) tampil', (tester) async {
     await tester.pumpWidget(host(form()));
     expect(find.text('1'), findsOneWidget);
     expect(find.text('Kontak dan lokasi'), findsOneWidget);
-    expect(find.text('Opsional'), findsOneWidget);
+    expect(find.text('(opsional)'), findsOneWidget);
     expect(find.text('Tahun berdiri'), findsOneWidget);
     await tester.tap(find.text('Simpan'));
     await tester.pumpAndSettle();

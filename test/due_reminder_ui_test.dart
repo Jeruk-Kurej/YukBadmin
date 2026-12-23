@@ -65,8 +65,20 @@ void main() {
   testWidgets('tombol per member menyesuaikan saluran', (tester) async {
     await start(tester);
     expect(find.text('Ingatkan'), findsOneWidget);
-    expect(find.text('Ingatkan lewat WhatsApp'), findsOneWidget);
+    expect(find.text('Chat WhatsApp'), findsOneWidget);
     expect(find.text('Ingatkan semua (2)'), findsOneWidget);
+  });
+
+  testWidgets('tombol di semua baris sama lebar dan sama tinggi', (
+    tester,
+  ) async {
+    await start(tester);
+    final sizes = {
+      for (final label in ['Ingatkan', 'Chat WhatsApp', 'Tandai lunas'])
+        for (final e in find.widgetWithText(OutlinedButton, label).evaluate())
+          (e.size!.width.round(), e.size!.height.round()),
+    };
+    expect(sizes, hasLength(1));
   });
 
   testWidgets('Ingatkan satu member lewat app mencatat dan mengunci tombol', (

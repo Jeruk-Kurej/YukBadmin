@@ -234,8 +234,8 @@ void main() {
     }) async {
       await type(tester, 'Nama lomba', title);
       await type(tester, 'Penyelenggara', 'Panitia Uji');
-      await type(tester, 'Nama tempat', 'GOR Uji');
       await pickLocation(tester);
+      await renameVenue(tester, 'GOR Uji');
       await pickDay(tester, 'Tanggal mulai', 20);
       await pickDay(tester, 'Tanggal selesai', 21);
       await pickDay(tester, 'Batas pendaftaran', 15);
@@ -653,7 +653,7 @@ void main() {
       );
       expect(
         find.text(
-          'Cari lokasi tempat lomba atau tempel link Google Maps, lalu pilih hasilnya.',
+          'Cari tempat lombanya atau tempel link Google Maps, lalu pilih hasilnya.',
         ),
         findsOneWidget,
       );

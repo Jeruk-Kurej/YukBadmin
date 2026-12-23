@@ -353,7 +353,7 @@ void main() {
       final list = find.byType(ListView).last;
       expect(tester.getBottomLeft(list).dy, 844);
 
-      final info = find.textContaining('Transfer BCA');
+      final info = find.text('1234567890 a.n. Hendra');
       await tester.scrollUntilVisible(
         info,
         200,
@@ -363,7 +363,9 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(tester.widget<Text>(info).data, endsWith('tunai saat sesi.'));
+      expect(find.text('Transfer BCA'), findsOneWidget);
+      expect(find.text('Tunai'), findsOneWidget);
+      expect(find.text('Saat sesi'), findsOneWidget);
       final text = tester.renderObject<RenderParagraph>(
         find.descendant(of: info, matching: find.byType(RichText)),
       );
@@ -420,7 +422,7 @@ void main() {
         await tester.pumpAndSettle();
         await tap(tester, find.text('Andi Pratama'));
         expect(find.text('Sebagai Andi'), findsOneWidget);
-        expect(find.text('Transfer BCA 1234567890 a.n. Bryan'), findsOneWidget);
+        expect(find.text('1234567890 a.n. Bryan'), findsOneWidget);
         await tap(tester, find.text('Ikut sesi ini'));
         expect(c.read(manageProvider).events.single.rsvps[andi.id], Rsvp.ikut);
 
@@ -465,7 +467,7 @@ void main() {
         await tap(tester, find.text('Setujui, lunas'));
         due = c.read(manageProvider).events.single.dues[andi.id]!;
         expect(due.paid, isTrue);
-        expect(find.text('Lunas'), findsOneWidget);
+        expect(find.text('Batalkan lunas'), findsOneWidget);
       },
     );
 
