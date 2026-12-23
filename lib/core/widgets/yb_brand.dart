@@ -259,13 +259,17 @@ class YbSheetHeader extends StatelessWidget {
   const YbSheetHeader({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.fromLTRB(16, 8, 16, 20),
+    this.padding = const EdgeInsets.fromLTRB(16, topGap, 16, 20),
   });
 
   final Widget child;
   final EdgeInsets padding;
 
   static const radius = 28.0;
+
+  /// Jarak isi kepala dari status bar. Bilah ringkas layar dorongan muncul
+  /// setelah jarak ini habis tergulir ([YbCollapsingTitle.threshold]).
+  static const topGap = 8.0;
 
   @override
   Widget build(BuildContext context) {
@@ -600,24 +604,32 @@ class YbNightTextButton extends StatelessWidget {
   });
 
   final String label;
-  final VoidCallback onPressed;
+
+  /// Null: tombol nonaktif, tulisannya meredup.
+  final VoidCallback? onPressed;
 
   @override
-  // Tombol kapsul kaca seperti tombol bilah navigasi iOS ("Edit"): latar
-  // tembus pandang dengan garis tipis, jadi selalu terlihat di atas latar
-  // biru malam.
+  // Tombol kapsul seperti tombol bilah navigasi iOS ("Edit"): latar sedikit
+  // terang dengan garis tepi putih, jadi terlihat jelas di atas biru malam.
   Widget build(BuildContext context) => TextButton(
     onPressed: onPressed,
     style: TextButton.styleFrom(
       foregroundColor: YbColors.onNight,
+      disabledForegroundColor: YbColors.onNight.withValues(alpha: 0.6),
       backgroundColor: Colors.white.withValues(alpha: 0.16),
+      disabledBackgroundColor: Colors.white.withValues(alpha: 0.08),
+      // Gaya huruf dipasang di sini, bukan di Text: warna bawaan YbText gelap
+      // dan akan menimpa warna tulisan tombol.
+      textStyle: YbText.body(size: 16, weight: FontWeight.w600),
       minimumSize: const Size(64, 40),
       padding: const EdgeInsets.symmetric(horizontal: 16),
       shape: StadiumBorder(
-        side: BorderSide(color: Colors.white.withValues(alpha: 0.24)),
+        side: BorderSide(
+          color: Colors.white.withValues(alpha: onPressed == null ? 0.24 : 0.5),
+        ),
       ),
     ),
-    child: Text(label, style: YbText.body(size: 16, weight: FontWeight.w600)),
+    child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
   );
 }
 
@@ -642,10 +654,10 @@ class YbCollapsingTitle extends StatefulWidget {
     required this.title,
     required this.child,
     this.darkTop = false,
-    this.threshold = 56,
+    double? threshold,
     this.back = false,
     this.onBack,
-  });
+  }) : threshold = threshold ?? (back ? YbSheetHeader.topGap : 56);
 
   final String title;
   final Widget child;
@@ -656,7 +668,10 @@ class YbCollapsingTitle extends StatefulWidget {
   /// Pengganti aksi kembali bawaan (`maybePop`, jadi [DiscardGuard] tetap bertanya).
   final VoidCallback? onBack;
 
-  /// Jarak gulir sampai bilah ringkas mulai tampil.
+  /// Jarak gulir sampai bilah ringkas mulai tampil. Bawaannya 56, yaitu setelah
+  /// judul besar lewat. Dengan [back], bilah muncul sebelum tombol kembali di
+  /// kepala layar menyentuh status bar, supaya selalu ada tombol kembali yang
+  /// bisa ditekan di posisi gulir mana pun.
   final double threshold;
 
   /// Bagian atas isinya gelap (misalnya foto) sehingga ikon status bar harus
@@ -719,8 +734,8 @@ class _YbCollapsingTitleState extends State<YbCollapsingTitle>
     if (n.depth != 0 || n.metrics.axis != Axis.vertical) return false;
     final source = n.context;
     if (source != null) _position = Scrollable.maybeOf(source)?.position;
-    // Kepala yang lebih pendek dari ambang (misalnya kepala layar dorongan
-    // di NestedScrollView) dianggap lewat begitu tergulir habis.
+    // Isi yang hanya bisa digulir kurang dari ambang dianggap lewat begitu
+    // tergulir habis.
     final m = n.metrics;
     final compact =
         m.pixels > widget.threshold ||
@@ -774,40 +789,46 @@ class _YbCollapsingTitleState extends State<YbCollapsingTitle>
                 duration: const Duration(milliseconds: 180),
                 child: ExcludeSemantics(
                   excluding: !_compact,
-                  child: YbGlass.blurred(
-                    child: Container(
-                      height: top + height,
-                      // Judul di tengah di kedua platform. Jarak 56 di kedua
-                      // sisi: tempat tombol kembali, dan supaya tetap simetris.
-                      padding: EdgeInsets.fromLTRB(56, top, 56, 0),
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        // Tembus pandang seperti bilah navigasi iOS: isi di
-                        // bawahnya samar terlihat.
-                        color: YbGlass.fill,
-                        border: Border(
-                          bottom: BorderSide(color: YbGlass.edge, width: 0.5),
+                  // Kepala biru malam bisa masih ada di balik bilah ini dan
+                  // meminta ikon jam putih, jadi bilah mengatur ikonnya
+                  // sendiri.
+                  child: AnnotatedRegion<SystemUiOverlayStyle>(
+                    value: style,
+                    child: YbGlass.blurred(
+                      child: Container(
+                        height: top + height,
+                        // Judul di tengah di kedua platform. Jarak 56 di kedua
+                        // sisi: tempat tombol kembali, dan supaya tetap simetris.
+                        padding: EdgeInsets.fromLTRB(56, top, 56, 0),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          // Tembus pandang seperti bilah navigasi iOS: isi di
+                          // bawahnya samar terlihat.
+                          color: YbGlass.fill,
+                          border: Border(
+                            bottom: BorderSide(color: YbGlass.edge, width: 0.5),
+                          ),
                         ),
-                      ),
-                      // Teks hanya dibangun saat bilah tampil, supaya judul
-                      // tidak terbaca dua kali.
-                      // RichText, bukan Text: judul ini salinan judul besar,
-                      // jadi pencarian teks (find.text) tetap menemukan satu
-                      // judul saja, yaitu judul besar beserta tombolnya.
-                      child: !_compact
-                          ? null
-                          : RichText(
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              textScaler: MediaQuery.textScalerOf(context),
-                              text: TextSpan(
-                                text: widget.title,
-                                style: YbText.body(
-                                  size: 17,
-                                  weight: FontWeight.w600,
+                        // Teks hanya dibangun saat bilah tampil, supaya judul
+                        // tidak terbaca dua kali.
+                        // RichText, bukan Text: judul ini salinan judul besar,
+                        // jadi pencarian teks (find.text) tetap menemukan satu
+                        // judul saja, yaitu judul besar beserta tombolnya.
+                        child: !_compact
+                            ? null
+                            : RichText(
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                textScaler: MediaQuery.textScalerOf(context),
+                                text: TextSpan(
+                                  text: widget.title,
+                                  style: YbText.body(
+                                    size: 17,
+                                    weight: FontWeight.w600,
+                                  ),
                                 ),
                               ),
-                            ),
+                      ),
                     ),
                   ),
                 ),
