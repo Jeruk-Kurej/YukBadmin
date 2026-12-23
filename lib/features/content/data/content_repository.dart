@@ -210,7 +210,7 @@ final seedArticles = <Article>[
   Article(
     id: 'a-8',
     topic: ArticleTopic.raket,
-    title: 'Arti kode 3U, 4U, dan 5U di raket',
+    title: 'Apa arti kode 3U, 4U, dan 5U di raket?',
     summary: 'Kode U menunjukkan kelas berat raket. Makin besar angkanya, justru makin ringan raketnya.',
     body:
         'Di raket sering tertulis kode seperti 3U, 4U, atau 5U. Kode ini menunjukkan kelas berat raket tanpa senar. Menurut panduan Central Sports:\n'
@@ -269,7 +269,7 @@ final seedArticles = <Article>[
   Article(
     id: 'a-10',
     topic: ArticleTopic.senar,
-    title: 'Senar kencang belum tentu lebih baik',
+    title: 'Senar kencang, apa pasti lebih baik?',
     summary: 'Pemain baru disarankan memakai tegangan sekitar 22–24 lbs. Senar yang lebih kendur lebih memaafkan dan ramah untuk lengan.',
     body:
         'Tegangan senar diukur dalam pon (lbs). Panduan Central Sports menyarankan sekitar 22–24 lbs untuk pemain di 12 bulan pertamanya, dan 20–22 lbs untuk anak-anak atau pemain yang sangat baru.\n\n'
@@ -324,7 +324,7 @@ final seedArticles = <Article>[
   Article(
     id: 'a-12',
     topic: ArticleTopic.kok,
-    title: 'Satu shuttlecock, sekitar 16 helai bulu',
+    title: 'Ada berapa helai bulu di satu shuttlecock?',
     summary: 'Shuttlecock bulu dibuat dari sekitar 16 helai bulu angsa atau bebek yang ditancapkan pada dasar gabus.',
     body:
         'Shuttlecock bulu terdiri dari sekitar 16 helai bulu angsa atau bebek yang saling menumpuk dan ditancapkan pada dasar gabus berbentuk setengah bola. Beratnya hanya sekitar 4,75–5,50 gram.\n\n'
@@ -349,7 +349,7 @@ final seedArticles = <Article>[
   Article(
     id: 'a-13',
     topic: ArticleTopic.kok,
-    title: 'Arti angka 76–79 di tabung shuttlecock',
+    title: 'Apa arti angka 76–79 di tabung shuttlecock?',
     summary: 'Angka di tabung shuttlecock menunjukkan kecepatannya. Makin kecil angkanya, makin lambat shuttlecock-nya.',
     body:
         'Di tabung shuttlecock sering tertulis angka seperti 76, 77, 78, atau 79, kadang juga 1 sampai 4. Angka ini menunjukkan kecepatan shuttlecock. Menurut panduan Decathlon, makin kecil angkanya, makin lambat shuttlecock tersebut.\n\n'
@@ -376,7 +376,7 @@ final seedArticles = <Article>[
   Article(
     id: 'a-14',
     topic: ArticleTopic.kok,
-    title: 'Pukulan tercepat di dunia, 565 km/jam',
+    title: 'Seberapa cepat smash tercepat di dunia?',
     summary: 'Rekor Guinness pukulan badminton tercepat dipegang Satwiksairaj Rankireddy dari India, tercatat pada 2023.',
     body:
         'Pada 14 April 2023, pemain ganda India Satwiksairaj Rankireddy mencatat pukulan badminton tercepat versi Guinness World Records: 565 km/jam. Pengukurannya dilakukan di pabrik Yonex di Soka, Saitama, Jepang.\n\n'
@@ -389,7 +389,7 @@ final seedArticles = <Article>[
   Article(
     id: 'a-15',
     topic: ArticleTopic.sepatu,
-    title: 'Kenapa sepatu lari tidak cocok untuk badminton',
+    title: 'Kenapa sepatu lari tidak cocok untuk badminton?',
     summary: 'Sepatu lari kurang stabil untuk gerak ke samping. Sepatu badminton memakai sol karet yang anti-selip.',
     body:
         'Badminton penuh gerak ke samping, berhenti mendadak, dan lompatan. Menurut Victor, sepatu lari kurang punya kestabilan ke samping yang dibutuhkan badminton karena banyak bagian jaring (mesh), tumit lebih tinggi, dan bantalan tengah yang lebih empuk. Victor juga menyebut sepatu lari bisa menambah risiko pergelangan kaki terkilir.\n\n'

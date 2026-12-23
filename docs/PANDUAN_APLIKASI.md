@@ -195,7 +195,7 @@ Masalah: member perlu tahu jadwal, menjawab ikut, dan membayar iuran tanpa berta
 - **Iuranku**: status per sesi: belum bayar, menunggu dicek, ditolak (dengan alasan), lunas. Cara bayar diisi pengurus di Profil PB.
 - **Kirim bukti transfer**: foto bukti dikirim, pengurus mengecek.
 - **Batal ikut dan pengembalian**: di atas batas jam pembatalan, uang dikembalikan; lewat batas, member bisa mengajukan dengan alasan, lalu pengurus menyetujui, menolak, atau menandai sudah dikembalikan.
-- Satu ajakan utama di kartu PB (`clubNextAction`): "Jawab n sesi mendatang", lalu "Bayar n iuran", lalu "n bukti menunggu dicek", lalu "Semua beres".
+- Kartu PB berupa tiket: tanggal, jam, dan tempat sesi terdekat, atau "Jadwal belum keluar". Paling banyak satu ajakan (`clubNextAction`): "Jawab n sesi", lalu "Bayar n iuran", lalu "n bukti menunggu dicek". Kalau tidak ada yang perlu dilakukan, tidak ada ajakan.
 - Member tidak punya kontrol ubah; jadwal dan iuran diatur pengurus. Ada tombol "Tanya <pengurus>".
 
 ### 6.7 Perlengkapan (`/perlengkapan`, `/produk/:id`, `/toko/:id`)
@@ -252,7 +252,7 @@ Di Beranda berupa kartu yang digeser; "Lihat semua" membuka daftar dua kolom (sa
 ### 7.1 Daftarkan PB (`/daftar-pb`)
 
 Tiga langkah dengan bilah progres, dan tombol "Buat sekarang" di langkah pertama untuk membuat PB dengan nilai awal lalu melengkapinya nanti.
-- Isian: nama PB, logo, tahun berdiri, **Lokasi GOR** (satu kolom: cari nama tempat atau tempel link Google Maps; kecamatan dan wilayah terisi otomatis), rentang level, pakai tes level, iuran per sesi, jadwal mingguan, WhatsApp, deskripsi, foto.
+- Isian: nama PB, logo, tahun berdiri, **Tempat main** (satu kolom: cari nama tempat atau tempel link Google Maps; nama, kecamatan, dan wilayah terisi otomatis), rentang level, pakai tes level, iuran per sesi, jadwal mingguan, WhatsApp, deskripsi, foto.
 - Langkah 3 menampilkan pratinjau kartu seperti di Cari PB, lalu ringkasan yang bisa ditekan untuk mengubah.
 - Galat isian hilang sendiri saat diperbaiki.
 

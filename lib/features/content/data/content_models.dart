@@ -162,6 +162,9 @@ class Article {
   ArticleKind get kind => topic.kind;
   bool get hasCover => coverPath != null && coverPath!.isNotEmpty;
 
+  /// Judulnya pertanyaan, jadi bisa tampil sebagai kartu tanya.
+  bool get isQuestion => title.trimRight().endsWith('?');
+
   /// Tips dari seorang legenda: tampil sebagai kartu berfoto.
   bool get isLegend => personName != null && personName!.trim().isNotEmpty;
   bool get hasPhoto => photoPath != null && photoPath!.isNotEmpty;

@@ -84,8 +84,9 @@ class ArticleCard extends StatelessWidget {
   }
 }
 
-/// Seksi Beranda untuk satu jenis artikel: judul dengan "Lihat semua" dan
-/// satu baris kartu yang digeser. Tidak tampil kalau belum ada isinya.
+/// Seksi Beranda untuk satu jenis artikel: judul dengan "Lihat semua", lalu
+/// kartu pemain yang digeser (Tips Legenda) atau satu kartu tanya dan dua baris
+/// pendek (Tahukah Kamu?). Tidak tampil kalau belum ada isinya.
 class ArticleCarouselSection extends ConsumerWidget {
   const ArticleCarouselSection({super.key, required this.kind, this.topics});
 
@@ -105,9 +106,7 @@ class ArticleCarouselSection extends ConsumerWidget {
     final shown = list.take(_max).toList();
     // Kartu legenda lebih ramping dan tinggi, seperti kartu pemain.
     final screen = MediaQuery.sizeOf(context).width;
-    final cardWidth = kind == ArticleKind.tips
-        ? (screen * 0.56).clamp(190.0, 230.0)
-        : (screen * 0.6).clamp(200.0, 250.0);
+    final cardWidth = (screen * 0.56).clamp(190.0, 230.0);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -120,21 +119,61 @@ class ArticleCarouselSection extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 10),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final (i, a) in shown.indexed) ...[
-                  if (i > 0) const SizedBox(width: 12),
-                  ArticleCard(article: a, width: cardWidth),
+        if (kind == ArticleKind.edukasi)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 19, 0),
+            child: _FactGroup(list),
+          )
+        else
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final (i, a) in shown.indexed) ...[
+                    if (i > 0) const SizedBox(width: 12),
+                    ArticleCard(article: a, width: cardWidth),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
-        ),
+      ],
+    );
+  }
+}
+
+/// Kartu tanya untuk satu fakta, lalu dua fakta lain sebagai baris pendek.
+class _FactGroup extends StatelessWidget {
+  const _FactGroup(this.articles);
+
+  final List<Article> articles;
+
+  @override
+  Widget build(BuildContext context) {
+    // Yang judulnya pertanyaan lebih cocok jadi kartu tanya.
+    final quiz =
+        articles.where((a) => a.isQuestion).firstOrNull ?? articles.first;
+    final rest = articles.where((a) => a.id != quiz.id).take(2).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        FactQuizCard(article: quiz),
+        if (rest.isNotEmpty) ...[
+          const SizedBox(height: 17),
+          YbGroup(
+            children: [
+              for (final a in rest)
+                YbListRow(
+                  icon: a.topic.icon,
+                  title: a.title,
+                  onTap: () => context.push('/artikel/${a.id}'),
+                ),
+            ],
+          ),
+        ],
       ],
     );
   }
