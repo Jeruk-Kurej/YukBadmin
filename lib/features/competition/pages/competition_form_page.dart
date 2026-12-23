@@ -11,6 +11,7 @@ import '../../../core/data/load_state.dart';
 import '../../manage/data/manage_models.dart'
     show displayWhatsapp, normalizeWhatsapp;
 import '../../manage/pages/location_field.dart';
+import '../../manage/pages/venue_field.dart';
 import '../../manage/pages/manage_widgets.dart';
 import '../../manage/state/manage_providers.dart' show nowProvider;
 import '../../payment/payment.dart';
@@ -450,7 +451,8 @@ class _CompetitionFormPageState extends ConsumerState<CompetitionFormPage> {
                 const SizedBox(height: 16),
               ],
               LabeledField(
-                label: widget.admin ? 'Poster (opsional)' : 'Poster lomba',
+                label: 'Poster lomba',
+                optional: widget.admin,
                 helper: 'Tim memeriksa poster sebelum lomba tayang.',
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -522,41 +524,16 @@ class _CompetitionFormPageState extends ConsumerState<CompetitionFormPage> {
                 ),
               ),
               LabeledField(
-                label: 'Nama tempat',
-                child: TextFormField(
-                  controller: _venue,
-                  maxLength: 100,
-                  textCapitalization: TextCapitalization.words,
-                  textInputAction: TextInputAction.next,
-                  decoration: const InputDecoration(
-                    hintText: 'Misal: GOR Kertajaya',
-                  ),
-                  validator: (v) => _required(v, 'Isi nama tempat lombanya.'),
-                ),
-              ),
-              LabeledField(
-                label: 'Lokasi',
-                child: FormField<PbLocation>(
-                  initialValue: _location,
-                  validator: (_) =>
-                      _location == null || cityOf(_location!).isEmpty
-                      ? 'Cari lokasi tempat lomba atau tempel link Google '
-                            'Maps, lalu pilih hasilnya.'
+                label: 'Tempat lomba',
+                child: VenueField(
+                  name: _venue,
+                  location: _location,
+                  searchError: 'Cari tempat lombanya atau tempel link Google Maps, lalu pilih hasilnya.',
+                  accept: (v) => cityOf(v).isEmpty
+                      ? 'Kotanya belum ketemu. Coba tambahkan nama kotanya.'
                       : null,
-                  builder: (field) => LocationField(
-                    value: _location,
-                    errorText: field.errorText,
-                    onChanged: (v) {
-                      setState(() {
-                        // Nama tempat diisi dari lokasi kalau masih kosong.
-                        if (v != null && _venue.text.trim().isEmpty) {
-                          _venue.text = v.label.split(',').first.trim();
-                        }
-                        _location = v;
-                      });
-                      field.didChange(v);
-                    },
-                  ),
+                  onNameChanged: () => setState(() {}),
+                  onChanged: (v) => setState(() => _location = v),
                 ),
               ),
               _dateField(

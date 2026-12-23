@@ -12,16 +12,15 @@ class ProductArt extends StatelessWidget {
 
   static List<Color> get _accents => [
     YbColors.primary,
-    Color(0xFF2F5FA8),
-    Color(0xFF1F8F6A),
-    Color(0xFFD98A2B),
+    YbBrand.limeDot,
+    YbBrand.featherBlue,
   ];
 
   @override
   Widget build(BuildContext context) {
     return ExcludeSemantics(
       child: ColoredBox(
-        color: YbColors.isDark ? YbColors.line : const Color(0xFFF3EEEB),
+        color: YbColors.isDark ? YbColors.line : YbColors.primarySoft,
         child: CustomPaint(
           painter: _ArtPainter(category, _accents[seed % _accents.length]),
           child: const SizedBox.expand(),

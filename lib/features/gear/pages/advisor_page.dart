@@ -193,7 +193,8 @@ class _AdvisorPageState extends ConsumerState<AdvisorPage> {
               ),
               _Question(
                 number: 4,
-                title: 'Posisi yang paling sering (opsional)',
+                title: 'Posisi yang paling sering',
+                subtitle: '(opsional)',
                 child: Wrap(
                   spacing: 8,
                   runSpacing: 8,
