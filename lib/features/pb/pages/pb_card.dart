@@ -15,11 +15,6 @@ import '../../../core/widgets/covers.dart';
 import '../../pb_plus/pb_plus_widgets.dart' show PlusBadge;
 import '../../auth/guest_gate.dart';
 
-YbTag memberTypeTag(MemberType type) => YbTag(
-  type.label,
-  tone: type == MemberType.tetap ? YbTagTone.primarySoft : YbTagTone.accent,
-);
-
 /// Membuka detail PB. Tamu diminta masuk dulu: daftar PB boleh dilihat tanpa
 /// akun, isinya tidak.
 Future<void> openPb(

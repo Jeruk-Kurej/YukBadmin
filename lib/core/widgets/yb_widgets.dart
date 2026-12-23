@@ -5,13 +5,13 @@ import 'dart:ui' show ImageFilter;
 import 'package:flutter/cupertino.dart'
     show CupertinoActivityIndicator, CupertinoSwitch;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 import 'package:flutter/services.dart'
     show FilteringTextInputFormatter, HapticFeedback;
 import 'package:intl/intl.dart';
 
 import '../../app/platform.dart';
 import '../../app/theme.dart';
-import 'half_sheet.dart';
 import 'photo.dart';
 import 'yb_brand.dart' show ybTabReselected;
 
@@ -1302,28 +1302,9 @@ List<T> ybPageSlice<T>(List<T> items, int page, int size) {
 int ybPageCount(int count, int size) =>
     count == 0 ? 1 : (count - 1) ~/ size + 1;
 
-/// Slot nomor di [YbPager]: nomor halaman (mulai 0) atau titik-titik (null).
-List<int?> ybPagerSlots(int current, int pageCount) {
-  if (pageCount <= 5) return [for (var i = 0; i < pageCount; i++) i];
-  final keep = {0, pageCount - 1, current};
-  final sorted = keep.toList()..sort();
-  final slots = <int?>[];
-  for (final (i, p) in sorted.indexed) {
-    if (i > 0) {
-      final gap = p - sorted[i - 1];
-      // Celah satu halaman lebih jelas ditulis nomornya daripada titik-titik.
-      if (gap == 2) slots.add(p - 1);
-      if (gap > 2) slots.add(null);
-    }
-    slots.add(p);
-  }
-  return slots;
-}
-
-/// Navigasi halaman untuk daftar panjang: panah, halaman pertama dan
-/// terakhir, titik-titik untuk halaman yang dilompati, dan halaman aktif di
-/// tengah berupa kotak stiker limau yang bisa diketik. Titik-titik membuka
-/// lembar untuk memilih halaman. Tidak tampil kalau hanya ada satu halaman.
+/// Navigasi halaman untuk daftar panjang: panah kiri, "Halaman", kotak nomor
+/// yang bisa diketik, "dari N", dan panah kanan. Kotaknya selalu di tengah dan
+/// tidak bergeser saat halaman berganti. Tidak tampil kalau hanya satu halaman.
 class YbPager extends StatefulWidget {
   const YbPager({
     super.key,
@@ -1410,38 +1391,6 @@ class _YbPagerState extends State<YbPager> {
     if (n - 1 != _current) widget.onChanged(n - 1);
   }
 
-  Future<void> _pick() async {
-    final picked = await showYbHalfSheet<int>(
-      context,
-      builder: (context, controller) => ListView(
-        controller: controller,
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-        children: [
-          Text('Pilih halaman', style: YbText.display(size: 20)),
-          const SizedBox(height: 4),
-          Text(
-            'Halaman ${_current + 1} dari ${widget.pageCount}',
-            style: YbText.body(size: 13, color: YbColors.muted),
-          ),
-          const SizedBox(height: 14),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (var i = 0; i < widget.pageCount; i++)
-                _PageNumber(
-                  number: i + 1,
-                  selected: i == _current,
-                  onTap: () => Navigator.of(context).pop(i),
-                ),
-            ],
-          ),
-        ],
-      ),
-    );
-    if (picked != null && picked != _current) widget.onChanged(picked);
-  }
-
   @override
   Widget build(BuildContext context) {
     final count = widget.pageCount;
@@ -1451,42 +1400,92 @@ class _YbPagerState extends State<YbPager> {
       tooltip: tip,
       onPressed: target == null ? null : () => widget.onChanged(target),
       icon: Icon(icon),
-      color: YbColors.ink,
-      disabledColor: YbColors.muted.withValues(alpha: 0.4),
+      style: IconButton.styleFrom(
+        minimumSize: Size.square(ybMinTap),
+        shape: const CircleBorder(),
+        side: BorderSide(
+          color: target == null ? YbColors.line : YbColors.control,
+        ),
+        foregroundColor: YbColors.ink,
+        disabledForegroundColor: YbColors.muted.withValues(alpha: 0.4),
+      ),
     );
+    // Digabung dengan gaya bawaan, supaya lebar yang diukur sama persis dengan
+    // yang digambar oleh Text.
+    final style = DefaultTextStyle.of(context).style
+        .merge(YbText.body(color: YbColors.muted));
+    double widthOf(String text) {
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: style),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+        maxLines: 1,
+      )..layout();
+      final width = painter.width;
+      painter.dispose();
+      return width.ceilToDouble() + 1;
+    }
+
+    const before = 'Halaman';
+    final after = 'dari $count';
+    const gap = 10.0;
+    // Kedua sisi sama lebar, jadi kotak nomor tepat di tengah.
+    final side = math.max(widthOf(before), widthOf(after));
+    final box = _boxWidth(count);
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              arrow(
-                Icons.chevron_left_rounded,
-                'Halaman sebelumnya',
-                current > 0 ? current - 1 : null,
-              ),
-              for (final slot in ybPagerSlots(current, count))
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 3),
-                  child: switch (slot) {
-                    null => _PageGap(onTap: _pick),
-                    final p when p == current => _currentField(count),
-                    final p => _PageNumber(
-                      number: p + 1,
-                      selected: false,
-                      onTap: () => widget.onChanged(p),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final room =
+                (constraints.maxWidth - box - 2 * ybMinTap - 4 * gap) / 2;
+            // Di layar sempit tulisannya mengecil bersama, bukan panahnya.
+            final width = math.max(0.0, math.min(side, room));
+            Widget label(String text, Alignment alignment) => SizedBox(
+              width: width,
+              // Sudah ikut dibacakan bersama kotak nomornya.
+              child: ExcludeSemantics(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: alignment,
+                  child: SizedBox(
+                    width: side,
+                    child: Text(
+                      text,
+                      maxLines: 1,
+                      softWrap: false,
+                      textAlign: alignment == Alignment.centerRight
+                          ? TextAlign.right
+                          : TextAlign.left,
+                      style: style,
                     ),
-                  },
+                  ),
                 ),
-              arrow(
-                Icons.chevron_right_rounded,
-                'Halaman berikutnya',
-                current < count - 1 ? current + 1 : null,
               ),
-            ],
-          ),
+            );
+            return Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                arrow(
+                  Icons.chevron_left_rounded,
+                  'Halaman sebelumnya',
+                  current > 0 ? current - 1 : null,
+                ),
+                const SizedBox(width: gap),
+                label(before, Alignment.centerRight),
+                const SizedBox(width: gap),
+                _numberField(count, box),
+                const SizedBox(width: gap),
+                label(after, Alignment.centerLeft),
+                const SizedBox(width: gap),
+                arrow(
+                  Icons.chevron_right_rounded,
+                  'Halaman berikutnya',
+                  current < count - 1 ? current + 1 : null,
+                ),
+              ],
+            );
+          },
         ),
         if (_error != null) ...[
           const SizedBox(height: 6),
@@ -1500,49 +1499,55 @@ class _YbPagerState extends State<YbPager> {
     );
   }
 
-  /// Halaman aktif: kotak stiker limau yang bisa diketik.
-  Widget _currentField(int count) {
+  /// Lebar kotak nomor mengikuti jumlah angka di [count], bukan nomor yang
+  /// sedang tampil, supaya tidak berubah-ubah.
+  double _boxWidth(int count) => math.max(
+    56,
+    '$count'.length * MediaQuery.textScalerOf(context).scale(18) * 0.6 + 28,
+  );
+
+  /// Kotak limau berisi nomor halaman aktif.
+  Widget _numberField(int count, double width) {
+    final digit = MediaQuery.textScalerOf(context).scale(18);
+    OutlineInputBorder border(Color color, double width) => OutlineInputBorder(
+      borderRadius: BorderRadius.circular(YbRadius.md),
+      borderSide: BorderSide(color: color, width: width),
+    );
+    final wrong = _error != null;
     return Semantics(
       label: 'Halaman ${_current + 1} dari $count. Ketik nomor untuk pindah.',
       textField: true,
-      child: Padding(
-        padding: const EdgeInsets.only(right: 2, bottom: 2),
-        child: Container(
-          width: 56,
-          height: ybMinTap,
-          decoration: YbDepth.pop(
-            YbColors.accent,
-            radius: YbRadius.md,
-            offset: Offset.zero,
+      child: SizedBox(
+        width: width,
+        height: math.max(ybMinTap, digit * 1.05 + 20),
+        child: TextField(
+          controller: _field,
+          focusNode: _focus,
+          keyboardType: TextInputType.number,
+          textInputAction: TextInputAction.go,
+          textAlign: TextAlign.center,
+          textAlignVertical: TextAlignVertical.center,
+          expands: true,
+          maxLines: null,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          onChanged: _onTyped,
+          onSubmitted: (_) => _focus.unfocus(),
+          onTapOutside: (_) => _focus.unfocus(),
+          onTap: () => _field.selection = TextSelection(
+            baseOffset: 0,
+            extentOffset: _field.text.length,
           ),
-          alignment: Alignment.center,
-          child: TextField(
-            controller: _field,
-            focusNode: _focus,
-            keyboardType: TextInputType.number,
-            textInputAction: TextInputAction.go,
-            textAlign: TextAlign.center,
-            textAlignVertical: TextAlignVertical.center,
-            expands: true,
-            maxLines: null,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            onChanged: _onTyped,
-            onSubmitted: (_) => _focus.unfocus(),
-            onTapOutside: (_) => _focus.unfocus(),
-            onTap: () => _field.selection = TextSelection(
-              baseOffset: 0,
-              extentOffset: _field.text.length,
-            ),
-            style: YbText.score(size: 17, color: YbColors.onAccent),
-            cursorColor: YbColors.onAccent,
-            decoration: const InputDecoration(
-              isCollapsed: true,
-              contentPadding: EdgeInsets.zero,
-              filled: false,
-              border: InputBorder.none,
-              enabledBorder: InputBorder.none,
-              focusedBorder: InputBorder.none,
-            ),
+          style: YbText.score(size: 18, color: YbColors.onAccent),
+          cursorColor: YbColors.onAccent,
+          decoration: InputDecoration(
+            isCollapsed: true,
+            // Ruang kursor di kanan dan ruang huruf di atas menggeser angka ke
+            // kiri bawah; bantalan ini mengembalikannya tepat ke tengah.
+            contentPadding: EdgeInsets.fromLTRB(11.5, 0, 8, digit * 0.12),
+            filled: true,
+            fillColor: YbColors.accent,
+            enabledBorder: border(wrong ? YbColors.error : YbColors.accent, 1),
+            focusedBorder: border(YbColors.ink, 1.5),
           ),
         ),
       ),
@@ -1550,97 +1555,44 @@ class _YbPagerState extends State<YbPager> {
   }
 }
 
-/// Titik-titik di antara nomor halaman; ditekan untuk memilih halaman.
-class _PageGap extends StatelessWidget {
-  const _PageGap({required this.onTap});
-
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: 'Pilih halaman',
-      excludeSemantics: true,
-      onTap: onTap,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(YbRadius.md),
-        child: SizedBox(
-          width: 36,
-          height: ybMinTap,
-          child: Center(
-            child: Text(
-              '…',
-              style: YbText.score(size: 20, color: YbColors.muted),
-            ),
-          ),
-        ),
-      ),
+/// Menggulir sampai awal daftar terlihat, setelah halamannya diganti: tombol
+/// halaman ada di bawah, jadi tanpa ini orang pertama tidak kelihatan.
+void showListStart(GlobalKey key) {
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    final context = key.currentContext;
+    final target = context?.findRenderObject();
+    if (context == null || target == null) return;
+    // Bilah judul ringkas menutupi bagian atas isi, jadi awal daftar
+    // diletakkan di bawahnya. Tingginya mengikuti [YbCollapsingTitle].
+    final bar =
+        MediaQueryData.fromView(View.of(context)).padding.top +
+        math.max(56, MediaQuery.textScalerOf(context).scale(17) * 1.4 + 8);
+    const gap = 8.0;
+    final position = Scrollable.maybeOf(context)?.position;
+    if (position == null) return;
+    final to = math.max(
+      position.minScrollExtent,
+      RenderAbstractViewport.of(target).getOffsetToReveal(target, 0).offset -
+          bar -
+          gap,
     );
-  }
-}
-
-class _PageNumber extends StatelessWidget {
-  const _PageNumber({
-    required this.number,
-    required this.selected,
-    required this.onTap,
+    if (position.pixels <= to) return;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      position.jumpTo(to);
+    } else {
+      position.animateTo(
+        to,
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOut,
+      );
+    }
   });
-
-  final int number;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: 'Halaman $number',
-      excludeSemantics: true,
-      onTap: selected ? null : onTap,
-      child: Padding(
-        padding: const EdgeInsets.only(right: 2, bottom: 2),
-        child: Container(
-          width: ybMinTap,
-          height: ybMinTap,
-          decoration: selected
-              ? YbDepth.pop(
-                  YbColors.accent,
-                  radius: YbRadius.md,
-                  offset: Offset.zero,
-                )
-              : BoxDecoration(
-                  color: YbColors.surface,
-                  borderRadius: BorderRadius.circular(YbRadius.md),
-                  border: Border.fromBorderSide(YbDepth.hairline),
-                ),
-          clipBehavior: Clip.antiAlias,
-          child: Material(
-            type: MaterialType.transparency,
-            child: InkWell(
-              onTap: selected ? null : onTap,
-              child: Center(
-                child: Text(
-                  '$number',
-                  style: YbText.score(
-                    size: 17,
-                    color: selected ? YbColors.onAccent : YbColors.ink,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 /// Kelompok baris ([YbGroup] bergaya stiker) yang dibagi per halaman, dengan
-/// [YbPager] di bawahnya kalau isinya lebih dari [pageSize]. Halaman kembali
-/// ke awal saat jumlah isinya berubah (misalnya filter diganti).
+/// [YbPager] di bawahnya kalau isinya lebih dari [pageSize]. Halaman tetap saat
+/// isinya bertambah atau berkurang, misalnya satu baris selesai diurus. Kalau
+/// isinya disaring, beri `key` menurut saringannya supaya mulai lagi dari awal.
 class YbPagedGroup<T> extends StatefulWidget {
   const YbPagedGroup({
     super.key,
@@ -1659,11 +1611,14 @@ class YbPagedGroup<T> extends StatefulWidget {
 
 class _YbPagedGroupState<T> extends State<YbPagedGroup<T>> {
   int _page = 0;
+  final _start = GlobalKey();
 
   @override
   void didUpdateWidget(YbPagedGroup<T> old) {
     super.didUpdateWidget(old);
-    if (old.items.length != widget.items.length) _page = 0;
+    // Halaman terakhir bisa habis: mundur ke halaman terakhir yang masih ada.
+    final last = ybPageCount(widget.items.length, widget.pageSize) - 1;
+    if (_page > last) _page = last;
   }
 
   @override
@@ -1675,6 +1630,7 @@ class _YbPagedGroupState<T> extends State<YbPagedGroup<T>> {
       mainAxisSize: MainAxisSize.min,
       children: [
         YbGroup(
+          key: _start,
           look: YbCardLook.edged,
           children: [
             for (final item in ybPageSlice(items, _page, size))
@@ -1687,7 +1643,10 @@ class _YbPagedGroupState<T> extends State<YbPagedGroup<T>> {
             child: YbPager(
               page: _page,
               pageCount: ybPageCount(items.length, size),
-              onChanged: (p) => setState(() => _page = p),
+              onChanged: (p) {
+                setState(() => _page = p);
+                showListStart(_start);
+              },
             ),
           ),
         ],

@@ -73,6 +73,7 @@ class YbPanelPainter extends CustomPainter {
     this.band = 0,
     this.gutter = 5,
     this.bandColor,
+    this.dotsFrom = 0.45,
   });
 
   /// Letak sekat di tengah tinggi panel, bagian dari lebar.
@@ -85,6 +86,10 @@ class YbPanelPainter extends CustomPainter {
   final double band;
   final double gutter;
   final Color? bandColor;
+
+  /// Awal titik cetak dari atas, bagian dari tinggi. Diturunkan kalau teksnya
+  /// sampai ke bawah panel.
+  final double dotsFrom;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -132,7 +137,7 @@ class YbPanelPainter extends CustomPainter {
   void _dots(Canvas canvas, Size size) {
     const gap = 12.0;
     const row = gap * 0.82;
-    final start = size.height * 0.45;
+    final start = size.height * dotsFrom;
     final rows = ((size.height - start) / row).floor();
     if (rows < 1) return;
     final paint = Paint()..color = YbBrand.limeDot;
@@ -151,7 +156,10 @@ class YbPanelPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(YbPanelPainter old) =>
-      old.split != split || old.slant != slant || old.band != band;
+      old.split != split ||
+      old.slant != slant ||
+      old.band != band ||
+      old.dotsFrom != dotsFrom;
 }
 
 /// Kok yang bergetar pelan dengan garis angin di sekelilingnya. Memenuhi
@@ -298,6 +306,8 @@ class YbComicCard extends StatelessWidget {
       child: onTap == null
           ? child
           : Stack(
+              // Kartu yang disamakan tingginya dengan kartu lain ikut penuh.
+              fit: StackFit.passthrough,
               children: [
                 child,
                 Positioned.fill(
