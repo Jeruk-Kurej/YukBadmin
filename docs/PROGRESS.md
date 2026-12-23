@@ -1,6 +1,21 @@
 # YukBadmin: status dan konteks project
 
-Terakhir diperbarui: 22 Desember 2026, oleh Hanzelius. Sebelumnya oleh Bryan.
+Terakhir diperbarui: 23 Desember 2026, oleh Hanzelius. Sebelumnya oleh Bryan.
+
+## Pembaruan 23 Desember 2026: gaya tiket dan komik (belum di-commit)
+
+Dari masukan Hanzelius setelah mencoba di HP. Aturan desainnya ada di `docs/DESIGN.md`, "Gaya tiket dan komik".
+
+- **Tampilan baru:** hero Masuk, Selamat datang, kartu PB-ku, cap Lunas, lembar "Bukti terkirim", Iuran di Profil PB, Tips Legenda, dan Tahukah Kamu?.
+- **Dibuang:** catatan biru di Notifikasi, "Semua beres", dan garis miring hijau di judul seksi dan hero.
+- **Tempat main** (`venue_field.dart`): nama GOR dan lokasi jadi satu kolom di Daftarkan PB dan Profil PB. Nama terisi dari hasil pencarian. Kalau link Google Maps tidak punya nama, kolom nama muncul dan wajib diisi.
+- **Tempat lomba** di formulir lomba memakai kolom yang sama (`VenueField`).
+- **Toko, pengurus, dan admin disamakan temanya:** kepala tab Produk, tiket sesi berikutnya di Beranda pengurus, kotak level limau, kartu Iuran sesi, papan ringkasan di Riwayat transaksi, gambar contoh produk, dan kerangka saat daftar dimuat.
+- **Android tidak mencadangkan data app** (`allowBackup=false`), supaya perkenalan muncul lagi setelah app dipasang ulang.
+- **Server:** jalankan `supabase/judul_tahukah_kamu.sql` sekali supaya judul Tahukah Kamu? di server ikut jadi pertanyaan.
+- **Tagihan dan iuran dirapikan:** cara bayar dipecah per cara ("Transfer BCA", "Tunai") dan Salin hanya menyalin nomor rekening, tagihan berbentuk tiket, status jadi teks berwarna tanpa pil, dua kartu iuran memakai biru malam dan limau, dan baris Iuran sesi punya susunan dan ukuran tombol yang sama ("Chat WhatsApp", "Tandai lunas", "Batalkan lunas").
+- **Bug pesan bertombol diperbaiki:** pesan dengan tombol "Batalkan" tidak pernah hilang sendiri dan menutupi baris terakhir (`persist: false` di Iuran sesi dan Pembatalan).
+- **Hasil:** 908 tes lolos, `flutter analyze` bersih. Di emulator Android, intro muncul lagi setelah app dihapus lalu dipasang ulang. Tampilan baru belum dicoba di iPhone.
 
 ## Pembaruan 22 Desember 2026: pengingat iuran masuk walau app tertutup
 

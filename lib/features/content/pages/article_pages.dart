@@ -71,7 +71,7 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
               ),
               const SizedBox(height: 16),
               if (articles.isLoading && !articles.hasValue)
-                const Center(child: YbLoading())
+                const YbListSkeleton(itemHeight: 96)
               else if (articles.hasError && !articles.hasValue)
                 YbEmptyState(
                   icon: Icons.cloud_off_outlined,

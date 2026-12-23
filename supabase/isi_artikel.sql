@@ -93,7 +93,7 @@ Pemulihan dasar untuk pemain PB:
 Kebiasaan sederhana yang dilakukan rutin lebih berguna daripada cara rumit yang hanya dicoba sekali.',
    'The Star', 'https://thestar.com.my/sport/badminton/2024/11/02/viktor-offers-tips-for-youngsters-to-achieve-smashing-success', 'Tim YukBadmin', '2026-11-28 09:00:00+07'),
   ('artikel-08', 'edukasi', 'raket',
-   'Arti kode 3U, 4U, dan 5U di raket',
+   'Apa arti kode 3U, 4U, dan 5U di raket?',
    'Kode U menunjukkan kelas berat raket. Makin besar angkanya, justru makin ringan raketnya.',
    'Di raket sering tertulis kode seperti 3U, 4U, atau 5U. Kode ini menunjukkan kelas berat raket tanpa senar. Menurut panduan Central Sports:
 - 3U: sekitar 85–89 gram
@@ -116,7 +116,7 @@ Fakta kecil: angka U yang makin besar berarti raket makin ringan, kebalikan dari
 Fakta yang sering keliru: titik keseimbangan bukan janji tenaga lebih besar. Rasa raket berubah, tetapi kuatnya pukulan tetap ditentukan teknik dan cara mengayun.',
    'Badminton Warehouse', 'https://www.badmintonwarehouse.com/blogs/news/badminton-racket-balance-point-explained', 'Tim YukBadmin', '2026-12-03 09:00:00+07'),
   ('artikel-10', 'edukasi', 'senar',
-   'Senar kencang belum tentu lebih baik',
+   'Senar kencang, apa pasti lebih baik?',
    'Pemain baru disarankan memakai tegangan sekitar 22–24 lbs. Senar yang lebih kendur lebih memaafkan dan ramah untuk lengan.',
    'Tegangan senar diukur dalam pon (lbs). Panduan Central Sports menyarankan sekitar 22–24 lbs untuk pemain di 12 bulan pertamanya, dan 20–22 lbs untuk anak-anak atau pemain yang sangat baru.
 
@@ -138,7 +138,7 @@ Tegangan yang lebih tinggi memberi kontrol lebih tajam, tetapi butuh ayunan yang
 Karena overgrip menambah tebal gagang, satu lapis tambahan bisa membantu kalau gagang terasa terlalu kecil di tangan.',
    'Decathlon', 'https://decathlon.com/blogs/sports-advice/how-to-choose-your-badminton-grip-or-overgrip', 'Tim YukBadmin', '2026-12-01 09:00:00+07'),
   ('artikel-12', 'edukasi', 'kok',
-   'Satu shuttlecock, sekitar 16 helai bulu',
+   'Ada berapa helai bulu di satu shuttlecock?',
    'Shuttlecock bulu dibuat dari sekitar 16 helai bulu angsa atau bebek yang ditancapkan pada dasar gabus.',
    'Shuttlecock bulu terdiri dari sekitar 16 helai bulu angsa atau bebek yang saling menumpuk dan ditancapkan pada dasar gabus berbentuk setengah bola. Beratnya hanya sekitar 4,75–5,50 gram.
 
@@ -147,7 +147,7 @@ Bulu ini rapuh, sehingga shuttlecock bulu cepat rusak kalau sering dipakai. Kare
 Fakta kecil: lain kali kamu membuka tabung shuttlecock baru, coba hitung bulunya.',
    'Wikipedia', 'https://en.wikipedia.org/wiki/Shuttlecock', 'Tim YukBadmin', '2026-11-30 09:00:00+07'),
   ('artikel-13', 'edukasi', 'kok',
-   'Arti angka 76–79 di tabung shuttlecock',
+   'Apa arti angka 76–79 di tabung shuttlecock?',
    'Angka di tabung shuttlecock menunjukkan kecepatannya. Makin kecil angkanya, makin lambat shuttlecock-nya.',
    'Di tabung shuttlecock sering tertulis angka seperti 76, 77, 78, atau 79, kadang juga 1 sampai 4. Angka ini menunjukkan kecepatan shuttlecock. Menurut panduan Decathlon, makin kecil angkanya, makin lambat shuttlecock tersebut.
 
@@ -156,7 +156,7 @@ Kenapa ada beberapa kecepatan? Udara memengaruhi laju shuttlecock. Untuk tempat 
 Jadi kalau shuttlecock di GOR-mu terasa terlalu cepat atau terlalu lambat, cek angka di tabungnya.',
    'Decathlon', 'https://www.decathlon.com/blogs/sports-advice/how-to-choose-the-right-shuttlecock', 'Tim YukBadmin', '2026-11-29 09:00:00+07'),
   ('artikel-14', 'edukasi', 'kok',
-   'Pukulan tercepat di dunia, 565 km/jam',
+   'Seberapa cepat smash tercepat di dunia?',
    'Rekor Guinness pukulan badminton tercepat dipegang Satwiksairaj Rankireddy dari India, tercatat pada 2023.',
    'Pada 14 April 2023, pemain ganda India Satwiksairaj Rankireddy mencatat pukulan badminton tercepat versi Guinness World Records: 565 km/jam. Pengukurannya dilakukan di pabrik Yonex di Soka, Saitama, Jepang.
 
@@ -165,7 +165,7 @@ Kecepatan itu jauh melampaui kecepatan puncak mobil balap Formula 1.
 Fakta kecil: shuttlecock bisa melesat secepat itu karena sangat ringan, tetapi bulunya juga membuatnya cepat melambat. Itu sebabnya smash sekeras apa pun tetap bisa jatuh di dalam lapangan.',
    'Guinness World Records', 'https://www.guinnessworldrecords.com/world-records/92507-fastest-badminton-hit-male', 'Tim YukBadmin', '2026-11-28 09:00:00+07'),
   ('artikel-15', 'edukasi', 'sepatu',
-   'Kenapa sepatu lari tidak cocok untuk badminton',
+   'Kenapa sepatu lari tidak cocok untuk badminton?',
    'Sepatu lari kurang stabil untuk gerak ke samping. Sepatu badminton memakai sol karet yang anti-selip.',
    'Badminton penuh gerak ke samping, berhenti mendadak, dan lompatan. Menurut Victor, sepatu lari kurang punya kestabilan ke samping yang dibutuhkan badminton karena banyak bagian jaring (mesh), tumit lebih tinggi, dan bantalan tengah yang lebih empuk. Victor juga menyebut sepatu lari bisa menambah risiko pergelangan kaki terkilir.
 
