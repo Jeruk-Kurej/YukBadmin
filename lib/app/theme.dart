@@ -183,6 +183,9 @@ abstract final class YbBrand {
   static const featherBlueLight = Color(0xFF4A78BD);
   static const featherLime = Color(0xFFC6DC6E);
 
+  /// Titik cetak di panel limau, sedikit lebih tua dari limau.
+  static const limeDot = Color(0xFFB4CA5E);
+
   /// Kuning penanda member insidental (tepi stiker dan kartu PB).
   static const amber = Color(0xFFE3A008);
 

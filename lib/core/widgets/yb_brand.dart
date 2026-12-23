@@ -35,67 +35,82 @@ class _LogoPainter extends CustomPainter {
   final Color gap;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    canvas.scale(size.width / 200);
-    canvas.translate(58, 128);
-    final night = onDark ? Colors.white : YbPalette.light.night;
-    final bandGap = onDark ? YbPalette.light.night : gap;
-    final feathers = <(double, double, Color)>[
-      (-62, 132, night),
-      (-47, 136, onDark ? YbBrand.featherBlueOnDark : YbBrand.featherBlue),
-      (
-        -32,
-        134,
-        onDark ? YbBrand.featherBlueLightOnDark : YbBrand.featherBlueLight,
-      ),
-      (-17, 130, YbBrand.featherLime),
-      (-3, 124, YbPalette.light.accent),
-    ];
-    final edge = Paint()
-      ..color = onDark ? YbPalette.light.night : gap
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3;
-    for (final (deg, len, color) in feathers) {
-      canvas.save();
-      canvas.rotate(deg * math.pi / 180);
-      final path = Path()
-        ..moveTo(26, -6)
-        ..lineTo(len, -12)
-        ..quadraticBezierTo(len + 11, 0, len, 12)
-        ..lineTo(26, 6)
-        ..close();
-      canvas.drawPath(path, Paint()..color = color);
-      canvas.drawPath(path, edge);
-      canvas.restore();
-    }
-    canvas.save();
-    canvas.rotate(-32 * math.pi / 180);
-    final cork = Paint()..color = night;
-    canvas.drawPath(
-      Path()
-        ..moveTo(-4, -24)
-        ..lineTo(24, -20)
-        ..lineTo(24, 20)
-        ..lineTo(-4, 24)
-        ..close(),
-      cork,
-    );
-    canvas.drawArc(
-      Rect.fromCircle(center: const Offset(-4, 0), radius: 24),
-      math.pi / 2,
-      math.pi,
-      true,
-      cork,
-    );
-    final band = Paint()..color = bandGap;
-    canvas.drawRect(const Rect.fromLTRB(4, -23, 8, 23), band);
-    canvas.drawRect(const Rect.fromLTRB(14, -21.5, 18, 21.5), band);
-    canvas.restore();
-  }
+  void paint(Canvas canvas, Size size) =>
+      paintShuttle(canvas, size.width, onDark: onDark, gap: gap);
 
   @override
   bool shouldRepaint(_LogoPainter old) =>
       old.onDark != onDark || old.gap != gap;
+}
+
+/// Menggambar kok YukBadmin selebar [width] dari pojok kiri atas kanvas.
+/// [flutter] (0–1, berulang) menggetarkan bulunya sedikit; null berarti diam.
+void paintShuttle(
+  Canvas canvas,
+  double width, {
+  bool onDark = true,
+  Color gap = Colors.transparent,
+  double? flutter,
+}) {
+  canvas.scale(width / 200);
+  canvas.translate(58, 128);
+  final night = onDark ? Colors.white : YbPalette.light.night;
+  final bandGap = onDark ? YbPalette.light.night : gap;
+  final feathers = <(double, double, Color)>[
+    (-62, 132, night),
+    (-47, 136, onDark ? YbBrand.featherBlueOnDark : YbBrand.featherBlue),
+    (
+      -32,
+      134,
+      onDark ? YbBrand.featherBlueLightOnDark : YbBrand.featherBlueLight,
+    ),
+    (-17, 130, YbBrand.featherLime),
+    (-3, 124, YbPalette.light.accent),
+  ];
+  final edge = Paint()
+    ..color = onDark ? YbPalette.light.night : gap
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 3;
+  for (final (i, (deg, len, color)) in feathers.indexed) {
+    final sway = flutter == null
+        ? 0.0
+        : 1.5 * math.sin(2 * math.pi * (3 * flutter - i * 0.16)) +
+              (i - 2) * 0.8 * math.sin(4 * math.pi * flutter);
+    canvas.save();
+    canvas.rotate((deg + sway) * math.pi / 180);
+    final path = Path()
+      ..moveTo(26, -6)
+      ..lineTo(len, -12)
+      ..quadraticBezierTo(len + 11, 0, len, 12)
+      ..lineTo(26, 6)
+      ..close();
+    canvas.drawPath(path, Paint()..color = color);
+    canvas.drawPath(path, edge);
+    canvas.restore();
+  }
+  canvas.save();
+  canvas.rotate(-32 * math.pi / 180);
+  final cork = Paint()..color = night;
+  canvas.drawPath(
+    Path()
+      ..moveTo(-4, -24)
+      ..lineTo(24, -20)
+      ..lineTo(24, 20)
+      ..lineTo(-4, 24)
+      ..close(),
+    cork,
+  );
+  canvas.drawArc(
+    Rect.fromCircle(center: const Offset(-4, 0), radius: 24),
+    math.pi / 2,
+    math.pi,
+    true,
+    cork,
+  );
+  final band = Paint()..color = bandGap;
+  canvas.drawRect(const Rect.fromLTRB(4, -23, 8, 23), band);
+  canvas.drawRect(const Rect.fromLTRB(14, -21.5, 18, 21.5), band);
+  canvas.restore();
 }
 
 /// Logo dengan tulisan "YukBadmin" di sampingnya.
@@ -139,8 +154,13 @@ class YbArcHero extends StatelessWidget {
     required this.child,
     this.depth = 34,
     this.padding = const EdgeInsets.fromLTRB(20, 12, 20, 0),
-    this.slashes = true,
-  });
+  }) : bleed = false;
+
+  /// Isinya gambar yang memenuhi hero sampai ke tepi, termasuk di balik
+  /// status bar dan busur. Tinggi hero ditentukan induknya.
+  const YbArcHero.art({super.key, required this.child, this.depth = 34})
+    : padding = EdgeInsets.zero,
+      bleed = true;
 
   final Widget child;
 
@@ -148,8 +168,8 @@ class YbArcHero extends StatelessWidget {
   final double depth;
   final EdgeInsets padding;
 
-  /// Garis miring limau di kanan bawah.
-  final bool slashes;
+  /// Lihat [YbArcHero.art].
+  final bool bleed;
 
   @override
   Widget build(BuildContext context) {
@@ -162,22 +182,18 @@ class YbArcHero extends StatelessWidget {
         color: YbColors.night,
         elevation: 3,
         shadowColor: YbPalette.light.night.withValues(alpha: 0.35),
-        child: CustomPaint(
-          painter: _CourtPainter(
-            slashes: slashes,
-            bottomInset: depth,
-            // Garis miring mulai di bawah baris tombol teratas (logo,
-            // lonceng) supaya tidak menimpa tombol di HP berponi.
-            slashTop: top + padding.top + 56,
-          ),
-          child: Padding(
-            padding: padding.copyWith(
-              top: padding.top + top,
-              bottom: padding.bottom + depth,
-            ),
-            child: child,
-          ),
-        ),
+        child: bleed
+            ? child
+            : CustomPaint(
+                painter: _CourtPainter(bottomInset: depth),
+                child: Padding(
+                  padding: padding.copyWith(
+                    top: padding.top + top,
+                    bottom: padding.bottom + depth,
+                  ),
+                  child: child,
+                ),
+              ),
       ),
     );
   }
@@ -204,17 +220,11 @@ class _ArcClipper extends CustomClipper<Path> {
   bool shouldReclip(_ArcClipper old) => old.depth != depth;
 }
 
-/// Garis lapangan samar dan garis miring limau sebagai hiasan hero.
+/// Garis lapangan samar sebagai hiasan hero.
 class _CourtPainter extends CustomPainter {
-  const _CourtPainter({
-    required this.slashes,
-    required this.bottomInset,
-    required this.slashTop,
-  });
+  const _CourtPainter({required this.bottomInset});
 
-  final bool slashes;
   final double bottomInset;
-  final double slashTop;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -237,36 +247,10 @@ class _CourtPainter extends CustomPainter {
     canvas.drawLine(Offset(w * 1.05, h), Offset(w * 0.88, h * 0.35), line);
     canvas.drawLine(Offset(w * 0.58, h * 0.5), Offset(w * 0.98, h * 0.5), line);
     canvas.drawLine(Offset(w * 0.75, h), Offset(w * 0.75, h * 0.35), line);
-
-    if (!slashes) return;
-    // Dua garis miring limau di pojok kanan atas, jauh dari tombol dan teks.
-    final lime = Paint()..color = YbPalette.light.accent;
-    final top = slashTop;
-    canvas.drawPath(
-      Path()
-        ..moveTo(w - 30, top)
-        ..lineTo(w, top)
-        ..lineTo(w - 60, top + 64)
-        ..lineTo(w - 90, top + 64)
-        ..close(),
-      lime,
-    );
-    canvas.drawPath(
-      Path()
-        ..moveTo(w, top + 30)
-        ..lineTo(w, top + 52)
-        ..lineTo(w - 34, top + 94)
-        ..lineTo(w - 56, top + 94)
-        ..close(),
-      lime..color = lime.color.withValues(alpha: 0.85),
-    );
   }
 
   @override
-  bool shouldRepaint(_CourtPainter old) =>
-      old.slashes != slashes ||
-      old.bottomInset != bottomInset ||
-      old.slashTop != slashTop;
+  bool shouldRepaint(_CourtPainter old) => old.bottomInset != bottomInset;
 }
 
 /// Kepala halaman biru malam dengan lembar terang melengkung di bawahnya
@@ -291,11 +275,7 @@ class YbSheetHeader extends StatelessWidget {
       child: ColoredBox(
         color: YbColors.night,
         child: CustomPaint(
-          painter: const _CourtPainter(
-            slashes: false,
-            bottomInset: 0,
-            slashTop: 0,
-          ),
+          painter: const _CourtPainter(bottomInset: 0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

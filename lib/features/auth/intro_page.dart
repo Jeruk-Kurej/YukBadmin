@@ -2,11 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/platform.dart' show ybBackIcon;
 import '../../app/theme.dart';
 import '../../core/data/local_store.dart';
+import '../../core/widgets/comic.dart';
 import '../../core/widgets/mascot.dart';
 import '../../core/widgets/yb_brand.dart';
-import '../../core/widgets/yb_widgets.dart' show YbBackButton;
 
 /// Pengenalan hanya tampil di app sungguhan (dinyalakan di `main.dart`).
 /// Tes lama langsung mulai dari layar Masuk.
@@ -228,7 +229,6 @@ class _SlideView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hero = YbArcHero(
-      slashes: false,
       depth: 30,
       padding: const EdgeInsets.fromLTRB(24, 64, 24, 8),
       child: ExcludeSemantics(
@@ -337,72 +337,102 @@ class IntroOverviewPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Tinggi gambar mengikuti layar, supaya daftar di bawahnya tetap terlihat.
+    final screen = MediaQuery.sizeOf(context);
+    final top = MediaQuery.paddingOf(context).top;
+    final art = (screen.height * 0.36).clamp(230.0, 420.0) + top;
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: YbColors.bg,
-        surfaceTintColor: Colors.transparent,
-        leading: const Padding(
-          padding: EdgeInsets.only(left: 8),
-          child: YbBackButton(),
-        ),
-      ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+        padding: EdgeInsets.zero,
         children: [
-          const Center(child: YbLogoMark(width: 64)),
-          const SizedBox(height: 16),
-          Semantics(
-            header: true,
-            child: Text(
-              'Selamat datang di YukBadmin',
-              textAlign: TextAlign.center,
-              style: YbText.hero(size: 30),
+          SizedBox(
+            height: art,
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: YbArcHero.art(
+                    // Pita atas menampung status bar dan tombol kembali.
+                    child: YbSmashScene(band: (top + 62) / art),
+                  ),
+                ),
+                Positioned(
+                  left: 8,
+                  top: top + 4,
+                  child: YbNightIconButton(
+                    icon: ybBackIcon,
+                    tooltip: 'Kembali',
+                    onPressed: () => Navigator.of(context).maybePop(),
+                  ),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 28),
-          for (final (icon, title, body) in _features)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 20),
-              child: MergeSemantics(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(icon, size: 30, color: YbColors.primary),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Semantics(
+                  header: true,
+                  child: Text(
+                    'Selamat datang di YukBadmin',
+                    style: YbText.hero(size: 30),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                for (final (icon, title, body) in _features)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 20),
+                    child: MergeSemantics(
+                      child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            title,
-                            style: YbText.body(
-                              size: 16,
-                              weight: FontWeight.w700,
+                          Icon(icon, size: 30, color: YbColors.primary),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  title,
+                                  style: YbText.body(
+                                    size: 16,
+                                    weight: FontWeight.w700,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  body,
+                                  style: YbText.body(color: YbColors.muted),
+                                ),
+                              ],
                             ),
                           ),
-                          const SizedBox(height: 2),
-                          Text(body, style: YbText.body(color: YbColors.muted)),
                         ],
+                      ),
+                    ),
+                  ),
+                const SizedBox(height: 4),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.info_outline_rounded,
+                      size: 18,
+                      color: YbColors.muted,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'YukBadmin tidak menyediakan pemesanan lapangan. Tempat '
+                        'dan jadwal main diatur oleh tiap PB.',
+                        style: YbText.label(),
                       ),
                     ),
                   ],
                 ),
-              ),
+              ],
             ),
-          const SizedBox(height: 4),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(Icons.info_outline_rounded, size: 18, color: YbColors.muted),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'YukBadmin tidak menyediakan pemesanan lapangan. Tempat '
-                  'dan jadwal main diatur oleh tiap PB.',
-                  style: YbText.label(),
-                ),
-              ),
-            ],
           ),
         ],
       ),

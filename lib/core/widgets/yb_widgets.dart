@@ -49,6 +49,34 @@ enum YbTagTone {
   YbTagTone.pending => (YbColors.pendingSoft, YbColors.pending),
 };
 
+/// Status uang (lunas, belum dibayar, menunggu dicek): cukup teks berwarna,
+/// tanpa pil dan tanpa ikon. [YbTag] tetap untuk jenis dan kategori.
+class YbStatusText extends StatelessWidget {
+  const YbStatusText(
+    this.text, {
+    super.key,
+    required this.tone,
+    this.size = 13,
+    this.textAlign,
+  });
+
+  final String text;
+  final YbTagTone tone;
+  final double size;
+  final TextAlign? textAlign;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    text,
+    textAlign: textAlign,
+    style: YbText.body(
+      size: size,
+      weight: FontWeight.w700,
+      color: _toneColors(tone).$2,
+    ),
+  );
+}
+
 /// Label kecil berbentuk pil, misalnya "Member tetap", "Lunas", "Belum bayar".
 class YbTag extends StatelessWidget {
   const YbTag(
@@ -182,10 +210,13 @@ class YbChoiceChip extends StatelessWidget {
       excludeSemantics: true,
       onTap: onTap,
       child: Material(
-        color: selected ? YbColors.primary : YbColors.surface,
+        color: selected ? YbColors.accent : YbColors.surface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(YbRadius.md),
-          side: BorderSide(color: selected ? YbColors.primary : YbColors.line),
+          side: BorderSide(
+            color: selected ? YbDepth.popEdge : YbColors.line,
+            width: selected ? 1.5 : 1,
+          ),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -204,7 +235,7 @@ class YbChoiceChip extends StatelessWidget {
                   style: YbText.body(
                     size: 17,
                     weight: FontWeight.w600,
-                    color: selected ? YbColors.onPrimary : YbColors.ink,
+                    color: selected ? YbColors.onAccent : YbColors.ink,
                   ),
                 ),
               ),
@@ -368,17 +399,21 @@ class YbListRow extends StatelessWidget {
     super.key,
     required this.title,
     this.subtitle,
+    this.footer,
     this.icon,
     this.leading,
     this.trailing,
     this.onTap,
     this.chevron,
     this.iconTone = YbTagTone.primarySoft,
-    this.titleMaxLines = 2,
+    this.subtitleMaxLines = 2,
   });
 
   final String title;
   final String? subtitle;
+
+  /// Baris ketiga di bawah [subtitle], misalnya status yang teksnya panjang.
+  final Widget? footer;
   final IconData? icon;
 
   /// Warna lingkaran [icon]. Bawaan biru muda dengan ikon biru; ikon yang
@@ -392,9 +427,9 @@ class YbListRow extends StatelessWidget {
   /// [trailing].
   final bool? chevron;
 
-  /// Batas baris [title]. Null untuk isi yang harus terbaca utuh, misalnya
+  /// Batas baris [subtitle]. Null untuk isi yang harus terbaca utuh, misalnya
   /// nomor dan nama rekening.
-  final int? titleMaxLines;
+  final int? subtitleMaxLines;
 
   @override
   Widget build(BuildContext context) {
@@ -435,22 +470,23 @@ class YbListRow extends StatelessWidget {
                     Text(
                       title,
                       style: YbText.body(size: 16, weight: FontWeight.w600),
-                      maxLines: titleMaxLines,
-                      // Elipsis tanpa batas baris justru memotong di baris
-                      // pertama.
-                      overflow: titleMaxLines == null
-                          ? null
-                          : TextOverflow.ellipsis,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                     ),
                     if (subtitle != null) ...[
                       const SizedBox(height: 2),
                       Text(
                         subtitle!,
                         style: YbText.body(size: 13, color: YbColors.muted),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
+                        maxLines: subtitleMaxLines,
+                        // Elipsis tanpa batas baris justru memotong di baris
+                        // pertama.
+                        overflow: subtitleMaxLines == null
+                            ? null
+                            : TextOverflow.ellipsis,
                       ),
                     ],
+                    if (footer != null) ...[const SizedBox(height: 2), footer!],
                   ],
                 ),
               ),
@@ -518,20 +554,7 @@ class YbSectionTitle extends StatelessWidget {
         Expanded(
           child: Semantics(
             header: true,
-            child: Row(
-              children: [
-                // Dua garis miring limau: tanda "smash", cepat dan sporty.
-                const ExcludeSemantics(
-                  child: SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CustomPaint(painter: _SmashMarkPainter()),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Flexible(child: Text(text, style: YbText.display(size: 20))),
-              ],
-            ),
+            child: Text(text, style: YbText.display(size: 20)),
           ),
         ),
         if (action != null)
@@ -755,6 +778,65 @@ class YbLoading extends StatelessWidget {
               strokeWidth: math.max(2, radius / 5),
             ),
           ),
+  );
+}
+
+/// Kerangka daftar kartu selama datanya benar-benar dimuat: blok kosong yang
+/// berdenyut pelan di tempat kartunya nanti.
+class YbListSkeleton extends StatefulWidget {
+  const YbListSkeleton({super.key, this.itemHeight = 180, this.count = 3});
+
+  final double itemHeight;
+  final int count;
+
+  @override
+  State<YbListSkeleton> createState() => _YbListSkeletonState();
+}
+
+class _YbListSkeletonState extends State<YbListSkeleton>
+    with SingleTickerProviderStateMixin {
+  late final _pulse = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 800),
+    value: 1,
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _pulse.stop();
+    } else if (!_pulse.isAnimating) {
+      _pulse.repeat(reverse: true, min: 0.45);
+    }
+  }
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: 'Memuat',
+    child: FadeTransition(
+      opacity: _pulse,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < widget.count; i++)
+            Container(
+              height: widget.itemHeight,
+              margin: const EdgeInsets.only(bottom: 14),
+              decoration: BoxDecoration(
+                color: YbColors.line,
+                borderRadius: BorderRadius.circular(YbRadius.lg),
+              ),
+            ),
+        ],
+      ),
+    ),
   );
 }
 
@@ -1612,34 +1694,6 @@ class _YbPagedGroupState<T> extends State<YbPagedGroup<T>> {
       ],
     );
   }
-}
-
-class _SmashMarkPainter extends CustomPainter {
-  const _SmashMarkPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-    final paint = Paint()..color = YbColors.accent;
-    final edge = Paint()
-      ..color = YbDepth.popEdge
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.2;
-    for (final dx in [0.0, w * 0.42]) {
-      final path = Path()
-        ..moveTo(dx + w * 0.3, 0)
-        ..lineTo(dx + w * 0.58, 0)
-        ..lineTo(dx + w * 0.28, h)
-        ..lineTo(dx, h)
-        ..close();
-      canvas.drawPath(path, paint);
-      canvas.drawPath(path, edge);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_SmashMarkPainter old) => false;
 }
 
 /// Motif jaring net badminton yang sangat samar untuk area kosong (sampul,

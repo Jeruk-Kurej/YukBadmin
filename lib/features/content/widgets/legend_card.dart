@@ -51,8 +51,8 @@ String legendQuote(Article a) {
   return t.isEmpty ? t : t[0].toUpperCase() + t.substring(1);
 }
 
-/// Kartu Tips Legenda di baris Beranda: foto di atas, kutipan singkat,
-/// lalu nama dan prestasi legenda.
+/// Kartu Tips Legenda di baris Beranda, seperti kartu pemain: foto penuh,
+/// nama di pita limau miring, lalu tipsnya.
 class LegendTipCard extends StatelessWidget {
   const LegendTipCard({super.key, required this.article, required this.width});
 
@@ -62,7 +62,6 @@ class LegendTipCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final a = article;
-    final soft = YbColors.onNight.withValues(alpha: 0.75);
     return SizedBox(
       width: width,
       child: Semantics(
@@ -70,98 +69,135 @@ class LegendTipCard extends StatelessWidget {
         label: 'Tips ${a.personName}: ${a.title}',
         excludeSemantics: true,
         onTap: () => context.push('/artikel/${a.id}'),
-        // Poster bertepi limau. Isinya tidak berubah.
         child: Material(
           color: YbColors.night,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(YbRadius.lg),
-            side: BorderSide(color: YbColors.accent, width: 1.5),
+            side: BorderSide(color: YbDepth.popEdge, width: 1.5),
           ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: () => context.push('/artikel/${a.id}'),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SizedBox(
-                  height: 168,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      LegendPortrait(article: a),
-                      DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            stops: const [0.45, 1],
-                            colors: [
-                              YbColors.night.withValues(alpha: 0),
-                              YbColors.night,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 308),
+              child: Stack(
+                fit: StackFit.passthrough,
+                children: [
+                  // Tanpa foto, inisialnya tetap di atas teks.
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    top: 0,
+                    bottom: a.hasPhoto ? 0 : 120,
+                    child: LegendPortrait(article: a),
+                  ),
+                  Positioned.fill(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          stops: const [0.3, 0.62, 1],
+                          colors: [
+                            YbColors.night.withValues(alpha: 0),
+                            YbColors.night.withValues(alpha: 0.86),
+                            YbColors.night,
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    left: 12,
+                    top: 12,
+                    child: _TopicPill(topic: a.topic),
+                  ),
+                  Padding(
+                    // Ruang untuk wajah di atas teks.
+                    padding: const EdgeInsets.only(top: 148, bottom: 16),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _NameRibbon(a.personName!),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                legendQuote(a),
+                                style: YbText.display(
+                                  size: 16,
+                                  color: YbColors.onNight,
+                                ),
+                                maxLines: 3,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              if (a.personRole != null) ...[
+                                const SizedBox(height: 6),
+                                Text(
+                                  a.personRole!,
+                                  style: YbText.body(
+                                    size: 12,
+                                    color: YbColors.onNight.withValues(
+                                      alpha: 0.78,
+                                    ),
+                                  ),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ],
                             ],
                           ),
                         ),
-                      ),
-                      Positioned(
-                        left: 12,
-                        top: 12,
-                        child: _TopicPill(topic: a.topic),
-                      ),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '“',
-                          style: YbText.hero(
-                            size: 34,
-                            color: YbColors.accent,
-                          ).copyWith(height: 0.9),
-                        ),
-                        Text(
-                          legendQuote(a),
-                          style: YbText.display(
-                            size: 16,
-                            color: YbColors.onNight,
-                          ),
-                          maxLines: 3,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        const Spacer(),
-                        const SizedBox(height: 12),
-                        Text(
-                          a.personName!,
-                          style: YbText.body(
-                            size: 14,
-                            weight: FontWeight.w700,
-                            color: YbColors.onNight,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        if (a.personRole != null)
-                          Text(
-                            a.personRole!,
-                            style: YbText.body(size: 12, color: soft),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
                       ],
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
       ),
     );
   }
+}
+
+/// Nama legenda di pita limau yang ujungnya miring.
+class _NameRibbon extends StatelessWidget {
+  const _NameRibbon(this.name);
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) => ClipPath(
+    clipper: const _RibbonClipper(),
+    child: Container(
+      color: YbColors.accent,
+      padding: const EdgeInsets.fromLTRB(14, 5, 26, 6),
+      child: Text(
+        name,
+        style: YbText.display(size: 17, color: YbColors.onAccent),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+    ),
+  );
+}
+
+class _RibbonClipper extends CustomClipper<Path> {
+  const _RibbonClipper();
+
+  @override
+  Path getClip(Size size) => Path()
+    ..lineTo(size.width, 0)
+    ..lineTo(size.width - 14, size.height)
+    ..lineTo(0, size.height)
+    ..close();
+
+  @override
+  bool shouldReclip(_RibbonClipper old) => false;
 }
 
 /// Baris Tips Legenda di halaman daftar: foto kecil di kiri.

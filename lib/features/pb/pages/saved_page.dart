@@ -91,12 +91,7 @@ class SavedPage extends ConsumerWidget {
                 const SizedBox(height: 24),
               ],
               ...saved.when(
-                loading: () => const [
-                  Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Center(child: YbLoading()),
-                  ),
-                ],
+                loading: () => const [YbListSkeleton()],
                 error: (_, _) => [
                   YbEmptyState(
                     icon: Icons.cloud_off_outlined,

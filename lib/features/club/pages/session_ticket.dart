@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
 import '../../../core/widgets/photo.dart';
+import '../../../core/widgets/ticket.dart';
 import '../../manage/data/manage_models.dart';
 import '../../../core/widgets/yb_widgets.dart' show formatRupiahShort;
 import '../../manage/state/manage_providers.dart';
@@ -102,8 +103,6 @@ class SessionTicket extends ConsumerWidget {
   /// Lebar tetap di deretan; null berarti mengikuti lebar layar.
   final double? width;
 
-  static const _notch = 18.0;
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final (:membership, :pb, :event) = entry;
@@ -147,65 +146,18 @@ class SessionTicket extends ConsumerWidget {
           '${event.timeRange}, ${event.venue}. $going ikut.',
       child: SizedBox(
         width: w.toDouble(),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: () => context.push('/pb-ku/${pb.id}'),
-            customBorder: _TicketShape(stub: stub, notch: _notch),
-            child: Stack(
-              children: [
-                // Lubang tiket dipotong langsung dari bentuk kartu, jadi
-                // tepinya rapi dan bayangannya ikut melengkung.
-                DecoratedBox(
-                  decoration: ShapeDecoration(
-                    color: YbColors.night,
-                    shape: _TicketShape(stub: stub, notch: _notch),
-                    // Bayangan padat bergaya stiker, mengikuti lubang tiket.
-                    shadows: [
-                      BoxShadow(
-                        color: YbDepth.popEdge,
-                        offset: const Offset(3, 5),
-                      ),
-                    ],
-                  ),
-                  child: ClipPath(
-                    clipper: ShapeBorderClipper(
-                      shape: _TicketShape(stub: stub, notch: _notch),
-                    ),
-                    child: IntrinsicHeight(
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          _DateStub(
-                            date: event.start,
-                            width: stub,
-                            large: large,
-                          ),
-                          Expanded(
-                            child: _TicketBody(
-                              large: large,
-                              pb: pb,
-                              kicker: '${event.title} · $shortPb',
-                              time: event.timeRange,
-                              venue: event.venue,
-                              going: going,
-                              status: status,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                // Garis sobekan di antara potongan tanggal dan badan tiket.
-                Positioned(
-                  left: stub - 1,
-                  top: _notch / 2 + 6,
-                  bottom: _notch / 2 + 6,
-                  child: const ExcludeSemantics(child: _Perforation()),
-                ),
-              ],
-            ),
+        child: YbTicket(
+          stubWidth: stub,
+          onTap: () => context.push('/pb-ku/${pb.id}'),
+          stub: TicketDateStub(date: event.start, large: large),
+          body: _TicketBody(
+            large: large,
+            pb: pb,
+            kicker: '${event.title} · $shortPb',
+            time: event.timeRange,
+            venue: event.venue,
+            going: going,
+            status: status,
           ),
         ),
       ),
@@ -213,51 +165,11 @@ class SessionTicket extends ConsumerWidget {
   }
 }
 
-/// Bentuk tiket: persegi panjang membulat dengan dua lekukan setengah
-/// lingkaran di tepi atas dan bawah, tepat di garis sobekan.
-class _TicketShape extends ShapeBorder {
-  const _TicketShape({required this.stub, required this.notch});
-
-  final double stub;
-  final double notch;
-
-  @override
-  EdgeInsetsGeometry get dimensions => EdgeInsets.zero;
-
-  @override
-  Path getInnerPath(Rect rect, {TextDirection? textDirection}) =>
-      getOuterPath(rect, textDirection: textDirection);
-
-  @override
-  Path getOuterPath(Rect rect, {TextDirection? textDirection}) {
-    final card = Path()
-      ..addRRect(
-        RRect.fromRectAndRadius(rect, const Radius.circular(YbRadius.lg)),
-      );
-    final x = rect.left + stub;
-    final r = notch / 2;
-    final holes = Path()
-      ..addOval(Rect.fromCircle(center: Offset(x, rect.top), radius: r))
-      ..addOval(Rect.fromCircle(center: Offset(x, rect.bottom), radius: r));
-    return Path.combine(PathOperation.difference, card, holes);
-  }
-
-  @override
-  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {}
-
-  @override
-  ShapeBorder scale(double t) => _TicketShape(stub: stub * t, notch: notch * t);
-}
-
-class _DateStub extends StatelessWidget {
-  const _DateStub({
-    required this.date,
-    required this.width,
-    this.large = false,
-  });
+/// Potongan tanggal limau: hari, tanggal besar, bulan.
+class TicketDateStub extends StatelessWidget {
+  const TicketDateStub({super.key, required this.date, this.large = false});
 
   final DateTime date;
-  final double width;
   final bool large;
 
   @override
@@ -268,7 +180,6 @@ class _DateStub extends StatelessWidget {
       color: YbColors.onAccent,
     ).copyWith(letterSpacing: 1.2);
     return Container(
-      width: width,
       color: YbColors.accent,
       padding: EdgeInsets.symmetric(vertical: large ? 20 : 14),
       child: Column(
@@ -344,23 +255,7 @@ class _TicketBody extends StatelessWidget {
             ),
           ),
         ),
-        // Bingkai limau tercetak di dalam badan tiket, seperti tiket
-        // pertandingan. Varian tema stiker yang berbeda dari tepi kartu lain.
-        Positioned.fill(
-          child: ExcludeSemantics(
-            child: Padding(
-              padding: const EdgeInsets.all(6),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(YbRadius.sm),
-                  border: Border.all(
-                    color: YbColors.accent.withValues(alpha: 0.6),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
+        const Positioned.fill(child: TicketPrintFrame()),
         Padding(
           padding: large
               ? const EdgeInsets.fromLTRB(20, 20, 16, 20)
@@ -479,34 +374,6 @@ class _StatusChip extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Garis putus-putus vertikal seperti sobekan tiket.
-class _Perforation extends StatelessWidget {
-  const _Perforation();
-
-  @override
-  Widget build(BuildContext context) =>
-      CustomPaint(size: const Size(2, double.infinity), painter: _Dashes());
-}
-
-class _Dashes extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = YbColors.night.withValues(alpha: 0.35)
-      ..strokeWidth = 2;
-    for (var y = 0.0; y < size.height; y += 8) {
-      canvas.drawLine(
-        Offset(1, y),
-        Offset(1, (y + 4).clamp(0, size.height)),
-        paint,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_Dashes oldDelegate) => false;
 }
 
 /// Garis lapangan badminton putih, cadangan kalau PB belum punya foto.

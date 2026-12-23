@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
+import '../../../core/widgets/comic.dart';
+import '../../../core/widgets/mascot.dart';
 import '../../../core/widgets/photo.dart' show YbPhoto, ZoomablePhoto;
 import '../../../core/widgets/yb_widgets.dart';
 import '../data/content_models.dart';
@@ -111,6 +113,99 @@ class FactCard extends StatelessWidget {
       ),
     );
     return width == null ? card : SizedBox(width: width, child: card);
+  }
+}
+
+/// Kartu tanya di Beranda: satu pertanyaan di panel limau, maskot menunjuknya
+/// dari panel biru malam. Jawabannya ada di artikel.
+class FactQuizCard extends StatelessWidget {
+  const FactQuizCard({super.key, required this.article});
+
+  final Article article;
+
+  static const _split = 0.64;
+
+  @override
+  Widget build(BuildContext context) {
+    final a = article;
+    void open() => context.push('/artikel/${a.id}');
+    return Semantics(
+      button: true,
+      label: 'Tahukah kamu: ${a.title}',
+      excludeSemantics: true,
+      onTap: open,
+      child: YbComicCard(
+        onTap: open,
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final right = box.maxWidth * (1 - _split);
+            final mascot = (right * 1.04 / mascotAspect).clamp(90.0, 190.0);
+            return CustomPaint(
+              painter: const YbPanelPainter(split: _split, slant: 0.06),
+              child: Stack(
+                alignment: Alignment.centerLeft,
+                children: [
+                  Positioned(
+                    right: (right - mascot * mascotAspect) / 2 - 2,
+                    bottom: 6,
+                    child: Mascot(
+                      pose: MascotPose.jelasin,
+                      height: mascot,
+                      flip: true,
+                      enter: false,
+                      float: true,
+                      outline: true,
+                    ),
+                  ),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: mascot + 18),
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(18, 18, right + 20, 18),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            a.title,
+                            style: YbText.display(
+                              size: 20,
+                              color: YbColors.onAccent,
+                            ),
+                            maxLines: 6,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 14),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 9,
+                            ),
+                            decoration: BoxDecoration(
+                              color: YbColors.night,
+                              borderRadius: BorderRadius.circular(
+                                YbRadius.pill,
+                              ),
+                            ),
+                            child: Text(
+                              a.isQuestion ? 'Lihat jawaban' : 'Baca faktanya',
+                              style: YbText.body(
+                                size: 14,
+                                weight: FontWeight.w700,
+                                color: YbColors.onNight,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    );
   }
 }
 

@@ -131,7 +131,6 @@ class AccountPage extends ConsumerWidget {
           children: [
             YbArcHero(
               depth: 26,
-              slashes: false,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -1211,7 +1210,6 @@ class _GuestAccount extends ConsumerWidget {
           children: [
             YbArcHero(
               depth: 26,
-              slashes: false,
               // Teks tamu hanya dua baris, jadi sisi bawah busur yang
               // melengkung ke atas di tepi kiri hampir menyentuh kalimat.
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),

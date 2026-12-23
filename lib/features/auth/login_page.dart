@@ -9,6 +9,7 @@ import '../../core/widgets/yb_brand.dart';
 import '../../core/widgets/yb_widgets.dart';
 import '../manage/pages/manage_widgets.dart'
     show LabeledField, PageHeader, YbAlertCard;
+import 'racket_hero.dart';
 import 'state/auth_providers.dart';
 
 /// P1 Masuk. Penjelasan fitur sudah ada di pengenalan, jadi layar ini
@@ -18,10 +19,7 @@ class LoginPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    const hero = YbArcHero(
-      padding: EdgeInsets.fromLTRB(24, 16, 24, 8),
-      child: _HeroContent(),
-    );
+    const hero = YbArcHero.art(child: RacketHero(bottomInset: 34));
     final actions = SafeArea(
       top: false,
       child: Padding(
@@ -124,51 +122,6 @@ class LoginPage extends ConsumerWidget {
             ),
             SliverFillRemaining(hasScrollBody: false, child: actions),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _HeroContent extends StatelessWidget {
-  const _HeroContent();
-
-  @override
-  Widget build(BuildContext context) {
-    // Di layar pendek atau teks besar, isi diperkecil supaya tidak terpotong.
-    return LayoutBuilder(
-      builder: (context, box) => Align(
-        alignment: Alignment.bottomLeft,
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.bottomLeft,
-          child: SizedBox(
-            width: box.maxWidth,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const YbLogoMark(width: 72, onDark: true),
-                const SizedBox(height: 16),
-                Semantics(
-                  header: true,
-                  child: Text(
-                    'YukBadmin',
-                    style: YbText.hero(size: 44, color: YbColors.onNight),
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'Main badminton bareng PB, lebih rutin.',
-                  style: YbText.body(
-                    size: 17,
-                    color: YbColors.onNight.withValues(alpha: 0.85),
-                  ),
-                ),
-                const SizedBox(height: 28),
-              ],
-            ),
-          ),
         ),
       ),
     );
