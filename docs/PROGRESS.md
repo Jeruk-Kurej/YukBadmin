@@ -7,8 +7,11 @@ Terakhir diperbarui: 22 Desember 2026, oleh Hanzelius. Sebelumnya oleh Bryan.
 - **Android saja**, lewat Firebase Cloud Messaging. Supabase tetap satu-satunya database. Alur, cara memasang, dan cara mengecek ada di `docs/SUPABASE.md`, bagian "Notifikasi HP dari server".
 - **Baru:** `push_notifications.dart` (Firebase), `push_registration.dart` (mendaftarkan HP per akun), Edge Function `kirim-notifikasi`, migrasi `20261222090000_notifikasi_hp.sql`.
 - **Tidak dobel:** kalau HP terdaftar di server, app tidak lagi membuat sendiri notifikasi pengingat iuran. Kalau pendaftarannya gagal, cara lama tetap jadi cadangan.
-- **Hasil:** 881 tes app lolos, 30 pemeriksaan database lolos. Pendaftaran HP dicoba dengan Firebase sungguhan di emulator. **Pengiriman dari server ke HP belum dicoba:** menunggu fungsi dan migrasinya dipasang.
-- **iPhone:** berhasil dibangun dengan paket Firebase, tapi belum dibuka di simulator atau HP. Build iOS pertama mengunduh sekitar 2 GB, jadi siapkan ruang disk.
+- **Hasil:** 884 tes app lolos, 30 pemeriksaan database lolos. Pendaftaran HP dicoba dengan Firebase sungguhan di emulator.
+- **Sudah terpasang di Supabase:** migrasi, secret, dan fungsi `kirim-notifikasi` (Verify JWT mati). Panggilan percobaan dengan id acak dijawab benar. **Pengiriman sampai ke HP belum dicoba:** perlu dua HP dengan akun sungguhan.
+- **Tagihan baru tidak langsung masuk ke HP.** Menekan Ikut membuat tagihan, jadi dulu HP langsung menampilkan "belum dibayar". Sekarang cukup di halaman Notifikasi; HP baru diberi tahu setelah sesinya mulai.
+- **Iuran Rp0 tidak lagi dianggap belum bayar** (`Due.free`). Di Iuran sesi, member-nya masuk kelompok "Tanpa iuran" dan nominalnya tetap bisa diisi.
+- **iPhone:** dicoba di simulator iPhone 17 (iOS 27.2) pada 23 Desember: alur tamu, masuk, jawab sesi, kirim bukti dari galeri, dan keluar jalan. Mode pengurus dan iPhone sungguhan belum dicoba. Build iOS pertama mengunduh sekitar 2 GB, jadi siapkan ruang disk.
 - **Tes database lama yang ketinggalan** (bukan akibat perubahan ini): satu pemeriksaan di `rls_test.sql`, `gabung_test.sql`, dan `tinjau_test.sql` belum mengikuti perubahan pengurus-jadi-member dan harga paket.
 
 ## Pembaruan 22 Desember 2026: satu app, dua gaya platform

@@ -389,7 +389,7 @@ Kartu "Ringkasan <bulan>": pemasukan bulan ini (promosi lomba dan paket toko), r
 ## 10. Notifikasi
 
 - **Di app**: halaman Notifikasi dan lonceng di Beranda (status gabung, iuran, bukti, pengembalian, masuk dari daftar tunggu, dan lainnya).
-- **Notifikasi HP** (`flutter_local_notifications`): dibuat di HP dari data yang tersinkron. Setiap notifikasi punya kunci supaya tidak dikirim dua kali; saat pertama dicek, yang sudah ada tidak dikirim sekaligus. Menekan notifikasi membuka halaman Notifikasi.
+- **Notifikasi HP** (`flutter_local_notifications`): dibuat di HP dari data yang tersinkron. Setiap notifikasi punya kunci supaya tidak dikirim dua kali; saat pertama dicek, yang sudah ada tidak dikirim sekaligus. Menekan notifikasi membuka halaman Notifikasi. Iuran sesi mendatang yang belum dibayar hanya tampil di halaman Notifikasi; HP baru diberi tahu setelah sesinya mulai.
 - **Untuk admin**: notifikasi permintaan ganti paket toko.
 - **Pengingat iuran dari server** (Android, Firebase Cloud Messaging): masuk ke HP walau app tertutup. HP didaftarkan setelah masuk dan diputus saat keluar; izin diminta begitu akun punya PB. Cara memasang dan mengecek ada di `docs/SUPABASE.md`.
 - **Batasan**: selain pengingat iuran, notifikasi HP hanya muncul saat app terbuka, dan yang terlewat muncul begitu app dibuka lagi. Di iPhone semuanya masih begitu. App yang dihentikan paksa lewat Setelan, atau HP dengan penghemat baterai ketat, bisa tidak menerima.
