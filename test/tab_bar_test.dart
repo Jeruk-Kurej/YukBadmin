@@ -178,4 +178,27 @@ void main() {
     await checkTabs(tester, c);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'tab bar di atas tombol navigasi HP, latarnya sampai tepi bawah',
+    (tester) async {
+      tester.view.viewPadding = const FakeViewPadding(top: 32, bottom: 48);
+      tester.view.padding = const FakeViewPadding(top: 32, bottom: 48);
+      final c = await start(tester);
+      for (final (route, _) in tabs) {
+        c.read(routerProvider).go(route);
+        await tester.pumpAndSettle();
+        expect(tester.getRect(find.byType(YbTabBar)).bottom, 844);
+        for (final item in find.byType(NavigationDestination).evaluate()) {
+          final box = tester.getRect(find.byWidget(item.widget));
+          expect(
+            box.bottom,
+            lessThanOrEqualTo(844 - 48),
+            reason: '$route: tab tertutup tombol navigasi HP',
+          );
+        }
+      }
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+  );
 }

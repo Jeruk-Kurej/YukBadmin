@@ -9,6 +9,7 @@ import 'package:yukbadmin/app/theme_mode.dart';
 import 'package:yukbadmin/core/widgets/court_art.dart';
 import 'package:yukbadmin/core/widgets/paywall.dart';
 import 'package:yukbadmin/core/widgets/photo.dart';
+import 'package:yukbadmin/core/widgets/yb_brand.dart';
 import 'package:yukbadmin/features/pb/data/pb_models.dart';
 import 'package:yukbadmin/features/pb/pages/detail_page.dart';
 import 'package:yukbadmin/features/pb/pages/pb_card.dart';
@@ -167,6 +168,64 @@ void main() {
         c.read(routerProvider).push('/pb/${pb.id}');
         await tester.pumpAndSettle();
         check(find.byType(PbDetailPage));
+      });
+
+      testWidgets('tombol teks di kepala biru malam terbaca', (tester) async {
+        YbColors.use(brightness);
+        // Warna yang benar-benar digambar, bukan yang diminta gaya tombol.
+        Future<Color> drawn(VoidCallback? onPressed) async {
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: buildYbTheme(),
+              home: Scaffold(
+                body: YbNightHeader(
+                  title: 'Profil PB',
+                  trailing: YbNightTextButton(
+                    label: 'Lihat',
+                    onPressed: onPressed,
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          return tester
+              .widget<RichText>(
+                find.descendant(
+                  of: find.byType(YbNightTextButton),
+                  matching: find.byType(RichText),
+                ),
+              )
+              .text
+              .style!
+              .color!;
+        }
+
+        Material box() => tester.widget<Material>(
+          find.descendant(
+            of: find.byType(YbNightTextButton),
+            matching: find.byType(Material),
+          ),
+        );
+
+        final active = await drawn(() {});
+        expect(active, YbColors.onNight);
+        expect(
+          contrast(active, box().color!, under: YbColors.night),
+          greaterThanOrEqualTo(4.5),
+        );
+        final edge = (box().shape! as OutlinedBorder).side.color;
+        expect(
+          contrast(edge, YbColors.night, under: YbColors.night),
+          greaterThanOrEqualTo(3),
+        );
+
+        final off = await drawn(null);
+        expect(off.a, lessThan(active.a));
+        expect(
+          contrast(off, box().color!, under: YbColors.night),
+          greaterThanOrEqualTo(3),
+        );
       });
 
       testWidgets('lencana kamera di foto profil terlihat', (tester) async {

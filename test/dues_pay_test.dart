@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yukbadmin/app/router.dart';
 import 'package:yukbadmin/core/widgets/photo.dart';
+import 'package:yukbadmin/features/manage/data/manage_models.dart';
 import 'package:yukbadmin/features/manage/state/manage_providers.dart';
 import 'package:yukbadmin/features/pb/data/pb_models.dart';
 import 'package:yukbadmin/features/pb/state/providers.dart';
@@ -68,6 +69,8 @@ void main() {
     manage.addMember(name: 'Aldo', type: MemberType.insidental);
     final event = c.read(manageProvider).events.first;
     final member = c.read(manageProvider).members.last;
+    // Bayar sebelum main: yang menjawab ikut sudah bisa ditandai lunas.
+    manage.setRsvp(event.id, member.id, Rsvp.ikut);
     c.read(routerProvider).go('/sesi/${event.id}/iuran');
     await tester.pumpAndSettle();
 

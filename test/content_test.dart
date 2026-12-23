@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yukbadmin/app/router.dart';
 import 'package:yukbadmin/core/data/local_store.dart';
+import 'package:yukbadmin/core/widgets/mascot.dart';
 import 'package:yukbadmin/core/widgets/yb_widgets.dart';
 import 'package:yukbadmin/features/content/data/content_models.dart';
 import 'package:yukbadmin/features/content/data/content_repository.dart'
@@ -191,8 +192,91 @@ void main() {
       expect(size.height, lessThan(400));
     });
 
+    for (final scale in [1.0, 1.3]) {
+      testWidgets('pita nama sejajar walau panjang teksnya beda (teks $scale)', (
+        tester,
+      ) async {
+        Article card(String name, String title, String? role) => Article(
+          id: name,
+          topic: ArticleTopic.mental,
+          title: '$name: $title',
+          summary: 'Ringkasan',
+          body: 'Isi',
+          publishedAt: DateTime(2026, 12, 10),
+          personName: name,
+          personRole: role,
+        );
+        final cards = [
+          card(
+            'Viktor Axelsen',
+            'kerja keras, tapi tetap bersenang-senang',
+            'Emas Olimpiade Tokyo 2020 dan Paris 2024',
+          ),
+          card('Greysia Polii', 'mental dulu', 'Emas Tokyo 2020'),
+          card('Tanpa Prestasi', 'main saja', null),
+          card(
+            'Nama Pemain yang Panjang Sekali Sampai Terpotong',
+            'judul yang sangat panjang sampai butuh lebih dari dua baris di '
+                'kartu',
+            'Emas Olimpiade, Juara Dunia, Juara All England, Piala Thomas, '
+                'Piala Sudirman',
+          ),
+        ];
+        await tester.pumpWidget(
+          MaterialApp(
+            home: MediaQuery(
+              data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+              child: Scaffold(
+                body: SingleChildScrollView(
+                  child: Wrap(
+                    children: [
+                      for (final a in cards)
+                        LegendTipCard(article: a, width: 200),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        expect(tester.takeException(), isNull);
+        final boxes = [
+          for (final a in cards)
+            (
+              card: tester.getRect(
+                find.ancestor(
+                  of: find.text(a.personName!),
+                  matching: find.byType(LegendTipCard),
+                ),
+              ),
+              name: tester.getRect(find.text(a.personName!)),
+            ),
+        ];
+        for (final b in boxes) {
+          expect(b.card.height, boxes.first.card.height);
+          expect(
+            b.name.top - b.card.top,
+            closeTo(boxes.first.name.top - boxes.first.card.top, 0.01),
+          );
+          expect(b.name.height, boxes.first.name.height);
+        }
+      });
+    }
+
     test('kutipan kartu tanpa nama di depan, huruf besar', () {
       expect(legendQuote(legend), 'Baca lawan sendiri');
+    });
+
+    test('prestasi di kartu paling banyak dua', () {
+      expect(legendFeats(null), '');
+      expect(
+        legendFeats('Emas Olimpiade Tokyo 2020 dan Paris 2024'),
+        'Emas Olimpiade Tokyo 2020 dan Paris 2024',
+      );
+      expect(
+        legendFeats('Emas Olimpiade 1992, Juara Dunia 1993, Piala Uber 1994'),
+        'Emas Olimpiade 1992, Juara Dunia 1993',
+      );
     });
 
     test('foto butuh nama legenda dan asal foto', () {
@@ -416,7 +500,73 @@ void main() {
         300,
         scrollable: find.byType(Scrollable).first,
       );
-      expect(find.byType(FactQuizCard), findsOneWidget);
+      expect(find.byType(FactQuizCard), findsWidgets);
+    });
+
+    for (final (size, scale) in [
+      (const Size(390, 3000), 1.0),
+      (const Size(320, 6000), 1.3),
+    ]) {
+      testWidgets('daftar Tahukah Kamu? sebahasa dengan kartu tanya '
+          '(teks $scale)', (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final c = await start(tester, size: size);
+        await c
+            .read(articlesProvider.notifier)
+            .save(
+              Article(
+                id: '',
+                topic: ArticleTopic.lapangan,
+                title:
+                    'Kenapa garis lapangan ganda lebih lebar daripada garis '
+                    'lapangan tunggal di badminton?',
+                summary: 'Ringkas',
+                body: 'Isi',
+                publishedAt: DateTime(2026, 1, 1),
+                coverPath: '/tidak-ada.jpg',
+              ),
+            );
+        c.read(routerProvider).push('/artikel?jenis=edukasi');
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+
+        final all = c
+            .read(visibleArticlesProvider(ArticleKind.edukasi))
+            .value!;
+        // Satu pembuka bermaskot, sisanya berfoto atau berikon topik.
+        expect(find.byType(FactQuizCard), findsOneWidget);
+        expect(find.byType(Mascot), findsOneWidget);
+        expect(find.byType(FactListCard), findsNWidgets(all.length - 1));
+        for (final a in all) {
+          final card = find.ancestor(
+            of: find.text(a.title),
+            matching: find.byWidgetPredicate(
+              (w) => w is FactListCard || w is FactQuizCard,
+            ),
+          );
+          expect(card, findsOneWidget, reason: a.title);
+          expect(
+            find.descendant(of: card, matching: find.textContaining(RegExp('^${a.topic.label}( · |\$)'))),
+            findsOneWidget,
+            reason: a.title,
+          );
+        }
+      });
+    }
+
+    testWidgets('kartu di daftar Tahukah Kamu? membuka artikelnya', (
+      tester,
+    ) async {
+      final c = await start(tester);
+      c.read(routerProvider).push('/artikel?jenis=edukasi');
+      await tester.pumpAndSettle();
+      final card = find.byType(FactListCard).first;
+      final a = tester.widget<FactListCard>(card).article;
+      await tester.tap(card);
+      await tester.pumpAndSettle();
+      expect(find.byType(FactListCard), findsNothing);
+      expect(find.text(a.title), findsOneWidget);
     });
 
     testWidgets('detail menampilkan daftar jenis', (tester) async {

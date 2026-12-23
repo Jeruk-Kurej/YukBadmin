@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yukbadmin/app/router.dart';
+import 'package:yukbadmin/app/theme.dart';
 import 'package:yukbadmin/core/widgets/yb_widgets.dart';
 import 'package:yukbadmin/features/pb/pages/pb_card.dart';
 import 'package:yukbadmin/features/pb/state/providers.dart';
@@ -29,22 +30,6 @@ void main() {
     });
   });
 
-  group('ybPagerSlots', () {
-    test('lima halaman atau kurang: semua nomor tampil', () {
-      expect(ybPagerSlots(2, 5), [0, 1, 2, 3, 4]);
-    });
-
-    test('banyak halaman: titik-titik di celah, ujung selalu tampil', () {
-      expect(ybPagerSlots(0, 69), [0, null, 68]);
-      expect(ybPagerSlots(34, 69), [0, null, 34, null, 68]);
-      expect(ybPagerSlots(68, 69), [0, null, 68]);
-    });
-
-    test('celah satu halaman ditulis nomornya', () {
-      expect(ybPagerSlots(2, 69), [0, 1, 2, null, 68]);
-    });
-  });
-
   Widget host(int page, int count, ValueChanged<int> onChanged) => MaterialApp(
     home: Scaffold(
       body: Center(
@@ -58,7 +43,7 @@ void main() {
     expect(find.byTooltip('Halaman berikutnya'), findsNothing);
   });
 
-  testWidgets('tombol dan nomor halaman mengganti halaman', (tester) async {
+  testWidgets('panah mengganti halaman dan mati di ujung', (tester) async {
     int? got;
     await tester.pumpWidget(host(0, 3, (p) => got = p));
     expect(
@@ -71,15 +56,71 @@ void main() {
     );
     await tester.tap(find.byTooltip('Halaman berikutnya'));
     expect(got, 1);
-    await tester.tap(find.text('3'));
-    expect(got, 2);
+    await tester.pumpWidget(host(2, 3, (p) => got = p));
+    expect(
+      tester
+          .widget<IconButton>(
+            find.widgetWithIcon(IconButton, Icons.chevron_right_rounded),
+          )
+          .onPressed,
+      isNull,
+    );
+    await tester.tap(find.byTooltip('Halaman sebelumnya'));
+    expect(got, 1);
+  });
+
+  testWidgets('kotak nomor selalu di tengah dan tidak bergeser', (
+    tester,
+  ) async {
+    final field = find.byType(TextField);
+    for (final count in [3, 12, 120]) {
+      Rect? first;
+      for (final page in [0, 1, count ~/ 2, count - 1]) {
+        await tester.pumpWidget(host(page, count, (_) {}));
+        final rect = tester.getRect(field);
+        first ??= rect;
+        expect(rect, first, reason: 'halaman ${page + 1} dari $count');
+        final left = tester.getRect(find.byTooltip('Halaman sebelumnya'));
+        final right = tester.getRect(find.byTooltip('Halaman berikutnya'));
+        expect(
+          rect.center.dx,
+          moreOrLessEquals((left.left + right.right) / 2, epsilon: 0.5),
+        );
+        expect(rect.center.dx, moreOrLessEquals(400, epsilon: 0.5));
+        for (final arrow in [left, right]) {
+          expect(arrow.width, greaterThanOrEqualTo(44));
+          expect(arrow.height, greaterThanOrEqualTo(44));
+        }
+        expect(find.text('Halaman'), findsOneWidget);
+        expect(find.text('dari $count'), findsOneWidget);
+        expect(find.text('${page + 1}'), findsOneWidget);
+      }
+    }
+  });
+
+  testWidgets('kotak nomor berwarna limau dengan angka gelap', (tester) async {
+    await tester.pumpWidget(host(1, 12, (_) {}));
+    final field = tester.widget<TextField>(find.byType(TextField));
+    expect(field.decoration!.fillColor, YbColors.accent);
+    expect(field.style!.color, YbColors.onAccent);
+  });
+
+  testWidgets('kotak nomor dibacakan sebagai kolom isian', (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(host(1, 12, (_) {}));
+    expect(
+      find.bySemanticsLabel(
+        RegExp('Halaman 2 dari 12. Ketik nomor untuk pindah.'),
+      ),
+      findsOneWidget,
+    );
+    handle.dispose();
   });
 
   testWidgets('halaman aktif bisa diketik', (tester) async {
     int? got;
     await tester.pumpWidget(host(0, 69, (p) => got = p));
-    expect(find.text('…'), findsOneWidget);
-    expect(find.text('69'), findsOneWidget);
+    expect(find.text('dari 69'), findsOneWidget);
     await tester.enterText(find.byType(TextField), '40');
     await tester.testTextInput.receiveAction(TextInputAction.go);
     await tester.pump();
@@ -123,17 +164,6 @@ void main() {
     expect(find.text('Isi nomor halaman 1 sampai 69.'), findsOneWidget);
   });
 
-  testWidgets('titik-titik membuka pilihan halaman', (tester) async {
-    int? got;
-    await tester.pumpWidget(host(0, 69, (p) => got = p));
-    await tester.tap(find.bySemanticsLabel('Pilih halaman'));
-    await tester.pumpAndSettle();
-    expect(find.text('Pilih halaman'), findsOneWidget);
-    await tester.tap(find.text('7'));
-    await tester.pumpAndSettle();
-    expect(got, 6);
-  });
-
   testWidgets('layar kecil dan teks besar: pager penuh tidak meluber', (
     tester,
   ) async {
@@ -142,37 +172,75 @@ void main() {
     tester.platformDispatcher.textScaleFactorTestValue = 1.3;
     addTearDown(tester.view.reset);
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    await tester.pumpWidget(host(34, 69, (_) {}));
+    await tester.pumpWidget(host(1233, 1234, (_) {}));
     expect(tester.takeException(), isNull);
-    expect(find.text('…'), findsNWidgets(2));
+    for (final tip in ['Halaman sebelumnya', 'Halaman berikutnya']) {
+      final arrow = tester.getRect(find.byTooltip(tip));
+      expect(arrow.width, greaterThanOrEqualTo(44));
+      expect(arrow.left, greaterThanOrEqualTo(0));
+      expect(arrow.right, lessThanOrEqualTo(320));
+    }
+    expect(
+      tester.getCenter(find.byType(TextField)).dx,
+      moreOrLessEquals(160, epsilon: 0.5),
+    );
   });
 
-  testWidgets('YbPagedGroup membagi daftar dan kembali ke awal saat isi '
-      'berubah', (tester) async {
-    Widget list(int n) => MaterialApp(
-      home: Scaffold(
-        body: SingleChildScrollView(
-          child: YbPagedGroup<int>(
-            items: List.generate(n, (i) => i + 1),
-            itemBuilder: (i) => ListTile(title: Text('Baris $i')),
-          ),
+  Widget pagedList(int n, {Key? key}) => MaterialApp(
+    home: Scaffold(
+      body: SingleChildScrollView(
+        child: YbPagedGroup<int>(
+          key: key,
+          items: List.generate(n, (i) => i + 1),
+          itemBuilder: (i) => ListTile(title: Text('Baris $i')),
         ),
       ),
-    );
-    await tester.pumpWidget(list(23));
-    expect(find.text('Baris 10'), findsOneWidget);
-    expect(find.text('Baris 11'), findsNothing);
+    ),
+  );
+
+  Future<void> next(WidgetTester tester) async {
     await tester.ensureVisible(find.byTooltip('Halaman berikutnya'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Halaman berikutnya'));
     await tester.pumpAndSettle();
+  }
+
+  testWidgets('YbPagedGroup tetap di halamannya saat isinya berubah', (
+    tester,
+  ) async {
+    await tester.pumpWidget(pagedList(23));
+    expect(find.text('Baris 10'), findsOneWidget);
+    expect(find.text('Baris 11'), findsNothing);
+    await next(tester);
+    await next(tester);
+    expect(find.text('Baris 21'), findsOneWidget);
+    // Satu baris selesai diurus: tidak melompat ke awal.
+    await tester.pumpWidget(pagedList(22));
+    expect(find.text('Baris 21'), findsOneWidget);
+    // Halaman terakhir habis: mundur ke halaman terakhir yang masih ada.
+    await tester.pumpWidget(pagedList(20));
+    await tester.pumpAndSettle();
     expect(find.text('Baris 11'), findsOneWidget);
-    // Isi berubah (misalnya filter diganti): mulai lagi dari halaman 1.
-    await tester.pumpWidget(list(15));
-    expect(find.text('Baris 1'), findsOneWidget);
+    expect(find.text('Baris 20'), findsOneWidget);
+    expect(find.text('dari 2'), findsOneWidget);
+    expect(find.widgetWithText(TextField, '2'), findsOneWidget);
+    // Isinya bertambah lagi: tetap di halaman 2.
+    await tester.pumpWidget(pagedList(23));
+    expect(find.text('Baris 11'), findsOneWidget);
     // Sepuluh atau kurang: tanpa navigasi halaman.
-    await tester.pumpWidget(list(8));
+    await tester.pumpWidget(pagedList(8));
+    expect(find.text('Baris 1'), findsOneWidget);
     expect(find.byType(YbPager), findsNothing);
+  });
+
+  testWidgets('YbPagedGroup mulai dari awal kalau key saringannya berganti', (
+    tester,
+  ) async {
+    await tester.pumpWidget(pagedList(23, key: const ValueKey('semua')));
+    await next(tester);
+    expect(find.text('Baris 11'), findsOneWidget);
+    await tester.pumpWidget(pagedList(23, key: const ValueKey('raket')));
+    expect(find.text('Baris 1'), findsOneWidget);
   });
 
   Future<void> openSearch(WidgetTester tester, Size size, double scale) async {
