@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -338,15 +339,75 @@ void main() {
     });
   });
 
-  testWidgets('Tahukah Kamu: satu kartu tanya, lalu dua baris', (tester) async {
+  testWidgets('Tahukah Kamu: kartu tanya digeser, lalu dua fakta pendek', (
+    tester,
+  ) async {
     await start(tester);
-    expect(find.byType(FactQuizCard), findsOneWidget);
-    expect(find.text('Lihat jawaban'), findsOneWidget);
-    await tester.ensureVisible(find.byType(FactQuizCard));
+    final cards = tester
+        .widgetList<FactQuizCard>(find.byType(FactQuizCard))
+        .toList();
+    expect(cards, hasLength(greaterThan(1)));
+    // Fakta pendeknya tidak mengulang isi karusel.
+    final short = tester
+        .widgetList<FactMiniCard>(find.byType(FactMiniCard))
+        .toList();
+    expect(short, hasLength(2));
+    final ids = [
+      for (final c in cards) c.article.id,
+      for (final c in short) c.article.id,
+    ];
+    expect(ids.toSet(), hasLength(ids.length));
+    // Tinggi semua kartu sama, dan hanya maskot kartu depan yang bergerak.
+    final heights = {
+      for (final e in find.byType(FactQuizCard).evaluate()) e.size!.height,
+    };
+    expect(heights, hasLength(1));
+    expect(cards.where((c) => c.active), hasLength(1));
+
+    final first = find.byType(FactQuizCard).first;
+    await tester.ensureVisible(first);
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(FactQuizCard));
+    await tester.drag(first, const Offset(-200, 0));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getTopLeft(find.byType(FactQuizCard).at(1)).dx,
+      closeTo(16, 0.5),
+    );
+    await tester.tap(find.byType(FactQuizCard).at(1));
     await tester.pumpAndSettle();
     expect(find.byType(FactQuizCard), findsNothing);
+    expect(find.text(cards[1].article.title), findsOneWidget);
+  });
+
+  testWidgets('dua maskot kartu tanya tidak pernah terlihat utuh bersamaan', (
+    tester,
+  ) async {
+    for (final width in [320.0, 360.0, 430.0]) {
+      await start(tester, size: Size(width, 844));
+      final row = find.ancestor(
+        of: find.byType(FactQuizCard).first,
+        matching: find.byType(Scrollable),
+      );
+      final position = tester.state<ScrollableState>(row.first).position;
+      for (var x = 0.0; x <= position.maxScrollExtent; x += 20) {
+        position.jumpTo(x);
+        final whole = find
+            .descendant(
+              of: find.byType(FactQuizCard),
+              matching: find.byType(MascotFigure),
+            )
+            .evaluate()
+            .where((e) {
+              final box = e.renderObject! as RenderBox;
+              final a = box.localToGlobal(Offset.zero).dx;
+              final b = box.localToGlobal(Offset(box.size.width, 0)).dx;
+              return math.min(a, b) >= 0 && math.max(a, b) <= width;
+            });
+        expect(whole.length, lessThanOrEqualTo(1), reason: '$width, geser $x');
+        await tester.pump();
+      }
+      await tester.pumpAndSettle();
+    }
   });
 
   testWidgets('iuran PB: kartu gantung dan tiket insidental', (tester) async {
