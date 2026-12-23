@@ -51,13 +51,44 @@ String legendQuote(Article a) {
   return t.isEmpty ? t : t[0].toUpperCase() + t.substring(1);
 }
 
+/// Prestasi untuk kartu: paling banyak dua yang pertama kalau tertulis
+/// sebagai daftar. Selengkapnya ada di artikelnya.
+String legendFeats(String? role) => (role ?? '')
+    .split(RegExp(r'\s*[;,•·\n]\s*'))
+    .where((f) => f.trim().isNotEmpty)
+    .take(2)
+    .join(', ');
+
+/// Teks yang selalu memakai ruang dua baris, walau isinya hanya satu atau
+/// kosong. Selebihnya dipotong dengan titik-titik.
+class _TwoLines extends StatelessWidget {
+  const _TwoLines(this.text, {required this.style});
+
+  final String text;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    children: [
+      // Dua baris kosong menahan tingginya, berapa pun ukuran teks HP.
+      Text(' \n ', style: style, maxLines: 2),
+      Text(text, style: style, maxLines: 2, overflow: TextOverflow.ellipsis),
+    ],
+  );
+}
+
 /// Kartu Tips Legenda di baris Beranda, seperti kartu pemain: foto penuh,
-/// nama di pita limau miring, lalu tipsnya.
+/// nama di pita limau miring, lalu tipsnya. Ruang teksnya tetap, jadi pita
+/// nama semua kartu sejajar.
 class LegendTipCard extends StatelessWidget {
   const LegendTipCard({super.key, required this.article, required this.width});
 
   final Article article;
   final double width;
+
+  /// Kolom sempit di halaman daftar: hurufnya sedikit lebih kecil supaya
+  /// judulnya tetap muat di dua baris.
+  bool get _narrow => width < 180;
 
   @override
   Widget build(BuildContext context) {
@@ -119,35 +150,34 @@ class LegendTipCard extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.end,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _NameRibbon(a.personName!),
+                        _NameRibbon(a.personName!, size: _narrow ? 14 : 17),
                         Padding(
-                          padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
+                          padding: EdgeInsets.fromLTRB(
+                            14,
+                            10,
+                            _narrow ? 8 : 14,
+                            0,
+                          ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
+                              _TwoLines(
                                 legendQuote(a),
                                 style: YbText.display(
-                                  size: 16,
+                                  size: _narrow ? 13 : 16,
                                   color: YbColors.onNight,
                                 ),
-                                maxLines: 3,
-                                overflow: TextOverflow.ellipsis,
                               ),
-                              if (a.personRole != null) ...[
-                                const SizedBox(height: 6),
-                                Text(
-                                  a.personRole!,
-                                  style: YbText.body(
-                                    size: 12,
-                                    color: YbColors.onNight.withValues(
-                                      alpha: 0.78,
-                                    ),
+                              const SizedBox(height: 6),
+                              _TwoLines(
+                                legendFeats(a.personRole),
+                                style: YbText.body(
+                                  size: 12,
+                                  color: YbColors.onNight.withValues(
+                                    alpha: 0.78,
                                   ),
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
                                 ),
-                              ],
+                              ),
                             ],
                           ),
                         ),
@@ -166,9 +196,10 @@ class LegendTipCard extends StatelessWidget {
 
 /// Nama legenda di pita limau yang ujungnya miring.
 class _NameRibbon extends StatelessWidget {
-  const _NameRibbon(this.name);
+  const _NameRibbon(this.name, {required this.size});
 
   final String name;
+  final double size;
 
   @override
   Widget build(BuildContext context) => ClipPath(
@@ -178,7 +209,7 @@ class _NameRibbon extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(14, 5, 26, 6),
       child: Text(
         name,
-        style: YbText.display(size: 17, color: YbColors.onAccent),
+        style: YbText.display(size: size, color: YbColors.onAccent),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),

@@ -104,8 +104,8 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
   }
 }
 
-/// Kartu yang sama dengan di Beranda, disusun dua kolom. Di layar sempit
-/// atau dengan huruf besar, satu kolom supaya judul tidak terpotong.
+/// Tips Legenda: kartu yang sama dengan di Beranda, disusun dua kolom.
+/// Tahukah Kamu?: satu kartu tanya pembuka, lalu kartu berfoto sebahasa.
 class _ArticleGrid extends StatelessWidget {
   const _ArticleGrid({required this.articles});
 
@@ -113,22 +113,36 @@ class _ArticleGrid extends StatelessWidget {
 
   static const _gap = 12.0;
 
-  /// Lebar kolom terkecil yang masih nyaman untuk judul tiga baris.
-  static const _minColumn = 150.0;
+  /// Lebar kolom terkecil yang masih nyaman dibaca. Kartu Tahukah Kamu?
+  /// melebar, jadi baru dua kolom di tablet.
+  static const _minTip = 150.0;
+  static const _minFact = 300.0;
 
   @override
   Widget build(BuildContext context) {
     final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.2;
+    final facts = articles.first.kind == ArticleKind.edukasi;
     return LayoutBuilder(
       builder: (context, constraints) {
         final full = constraints.maxWidth;
-        final twoColumns = !largeText && (full - _gap) / 2 >= _minColumn;
+        final half = (full - _gap) / 2;
+        final twoColumns = !largeText && half >= (facts ? _minFact : _minTip);
         final columns = twoColumns ? 2 : 1;
-        final width = twoColumns ? (full - _gap) / 2 : full;
+        final width = twoColumns ? half : full;
+        final rest = facts ? articles.skip(1).toList() : articles;
         return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            for (var i = 0; i < articles.length; i += columns) ...[
+            if (facts) ...[
+              // Maskot hanya di kartu pembuka. Sisa 3 untuk bayangannya.
+              FactQuizCard(
+                article: articles.first,
+                width: full - 3,
+                showTopic: true,
+              ),
+              if (rest.isNotEmpty) const SizedBox(height: _gap + 5),
+            ],
+            for (var i = 0; i < rest.length; i += columns) ...[
               if (i > 0) const SizedBox(height: _gap),
               // Kartu sebaris sama tinggi.
               IntrinsicHeight(
@@ -137,8 +151,8 @@ class _ArticleGrid extends StatelessWidget {
                   children: [
                     for (var j = 0; j < columns; j++) ...[
                       if (j > 0) const SizedBox(width: _gap),
-                      if (i + j < articles.length)
-                        ArticleCard(article: articles[i + j], width: width)
+                      if (i + j < rest.length)
+                        ArticleCard(article: rest[i + j], width: width)
                       else
                         SizedBox(width: width),
                     ],
