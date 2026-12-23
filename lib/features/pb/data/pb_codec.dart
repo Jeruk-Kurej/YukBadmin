@@ -19,7 +19,11 @@ Map<String, Object?> pbToJson(Pb pb) => {
   'sessions': [for (final s in pb.sessions) _sessionToJson(s)],
   'about': pb.about,
   'rules': pb.rules,
-  'manager': {'name': pb.manager.name, 'whatsapp': pb.manager.whatsapp},
+  'manager': {
+    'name': pb.manager.name,
+    'whatsapp': pb.manager.whatsapp,
+    'photoPath': pb.manager.photoPath,
+  },
   'openForNewMembers': pb.openForNewMembers,
   'artSeed': pb.artSeed,
   'latitude': pb.latitude,
@@ -60,6 +64,7 @@ Pb pbFromJson(Object? json) {
     manager: PbManager(
       name: manager['name']! as String,
       whatsapp: manager['whatsapp']! as String,
+      photoPath: manager['photoPath'] as String?,
     ),
     openForNewMembers: m['openForNewMembers']! as bool,
     artSeed: m['artSeed']! as int,

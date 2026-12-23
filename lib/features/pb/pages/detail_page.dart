@@ -1,8 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/widgets/motion.dart';
+import '../../../app/platform.dart';
 import '../../../app/theme.dart';
 import '../../../core/widgets/yb_brand.dart' show YbCollapsingTitle;
 import '../../../core/widgets/yb_widgets.dart';
@@ -10,7 +13,6 @@ import '../data/pb_models.dart';
 import '../state/providers.dart';
 import 'join_sheet.dart';
 import 'public_members.dart';
-import 'level_guide.dart';
 import 'fee_cards.dart';
 import 'pb_card.dart';
 import '../../../core/widgets/covers.dart';
@@ -130,6 +132,12 @@ class _DetailState extends State<_Detail> {
     return false;
   }
 
+  /// Tinggi bilah judul ringkas, sama dengan hitungan [YbCollapsingTitle].
+  static double _barHeight(BuildContext context) => math.max(
+    ybIos ? 44.0 : 56.0,
+    MediaQuery.textScalerOf(context).scale(17) * 1.4 + 8,
+  );
+
   Future<void> _openMaps(BuildContext context) async {
     final query = Uri.encodeComponent('${pb.venue}, ${pb.district}, Surabaya');
     final uri = Uri.parse(
@@ -191,72 +199,48 @@ class _DetailState extends State<_Detail> {
                     sliver: SliverList.list(
                       children: [
                         _ScoreStrip(pb: pb),
-                        const SizedBox(height: 12),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            for (final type in pb.memberTypes)
-                              memberTypeTag(type),
-                            if (pb.levelTest)
-                              const YbTag(
-                                'Ada tes level',
-                                tone: YbTagTone.accent,
-                                icon: Icons.sports_tennis,
-                              ),
-                            TextButton(
-                              style: TextButton.styleFrom(
-                                minimumSize: const Size(0, 44),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 4,
-                                ),
-                              ),
-                              onPressed: () => showLevelGuide(
-                                context,
-                                highlight: pb.minLevel,
-                              ),
-                              child: Text(
-                                'Panduan level ›',
-                                style: YbText.body(
-                                  size: 14,
-                                  weight: FontWeight.w600,
-                                  color: YbColors.primaryDark,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
+                        const _Heading('Siapa yang diterima'),
+                        _AcceptsCard(pb: pb),
                         _FitCard(pb: pb),
-                        const _Heading('Tentang'),
-                        Text(
-                          pb.about,
-                          style: YbText.body(
-                            color: YbColors.muted,
-                            height: 1.5,
+                        if (pb.about.trim().isNotEmpty) ...[
+                          const _Heading('Tentang'),
+                          Text(
+                            pb.about.trim(),
+                            style: YbText.body(
+                              color: YbColors.muted,
+                              height: 1.5,
+                            ),
                           ),
-                        ),
+                        ],
                         if (pb.photoPaths.isNotEmpty) ...[
                           const _Heading('Galeri'),
                           PhotoGallery(paths: pb.photoPaths),
                         ],
                         const _Heading('Jadwal'),
-                        YbGroup(
-                          children: [
-                            for (final session in pb.sessions)
-                              YbListRow(
-                                icon: Icons.event_outlined,
-                                title: session.dayName,
-                                subtitle:
-                                    '${session.timeRange} · ${session.venue}',
-                              ),
-                          ],
-                        ),
+                        if (pb.sessions.isEmpty)
+                          const _EmptyNote(
+                            title: 'Jadwal belum diisi',
+                            message:
+                                'Tanya pengurus kapan PB ini biasanya main.',
+                          )
+                        else
+                          YbGroup(
+                            look: YbCardLook.edged,
+                            children: [
+                              for (final session in pb.sessions)
+                                YbListRow(
+                                  icon: Icons.event_outlined,
+                                  title: session.dayName,
+                                  subtitle:
+                                      '${session.timeRange} · ${session.venue}',
+                                ),
+                            ],
+                          ),
                         const _Heading('Iuran'),
                         FeeCards(pb: pb),
                         const _Heading('Lokasi'),
                         YbGroup(
+                          look: YbCardLook.edged,
                           children: [
                             YbListRow(
                               icon: Icons.place_outlined,
@@ -268,54 +252,25 @@ class _DetailState extends State<_Detail> {
                         ),
                         const _Heading('Aturan main'),
                         if (pb.rules.isEmpty)
-                          Text(
-                            'Pengurus belum menulis aturan main.',
-                            style: YbText.body(color: YbColors.muted),
+                          const _EmptyNote(
+                            title: 'Belum ada aturan tertulis',
+                            message: 'Tanya pengurus soal kok, sepatu, dan jam datang sebelum ikut main.',
                           )
                         else
-                          YbCard(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                for (final (i, rule) in pb.rules.indexed)
-                                  Padding(
-                                    padding: EdgeInsets.only(
-                                      bottom: i == pb.rules.length - 1 ? 0 : 12,
-                                    ),
-                                    child: Row(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Padding(
-                                          padding: const EdgeInsets.only(
-                                            top: 2,
-                                          ),
-                                          child: Icon(
-                                            Icons.check_circle_rounded,
-                                            size: 18,
-                                            color: YbColors.success,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 10),
-                                        Expanded(
-                                          child: Text(
-                                            rule,
-                                            style: YbText.body(),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
+                          _RulesBoard(rules: pb.rules),
                         const _Heading('Member'),
                         PublicMembersSection(pb: pb),
                         const _Heading('Pengurus'),
                         YbGroup(
+                          look: YbCardLook.edged,
                           children: [
                             YbListRow(
-                              leading: YbAvatar(pb.manager.initials, size: 40),
+                              leading: YbAvatar(
+                                pb.manager.initials,
+                                size: ybMinTap,
+                                photoPath: pb.manager.photoPath,
+                                zoomable: true,
+                              ),
                               title: pb.manager.name,
                               subtitle: 'Pengurus PB',
                             ),
@@ -329,13 +284,14 @@ class _DetailState extends State<_Detail> {
             ),
           ),
           // Tombol kembali dan simpan tetap di tempat, di atas hero maupun
-          // bilah judul.
+          // bilah judul. Tingginya sama dengan bilah judul supaya sejajar
+          // dengan nama PB.
           Positioned(
             top: MediaQuery.paddingOf(context).top,
             left: 16,
             right: 16,
             child: SizedBox(
-              height: 44,
+              height: _barHeight(context),
               child: Row(
                 children: [
                   const YbBackButton(),
@@ -510,9 +466,9 @@ class _ScoreStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return YbCard(
+      look: YbCardLook.edged,
       padding: const EdgeInsets.symmetric(vertical: 14),
-      decoration: YbDepth.surface(raised: false),
       child: IntrinsicHeight(
         child: Row(
           children: [
@@ -565,52 +521,341 @@ class _Stat extends StatelessWidget {
   }
 }
 
-/// Kecocokan singkat dengan preferensi pemain, sebagai chip kecil. Hanya
-/// yang bisa dinilai yang tampil; kalau preferensi kosong, tidak ada yang
-/// ditampilkan. Status kuota sudah ada di kepala halaman.
-class _FitCard extends ConsumerWidget {
-  const _FitCard({required this.pb});
+/// Kotak putih bertepi tegas, sama dengan [YbCardLook.edged], untuk isi yang
+/// memenuhi kotak sampai ke tepi. Garis tepinya digambar di atas isi supaya
+/// lajur atau pita berwarna di dalamnya tidak menyisakan celah.
+class _EdgedBox extends StatelessWidget {
+  const _EdgedBox({super.key, required this.child});
 
-  final Pb pb;
+  final Widget child;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final prefs = ref.watch(preferencesProvider);
-    final level = prefs.level;
-    final days = pb.sessions
-        .where((s) => prefs.weekdays.contains(s.weekday))
-        .map((s) => s.dayName)
-        .toSet()
-        .toList();
+  Widget build(BuildContext context) => Container(
+    decoration: BoxDecoration(
+      color: YbColors.surface,
+      borderRadius: BorderRadius.circular(YbRadius.lg),
+    ),
+    foregroundDecoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(YbRadius.lg),
+      border: Border.all(color: YbDepth.popEdge, width: 1.5),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: child,
+  );
+}
 
-    final chips = <(bool, String)>[
-      if (level != null)
-        pb.acceptsLevel(level)
-            ? (true, 'Level cocok')
-            : level.index < pb.minLevel.index
-            ? (false, 'Mulai ${pb.minLevel.label}')
-            : (false, 'Maks. ${pb.maxLevel.label}'),
-      if (prefs.weekdays.isNotEmpty)
-        days.isNotEmpty
-            ? (true, 'Main ${days.join(', ')}')
-            : (false, 'Beda hari main'),
-    ];
-    if (chips.isEmpty) return const SizedBox.shrink();
+/// Bagian yang belum diisi pengurus: tetap dalam wadah, bukan kalimat lepas.
+class _EmptyNote extends StatelessWidget {
+  const _EmptyNote({required this.title, required this.message});
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
-      child: Wrap(
-        spacing: 8,
-        runSpacing: 8,
+  final String title;
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => YbCard(
+    look: YbCardLook.edged,
+    child: _TitledText(title: title, text: message),
+  );
+}
+
+/// Judul tebal dengan satu kalimat di bawahnya.
+class _TitledText extends StatelessWidget {
+  const _TitledText({required this.title, required this.text});
+
+  final String title;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text(title, style: YbText.body(size: 16, weight: FontWeight.w700)),
+      const SizedBox(height: 2),
+      Text(text, style: YbText.body(size: 14, color: YbColors.muted)),
+    ],
+  );
+}
+
+/// Papan aturan main: nomor di lajur biru malam seperti papan skor, isinya di
+/// sebelah kanan.
+class _RulesBoard extends StatelessWidget {
+  const _RulesBoard({required this.rules});
+
+  final List<String> rules;
+
+  @override
+  Widget build(BuildContext context) {
+    // Lajur nomor melebar bersama ukuran teks HP.
+    final lane = math.max(
+      48.0,
+      MediaQuery.textScalerOf(context).scale(22) * 1.3 + 16,
+    );
+    return _EdgedBox(
+      key: const ValueKey('aturan-main'),
+      child: Column(
         children: [
-          for (final (ok, text) in chips)
-            YbTag(
-              text,
-              tone: ok ? YbTagTone.success : YbTagTone.warning,
-              icon: ok ? Icons.check_rounded : Icons.info_outline,
+          for (final (i, rule) in rules.indexed)
+            MergeSemantics(
+              child: IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Container(
+                      width: lane,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: YbColors.night,
+                        border: i == 0
+                            ? null
+                            : Border(
+                                top: BorderSide(
+                                  color: YbColors.onNight.withValues(
+                                    alpha: 0.24,
+                                  ),
+                                ),
+                              ),
+                      ),
+                      child: Text(
+                        '${i + 1}',
+                        style: YbText.score(size: 22, color: YbColors.accent),
+                      ),
+                    ),
+                    Expanded(
+                      child: Container(
+                        constraints: const BoxConstraints(minHeight: 48),
+                        alignment: Alignment.centerLeft,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 12,
+                        ),
+                        decoration: i == 0
+                            ? null
+                            : BoxDecoration(
+                                border: Border(top: YbDepth.hairline),
+                              ),
+                        child: Text(rule, style: YbText.body()),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
         ],
       ),
     );
   }
+}
+
+/// Siapa yang bisa masuk PB ini: jenis member yang diterima dan syarat tes
+/// level. Berlaku untuk semua orang; kecocokan dengan pemain yang melihat ada
+/// di [_FitCard].
+class _AcceptsCard extends StatelessWidget {
+  const _AcceptsCard({required this.pb});
+
+  final Pb pb;
+
+  static String _meaning(MemberType type) => switch (type) {
+    MemberType.tetap => 'Ikut rutin setiap minggu',
+    MemberType.insidental => 'Datang sesekali, bayar per sesi',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final types = [
+      for (final t in MemberType.values)
+        if (pb.memberTypes.contains(t)) t,
+    ];
+    return _EdgedBox(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (i, type) in types.indexed) ...[
+                  if (i > 0) VerticalDivider(width: 1, color: YbColors.line),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: _TitledText(
+                        title: types.length == 1
+                            ? 'Khusus ${type.label.toLowerCase()}'
+                            : type.label,
+                        text: _meaning(type),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (pb.levelTest) ...[
+            Divider(height: 1, color: YbColors.line),
+            const Padding(
+              padding: EdgeInsets.all(14),
+              child: _TitledText(
+                title: 'Ada tes level',
+                text: 'Pengurus menilai permainanmu dulu sebelum menerima.',
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// "Senin", "Senin dan Rabu", "Senin, Rabu, dan Jumat".
+String _joinDays(Iterable<int> days) {
+  final names = [for (final d in days.toSet().toList()..sort()) dayNames[d]!];
+  if (names.length < 3) return names.join(' dan ');
+  return '${names.take(names.length - 1).join(', ')}, dan ${names.last}';
+}
+
+/// Satu alasan kecocokan: tanda milik pemain (level atau harinya) dan
+/// penjelasannya.
+typedef _Reason = ({bool ok, String mark, String title, String text});
+
+/// Kecocokan PB dengan level dan hari main pemain yang sedang melihat, beserta
+/// alasannya. Yang tidak cocok disebut apa adanya. Tanpa preferensi, tidak ada
+/// yang ditampilkan.
+class _FitCard extends ConsumerWidget {
+  const _FitCard({required this.pb});
+
+  final Pb pb;
+
+  _Reason? _level(Level? mine) {
+    if (mine == null) return null;
+    final range = pb.minLevel == pb.maxLevel
+        ? 'hanya menerima ${pb.minLevel.label}'
+        : 'menerima ${pb.minLevel.label} sampai ${pb.maxLevel.label}';
+    return (
+      ok: pb.acceptsLevel(mine),
+      mark: mine.label,
+      title: pb.acceptsLevel(mine)
+          ? 'Level cocok'
+          : mine.index < pb.minLevel.index
+          ? 'Level PB ini di atasmu'
+          : 'Level PB ini di bawahmu',
+      text: 'Levelmu ${mine.label}, PB ini $range.',
+    );
+  }
+
+  _Reason? _days(Set<int> mine) {
+    if (mine.isEmpty || pb.sessions.isEmpty) return null;
+    final theirs = {for (final s in pb.sessions) s.weekday};
+    final same = theirs.intersection(mine);
+    final first = (same.isEmpty ? mine : same).reduce(math.min);
+    return (
+      ok: same.isNotEmpty,
+      mark: dayShort[first]!,
+      title: same.isNotEmpty ? 'Hari cocok' : 'Hari berbeda',
+      text: same.isNotEmpty
+          ? 'Main hari ${_joinDays(same)}, sama dengan harimu.'
+          : 'Main hari ${_joinDays(theirs)}, harimu ${_joinDays(mine)}.',
+    );
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final prefs = ref.watch(preferencesProvider);
+    final reasons = [?_level(prefs.level), ?_days(prefs.weekdays)];
+    if (reasons.isEmpty) return const SizedBox.shrink();
+
+    final fits = reasons.where((r) => r.ok).length;
+    final all = fits == reasons.length;
+    return Padding(
+      padding: const EdgeInsets.only(top: 20),
+      child: _EdgedBox(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              padding: const EdgeInsets.fromLTRB(16, 11, 16, 12),
+              decoration: BoxDecoration(
+                color: all ? YbColors.accent : YbColors.surface,
+                border: Border(
+                  bottom: BorderSide(color: YbDepth.popEdge, width: 1.5),
+                ),
+              ),
+              child: Semantics(
+                header: true,
+                child: Text(
+                  all
+                      ? 'Cocok buat kamu'
+                      : fits > 0
+                      ? 'Sebagian cocok buat kamu'
+                      : 'Kurang cocok buat kamu',
+                  style: YbText.display(
+                    size: 17,
+                    color: all ? YbColors.onAccent : YbColors.ink,
+                  ),
+                ),
+              ),
+            ),
+            for (final (i, r) in reasons.indexed) ...[
+              if (i > 0)
+                Divider(
+                  height: 1,
+                  indent: 16,
+                  endIndent: 16,
+                  color: YbColors.line,
+                ),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
+                child: Row(
+                  children: [
+                    ExcludeSemantics(child: _Mark(r.mark, on: r.ok)),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _TitledText(title: r.title, text: r.text),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Kotak kecil berisi level atau hari pemain, seperti angka di papan skor:
+/// limau kalau cocok, kosong kalau tidak.
+class _Mark extends StatelessWidget {
+  const _Mark(this.text, {required this.on});
+
+  final String text;
+  final bool on;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 46,
+    height: 46,
+    padding: const EdgeInsets.all(4),
+    alignment: Alignment.center,
+    decoration: BoxDecoration(
+      color: on ? YbColors.accent : YbColors.surface,
+      borderRadius: BorderRadius.circular(YbRadius.sm),
+      border: Border.all(
+        color: on ? YbDepth.popEdge : YbColors.control,
+        width: 1.5,
+      ),
+    ),
+    child: FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(
+        text,
+        style: YbText.score(
+          size: 24,
+          color: on ? YbColors.onAccent : YbColors.muted,
+        ),
+      ),
+    ),
+  );
 }

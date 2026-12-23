@@ -125,9 +125,10 @@ class _ContactSheetState extends ConsumerState<_ContactSheet> {
             ),
             const SizedBox(height: 14),
             YbCard(
+              look: YbCardLook.edged,
               child: Row(
                 children: [
-                  YbAvatar(manager.initials),
+                  YbAvatar(manager.initials, photoPath: manager.photoPath),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(

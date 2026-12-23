@@ -284,6 +284,7 @@ class _ShopProductsPageState extends ConsumerState<ShopProductsPage> {
                 YbSectionTitle('${shown.length} produk'),
                 const SizedBox(height: 10),
                 YbPagedGroup(
+                  key: ValueKey((_category, _search.text.trim().toLowerCase())),
                   items: shown,
                   itemBuilder: (p) => YbListRow(
                     leading: ClipRRect(

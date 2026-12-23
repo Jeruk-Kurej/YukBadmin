@@ -87,12 +87,16 @@ class PbSession {
 }
 
 class PbManager {
-  const PbManager({required this.name, required this.whatsapp});
+  const PbManager({required this.name, required this.whatsapp, this.photoPath});
 
   final String name;
 
   /// Nomor WhatsApp format internasional tanpa tanda plus, misalnya 6281311112222.
   final String whatsapp;
+
+  /// Foto profil pemilik PB (alamat web). Hanya server yang mengisinya, dari
+  /// akun pemilik; app tidak mengirimnya. Null: inisial yang tampil.
+  final String? photoPath;
 
   String get initials {
     final parts = name

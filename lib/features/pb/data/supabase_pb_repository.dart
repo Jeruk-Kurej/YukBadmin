@@ -52,6 +52,8 @@ Pb pbFromRow(Map<String, dynamic> r) {
     manager: PbManager(
       name: r['manager_name'] as String,
       whatsapp: r['manager_whatsapp'] as String,
+      // Server yang belum diperbarui tidak mengirim kolom ini.
+      photoPath: r['manager_photo_url'] as String?,
     ),
     openForNewMembers: r['open_for_new_members'] as bool,
     artSeed: r['art_seed'] as int? ?? 0,

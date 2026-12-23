@@ -66,81 +66,85 @@ class _TransactionsPageState extends ConsumerState<TransactionsPage> {
       body: MediaQuery.removePadding(
         context: context,
         removeBottom: true,
-        child: ListView(
-          padding: EdgeInsets.only(
-            bottom: 24 + MediaQuery.paddingOf(context).bottom,
-          ),
-          children: [
-            YbNightHeader(
-              title: 'Riwayat transaksi',
-              bottom: _NightSegmented<_TxFilter>(
-                options: const [
-                  (_TxFilter.all, 'Semua'),
-                  (_TxFilter.open, 'Belum lunas'),
-                  (_TxFilter.paid, 'Lunas'),
-                ],
-                selected: _filter,
-                onChanged: (f) => setState(() => _filter = f),
-              ),
+        child: YbCollapsingTitle(
+          title: 'Riwayat transaksi',
+          back: true,
+          child: ListView(
+            padding: EdgeInsets.only(
+              bottom: 24 + MediaQuery.paddingOf(context).bottom,
             ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _DuesBoard(
-                    paid: unknown ? '–' : formatRupiahShort(paidTotal),
-                    open: unknown ? '–' : formatRupiahShort(openTotal),
-                  ),
-                  const SizedBox(height: 16),
-                  if (entries.isEmpty)
-                    MembershipEmpty(
-                      child: YbEmptyState(
+            children: [
+              YbNightHeader(
+                title: 'Riwayat transaksi',
+                bottom: _NightSegmented<_TxFilter>(
+                  options: const [
+                    (_TxFilter.all, 'Semua'),
+                    (_TxFilter.open, 'Belum lunas'),
+                    (_TxFilter.paid, 'Lunas'),
+                  ],
+                  selected: _filter,
+                  onChanged: (f) => setState(() => _filter = f),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _DuesBoard(
+                      paid: unknown ? '–' : formatRupiahShort(paidTotal),
+                      open: unknown ? '–' : formatRupiahShort(openTotal),
+                    ),
+                    const SizedBox(height: 16),
+                    if (entries.isEmpty)
+                      MembershipEmpty(
+                        child: YbEmptyState(
+                          icon: Icons.receipt_long_outlined,
+                          title: 'Belum ada transaksi',
+                          message: 'Iuran dari PB-ku muncul di sini setelah kamu ikut sesi.',
+                          actionLabel: 'Cari PB',
+                          onAction: () => context.go('/cari'),
+                        ),
+                      )
+                    else if (shown.isEmpty)
+                      YbEmptyState(
                         icon: Icons.receipt_long_outlined,
-                        title: 'Belum ada transaksi',
-                        message: 'Iuran dari PB-ku muncul di sini setelah kamu ikut sesi.',
-                        actionLabel: 'Cari PB',
-                        onAction: () => context.go('/cari'),
-                      ),
-                    )
-                  else if (shown.isEmpty)
-                    YbEmptyState(
-                      icon: Icons.receipt_long_outlined,
-                      title: 'Tidak ada iuran di pilihan ini',
-                      message: 'Pilih "Semua" untuk melihat seluruh iuranmu.',
-                      actionLabel: 'Lihat semua',
-                      onAction: () => setState(() => _filter = _TxFilter.all),
-                    )
-                  else
-                    for (final MapEntry(key: month, value: items)
-                        in groups.entries) ...[
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8, top: 4),
-                        child: Text(
-                          month,
-                          style: YbText.body(
-                            size: 13,
-                            weight: FontWeight.w600,
-                            color: YbColors.muted,
+                        title: 'Tidak ada iuran di pilihan ini',
+                        message: 'Pilih "Semua" untuk melihat seluruh iuranmu.',
+                        actionLabel: 'Lihat semua',
+                        onAction: () => setState(() => _filter = _TxFilter.all),
+                      )
+                    else
+                      for (final MapEntry(key: month, value: items)
+                          in groups.entries) ...[
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8, top: 4),
+                          child: Text(
+                            month,
+                            style: YbText.body(
+                              size: 13,
+                              weight: FontWeight.w600,
+                              color: YbColors.muted,
+                            ),
                           ),
                         ),
-                      ),
-                      YbGroup(
-                        children: [
-                          for (final e in items)
-                            _DueRow(entry: e, pbName: names[e.pbId] ?? 'PB'),
-                        ],
-                      ),
-                      const SizedBox(height: 14),
-                    ],
-                  _InfoNote(
-                    icon: Icons.storefront_outlined,
-                    text: 'Belanja perlengkapan dibayar langsung ke toko partner, jadi tidak tercatat di sini.',
-                  ),
-                ],
+                        YbGroup(
+                          children: [
+                            for (final e in items)
+                              _DueRow(entry: e, pbName: names[e.pbId] ?? 'PB'),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                      ],
+                    _InfoNote(
+                      icon: Icons.storefront_outlined,
+                      text: 'Belanja perlengkapan dibayar langsung ke toko partner, jadi tidak tercatat di sini.',
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -433,52 +437,56 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
       body: MediaQuery.removePadding(
         context: context,
         removeBottom: true,
-        child: ListView(
-          padding: EdgeInsets.only(
-            bottom: 24 + MediaQuery.paddingOf(context).bottom,
-          ),
-          children: [
-            YbNightHeader(
-              title: 'Notifikasi',
-              bottom: _NightSegmented<bool>(
-                options: const [(false, 'Semua'), (true, 'Perlu tindakan')],
-                selected: _actionOnly,
-                onChanged: (v) => setState(() => _actionOnly = v),
-              ),
+        child: YbCollapsingTitle(
+          title: 'Notifikasi',
+          back: true,
+          child: ListView(
+            padding: EdgeInsets.only(
+              bottom: 24 + MediaQuery.paddingOf(context).bottom,
             ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (shown.isEmpty) MembershipEmpty(child: empty),
-                  for (final (title, items) in [
-                    ('Perlu tindakan', action),
-                    ('Info', info),
-                  ])
-                    if (items.isNotEmpty) ...[
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8, top: 4),
-                        child: Text(
-                          title,
-                          style: YbText.body(
-                            size: 13,
-                            weight: FontWeight.w600,
-                            color: YbColors.muted,
+            children: [
+              YbNightHeader(
+                title: 'Notifikasi',
+                bottom: _NightSegmented<bool>(
+                  options: const [(false, 'Semua'), (true, 'Perlu tindakan')],
+                  selected: _actionOnly,
+                  onChanged: (v) => setState(() => _actionOnly = v),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (shown.isEmpty) MembershipEmpty(child: empty),
+                    for (final (title, items) in [
+                      ('Perlu tindakan', action),
+                      ('Info', info),
+                    ])
+                      if (items.isNotEmpty) ...[
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8, top: 4),
+                          child: Text(
+                            title,
+                            style: YbText.body(
+                              size: 13,
+                              weight: FontWeight.w600,
+                              color: YbColors.muted,
+                            ),
                           ),
                         ),
-                      ),
-                      YbGroup(
-                        children: [
-                          for (final n in items) _NoticeRow(notice: n),
-                        ],
-                      ),
-                      const SizedBox(height: 14),
-                    ],
-                ],
+                        YbGroup(
+                          children: [
+                            for (final n in items) _NoticeRow(notice: n),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                      ],
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
