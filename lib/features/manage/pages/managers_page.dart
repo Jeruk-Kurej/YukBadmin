@@ -426,13 +426,24 @@ class _InviteSheetState extends ConsumerState<_InviteSheet> {
 }
 
 /// K20 Lihat sebagai member: pilih member untuk dipratinjau.
-class MemberPreviewPickPage extends ConsumerWidget {
+class MemberPreviewPickPage extends ConsumerStatefulWidget {
   const MemberPreviewPickPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MemberPreviewPickPage> createState() =>
+      _MemberPreviewPickPageState();
+}
+
+class _MemberPreviewPickPageState extends ConsumerState<MemberPreviewPickPage> {
+  static const _pageSize = 10;
+  int _page = 0;
+
+  @override
+  Widget build(BuildContext context) {
     final members = [...ref.watch(manageProvider).members]
       ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    final pageCount = ybPageCount(members.length, _pageSize);
+    if (_page >= pageCount) _page = pageCount - 1;
 
     return Scaffold(
       body: YbNightLayout(
@@ -455,7 +466,7 @@ class MemberPreviewPickPage extends ConsumerWidget {
                   actionLabel: 'Tambah member',
                   onAction: () => context.push('/member/baru'),
                 ),
-              for (final m in members) ...[
+              for (final m in ybPageSlice(members, _page, _pageSize)) ...[
                 YbCard(
                   onTap: () => context.push('/kelola/lihat-member/${m.id}'),
                   child: Row(
@@ -482,6 +493,16 @@ class MemberPreviewPickPage extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: 8),
+              ],
+              if (pageCount > 1) ...[
+                const SizedBox(height: 6),
+                Center(
+                  child: YbPager(
+                    page: _page,
+                    pageCount: pageCount,
+                    onChanged: (p) => setState(() => _page = p),
+                  ),
+                ),
               ],
             ],
           ),

@@ -48,41 +48,35 @@ class JoinRequestsSection extends ConsumerWidget {
         children: [
           YbSectionTitle('Permintaan gabung (${pending.length})'),
           const SizedBox(height: 10),
-          YbGroup(
-            look: YbCardLook.edged,
-            children: [
-              for (final r in pending)
-                YbCollapse(
-                  key: ValueKey(r.id),
-                  builder: (context, remove) => YbListRow(
-                    leading: YbAvatar(initialsOf(r.name), size: 40),
-                    title: r.name,
-                    subtitle:
-                        '${displayWhatsapp(r.whatsapp)}${r.level == null ? '' : ' · Level ${r.level!.label}'}',
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          tooltip: 'Tolak ${r.name}',
-                          onPressed: () => _decline(context, ref, r, remove),
-                          icon: Icon(
-                            Icons.close_rounded,
-                            color: YbColors.muted,
-                          ),
-                        ),
-                        FilledButton(
-                          style: FilledButton.styleFrom(
-                            minimumSize: const Size(0, 44),
-                            padding: const EdgeInsets.symmetric(horizontal: 14),
-                          ),
-                          onPressed: () => showAcceptJoinSheet(context, r),
-                          child: const Text('Terima'),
-                        ),
-                      ],
+          YbPagedGroup(
+            items: pending,
+            itemBuilder: (r) => YbCollapse(
+              key: ValueKey(r.id),
+              builder: (context, remove) => YbListRow(
+                leading: YbAvatar(initialsOf(r.name), size: 40),
+                title: r.name,
+                subtitle:
+                    '${displayWhatsapp(r.whatsapp)}${r.level == null ? '' : ' · Level ${r.level!.label}'}',
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      tooltip: 'Tolak ${r.name}',
+                      onPressed: () => _decline(context, ref, r, remove),
+                      icon: Icon(Icons.close_rounded, color: YbColors.muted),
                     ),
-                  ),
+                    FilledButton(
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, 44),
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                      ),
+                      onPressed: () => showAcceptJoinSheet(context, r),
+                      child: const Text('Terima'),
+                    ),
+                  ],
                 ),
-            ],
+              ),
+            ),
           ),
         ],
       ),
@@ -145,6 +139,9 @@ class _AcceptSheetState extends ConsumerState<_AcceptSheet> {
   var _saving = false;
   var _initialized = false;
 
+  static const _pageSize = 10;
+  int _page = 0;
+
   Future<void> _accept() async {
     // Menautkan ke catatan yang sudah ada tidak menambah member.
     if (_existing == null && !await ensureCanAddMembers(context, ref)) return;
@@ -181,6 +178,12 @@ class _AcceptSheetState extends ConsumerState<_AcceptSheet> {
       for (final m in members)
         if (m.account == null && !suggested.contains(m)) m,
     ];
+    final pageCount = ybPageCount(others.length, _pageSize);
+    if (_page >= pageCount) _page = pageCount - 1;
+    // Pilihan bisa berada di halaman lain, jadi namanya ditulis.
+    final picked = pageCount > 1
+        ? others.where((m) => m.id == _existing).firstOrNull
+        : null;
     if (!_initialized) {
       // Saran teratas dipilih lebih dulu supaya nama tidak dobel.
       _existing = suggested.firstOrNull?.id;
@@ -270,8 +273,23 @@ class _AcceptSheetState extends ConsumerState<_AcceptSheet> {
                   'Pilih dari member lain (${others.length})',
                   style: YbText.body(size: 15),
                 ),
+                subtitle: picked == null
+                    ? null
+                    : Text(
+                        'Dipilih: ${picked.name}',
+                        style: YbText.body(size: 13, color: YbColors.muted),
+                      ),
                 children: [
-                  for (final m in others) option(m.id, m.name, m.typeShort),
+                  for (final m in ybPageSlice(others, _page, _pageSize))
+                    option(m.id, m.name, m.typeShort),
+                  if (pageCount > 1) ...[
+                    const SizedBox(height: 8),
+                    YbPager(
+                      page: _page,
+                      pageCount: pageCount,
+                      onChanged: (p) => setState(() => _page = p),
+                    ),
+                  ],
                 ],
               ),
             ],

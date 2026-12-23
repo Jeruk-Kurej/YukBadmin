@@ -37,6 +37,9 @@ class _ImportPageState extends ConsumerState<ImportPage> {
   List<ImportRow>? _rows;
   var _onlyReview = false;
 
+  static const _pageSize = 10;
+  int _page = 0;
+
   /// Hasil bacaan sudah diperbaiki atau ada baris yang dibuang.
   var _rowsEdited = false;
 
@@ -300,7 +303,11 @@ class _ImportPageState extends ConsumerState<ImportPage> {
   /// hilang, jadi ditanyakan dulu.
   Future<void> _backToNotes() async {
     if (_rowsEdited && !await confirmDiscard(context)) return;
-    if (mounted) setState(() => _rows = null);
+    if (!mounted) return;
+    setState(() {
+      _rows = null;
+      _page = 0;
+    });
   }
 
   Future<void> _onPop(bool didPop) async {
@@ -528,6 +535,9 @@ class _ImportPageState extends ConsumerState<ImportPage> {
       for (final (i, r) in rows.indexed)
         if (!_onlyReview || r.needsReview) (i, r),
     ];
+    final pageCount = ybPageCount(shown.length, _pageSize);
+    // Baris bisa berkurang karena dibuang atau sudah dicek.
+    if (_page >= pageCount) _page = pageCount - 1;
 
     return YbGlassBottomLayout(
       // Builder: jarak bawah dibaca di bawah YbGlassBottomLayout.
@@ -542,7 +552,10 @@ class _ImportPageState extends ConsumerState<ImportPage> {
                 (true, 'Perlu dicek $reviewCount', null),
               ],
               selected: _onlyReview,
-              onChanged: (v) => setState(() => _onlyReview = v),
+              onChanged: (v) => setState(() {
+                _onlyReview = v;
+                _page = 0;
+              }),
             ),
             const SizedBox(height: 16),
             if (shown.isEmpty)
@@ -554,10 +567,10 @@ class _ImportPageState extends ConsumerState<ImportPage> {
                   style: YbText.body(color: YbColors.muted),
                 ),
               )
-            else
+            else ...[
               YbGroup(
                 children: [
-                  for (final (i, row) in shown)
+                  for (final (i, row) in ybPageSlice(shown, _page, _pageSize))
                     _ImportRowCard(
                       row: row,
                       onEdit: () => _editRow(i),
@@ -569,6 +582,18 @@ class _ImportPageState extends ConsumerState<ImportPage> {
                     ),
                 ],
               ),
+              if (pageCount > 1) ...[
+                const SizedBox(height: 14),
+                Center(
+                  child: YbPager(
+                    page: _page,
+                    pageCount: pageCount,
+                    onChanged: (p) => setState(() => _page = p),
+                  ),
+                ),
+                const SizedBox(height: 8),
+              ],
+            ],
             const SizedBox(height: 4),
             Text(
               'Yang disimpan hanya nama dan jenis member. Nominal dan status bayar ditampilkan untuk kamu cocokkan, lalu dicatat per sesi di menu Iuran.',

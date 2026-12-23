@@ -79,6 +79,8 @@ class _AdminContentPageState extends ConsumerState<AdminContentPage> {
               )
             else
               YbPagedGroup(
+                // Ganti jenis mulai lagi dari halaman pertama.
+                key: ValueKey(_kind),
                 items: shown,
                 itemBuilder: (a) => YbListRow(
                   icon: a.topic.icon,

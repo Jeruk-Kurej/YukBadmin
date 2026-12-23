@@ -228,6 +228,13 @@ class _MemberFormPageState extends ConsumerState<MemberFormPage> {
   late MemberType _type = _original?.type ?? MemberType.tetap;
   late String? _photoPath = _original?.photoPath;
 
+  /// Foto member yang punya akun mengikuti foto profilnya, jadi selalu
+  /// dibaca dari data terbaru dan tidak bisa diubah pengurus.
+  bool get _photoFromAccount => _original?.account != null;
+
+  String? _accountPhoto(ManageState s) =>
+      s.memberById(_original!.id)?.photoPath;
+
   @override
   void dispose() {
     _name.dispose();
@@ -259,7 +266,9 @@ class _MemberFormPageState extends ConsumerState<MemberFormPage> {
           type: _type,
           level: _level,
           whatsapp: number,
-          photoPath: _photoPath,
+          photoPath: _photoFromAccount
+              ? _accountPhoto(ref.read(manageProvider))
+              : _photoPath,
           // Tautan ke akun pemain tidak boleh hilang saat data diubah.
           account: _original.account,
         ),
@@ -308,6 +317,9 @@ class _MemberFormPageState extends ConsumerState<MemberFormPage> {
       );
     }
 
+    final accountPhoto = _photoFromAccount
+        ? ref.watch(manageProvider.select(_accountPhoto))
+        : null;
     final form = SafeArea(
       bottom: false,
       child: YbGlassBottomLayout(
@@ -338,29 +350,44 @@ class _MemberFormPageState extends ConsumerState<MemberFormPage> {
                   Center(
                     child: Column(
                       children: [
-                        PhotoCircle(
-                          path: _photoPath,
-                          tooltip: 'Ubah foto member',
-                          fallback: ValueListenableBuilder(
+                        if (_photoFromAccount)
+                          ValueListenableBuilder(
                             valueListenable: _name,
-                            builder: (_, value, _) =>
-                                YbAvatar(initialsOf(value.text), size: 76),
+                            builder: (_, value, _) => YbAvatar(
+                              initialsOf(value.text),
+                              photoPath: accountPhoto,
+                              size: 76,
+                            ),
+                          )
+                        else
+                          PhotoCircle(
+                            path: _photoPath,
+                            tooltip: 'Ubah foto member',
+                            fallback: ValueListenableBuilder(
+                              valueListenable: _name,
+                              builder: (_, value, _) =>
+                                  YbAvatar(initialsOf(value.text), size: 76),
+                            ),
+                            onTap: () async {
+                              final change = await changePhoto(
+                                context,
+                                ref,
+                                title: 'Foto member',
+                                current: _photoPath,
+                              );
+                              if (change != null) {
+                                _edit(() => _photoPath = change.path);
+                              }
+                            },
                           ),
-                          onTap: () async {
-                            final change = await changePhoto(
-                              context,
-                              ref,
-                              title: 'Foto member',
-                              current: _photoPath,
-                            );
-                            if (change != null) {
-                              _edit(() => _photoPath = change.path);
-                            }
-                          },
-                        ),
                         const SizedBox(height: 6),
                         Text(
-                          _photoPath == null ? 'Tambah foto' : 'Ubah foto',
+                          _photoFromAccount
+                              ? 'Foto mengikuti akunnya'
+                              : _photoPath == null
+                              ? 'Tambah foto'
+                              : 'Ubah foto',
+                          textAlign: TextAlign.center,
                           style: YbText.label(),
                         ),
                       ],

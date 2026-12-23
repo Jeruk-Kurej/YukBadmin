@@ -222,6 +222,20 @@ class DashboardPage extends ConsumerWidget {
                           ref.read(manageProvider.notifier).retrySync(),
                     ),
                   ],
+                  if (ref.watch(syncStatusProvider) == SyncStatus.ditolak) ...[
+                    const SizedBox(height: 14),
+                    _Alert(
+                      icon: Icons.error_outline_rounded,
+                      title: 'Ada perubahan yang tidak tersimpan',
+                      message:
+                          'Server menolaknya, jadi data di HP ini sudah '
+                          'disamakan lagi dengan server. Periksa, lalu ulangi '
+                          'perubahan terakhirmu.',
+                      action: 'Muat ulang',
+                      onTap: () =>
+                          ref.read(manageProvider.notifier).retrySync(),
+                    ),
+                  ],
                   if (loadFailed) ...[
                     const SizedBox(height: 14),
                     _Alert(
