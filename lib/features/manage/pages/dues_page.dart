@@ -129,19 +129,21 @@ class DuesTabPage extends ConsumerWidget {
                         onTap: () => context.push('/sesi/${e.id}/iuran'),
                         chevron: true,
                         trailing: e.proofsToCheck > 0
-                            ? YbTag(
+                            ? YbStatusText(
                                 '${e.proofsToCheck} bukti baru',
                                 tone: YbTagTone.pending,
                               )
                             : e.dues.values.every((d) => d.free)
-                            ? const YbTag('Tanpa iuran')
+                            ? const YbStatusText(
+                                'Tanpa iuran',
+                                tone: YbTagTone.neutral,
+                              )
                             : e.unpaidCount == 0
-                            ? const YbTag(
+                            ? const YbStatusText(
                                 'Lunas',
                                 tone: YbTagTone.success,
-                                icon: Icons.check,
                               )
-                            : YbTag(
+                            : YbStatusText(
                                 '${e.unpaidCount} belum',
                                 tone: YbTagTone.warning,
                               ),
@@ -396,6 +398,8 @@ class SessionDuesPage extends ConsumerWidget {
         SnackBar(
           content: Text('${member.name} ditandai lunas'),
           duration: const Duration(seconds: 4),
+          // Tanpa ini, pesan bertombol tidak pernah hilang sendiri.
+          persist: false,
           action: SnackBarAction(
             label: 'Batalkan',
             textColor: YbColors.accent,
@@ -659,45 +663,58 @@ class SessionDuesPage extends ConsumerWidget {
                           style: YbText.display(size: 17),
                         ),
                         const SizedBox(height: 8),
-                        for (final (member, due) in group) ...[
-                          _DueCard(
-                            member: member,
-                            due: due,
-                            fee: fee,
-                            now: now,
-                            onRemind: due == null || !due.remindable
-                                ? null
-                                : () =>
-                                      _remind(context, ref, event, member, due),
-                            onEditAmount: due == null
-                                ? null
-                                : () => _editAmount(
-                                    context,
-                                    ref,
-                                    event,
-                                    member,
-                                    due,
-                                  ),
-                            onPay: isFree(due)
-                                ? null
-                                : () => _pay(
-                                    context,
-                                    ref,
-                                    event,
-                                    member,
-                                    due,
-                                    due?.amount ?? fee,
-                                  ),
-                            onUnpay: () =>
-                                _unmarkPaid(context, ref, event, member, due!),
-                            onCheck: () => showProofReviewSheet(
-                              context,
-                              event: event,
-                              member: member,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                        ],
+                        YbGroup(
+                          look: YbCardLook.edged,
+                          children: [
+                            for (final (member, due) in group)
+                              _DueRow(
+                                member: member,
+                                due: due,
+                                fee: fee,
+                                now: now,
+                                onRemind: due == null || !due.remindable
+                                    ? null
+                                    : () => _remind(
+                                        context,
+                                        ref,
+                                        event,
+                                        member,
+                                        due,
+                                      ),
+                                onEditAmount: due == null
+                                    ? null
+                                    : () => _editAmount(
+                                        context,
+                                        ref,
+                                        event,
+                                        member,
+                                        due,
+                                      ),
+                                onPay: isFree(due)
+                                    ? null
+                                    : () => _pay(
+                                        context,
+                                        ref,
+                                        event,
+                                        member,
+                                        due,
+                                        due?.amount ?? fee,
+                                      ),
+                                onUnpay: () => _unmarkPaid(
+                                  context,
+                                  ref,
+                                  event,
+                                  member,
+                                  due!,
+                                ),
+                                onCheck: () => showProofReviewSheet(
+                                  context,
+                                  event: event,
+                                  member: member,
+                                ),
+                              ),
+                          ],
+                        ),
                       ],
                   ],
                 ],
@@ -731,10 +748,10 @@ class SessionDuesPage extends ConsumerWidget {
 /// Cara bayar yang dipilih saat menandai lunas.
 enum PayMethod { tunai, transfer }
 
-/// Satu baris iuran: bentuknya sama untuk semua orang, yang berbeda hanya
-/// statusnya.
-class _DueCard extends StatelessWidget {
-  const _DueCard({
+/// Satu baris iuran. Susunannya selalu sama supaya tingginya tidak
+/// berbeda-beda: nama dan nominal di atas, tombol selebar baris di bawah.
+class _DueRow extends StatelessWidget {
+  const _DueRow({
     required this.member,
     required this.due,
     required this.fee,
@@ -767,12 +784,11 @@ class _DueCard extends StatelessWidget {
     final due = this.due;
     final detail = [
       member.typeShort,
-      formatRupiah(due?.amount ?? fee),
       if (due != null) ...[
         if (due.cancelledAt != null || due.refund != null)
           'batal ikut'
         else if (due.paid)
-          due.paidByTransfer ? 'transfer' : 'tunai',
+          due.paidByTransfer ? 'lunas transfer' : 'lunas tunai',
         if (due.awaitingCheck) 'bukti dikirim',
         if (!due.paid && due.proof?.status == ProofStatus.ditolak)
           'bukti ditolak',
@@ -780,142 +796,162 @@ class _DueCard extends StatelessWidget {
           'diingatkan ${reminderAgo(due.remindedAt!, now)}',
       ],
     ].join(' · ');
-    final proof = (due?.paidByTransfer ?? false) ? due!.proof!.path : null;
+    final buttons = _buttons(context);
 
-    return YbCard(
-      padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
-      child: Row(
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  member.name,
-                  style: YbText.body(size: 15, weight: FontWeight.w700),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                InkWell(
-                  onTap: onEditAmount,
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      minHeight: onEditAmount == null ? 0 : ybMinTap,
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      member.name,
+                      style: YbText.body(size: 16, weight: FontWeight.w700),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Flexible(child: Text(detail, style: YbText.label())),
-                        if (onEditAmount != null) ...[
-                          const SizedBox(width: 6),
-                          Icon(
-                            Icons.edit_outlined,
-                            size: 14,
-                            color: YbColors.muted,
+                    Text(
+                      detail,
+                      style: YbText.label(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              InkWell(
+                onTap: onEditAmount,
+                borderRadius: BorderRadius.circular(YbRadius.sm),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight: ybMinTap,
+                    maxWidth: 144,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            formatRupiah(due?.amount ?? fee),
+                            style: YbText.score(size: 20),
                           ),
-                        ],
+                        ),
+                      ),
+                      if (onEditAmount != null) ...[
+                        const SizedBox(width: 6),
+                        Icon(
+                          Icons.edit_outlined,
+                          size: 16,
+                          color: YbColors.muted,
+                        ),
                       ],
-                    ),
+                    ],
                   ),
                 ),
-                if (onRemind != null) _remindButton(),
-                if (proof != null)
-                  TextButton.icon(
-                    style: TextButton.styleFrom(
-                      padding: EdgeInsets.zero,
-                      minimumSize: const Size(0, 44),
-                      alignment: Alignment.centerLeft,
-                    ),
-                    onPressed: () => showPhotoViewer(context, [proof]),
-                    icon: const Icon(Icons.receipt_long_outlined, size: 18),
-                    label: const Text('Lihat bukti'),
-                  ),
-              ],
+              ),
+            ],
+          ),
+          if (buttons.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            // Tombol sebaris selalu sama lebar dan sama tinggi.
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final (i, button) in buttons.indexed) ...[
+                    if (i > 0) const SizedBox(width: 8),
+                    Expanded(child: button),
+                  ],
+                ],
+              ),
             ),
-          ),
-          const SizedBox(width: 8),
-          // Lebar dibatasi supaya nama tetap terbaca di layar kecil; label
-          // tombol turun ke baris kedua kalau teksnya besar.
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 132),
-            child: _action(context),
-          ),
+          ],
         ],
       ),
     );
   }
 
+  List<Widget> _buttons(BuildContext context) {
+    final due = this.due;
+    final style = ButtonStyle(
+      minimumSize: const WidgetStatePropertyAll(Size(0, 44)),
+      padding: const WidgetStatePropertyAll(
+        EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      ),
+    );
+    if (due?.refund case final refund?) {
+      return [
+        OutlinedButton(
+          style: style,
+          onPressed: () => context.push('/kelola/pembatalan'),
+          child: Text(switch (refund.status) {
+            RefundStatus.selesai => 'Dikembalikan',
+            RefundStatus.tidakKembali => 'Tidak kembali',
+            _ => 'Pengembalian',
+          }, textAlign: TextAlign.center),
+        ),
+      ];
+    }
+    if (due?.paid ?? false) {
+      final proof = due!.paidByTransfer ? due.proof!.path : null;
+      return [
+        if (proof != null)
+          OutlinedButton(
+            style: style,
+            onPressed: () => showPhotoViewer(context, [proof]),
+            child: const Text('Lihat bukti', textAlign: TextAlign.center),
+          ),
+        OutlinedButton(
+          style: style,
+          onPressed: onUnpay,
+          child: const Text('Batalkan lunas', textAlign: TextAlign.center),
+        ),
+      ];
+    }
+    if (due?.awaitingCheck ?? false) {
+      return [
+        FilledButton(
+          style: style,
+          onPressed: onCheck,
+          child: const Text('Cek bukti', textAlign: TextAlign.center),
+        ),
+      ];
+    }
+    return [
+      if (onRemind != null) _remindButton(style),
+      if (onPay != null)
+        OutlinedButton(
+          style: style,
+          onPressed: onPay,
+          child: const Text('Tandai lunas', textAlign: TextAlign.center),
+        ),
+    ];
+  }
+
   /// Tombol Ingatkan. Lewat app kalau member punya akun, lewat WhatsApp kalau
   /// tidak. Setelah diingatkan, tombolnya mati sampai lewat sehari.
-  Widget _remindButton() {
+  Widget _remindButton(ButtonStyle style) {
     final recent = due?.remindedRecently(now) ?? false;
     final viaApp = member.account != null;
-    return TextButton.icon(
-      style: TextButton.styleFrom(
-        padding: EdgeInsets.zero,
-        minimumSize: const Size(0, 44),
-        alignment: Alignment.centerLeft,
-      ),
+    return OutlinedButton(
+      style: style,
       onPressed: recent ? null : onRemind,
-      icon: Icon(
-        viaApp
-            ? Icons.notifications_active_outlined
-            : Icons.chat_bubble_outline,
-        size: 18,
-      ),
-      label: Text(
+      child: Text(
         recent
             ? 'Sudah diingatkan'
             : viaApp
             ? 'Ingatkan'
-            : 'Ingatkan lewat WhatsApp',
+            : 'Chat WhatsApp',
+        textAlign: TextAlign.center,
       ),
-    );
-  }
-
-  Widget _action(BuildContext context) {
-    final due = this.due;
-    if (due?.refund case final refund?) {
-      return TextButton(
-        onPressed: () => context.push('/kelola/pembatalan'),
-        child: Text(switch (refund.status) {
-          RefundStatus.selesai => 'Dikembalikan',
-          RefundStatus.tidakKembali => 'Tidak kembali',
-          _ => 'Pengembalian',
-        }, textAlign: TextAlign.center),
-      );
-    }
-    if (due?.paid ?? false) {
-      return TextButton.icon(
-        onPressed: onUnpay,
-        icon: Icon(Icons.check, size: 16, color: YbColors.success),
-        label: Text(
-          'Lunas',
-          style: YbText.body(
-            size: 13,
-            color: YbColors.success,
-            weight: FontWeight.w700,
-          ),
-        ),
-      );
-    }
-    if (due?.awaitingCheck ?? false) {
-      return FilledButton(
-        style: FilledButton.styleFrom(
-          minimumSize: const Size(0, 44),
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-        ),
-        onPressed: onCheck,
-        child: const Text('Cek bukti', textAlign: TextAlign.center),
-      );
-    }
-    if (onPay == null) return const SizedBox.shrink();
-    return OutlinedButton(
-      style: OutlinedButton.styleFrom(
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-      ),
-      onPressed: onPay,
-      child: const Text('Tandai lunas', textAlign: TextAlign.center),
     );
   }
 }
@@ -1074,6 +1110,7 @@ class _ReminderPageState extends ConsumerState<ReminderPage> {
                 const SizedBox(height: 10),
                 for (final (member, due) in unpaid) ...[
                   YbCard(
+                    look: YbCardLook.edged,
                     padding: const EdgeInsets.all(12),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1212,6 +1249,8 @@ class _ProofReviewSheetState extends ConsumerState<_ProofReviewSheet> {
         SnackBar(
           content: Text('Bukti ${member.name} disetujui, iuran lunas'),
           duration: const Duration(seconds: 4),
+          // Tanpa ini, pesan bertombol tidak pernah hilang sendiri.
+          persist: false,
           action: SnackBarAction(
             label: 'Batalkan',
             textColor: YbColors.accent,

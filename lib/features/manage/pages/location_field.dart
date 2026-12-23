@@ -20,7 +20,11 @@ class PbLocation {
     required this.area,
     this.label = '',
     this.link,
+    this.name = '',
   });
+
+  /// Nama tempat dari hasil pencarian; kosong kalau tidak bernama.
+  final String name;
 
   final double latitude;
   final double longitude;
@@ -59,12 +63,12 @@ class PbLocation {
     district: p.district,
     area: p.area,
     label: p.label,
+    name: p.venueName,
   );
 }
 
-/// Satu kolom lokasi (GOR di Daftarkan PB dan Profil PB, toko di formulir
-/// toko): ketik nama tempat
-/// atau alamat lalu pilih hasilnya, atau tempel link Google Maps. Kecamatan
+/// Satu kolom lokasi (toko, tempat lomba, dan di dalam [VenueField] untuk
+/// PB): ketik nama tempat atau alamat lalu pilih hasilnya, atau tempel link Google Maps. Kecamatan
 /// dan wilayah terisi sendiri; pin bisa digeser lewat peta kecil.
 class LocationField extends ConsumerStatefulWidget {
   const LocationField({
@@ -74,7 +78,12 @@ class LocationField extends ConsumerStatefulWidget {
     this.errorText,
     this.hint = 'Nama GOR, alamat, atau link Google Maps',
     this.markerPath,
+    this.pinOnly = false,
   });
+
+  /// Hanya peta kecil dengan pin yang bisa digeser, tanpa kolom pencarian
+  /// dan alamat.
+  final bool pinOnly;
 
   /// Logo PB atau toko yang menjadi penanda di peta kecil.
   final String? markerPath;
@@ -133,6 +142,7 @@ class _LocationFieldState extends ConsumerState<LocationField> {
               district: found.district,
               area: found.area,
               label: found.label,
+              name: found.name,
               link: webUri(text)?.toString(),
             ),
           );
@@ -187,27 +197,28 @@ class _LocationFieldState extends ConsumerState<LocationField> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        TextField(
-          controller: _query,
-          textInputAction: TextInputAction.search,
-          onSubmitted: (_) => _find(),
-          decoration: InputDecoration(
-            hintText: widget.hint,
-            prefixIcon: Icon(Icons.place_outlined, color: YbColors.ink),
-            suffixIcon: _loading
-                ? const Padding(
-                    padding: EdgeInsets.all(12),
-                    child: YbLoading(radius: 10),
-                  )
-                : IconButton(
-                    tooltip: 'Cari lokasi',
-                    onPressed: _find,
-                    icon: Icon(Icons.search_rounded, color: YbColors.primary),
-                  ),
-            errorText: error,
-            errorMaxLines: 3,
+        if (!widget.pinOnly)
+          TextField(
+            controller: _query,
+            textInputAction: TextInputAction.search,
+            onSubmitted: (_) => _find(),
+            decoration: InputDecoration(
+              hintText: widget.hint,
+              prefixIcon: Icon(Icons.place_outlined, color: YbColors.ink),
+              suffixIcon: _loading
+                  ? const Padding(
+                      padding: EdgeInsets.all(12),
+                      child: YbLoading(radius: 10),
+                    )
+                  : IconButton(
+                      tooltip: 'Cari lokasi',
+                      onPressed: _find,
+                      icon: Icon(Icons.search_rounded, color: YbColors.primary),
+                    ),
+              errorText: error,
+              errorMaxLines: 3,
+            ),
           ),
-        ),
         if (_results.isNotEmpty) ...[
           const SizedBox(height: 8),
           Text('Pilih lokasi yang benar', style: YbText.label()),
@@ -231,27 +242,28 @@ class _LocationFieldState extends ConsumerState<LocationField> {
           ),
         ],
         if (value != null) ...[
-          const SizedBox(height: 10),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: YbColors.surface,
-              borderRadius: BorderRadius.circular(YbRadius.md),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (value.label.isNotEmpty) ...[
-                  Text(
-                    value.label,
-                    style: YbText.body(size: 13, color: YbColors.muted),
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+          if (!widget.pinOnly) const SizedBox(height: 10),
+          if (!widget.pinOnly)
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: YbColors.surface,
+                borderRadius: BorderRadius.circular(YbRadius.md),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (value.label.isNotEmpty) ...[
+                    Text(
+                      value.label,
+                      style: YbText.body(size: 13, color: YbColors.muted),
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
-          ),
           if (value.hasPoint) ...[
             const SizedBox(height: 10),
             LocationPicker(
@@ -259,6 +271,7 @@ class _LocationFieldState extends ConsumerState<LocationField> {
               latitude: value.latitude,
               longitude: value.longitude,
               markerPath: widget.markerPath,
+              clearable: !widget.pinOnly,
               onChanged: (p) {
                 if (p == null) {
                   widget.onChanged(null);

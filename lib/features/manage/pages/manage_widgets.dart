@@ -288,8 +288,8 @@ class LabeledField extends StatelessWidget {
   final Widget child;
   final String? helper;
 
-  /// Menampilkan label kecil "Opsional" supaya pengguna tahu kolom ini
-  /// boleh dilewati.
+  /// Menampilkan "(opsional)" abu-abu di samping label, supaya pengguna tahu
+  /// kolom ini boleh dilewati.
   final bool optional;
 
   @override
@@ -308,8 +308,8 @@ class LabeledField extends StatelessWidget {
                 ),
               ),
               if (optional) ...[
-                const SizedBox(width: 8),
-                const YbTag('Opsional', tone: YbTagTone.neutral),
+                const SizedBox(width: 5),
+                Text('(opsional)', style: YbText.label()),
               ],
             ],
           ),

@@ -61,6 +61,8 @@ class RefundsPage extends ConsumerWidget {
         ..showSnackBar(
           SnackBar(
             content: Text(message),
+            // Tanpa ini, pesan bertombol tidak pernah hilang sendiri.
+            persist: false,
             action: SnackBarAction(label: 'Batalkan', onPressed: revert),
           ),
         );
@@ -87,11 +89,11 @@ class RefundsPage extends ConsumerWidget {
                     title: title(r),
                     subtitle: cancelLine(r),
                     trailing: switch (r.$3.refund!.status) {
-                      RefundStatus.tidakKembali => const YbTag(
+                      RefundStatus.tidakKembali => const YbStatusText(
                         'Tidak kembali',
                         tone: YbTagTone.neutral,
                       ),
-                      RefundStatus.selesai => const YbTag(
+                      RefundStatus.selesai => const YbStatusText(
                         'Selesai',
                         tone: YbTagTone.success,
                       ),

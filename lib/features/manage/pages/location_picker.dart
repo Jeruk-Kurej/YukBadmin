@@ -19,7 +19,11 @@ class LocationPicker extends ConsumerStatefulWidget {
     required this.longitude,
     required this.onChanged,
     this.markerPath,
+    this.clearable = true,
   });
+
+  /// Menampilkan "Hapus titik". Tidak perlu kalau ada tombol ganti lokasi.
+  final bool clearable;
 
   /// Logo PB atau toko yang dipakai sebagai penanda. Kosong: pin biasa.
   final String? markerPath;
@@ -114,7 +118,7 @@ class _LocationPickerState extends ConsumerState<LocationPicker> {
                 style: YbText.body(size: 13, color: YbColors.muted),
               ),
             ),
-            if (point != null)
+            if (point != null && widget.clearable)
               TextButton(
                 style: TextButton.styleFrom(minimumSize: const Size(44, 44)),
                 onPressed: () => widget.onChanged(null),

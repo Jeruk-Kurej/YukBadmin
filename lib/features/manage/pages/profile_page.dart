@@ -9,6 +9,7 @@ import '../../pb/data/pb_models.dart';
 import '../data/manage_models.dart';
 import '../state/manage_providers.dart';
 import 'location_field.dart';
+import 'venue_field.dart';
 import 'manage_widgets.dart';
 import '../../../core/widgets/covers.dart';
 import '../../../core/widgets/discard_guard.dart';
@@ -287,34 +288,19 @@ class _PbProfilePageState extends ConsumerState<PbProfilePage> {
                     ),
                   ),
                   LabeledField(
-                    label: 'Nama GOR atau lapangan',
-                    child: TextFormField(
-                      controller: _venue,
-                      textCapitalization: TextCapitalization.words,
-                      decoration: InputDecoration(
-                        prefixIcon: Icon(
-                          Icons.place_outlined,
-                          color: YbColors.ink,
-                        ),
-                      ),
-                      validator: (v) => (v ?? '').trim().isEmpty
-                          ? 'Isi tempat PB biasa main.'
-                          : null,
-                    ),
-                  ),
-                  LabeledField(
-                    label: 'Lokasi GOR',
-                    child: LocationField(
-                      value: _location,
+                    label: 'Tempat main',
+                    child: VenueField(
+                      name: _venue,
+                      location: _location,
                       markerPath: _logoPath,
-                      onChanged: (v) {
-                        if (v != null) _edit(() => _location = v);
-                      },
+                      onNameChanged: () => _edit(() {}),
+                      onChanged: (v) => _edit(() => _location = v),
                     ),
                   ),
                   const FormSection(2, 'Tentang PB'),
                   LabeledField(
                     label: 'Deskripsi',
+                    optional: true,
                     child: TextFormField(
                       controller: _about,
                       decoration: const InputDecoration(
@@ -328,6 +314,7 @@ class _PbProfilePageState extends ConsumerState<PbProfilePage> {
                   ),
                   LabeledField(
                     label: 'Aturan main',
+                    optional: true,
                     child: TextFormField(
                       controller: _rules,
                       minLines: 3,

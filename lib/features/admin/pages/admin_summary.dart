@@ -230,7 +230,7 @@ class PaymentHistoryPage extends ConsumerWidget {
               padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
               children: [
                 if (async.isLoading && !async.hasValue)
-                  const Center(child: YbLoading())
+                  const YbListSkeleton(itemHeight: 88)
                 else if (async.hasError && !async.hasValue)
                   YbEmptyState(
                     look: YbCardLook.edged,
