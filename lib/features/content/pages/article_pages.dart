@@ -3,16 +3,23 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../app/platform.dart' show ybMinTap;
 import '../../../app/theme.dart';
+import '../../../core/widgets/fit_text.dart' show YbFitLabel;
 import '../../../core/widgets/yb_brand.dart'
-    show YbCollapsingTitle, YbNightHeader, YbNightLayout;
+    show
+        YbCollapsingTitle,
+        YbNightBar,
+        YbNightHeader,
+        YbNightLayout,
+        YbSheetHeader;
 import '../../../core/widgets/yb_widgets.dart';
-import '../../manage/pages/manage_widgets.dart' show PageHeader;
 import '../data/content_models.dart';
 import '../state/content_providers.dart';
 import '../widgets/article_body.dart';
 import '../widgets/article_card.dart';
 import '../widgets/fact_card.dart';
+import '../widgets/fact_detail.dart';
 import '../widgets/legend_card.dart';
 
 /// Semua Tips atau Edukasi yang tayang, bisa disaring per topik.
@@ -48,10 +55,12 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
         body: SafeArea(
           bottom: false,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
+            padding: EdgeInsets.fromLTRB(16, 20, 16, ybScrollBottom(context)),
             children: [
+              // Chip digeser sampai tepi layar, tidak terpotong di tengah.
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
+                clipBehavior: Clip.none,
                 child: Row(
                   children: [
                     for (final (i, t) in <ArticleTopic?>[
@@ -167,11 +176,74 @@ class _ArticleGrid extends StatelessWidget {
   }
 }
 
-/// Isi satu artikel, dengan kartu sumber kalau ada.
+/// Isi satu artikel: kepala yang meneruskan kartunya, lalu bacaannya.
 class ArticleDetailPage extends ConsumerWidget {
   const ArticleDetailPage({super.key, required this.articleId});
 
   final String articleId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final async = ref.watch(articleByIdProvider(articleId));
+    final article = async.value;
+    final title = article?.kind.label ?? 'Artikel';
+
+    final Widget header;
+    final Widget body;
+    if (article != null && !article.hidden) {
+      header = article.kind == ArticleKind.edukasi
+          ? FactHeader(article: article)
+          : LegendHero(article: article);
+      body = _ArticleContent(article: article);
+    } else {
+      header = YbSheetHeader(child: YbNightBar(title: title));
+      body = async.isLoading && !async.hasValue
+          ? const Center(child: YbLoading())
+          : async.hasError && !async.hasValue
+          ? YbEmptyState(
+              icon: Icons.cloud_off_outlined,
+              title: 'Artikel gagal dimuat',
+              message: 'Periksa koneksi internet, lalu coba lagi.',
+              actionLabel: 'Coba lagi',
+              onAction: () => ref.invalidate(articlesProvider),
+            )
+          : const YbEmptyState(
+              icon: Icons.article_outlined,
+              title: 'Artikel ini sudah tidak tersedia',
+              message:
+                  'Mungkin sudah diturunkan tim YukBadmin. Lihat artikel lain.',
+            );
+    }
+
+    return Scaffold(
+      body: YbCollapsingTitle(
+        title: title,
+        back: true,
+        child: ListView(
+          padding: EdgeInsets.only(bottom: ybScrollBottom(context)),
+          children: [
+            header,
+            SafeArea(
+              top: false,
+              bottom: false,
+              minimum: const EdgeInsets.symmetric(horizontal: 16),
+              child: Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: body,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Bacaannya, dari baris penulis sampai sumbernya.
+class _ArticleContent extends StatelessWidget {
+  const _ArticleContent({required this.article});
+
+  final Article article;
 
   /// Topik edukasi yang punya kategori di Perlengkapan.
   static const _gearTopics = {
@@ -181,10 +253,13 @@ class ArticleDetailPage extends ConsumerWidget {
     ArticleTopic.grip,
   };
 
-  Future<void> _openSource(BuildContext context, String url) async {
+  Future<void> _openSource(BuildContext context) async {
     var ok = false;
     try {
-      ok = await launchUrl(Uri.parse(url), mode: LaunchMode.inAppBrowserView);
+      ok = await launchUrl(
+        Uri.parse(article.sourceUrl!),
+        mode: LaunchMode.inAppBrowserView,
+      );
     } catch (_) {
       ok = false;
     }
@@ -195,117 +270,82 @@ class ArticleDetailPage extends ConsumerWidget {
     }
   }
 
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final async = ref.watch(articleByIdProvider(articleId));
-    final article = async.value;
+  /// Daftar jenis menggantikan daftar poin yang isinya sama.
+  Widget? _merged(ArticleBullets list) {
+    final items = mergeFactItems(article.items, list);
+    return items == null ? null : FactItems(items: items, topic: article.topic);
+  }
 
-    Widget body;
-    if (async.isLoading && !async.hasValue) {
-      body = const Center(child: YbLoading());
-    } else if (async.hasError && !async.hasValue) {
-      body = YbEmptyState(
-        icon: Icons.cloud_off_outlined,
-        title: 'Artikel gagal dimuat',
-        message: 'Periksa koneksi internet, lalu coba lagi.',
-        actionLabel: 'Coba lagi',
-        onAction: () => ref.invalidate(articlesProvider),
-      );
-    } else if (article == null || article.hidden) {
-      body = const YbEmptyState(
-        icon: Icons.article_outlined,
-        title: 'Artikel ini sudah tidak tersedia',
-        message: 'Mungkin sudah diturunkan tim YukBadmin. Lihat artikel lain.',
-      );
-    } else {
-      body = Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (article.isLegend) ...[
-            LegendHero(article: article),
-            const SizedBox(height: 16),
-          ] else if (article.kind == ArticleKind.edukasi &&
-              article.hasCover) ...[
-            FactCover(article: article),
-            const SizedBox(height: 16),
-          ],
-          YbTag(article.topic.label, icon: article.topic.icon),
-          const SizedBox(height: 12),
-          Semantics(
-            header: true,
-            child: Text(article.title, style: YbText.hero(size: 28)),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            '${article.author} · ${articleDate(article.publishedAt)}',
-            style: YbText.body(size: 13, color: YbColors.muted),
-          ),
-          const SizedBox(height: 20),
-          ArticleBody(article.body),
-          if (article.items.isNotEmpty) ...[
-            const SizedBox(height: 24),
-            FactItemsSection(article: article),
-          ],
-          // Kredit foto Tahukah Kamu? (foto legenda punya kreditnya sendiri).
-          if (!article.isLegend &&
-              (article.photoCredit?.trim().isNotEmpty ?? false)) ...[
-            const SizedBox(height: 12),
-            Text(
-              article.photoCredit!.trim(),
-              style: YbText.body(size: 12, color: YbColors.muted),
-            ),
-          ],
-          if (article.hasSource) ...[
-            const SizedBox(height: 24),
-            YbGroup(
-              children: [
-                YbListRow(
-                  icon: Icons.link_rounded,
-                  title: 'Sumber',
-                  subtitle: article.sourceName,
-                  trailing: Icon(
-                    Icons.open_in_new_rounded,
-                    size: 20,
-                    color: YbColors.muted,
-                  ),
-                  onTap: () => _openSource(context, article.sourceUrl!),
-                ),
-              ],
-            ),
-          ],
-          if (_gearTopics.contains(article.topic)) ...[
-            const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                onPressed: () => context.go('/perlengkapan'),
-                icon: const Icon(Icons.storefront_outlined),
-                label: Text(
-                  'Lihat ${article.topic.label.toLowerCase()} di Perlengkapan',
-                ),
+  @override
+  Widget build(BuildContext context) {
+    final a = article;
+    final tips = a.kind == ArticleKind.tips;
+    final merged = parseArticleBody(a.body)
+        .whereType<ArticleBullets>()
+        .any((l) => _merged(l) != null);
+    // Foto legenda dan gambar artikel sama-sama wajib menyebut asalnya.
+    final credit = a.isLegend && !a.hasPhoto ? '' : a.photoCredit?.trim() ?? '';
+    final small = YbText.body(size: 13, color: YbColors.muted);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Icon(a.topic.icon, size: 16, color: YbColors.muted),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                '${a.topic.label} · ${a.author} · ${articleDate(a.publishedAt)}',
+                style: small,
               ),
             ),
           ],
-        ],
-      );
-    }
-
-    return Scaffold(
-      body: YbCollapsingTitle(
-        title: article?.kind.label ?? 'Artikel',
-        back: true,
-        child: SafeArea(
-          bottom: false,
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-            children: [
-              PageHeader(title: article?.kind.label ?? 'Artikel'),
-              const SizedBox(height: 16),
-              body,
-            ],
-          ),
         ),
-      ),
+        const SizedBox(height: 20),
+        ArticleBody(a.body, practice: tips, replace: tips ? null : _merged),
+        if (a.items.isNotEmpty && !merged) ...[
+          const SizedBox(height: 28),
+          FactItems(
+            items: factItems(a.items),
+            topic: a.topic,
+            title: a.itemsTitle ?? 'Macam-macam',
+          ),
+        ],
+        if (credit.isNotEmpty || a.hasSource) ...[
+          const SizedBox(height: 24),
+          Divider(height: 1, thickness: 1, color: YbColors.line),
+          if (credit.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 14),
+              child: Text(credit, style: small),
+            ),
+          if (a.hasSource)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () => _openSource(context),
+                style: TextButton.styleFrom(
+                  padding: EdgeInsets.zero,
+                  minimumSize: Size(48, ybMinTap),
+                  alignment: Alignment.centerLeft,
+                ),
+                iconAlignment: IconAlignment.end,
+                icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                label: YbFitLabel('Sumber: ${a.sourceName}'),
+              ),
+            ),
+        ],
+        if (_gearTopics.contains(a.topic)) ...[
+          SizedBox(height: a.hasSource ? 8 : 24),
+          OutlinedButton.icon(
+            onPressed: () => context.go('/perlengkapan'),
+            icon: const Icon(Icons.storefront_outlined),
+            label: YbFitLabel(
+              'Lihat ${a.topic.label.toLowerCase()} di Perlengkapan',
+            ),
+          ),
+        ],
+      ],
     );
   }
 }

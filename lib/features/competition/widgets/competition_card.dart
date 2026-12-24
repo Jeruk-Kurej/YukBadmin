@@ -8,54 +8,10 @@ import '../../../core/widgets/yb_widgets.dart';
 import '../../manage/state/manage_providers.dart' show nowProvider;
 import '../data/competition_models.dart';
 import '../state/competition_providers.dart';
+import 'competition_board.dart' show FlipDigits;
 
-/// Kotak tanggal lomba: bulan singkat kapital kecil dan tanggal papan skor,
-/// sama dengan kotak tanggal di Jadwal pengurus.
-class CompetitionDateBox extends StatelessWidget {
-  const CompetitionDateBox({super.key, required this.date});
-
-  final DateTime date;
-
-  @override
-  Widget build(BuildContext context) {
-    // Cap tanggal bergaya stiker: tepi dan bayangan tegas, sedikit miring.
-    return Transform.rotate(
-      angle: -0.05,
-      child: Container(
-        width: 56,
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        decoration: BoxDecoration(
-          color: YbColors.accent,
-          borderRadius: BorderRadius.circular(YbRadius.md),
-          border: Border.all(color: YbDepth.popEdge, width: 1.5),
-          boxShadow: [
-            BoxShadow(color: YbDepth.popEdge, offset: const Offset(2, 3)),
-          ],
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              monthAbbr(date),
-              style: YbText.body(
-                size: 11,
-                weight: FontWeight.w700,
-                color: YbColors.onAccent,
-              ),
-            ),
-            Text(
-              '${date.day}',
-              style: YbText.score(size: 22, color: YbColors.onAccent),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Kartu lomba. Seluruh kartu ditekan untuk membuka detail. Bertepi tegas
-/// tanpa bayangan; sorotannya cap tanggal stiker.
+/// Kartu lomba. Seluruh kartu ditekan untuk membuka detail. Tanggalnya
+/// lembar papan skor yang sama dengan di halaman detailnya.
 class CompetitionCard extends ConsumerWidget {
   const CompetitionCard({super.key, required this.competition, this.width});
 
@@ -86,28 +42,37 @@ class CompetitionCard extends ConsumerWidget {
         Text(
           c.title,
           style: YbText.display(size: 17),
-          maxLines: 2,
+          maxLines: 3,
           overflow: TextOverflow.ellipsis,
         ),
         const SizedBox(height: 4),
         Text(
-          '${c.city} · ${c.venue}',
+          '${c.venue}, ${c.city}',
           style: YbText.body(size: 13, color: YbColors.muted),
-          maxLines: 1,
+          maxLines: 3,
           overflow: TextOverflow.ellipsis,
         ),
         // Di baris yang digeser, batas daftar rata bawah.
         if (width != null) const Spacer(),
         const SizedBox(height: 8),
-        Text(
-          open
-              ? 'Daftar sampai ${shortDate(c.registrationDeadline)}'
-              : 'Pendaftaran ditutup',
-          style: YbText.body(
-            size: 13,
-            weight: FontWeight.w600,
-            color: open ? YbColors.primary : YbColors.muted,
-          ),
+        Wrap(
+          spacing: 12,
+          children: [
+            Text(
+              c.entryFee == 0 ? 'Gratis' : 'Biaya ${formatRupiah(c.entryFee)}',
+              style: YbText.body(size: 14, weight: FontWeight.w700),
+            ),
+            Text(
+              open
+                  ? 'Daftar sampai ${shortDate(c.registrationDeadline)}'
+                  : 'Pendaftaran ditutup',
+              style: YbText.body(
+                size: 14,
+                weight: FontWeight.w600,
+                color: open ? YbColors.primary : YbColors.muted,
+              ),
+            ),
+          ],
         ),
       ],
     );
@@ -123,7 +88,11 @@ class CompetitionCard extends ConsumerWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                CompetitionDateBox(date: c.startDate),
+                FlipDigits(
+                  '${c.startDate.day}',
+                  width: 54,
+                  caption: monthAbbr(c.startDate),
+                ),
                 const SizedBox(width: 12),
                 Expanded(child: details),
               ],
@@ -153,7 +122,11 @@ class CompetitionCard extends ConsumerWidget {
                       Positioned(
                         left: 12,
                         top: 12,
-                        child: CompetitionDateBox(date: c.startDate),
+                        child: FlipDigits(
+                          '${c.startDate.day}',
+                          width: 54,
+                          caption: monthAbbr(c.startDate),
+                        ),
                       ),
                     ],
                   ),

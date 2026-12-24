@@ -12,6 +12,7 @@ import 'package:yukbadmin/features/content/state/content_providers.dart';
 import 'package:yukbadmin/features/content/widgets/article_body.dart';
 import 'package:yukbadmin/features/content/widgets/article_card.dart';
 import 'package:yukbadmin/features/content/widgets/fact_card.dart';
+import 'package:yukbadmin/features/content/widgets/fact_detail.dart';
 import 'package:yukbadmin/features/content/widgets/legend_card.dart';
 import 'package:yukbadmin/features/pb/state/providers.dart';
 import 'package:yukbadmin/main.dart';
@@ -193,74 +194,82 @@ void main() {
     });
 
     for (final scale in [1.0, 1.3]) {
-      testWidgets('pita nama sejajar walau panjang teksnya beda (teks $scale)', (
-        tester,
-      ) async {
-        Article card(String name, String title, String? role) => Article(
-          id: name,
-          topic: ArticleTopic.mental,
-          title: '$name: $title',
-          summary: 'Ringkasan',
-          body: 'Isi',
-          publishedAt: DateTime(2026, 12, 10),
-          personName: name,
-          personRole: role,
-        );
-        final cards = [
-          card(
-            'Viktor Axelsen',
-            'kerja keras, tapi tetap bersenang-senang',
-            'Emas Olimpiade Tokyo 2020 dan Paris 2024',
-          ),
-          card('Greysia Polii', 'mental dulu', 'Emas Tokyo 2020'),
-          card('Tanpa Prestasi', 'main saja', null),
-          card(
-            'Nama Pemain yang Panjang Sekali Sampai Terpotong',
-            'judul yang sangat panjang sampai butuh lebih dari dua baris di '
-                'kartu',
-            'Emas Olimpiade, Juara Dunia, Juara All England, Piala Thomas, '
-                'Piala Sudirman',
-          ),
-        ];
-        await tester.pumpWidget(
-          MaterialApp(
-            home: MediaQuery(
-              data: MediaQueryData(textScaler: TextScaler.linear(scale)),
-              child: Scaffold(
-                body: SingleChildScrollView(
-                  child: Wrap(
-                    children: [
-                      for (final a in cards)
-                        LegendTipCard(article: a, width: 200),
-                    ],
+      testWidgets(
+        'pita nama sejajar walau panjang teksnya beda (teks $scale)',
+        (tester) async {
+          Article card(String name, String title, String? role) => Article(
+            id: name,
+            topic: ArticleTopic.mental,
+            title: '$name: $title',
+            summary: 'Ringkasan',
+            body: 'Isi',
+            publishedAt: DateTime(2026, 12, 10),
+            personName: name,
+            personRole: role,
+          );
+          final cards = [
+            card(
+              'Viktor Axelsen',
+              'kerja keras, tapi tetap bersenang-senang',
+              'Emas Olimpiade Tokyo 2020 dan Paris 2024',
+            ),
+            card('Greysia Polii', 'mental dulu', 'Emas Tokyo 2020'),
+            card('Tanpa Prestasi', 'main saja', null),
+            card(
+              'Nama Pemain yang Panjang Sekali Sampai Terpotong',
+              'judul yang sangat panjang sampai butuh lebih dari dua baris di '
+                  'kartu',
+              'Emas Olimpiade, Juara Dunia, Juara All England, Piala Thomas, '
+                  'Piala Sudirman',
+            ),
+          ];
+          await tester.pumpWidget(
+            MaterialApp(
+              home: MediaQuery(
+                data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+                child: Scaffold(
+                  body: SingleChildScrollView(
+                    child: Wrap(
+                      children: [
+                        for (final a in cards)
+                          LegendTipCard(article: a, width: 200),
+                      ],
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-        );
-        expect(tester.takeException(), isNull);
-        final boxes = [
-          for (final a in cards)
-            (
-              card: tester.getRect(
-                find.ancestor(
-                  of: find.text(a.personName!),
-                  matching: find.byType(LegendTipCard),
+          );
+          expect(tester.takeException(), isNull);
+          final boxes = [
+            for (final a in cards)
+              (
+                card: tester.getRect(
+                  find.ancestor(
+                    of: find.text(a.personName!),
+                    matching: find.byType(LegendTipCard),
+                  ),
+                ),
+                ribbon: tester.getRect(
+                  find
+                      .ancestor(
+                        of: find.text(a.personName!),
+                        matching: find.byType(ClipPath),
+                      )
+                      .first,
                 ),
               ),
-              name: tester.getRect(find.text(a.personName!)),
-            ),
-        ];
-        for (final b in boxes) {
-          expect(b.card.height, boxes.first.card.height);
-          expect(
-            b.name.top - b.card.top,
-            closeTo(boxes.first.name.top - boxes.first.card.top, 0.01),
-          );
-          expect(b.name.height, boxes.first.name.height);
-        }
-      });
+          ];
+          for (final b in boxes) {
+            expect(b.card.height, boxes.first.card.height);
+            expect(
+              b.ribbon.top - b.card.top,
+              closeTo(boxes.first.ribbon.top - boxes.first.card.top, 0.01),
+            );
+            expect(b.ribbon.height, closeTo(boxes.first.ribbon.height, 0.01));
+          }
+        },
+      );
     }
 
     test('kutipan kartu tanpa nama di depan, huruf besar', () {
@@ -531,9 +540,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
 
-        final all = c
-            .read(visibleArticlesProvider(ArticleKind.edukasi))
-            .value!;
+        final all = c.read(visibleArticlesProvider(ArticleKind.edukasi)).value!;
         // Satu pembuka bermaskot, sisanya berfoto atau berikon topik.
         expect(find.byType(FactQuizCard), findsOneWidget);
         expect(find.byType(Mascot), findsOneWidget);
@@ -547,7 +554,12 @@ void main() {
           );
           expect(card, findsOneWidget, reason: a.title);
           expect(
-            find.descendant(of: card, matching: find.textContaining(RegExp('^${a.topic.label}( · |\$)'))),
+            find.descendant(
+              of: card,
+              matching: find.textContaining(
+                RegExp('^${a.topic.label}( · |\$)'),
+              ),
+            ),
             findsOneWidget,
             reason: a.title,
           );
@@ -582,7 +594,7 @@ void main() {
       expect(find.text('Macam-macam raket'), findsOneWidget);
       expect(find.text('Head heavy'), findsOneWidget);
       expect(find.text('Berat di kepala.'), findsOneWidget);
-      expect(find.byType(FactItemRow), findsNWidgets(2));
+      expect(find.byType(FactItems), findsOneWidget);
     });
 
     testWidgets('Perlengkapan hanya topik perlengkapan', (tester) async {

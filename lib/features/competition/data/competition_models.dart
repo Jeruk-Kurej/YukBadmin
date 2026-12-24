@@ -204,6 +204,64 @@ String joinCompetitionCategories(Set<String> picked, String other) => [
   return (picked, other.join(', '));
 }
 
+/// Kategori yang dipertandingkan, satu per satu dan berhuruf depan besar:
+/// "Ganda putra umum", "Tunggal putra U-17".
+List<String> competitionEvents(String categories) => [
+  for (final part in categories.split(','))
+    if (part.trim() case final p when p.isNotEmpty)
+      p[0].toUpperCase() + p.substring(1),
+];
+
+/// Jumlah pemain di tiap sisi lapangan, dibaca dari nama kategorinya. Null
+/// kalau namanya tidak menyebutkannya (misalnya "Veteran 40+").
+int? playersPerSide(String event) {
+  final name = event.toLowerCase();
+  if (name.contains('ganda')) return 2;
+  if (name.contains('tunggal')) return 1;
+  if (name.contains('beregu')) return 3;
+  return null;
+}
+
+/// Selisih hari kalender, bukan kelipatan 24 jam.
+int _daysBetween(DateTime from, DateTime to) => DateTime.utc(
+  to.year,
+  to.month,
+  to.day,
+).difference(DateTime.utc(from.year, from.month, from.day)).inDays;
+
+String _daysLeft(int days) => switch (days) {
+  0 => 'Hari ini',
+  1 => 'Besok',
+  _ => '$days hari lagi',
+};
+
+/// Kapan lombanya: "17 hari lagi", "Besok", "Sedang berlangsung".
+String competitionCountdown(Competition c, DateTime now) {
+  if (c.isFinished(now)) return 'Sudah selesai';
+  final days = _daysBetween(now, c.startDate);
+  return days < 0 ? 'Sedang berlangsung' : _daysLeft(days);
+}
+
+/// Sisa waktu mendaftar, misalnya "10 hari lagi". Hanya untuk pendaftaran
+/// yang masih buka.
+String registrationCountdown(Competition c, DateTime now) =>
+    _daysLeft(_daysBetween(now, c.registrationDeadline));
+
+/// Tahap mempromosikan lomba, urut. Lihat [promoStep].
+const promoSteps = ['Diajukan', 'Ditinjau', 'Dibayar', 'Tayang'];
+
+/// Tahap di [promoSteps] yang sedang dijalani lomba ini. Null kalau
+/// pengajuannya berhenti: ditolak, dibatalkan, diturunkan, atau lewat batas
+/// bayar.
+int? promoStep(Competition c, DateTime now) => switch (c.status) {
+  CompetitionStatus.menungguTinjauan => 1,
+  CompetitionStatus.menungguBayar => c.isExpired(now) ? null : 2,
+  CompetitionStatus.tayang => 3,
+  CompetitionStatus.ditolak ||
+  CompetitionStatus.dibatalkan ||
+  CompetitionStatus.diturunkan => null,
+};
+
 /// Memeriksa urutan tanggal lomba. Null kalau masuk akal.
 String? competitionDatesError(DateTime start, DateTime end, DateTime deadline) {
   if (end.isBefore(start)) {

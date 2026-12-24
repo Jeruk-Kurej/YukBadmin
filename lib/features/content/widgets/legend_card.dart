@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
+import '../../../core/widgets/fit_text.dart' show ybFitLines, ybFitSize;
 import '../../../core/widgets/photo.dart' show YbPhoto, ZoomablePhoto;
+import '../../../core/widgets/yb_brand.dart' show YbNightBar, YbSheetHeader;
 import '../../manage/data/manage_models.dart' show initialsOf;
 import '../data/content_models.dart';
+import 'fact_detail.dart' show NightFade;
 
 /// Foto wajah legenda. Tanpa foto: inisial besar di latar gelap, supaya
 /// kartu tetap terasa seperti kartu pemain.
@@ -60,21 +63,40 @@ String legendFeats(String? role) => (role ?? '')
     .join(', ');
 
 /// Teks yang selalu memakai ruang dua baris, walau isinya hanya satu atau
-/// kosong. Selebihnya dipotong dengan titik-titik.
+/// kosong. Kalau huruf HP dibesarkan dan tidak muat, hurufnya mengecil lagi,
+/// paling kecil ukuran aslinya. Selebihnya dipotong dengan titik-titik.
 class _TwoLines extends StatelessWidget {
-  const _TwoLines(this.text, {required this.style});
+  const _TwoLines(this.text, {required this.style, required this.width});
 
   final String text;
   final TextStyle style;
+  final double width;
 
   @override
-  Widget build(BuildContext context) => Stack(
-    children: [
-      // Dua baris kosong menahan tingginya, berapa pun ukuran teks HP.
-      Text(' \n ', style: style, maxLines: 2),
-      Text(text, style: style, maxLines: 2, overflow: TextOverflow.ellipsis),
-    ],
-  );
+  Widget build(BuildContext context) {
+    final size = ybFitLines(
+      context,
+      text,
+      style,
+      width,
+      maxLines: 2,
+      from: MediaQuery.textScalerOf(context).scale(style.fontSize!),
+      min: style.fontSize!,
+    );
+    return Stack(
+      children: [
+        // Dua baris kosong menahan tingginya, supaya semua kartu sejajar.
+        Text(' \n ', style: style, maxLines: 2),
+        Text(
+          text,
+          style: style.copyWith(fontSize: size),
+          textScaler: TextScaler.noScaling,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ],
+    );
+  }
 }
 
 /// Kartu Tips Legenda di baris Beranda, seperti kartu pemain: foto penuh,
@@ -93,6 +115,7 @@ class LegendTipCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final a = article;
+    final right = _narrow ? 8.0 : 14.0;
     return SizedBox(
       width: width,
       child: Semantics(
@@ -150,19 +173,19 @@ class LegendTipCard extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.end,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _NameRibbon(a.personName!, size: _narrow ? 14 : 17),
+                        _NameRibbon(
+                          a.personName!,
+                          size: _narrow ? 14 : 17,
+                          width: width,
+                        ),
                         Padding(
-                          padding: EdgeInsets.fromLTRB(
-                            14,
-                            10,
-                            _narrow ? 8 : 14,
-                            0,
-                          ),
+                          padding: EdgeInsets.fromLTRB(14, 10, right, 0),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               _TwoLines(
                                 legendQuote(a),
+                                width: width - 14 - right,
                                 style: YbText.display(
                                   size: _narrow ? 13 : 16,
                                   color: YbColors.onNight,
@@ -171,6 +194,7 @@ class LegendTipCard extends StatelessWidget {
                               const SizedBox(height: 6),
                               _TwoLines(
                                 legendFeats(a.personRole),
+                                width: width - 14 - right,
                                 style: YbText.body(
                                   size: 12,
                                   color: YbColors.onNight.withValues(
@@ -194,27 +218,52 @@ class LegendTipCard extends StatelessWidget {
   }
 }
 
-/// Nama legenda di pita limau yang ujungnya miring.
+/// Nama legenda di pita limau yang ujungnya miring. Nama yang panjang
+/// hurufnya mengecil dulu, baru dipotong; tinggi pitanya tetap.
 class _NameRibbon extends StatelessWidget {
-  const _NameRibbon(this.name, {required this.size});
+  const _NameRibbon(this.name, {required this.size, required this.width});
+
+  static const _padding = EdgeInsets.fromLTRB(14, 5, 26, 6);
 
   final String name;
   final double size;
 
+  /// Batas terpanjang pita ini.
+  final double width;
+
   @override
-  Widget build(BuildContext context) => ClipPath(
-    clipper: const _RibbonClipper(),
-    child: Container(
-      color: YbColors.accent,
-      padding: const EdgeInsets.fromLTRB(14, 5, 26, 6),
-      child: Text(
-        name,
-        style: YbText.display(size: size, color: YbColors.onAccent),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
+  Widget build(BuildContext context) {
+    final style = YbText.display(size: size, color: YbColors.onAccent);
+    return ClipPath(
+      clipper: const _RibbonClipper(),
+      child: Container(
+        color: YbColors.accent,
+        padding: _padding,
+        child: Stack(
+          alignment: Alignment.centerLeft,
+          children: [
+            // Baris kosong menahan tingginya, supaya semua pita sejajar.
+            Text(' ', style: style),
+            Text(
+              name,
+              style: style.copyWith(
+                fontSize: ybFitSize(
+                  context,
+                  [name],
+                  style,
+                  width - _padding.horizontal,
+                  min: 12,
+                ),
+              ),
+              textScaler: TextScaler.noScaling,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _RibbonClipper extends CustomClipper<Path> {
@@ -301,90 +350,83 @@ class LegendTipRow extends StatelessWidget {
   }
 }
 
-/// Foto besar di Detail tips legenda, dengan nama, prestasi, dan asal foto.
-/// Tekan foto untuk melihatnya penuh.
+/// Kepala Detail Tips Legenda: foto legendanya di puncak layar (kalau ada),
+/// nama di pita limau yang menempel di tepi layar, lalu pesan dan prestasinya.
+/// Pita yang sama dengan kartunya, jadi terasa sebagai kartu yang dibuka.
 class LegendHero extends StatelessWidget {
   const LegendHero({super.key, required this.article});
 
   final Article article;
 
+  static const _photo = 320.0;
+
   @override
   Widget build(BuildContext context) {
     final a = article;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(YbRadius.lg),
-          child: SizedBox(
-            height: 300,
-            child: Stack(
-              fit: StackFit.expand,
+    final role = a.personRole?.trim() ?? '';
+    return YbSheetHeader(
+      padding: const EdgeInsets.fromLTRB(0, YbSheetHeader.topGap, 0, 20),
+      coverHeight: _photo,
+      cover: !a.hasPhoto
+          ? null
+          : ZoomablePhoto(
+              paths: [a.photoPath],
+              label: 'Perbesar foto ${a.personName ?? a.title}',
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  LegendPortrait(article: a, initialsSize: 96),
+                  const NightFade(),
+                ],
+              ),
+            ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: YbNightBar(title: a.kind.label),
+          ),
+          SizedBox(height: a.hasPhoto ? _photo - 126 : 20),
+          if (a.isLegend) ...[
+            // Panjangnya mengikuti nama, paling jauh menyisakan tepi kanan.
+            Padding(
+              padding: const EdgeInsets.only(right: 16),
+              child: _NameRibbon(
+                a.personName!,
+                size: 20,
+                width: MediaQuery.sizeOf(context).width - 16,
+              ),
+            ),
+            const SizedBox(height: 14),
+          ],
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                LegendPortrait(article: a, initialsSize: 96),
-                IgnorePointer(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        stops: const [0.5, 1],
-                        colors: [
-                          YbColors.night.withValues(alpha: 0),
-                          YbColors.night.withValues(alpha: 0.92),
-                        ],
-                      ),
-                    ),
+                Semantics(
+                  header: true,
+                  child: Text(
+                    legendQuote(a),
+                    style: YbText.hero(size: 28, color: YbColors.onNight),
                   ),
                 ),
-                if (a.hasPhoto)
-                  Positioned.fill(
-                    child: ZoomablePhoto(
-                      paths: [a.photoPath],
-                      label: 'Perbesar foto ${a.personName}',
-                      child: const SizedBox.expand(),
+                if (a.isLegend && role.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    role,
+                    style: YbText.body(
+                      size: 14,
+                      color: YbColors.onNight.withValues(alpha: 0.78),
                     ),
                   ),
-                Positioned(
-                  left: 16,
-                  right: 16,
-                  bottom: 16,
-                  child: IgnorePointer(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          a.personName!,
-                          style: YbText.hero(size: 30, color: YbColors.onNight),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        if (a.personRole != null)
-                          Text(
-                            a.personRole!,
-                            style: YbText.body(
-                              size: 14,
-                              weight: FontWeight.w600,
-                              color: YbColors.accent,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
+                ],
               ],
             ),
           ),
-        ),
-        if (a.hasPhoto && a.photoCredit != null) ...[
-          const SizedBox(height: 6),
-          Text(
-            a.photoCredit!,
-            style: YbText.body(size: 12, color: YbColors.muted),
-            textAlign: TextAlign.end,
-          ),
         ],
-      ],
+      ),
     );
   }
 }
