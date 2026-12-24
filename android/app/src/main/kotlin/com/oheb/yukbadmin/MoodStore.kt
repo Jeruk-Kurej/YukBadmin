@@ -13,7 +13,7 @@ class MoodStore(context: Context) {
     /** Akun yang sedang masuk. Null berarti tidak ada tagihan yang boleh tampil. */
     val account: String? get() = prefs.getString(ACCOUNT, null)
 
-    /** Akhir sesi tertua yang iurannya belum dibayar. */
+    /** Tanggal batas bayar terlama yang sudah lewat, pukul 00.00. */
     val unpaidSince: Long?
         get() = if (prefs.contains(UNPAID)) prefs.getLong(UNPAID, 0) else null
 
