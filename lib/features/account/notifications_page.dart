@@ -302,6 +302,7 @@ class _PbPhoto extends StatelessWidget {
       dimension: 44,
       child: YbPhoto(
         path: pb?.logoPath ?? pb?.photoPaths.firstOrNull,
+        thumb: true,
         fallback: ColoredBox(
           color: _night,
           child: Center(

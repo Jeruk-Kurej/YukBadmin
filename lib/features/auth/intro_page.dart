@@ -1,13 +1,16 @@
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/platform.dart' show ybBackIcon;
+import '../../app/smash_splash.dart' show SplashGate;
 import '../../app/theme.dart';
 import '../../core/data/local_store.dart';
 import '../../core/widgets/comic.dart';
-import '../../core/widgets/mascot.dart';
+import '../../core/widgets/fit_text.dart' show ybFitSize;
 import '../../core/widgets/yb_brand.dart';
+import 'intro_posters.dart';
 
 /// Pengenalan hanya tampil di app sungguhan (dinyalakan di `main.dart`).
 /// Tes lama langsung mulai dari layar Masuk.
@@ -32,34 +35,29 @@ final introSeenProvider = NotifierProvider<IntroSeenNotifier, bool>(
 );
 
 class _Slide {
-  const _Slide(this.title, this.body, this.art, this.pose);
+  const _Slide(this.word, this.title, this.body);
 
+  /// Kata besar di posternya.
+  final IntroWord word;
   final String title;
   final String body;
-  final Widget art;
-
-  /// Pose maskot yang memandu slide ini.
-  final MascotPose pose;
 }
 
 const _slides = [
   _Slide(
-    'Cari PB yang pas',
-    'Saring PB menurut level, jadwal, dan jarak dari tempatmu.',
-    _FindArt(),
-    MascotPose.tunjuk,
+    IntroWord.cari,
+    'Temukan PB yang pas',
+    'Saring PB menurut level, jadwal, dan biaya, atau cari lewat peta.',
   ),
   _Slide(
-    'Main lebih rutin',
+    IntroWord.main,
+    'Ikut sesi lebih rutin',
     'Lihat jadwal sesi, konfirmasi ikut, dan bayar iuran dari HP.',
-    _PlayArt(),
-    MascotPose.ajak,
   ),
   _Slide(
+    IntroWord.rapi,
     'Urus PB tanpa ribet',
     'Untuk pengurus: member, kehadiran, dan iuran di satu tempat.',
-    _ManageArt(),
-    MascotPose.jelasin,
   ),
 ];
 
@@ -72,13 +70,41 @@ class IntroPage extends ConsumerStatefulWidget {
   ConsumerState<IntroPage> createState() => _IntroPageState();
 }
 
-class _IntroPageState extends ConsumerState<IntroPage> {
+class _IntroPageState extends ConsumerState<IntroPage>
+    with SingleTickerProviderStateMixin {
   final _pages = PageController();
+
+  /// Posisi geser, untuk kok dan kartu yang bergerak di antara dua poster.
+  final _page = ValueNotifier(0.0);
+
+  /// Kok jatuh ke kata pertama.
+  late final _landing = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1100),
+  );
   var _index = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _pages.addListener(() => _page.value = _pages.page ?? 0);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _landing.value = 1;
+    } else if (SplashGate.openOf(context) && _landing.isDismissed) {
+      _landing.forward();
+    }
+  }
 
   @override
   void dispose() {
     _pages.dispose();
+    _page.dispose();
+    _landing.dispose();
     super.dispose();
   }
 
@@ -101,8 +127,9 @@ class _IntroPageState extends ConsumerState<IntroPage> {
     } else {
       _pages.animateToPage(
         page,
-        duration: const Duration(milliseconds: 320),
-        curve: Curves.easeOutCubic,
+        // Cukup lama supaya loncatan kok ke kata berikutnya terlihat.
+        duration: const Duration(milliseconds: 480),
+        curve: Curves.easeInOutCubic,
       );
     }
   }
@@ -115,11 +142,11 @@ class _IntroPageState extends ConsumerState<IntroPage> {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _goTo(_index - 1);
       },
-      child: _page(context),
+      child: _view(context),
     );
   }
 
-  Widget _page(BuildContext context) {
+  Widget _view(BuildContext context) {
     final top = MediaQuery.paddingOf(context).top;
     return Scaffold(
       body: Stack(
@@ -132,28 +159,39 @@ class _IntroPageState extends ConsumerState<IntroPage> {
                 _SlideView(
                   slide: slide,
                   label: 'Langkah ${i + 1} dari ${_slides.length}',
-                  active: i == _index,
+                  page: _page,
+                  landing: _landing,
                 ),
             ],
           ),
           // Penanda langkah dan "Lewati" tetap di tempat saat slide digeser.
           Positioned(
             top: top + 6,
-            left: 20,
-            right: 8,
+            left: _barLeft,
+            right: _skipRight,
             child: Row(
               children: [
                 Expanded(
-                  child: _StepBar(count: _slides.length, index: _index),
+                  child: _PosterInk(
+                    page: _page,
+                    left: _barLeft,
+                    color: (word) => word.mark,
+                    child: _StepBar(count: _slides.length, index: _index),
+                  ),
                 ),
                 const SizedBox(width: 8),
-                TextButton(
-                  onPressed: _skip,
-                  style: TextButton.styleFrom(
-                    foregroundColor: YbColors.onNight,
-                    minimumSize: const Size(44, 44),
+                _PosterInk(
+                  page: _page,
+                  right: _skipRight,
+                  color: (word) => word.ink,
+                  child: TextButton(
+                    onPressed: _skip,
+                    style: TextButton.styleFrom(
+                      foregroundColor: Colors.white,
+                      minimumSize: const Size(44, 44),
+                    ),
+                    child: const Text('Lewati'),
                   ),
-                  child: const Text('Lewati'),
                 ),
               ],
             ),
@@ -177,8 +215,64 @@ class _IntroPageState extends ConsumerState<IntroPage> {
   }
 }
 
-/// Tiga garis penanda langkah. Langkah yang sudah dan sedang dilihat
-/// berwarna limau.
+/// Jarak penanda langkah dan "Lewati" dari tepi layar.
+const _barLeft = 20.0;
+const _skipRight = 8.0;
+
+/// Tinggi baris penanda langkah dan "Lewati" di atas poster.
+const _topRow = 58.0;
+
+/// Mewarnai [child] mengikuti poster di belakangnya. Saat digeser, warnanya
+/// berganti tepat di batas kedua poster.
+class _PosterInk extends StatelessWidget {
+  const _PosterInk({
+    required this.page,
+    required this.color,
+    required this.child,
+    this.left,
+    this.right,
+  });
+
+  final ValueListenable<double> page;
+  final Color Function(IntroWord word) color;
+
+  /// Jarak [child] dari tepi kiri atau kanan layar; isi salah satu.
+  final double? left;
+  final double? right;
+
+  /// Digambar putih; warna akhirnya dari [color].
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final screen = MediaQuery.sizeOf(context).width;
+    return ValueListenableBuilder(
+      valueListenable: page,
+      child: child,
+      builder: (_, value, child) {
+        final at = value.clamp(0.0, _slides.length - 1.0);
+        final from = color(_slides[at.floor()].word);
+        final to = color(_slides[at.ceil()].word);
+        return ShaderMask(
+          blendMode: BlendMode.srcIn,
+          shaderCallback: (bounds) {
+            final start = left ?? screen - right! - bounds.width;
+            final edge = screen * (1 - (at - at.floor())) - start;
+            final stop = (edge / bounds.width).clamp(0.0, 1.0);
+            return LinearGradient(
+              colors: [from, from, to, to],
+              stops: [0, stop, stop, 1],
+            ).createShader(bounds);
+          },
+          child: child,
+        );
+      },
+    );
+  }
+}
+
+/// Tiga garis penanda langkah. Langkah yang sudah dan sedang dilihat tampil
+/// penuh, sisanya samar.
 class _StepBar extends StatelessWidget {
   const _StepBar({required this.count, required this.index});
 
@@ -201,9 +295,7 @@ class _StepBar extends StatelessWidget {
                 curve: Curves.easeOutCubic,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: i <= index
-                      ? YbColors.accent
-                      : Colors.white.withValues(alpha: 0.22),
+                  color: Colors.white.withValues(alpha: i <= index ? 1 : 0.28),
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -215,96 +307,121 @@ class _StepBar extends StatelessWidget {
   }
 }
 
+/// Satu halaman pengenalan: poster yang mengisi sisa layar, lalu judul dan
+/// penjelasannya. Di layar pendek atau dengan teks besar, isinya bisa digulir.
 class _SlideView extends StatelessWidget {
   const _SlideView({
     required this.slide,
     required this.label,
-    required this.active,
+    required this.page,
+    required this.landing,
   });
 
   final _Slide slide;
   final String label;
-  final bool active;
+  final ValueListenable<double> page;
+  final Animation<double> landing;
 
   @override
   Widget build(BuildContext context) {
-    final hero = YbArcHero(
-      depth: 30,
-      padding: const EdgeInsets.fromLTRB(24, 64, 24, 8),
-      child: ExcludeSemantics(
-        child: Column(
-          children: [
-            Expanded(
-              child: Align(
-                alignment: Alignment.bottomCenter,
+    final inset = MediaQuery.paddingOf(context).top + _topRow;
+    // Judulnya boleh sedikit mengecil supaya muat sebaris. Kalau harus mengecil
+    // banyak, lebih baik tetap besar dan turun ke baris kedua.
+    final wanted = MediaQuery.textScalerOf(context).scale(30);
+    final fitted = ybFitSize(
+      context,
+      [for (final slide in _slides) slide.title],
+      YbText.hero(size: 30),
+      MediaQuery.sizeOf(context).width - 2 * _textSide,
+      min: 0,
+    );
+    final titleSize = fitted < 0.85 * wanted ? wanted : fitted;
+    return CustomScrollView(
+      primary: false,
+      slivers: [
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 340),
-                  child: FittedBox(
-                    child: MediaQuery.withNoTextScaling(child: slide.art),
+                  constraints: BoxConstraints(
+                    minHeight: IntroPoster.minHeight(inset),
+                  ),
+                  child: IntroPoster(
+                    word: slide.word,
+                    page: page,
+                    landing: landing,
+                    topInset: inset,
                   ),
                 ),
               ),
-            ),
-            // Pemandu berdiri di kiri bawah, tangannya menunjuk ke ilustrasi.
-            SizedBox(
-              height: _guideHeight,
-              child: Align(
-                alignment: Alignment.bottomLeft,
-                child: Mascot(
-                  pose: slide.pose,
-                  height: _guideHeight,
-                  active: active,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  _textSide,
+                  24,
+                  _textSide,
+                  12,
+                ),
+                child: Semantics(
+                  label: label,
+                  // Hanya tulisan halaman ini yang tampil. Yang lain ikut
+                  // diukur supaya ketiga poster sama tinggi; kalau tidak, kok
+                  // terlihat patah saat melewati batas halaman.
+                  child: IndexedStack(
+                    index: _slides.indexOf(slide),
+                    children: [
+                      for (final slide in _slides) _SlideText(slide, titleSize),
+                    ],
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
-      ),
-    );
-    final text = Padding(
-      padding: const EdgeInsets.fromLTRB(24, 28, 24, 12),
-      child: Semantics(
-        label: label,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Semantics(
-              header: true,
-              child: Text(slide.title, style: YbText.hero(size: 30)),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              slide.body,
-              style: YbText.body(size: 17, color: YbColors.muted),
-            ),
-          ],
-        ),
-      ),
-    );
-    // Layar pendek atau teks besar: ilustrasi diberi tinggi tetap dan isi
-    // bisa digulir, supaya judul tidak terpotong.
-    return LayoutBuilder(
-      builder: (context, box) => box.maxHeight < 600
-          ? ListView(
-              padding: EdgeInsets.zero,
-              children: [
-                SizedBox(height: 300 + _guideHeight, child: hero),
-                text,
-              ],
-            )
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(child: hero),
-                text,
-              ],
-            ),
+      ],
     );
   }
 }
 
-/// Tinggi pemandu di tiap slide.
-const _guideHeight = 210.0;
+/// Jarak judul dan penjelasan dari tepi layar.
+const _textSide = 24.0;
+
+/// Judul dan penjelasan satu halaman pengenalan.
+class _SlideText extends StatelessWidget {
+  const _SlideText(this.slide, this.titleSize);
+
+  final _Slide slide;
+
+  /// Dalam piksel layar, sudah mengikuti ukuran teks HP.
+  final double titleSize;
+
+  /// Dua kata terakhir turun baris bersama, jadi tidak ada satu kata yang
+  /// tertinggal sendirian di baris terakhir.
+  static String _paired(String text) =>
+      text.replaceFirst(RegExp(r' (?=\S+$)'), '\u00a0');
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Semantics(
+        header: true,
+        child: Text(
+          _paired(slide.title),
+          style: YbText.hero(size: 30).copyWith(fontSize: titleSize),
+          textScaler: TextScaler.noScaling,
+        ),
+      ),
+      const SizedBox(height: 8),
+      Text(
+        _paired(slide.body),
+        style: YbText.body(size: 17, color: YbColors.muted),
+      ),
+    ],
+  );
+}
 
 /// Layar sambutan setelah slide: semua yang bisa dilakukan di YukBadmin,
 /// seperti layar "Selamat datang" app bawaan iPhone.
@@ -451,445 +568,6 @@ class IntroOverviewPage extends ConsumerWidget {
             child: const Text('Mulai'),
           ),
         ),
-      ),
-    );
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Ilustrasi. Dibangun dari bentuk komponen app supaya pengguna mengenalinya
-// nanti, diisi contoh karangan supaya langsung terbaca gunanya.
-
-const _artSize = Size(300, 220);
-
-/// Kartu putih ilustrasi, dengan bayangan biru malam yang lembut.
-class _ArtCard extends StatelessWidget {
-  const _ArtCard({required this.child, this.width});
-
-  final Widget child;
-  final double? width;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: width,
-    padding: const EdgeInsets.all(14),
-    decoration: BoxDecoration(
-      // Di mode gelap warna kartu biasa hampir sama dengan latar biru malam
-      // di belakangnya, jadi kartunya dibuat lebih terang dan bertepi.
-      color: YbColors.isDark ? YbBrand.nightRaised : YbColors.surface,
-      border: YbColors.isDark
-          ? Border.all(color: Colors.white.withValues(alpha: 0.16))
-          : null,
-      borderRadius: BorderRadius.circular(YbRadius.lg),
-      boxShadow: [
-        BoxShadow(
-          color: YbPalette.light.night.withValues(alpha: 0.35),
-          blurRadius: 24,
-          offset: const Offset(0, 10),
-        ),
-      ],
-    ),
-    child: child,
-  );
-}
-
-/// Judul dan keterangan contoh di dalam ilustrasi.
-class _Sample extends StatelessWidget {
-  const _Sample(this.title, this.detail);
-
-  final String title;
-  final String detail;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Text(
-        title,
-        style: YbText.body(size: 15, weight: FontWeight.w700),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
-      Text(
-        detail,
-        style: YbText.body(size: 12, color: YbColors.muted),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
-    ],
-  );
-}
-
-/// Label kecil seperti [YbTag].
-class _Pill extends StatelessWidget {
-  const _Pill(this.text, {this.icon, this.background, this.foreground});
-
-  final String text;
-  final IconData? icon;
-  final Color? background;
-  final Color? foreground;
-
-  @override
-  Widget build(BuildContext context) {
-    final fg = foreground ?? YbColors.primary;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: background ?? YbColors.primarySoft,
-        borderRadius: BorderRadius.circular(YbRadius.pill),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (icon != null) ...[
-            Icon(icon, size: 14, color: fg),
-            const SizedBox(width: 4),
-          ],
-          Text(
-            text,
-            style: YbText.body(size: 12, weight: FontWeight.w700, color: fg),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Lingkaran pengganti foto orang atau logo PB.
-class _Dot extends StatelessWidget {
-  const _Dot({this.size = 36, this.icon});
-
-  final double size;
-  final IconData? icon;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: size,
-    height: size,
-    decoration: BoxDecoration(
-      color: YbColors.primarySoft,
-      shape: BoxShape.circle,
-    ),
-    child: icon == null
-        ? null
-        : Icon(icon, size: size * 0.5, color: YbColors.primary),
-  );
-}
-
-/// Pil limau yang mengambang, satu-satunya sorotan di tiap ilustrasi.
-class _AccentPill extends StatelessWidget {
-  const _AccentPill(this.text, this.icon);
-
-  final String text;
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-    decoration: BoxDecoration(
-      color: YbColors.accent,
-      borderRadius: BorderRadius.circular(YbRadius.pill),
-      boxShadow: [
-        BoxShadow(
-          color: YbPalette.light.night.withValues(alpha: 0.4),
-          blurRadius: 16,
-          offset: const Offset(0, 6),
-        ),
-      ],
-    ),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 18, color: YbColors.onAccent),
-        const SizedBox(width: 6),
-        Text(
-          text,
-          style: YbText.body(
-            size: 14,
-            weight: FontWeight.w700,
-            color: YbColors.onAccent,
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
-/// Kolom cari dan kartu PB yang cocok.
-class _FindArt extends StatelessWidget {
-  const _FindArt();
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox.fromSize(
-      size: _artSize,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Positioned(
-            left: 18,
-            right: 18,
-            top: 0,
-            child: Container(
-              height: 44,
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              decoration: BoxDecoration(
-                color: YbBrand.nightRaised,
-                borderRadius: BorderRadius.circular(YbRadius.pill),
-                border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
-              ),
-              child: Row(
-                children: [
-                  Icon(Icons.search_rounded, size: 20, color: YbColors.onNight),
-                  const SizedBox(width: 8),
-                  Text(
-                    'Cari PB',
-                    style: YbText.body(
-                      size: 14,
-                      color: YbColors.onNight.withValues(alpha: 0.8),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          Positioned(
-            left: 0,
-            right: 0,
-            top: 60,
-            child: _ArtCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Row(
-                    children: [
-                      _Dot(size: 40, icon: Icons.sports_tennis_rounded),
-                      SizedBox(width: 12),
-                      Expanded(
-                        child: _Sample('PB Garuda Muda', 'Gubeng · 1,2 km'),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      const _Pill('Pemula'),
-                      const _Pill('Rabu malam'),
-                      _Pill(
-                        'Dekat',
-                        icon: Icons.near_me_rounded,
-                        background: YbColors.successSoft,
-                        foreground: YbColors.success,
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const Positioned(
-            right: 6,
-            top: 162,
-            child: _AccentPill('Cocok untukmu', Icons.check_rounded),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Tiket sesi dengan orang yang ikut dan status iuran.
-class _PlayArt extends StatelessWidget {
-  const _PlayArt();
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox.fromSize(
-      size: _artSize,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Positioned(
-            left: 0,
-            right: 0,
-            top: 28,
-            child: _ArtCard(
-              child: IntrinsicHeight(
-                child: Row(
-                  children: [
-                    Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          'RABU',
-                          style: YbText.body(
-                            size: 12,
-                            weight: FontWeight.w700,
-                            color: YbColors.primary,
-                          ),
-                        ),
-                        Text('19.00', style: YbText.score(size: 34)),
-                      ],
-                    ),
-                    const SizedBox(width: 14),
-                    VerticalDivider(width: 1, color: YbColors.line),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const _Sample('Latihan rutin', 'GOR Sukolilo'),
-                          const SizedBox(height: 10),
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerLeft,
-                            child: Row(
-                              children: [
-                                for (var i = 0; i < 5; i++)
-                                  Icon(
-                                    Icons.person_rounded,
-                                    size: 20,
-                                    color: i < 4
-                                        ? YbColors.primary
-                                        : YbColors.line,
-                                  ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          Positioned(
-            left: 10,
-            top: 118,
-            child: _Pill(
-              'Iuran lunas',
-              icon: Icons.check_circle_rounded,
-              background: YbColors.successSoft,
-              foreground: YbColors.success,
-            ),
-          ),
-          const Positioned(
-            right: 6,
-            top: 112,
-            child: _AccentPill('Ikut sesi', Icons.event_available_rounded),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Daftar hadir member dan ringkasan iuran untuk pengurus.
-class _ManageArt extends StatelessWidget {
-  const _ManageArt();
-
-  @override
-  Widget build(BuildContext context) {
-    Widget row(String name, bool present) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(
-        children: [
-          Container(
-            width: 30,
-            height: 30,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: YbColors.primarySoft,
-              shape: BoxShape.circle,
-            ),
-            child: Text(
-              name[0],
-              style: YbText.body(
-                size: 13,
-                weight: FontWeight.w700,
-                color: YbColors.primary,
-              ),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              name,
-              style: YbText.body(size: 14, weight: FontWeight.w600),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          Icon(
-            present ? Icons.check_circle_rounded : Icons.circle_outlined,
-            size: 22,
-            color: present ? YbColors.success : YbColors.control,
-          ),
-        ],
-      ),
-    );
-    return SizedBox.fromSize(
-      size: _artSize,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Positioned(
-            left: 0,
-            top: 0,
-            child: _ArtCard(
-              width: 230,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Kehadiran',
-                    style: YbText.body(size: 14, weight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 4),
-                  row('Andi Pratama', true),
-                  row('Sinta Dewi', true),
-                  row('Budi Santoso', false),
-                ],
-              ),
-            ),
-          ),
-          Positioned(
-            right: 0,
-            bottom: -40,
-            child: _ArtCard(
-              width: 150,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Iuran',
-                    style: YbText.body(size: 13, weight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 10),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(4),
-                    child: LinearProgressIndicator(
-                      value: 0.7,
-                      minHeight: 8,
-                      color: YbColors.primary,
-                      backgroundColor: YbColors.primarySoft,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    '7 dari 10 lunas',
-                    style: YbText.body(size: 12, color: YbColors.muted),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

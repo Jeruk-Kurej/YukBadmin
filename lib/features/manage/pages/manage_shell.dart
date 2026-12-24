@@ -1,4 +1,3 @@
-import '../../../core/widgets/motion.dart';
 import '../../pb_plus/pb_plus_widgets.dart' show PlusHints;
 
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
@@ -18,6 +17,7 @@ import '../../club/pages/session_ticket.dart' show TicketDateStub;
 import '../../pb/data/pb_models.dart' show dayNames;
 import '../data/manage_models.dart';
 import '../state/manage_providers.dart';
+import 'manage_widgets.dart' show PbNumbers;
 import 'pb_picker.dart';
 
 /// Kerangka lima tab pengurus: Beranda, Member, Jadwal, Iuran, Akun.
@@ -145,38 +145,16 @@ class DashboardPage extends ConsumerWidget {
                   ],
                 ),
                 const SizedBox(height: 16),
-                Container(
-                  decoration: BoxDecoration(
-                    color: YbBrand.nightRaised,
-                    borderRadius: BorderRadius.circular(YbRadius.lg),
-                    border: Border.all(
-                      color: YbColors.onNight.withValues(alpha: 0.12),
-                    ),
+                PbNumbers([
+                  ('${state.members.length}', 'Member'),
+                  (
+                    last == null ? '–' : '${last.attendees.length}',
+                    last == null
+                        ? 'Hadir'
+                        : 'Hadir ${dayNames[last.start.weekday]}',
                   ),
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  child: IntrinsicHeight(
-                    child: Row(
-                      children: [
-                        _Stat('${state.members.length}', 'Member'),
-                        VerticalDivider(
-                          width: 1,
-                          color: YbColors.onNight.withValues(alpha: 0.16),
-                        ),
-                        _Stat(
-                          last == null ? '–' : '${last.attendees.length}',
-                          last == null
-                              ? 'Hadir'
-                              : 'Hadir ${dayNames[last.start.weekday]}',
-                        ),
-                        VerticalDivider(
-                          width: 1,
-                          color: YbColors.onNight.withValues(alpha: 0.16),
-                        ),
-                        _Stat(paid == null ? '–' : '$paid%', 'Iuran lunas'),
-                      ],
-                    ),
-                  ),
-                ),
+                  (paid == null ? '–' : '$paid%', 'Iuran lunas'),
+                ]),
               ],
             ),
           ),
@@ -270,45 +248,6 @@ class DashboardPage extends ConsumerWidget {
                     ),
                   ],
                 ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Stat extends StatelessWidget {
-  const _Stat(this.value, this.label);
-
-  final String value;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: YbRollingText(
-              value,
-              style: YbText.score(size: 26, color: YbColors.onNight),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                label,
-                style: YbText.body(
-                  size: 13,
-                  color: YbColors.onNight.withValues(alpha: 0.75),
-                ),
-                softWrap: false,
               ),
             ),
           ),

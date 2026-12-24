@@ -15,16 +15,20 @@ class PlayerSprites {
   /// Membaca dan men-decode 12 bingkai dari [bundle] (bawaan: `rootBundle`).
   static Future<PlayerSprites> load([AssetBundle? bundle]) async {
     final source = bundle ?? rootBundle;
-    final frames = <ui.Image>[];
-    for (var i = 1; i <= smashFrameCount; i++) {
+    Future<ui.Image> frame(int i) async {
       final data = await source.load(
         'assets/splash/smash/f${i.toString().padLeft(2, '0')}.png',
       );
       final codec = await ui.instantiateImageCodec(data.buffer.asUint8List());
-      frames.add((await codec.getNextFrame()).image);
+      final image = (await codec.getNextFrame()).image;
       codec.dispose();
+      return image;
     }
-    return PlayerSprites._(frames);
+
+    // Dibaca bersamaan supaya pembuka lebih cepat mulai.
+    return PlayerSprites._(
+      await Future.wait([for (var i = 1; i <= smashFrameCount; i++) frame(i)]),
+    );
   }
 
   /// Bingkai ke-[i] (mulai dari 0).

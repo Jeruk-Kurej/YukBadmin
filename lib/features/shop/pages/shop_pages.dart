@@ -335,7 +335,7 @@ class _ShopProductsPageState extends ConsumerState<ShopProductsPage> {
                         child: SizedBox(
                           width: 52,
                           height: 52,
-                          child: ProductImage(product: p),
+                          child: ProductImage(product: p, thumb: true),
                         ),
                       ),
                       title: p.name,

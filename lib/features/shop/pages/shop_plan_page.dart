@@ -251,7 +251,7 @@ class _Shelf extends StatelessWidget {
       if (i < products.length) {
         return ClipRRect(
           borderRadius: radius,
-          child: ProductImage(product: products[i]),
+          child: ProductImage(product: products[i], thumb: true),
         );
       }
       return DecoratedBox(

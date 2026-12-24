@@ -3,6 +3,7 @@ import 'dart:ui' show ImageFilter;
 import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 
+import 'light_page_turn.dart';
 import 'platform.dart';
 import 'slider_shapes.dart';
 
@@ -440,12 +441,15 @@ ThemeData buildYbTheme() {
     // Terlihat hanya saat memakai papan ketik fisik atau pengendali lain.
     focusColor: YbColors.ink.withValues(alpha: 0.12),
     // iOS: halaman baru masuk dari kanan dan bisa digeser dari tepi kiri.
-    // Android: transisi Android dengan gestur kembali prediktif.
+    // Android: transisi Android dengan gestur kembali prediktif. Android lama
+    // belum punya gestur itu dan memakai gerak yang lebih ringan.
     pageTransitionsTheme: PageTransitionsTheme(
       builders: {
         for (final p in TargetPlatform.values)
           p: p == TargetPlatform.iOS || p == TargetPlatform.macOS
               ? const CupertinoPageTransitionsBuilder()
+              : ybOldAndroid
+              ? const YbLightPageTurn()
               : PredictiveBackPageTransitionsBuilder(
                   fallbackColor: YbColors.bg,
                 ),

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../app/theme.dart';
+import '../../core/widgets/batch_paint.dart';
 import '../../core/widgets/comic.dart' show YbLoop;
 import '../../core/widgets/yb_brand.dart' show paintShuttle;
 
@@ -125,6 +126,22 @@ class _RacketPainter extends CustomPainter {
     height: 356,
   );
 
+  /// Anyaman senar.
+  static final _strings = () {
+    final color = YbPalette.dark.muted.withValues(alpha: 0.42);
+    return <YbLine>[
+      for (var x = -360.0; x <= 360; x += 15)
+        for (final side in [-190.0, 190.0])
+          (
+            a: Offset(x + side, -190),
+            b: Offset(x - side, 190),
+            width: 1.5,
+            from: color,
+            to: color,
+          ),
+    ];
+  }();
+
   @override
   void paint(Canvas canvas, Size size) {
     final u = bounce.value;
@@ -211,14 +228,7 @@ class _RacketPainter extends CustomPainter {
     );
     canvas.save();
     canvas.clipPath(Path()..addOval(_head));
-    final string = Paint()
-      ..color = YbPalette.dark.muted.withValues(alpha: 0.42)
-      ..strokeWidth = 1.5;
-    for (var k = -24; k <= 24; k++) {
-      final x = k * 15.0;
-      canvas.drawLine(Offset(x - 190, -190), Offset(x + 190, 190), string);
-      canvas.drawLine(Offset(x + 190, -190), Offset(x - 190, 190), string);
-    }
+    paintLines(canvas, _strings);
     canvas.restore();
 
     Paint rim(Color color, double width) => Paint()

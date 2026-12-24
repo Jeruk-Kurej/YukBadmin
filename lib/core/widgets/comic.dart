@@ -1,9 +1,11 @@
 import 'dart:math' as math;
+import 'dart:ui' show PointMode;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme.dart';
+import 'idle_motion.dart';
 import 'mascot.dart';
 import 'yb_brand.dart' show paintShuttle;
 
@@ -11,8 +13,8 @@ import 'yb_brand.dart' show paintShuttle;
 /// tepi tegas, bayangan padat. Dipakai di kartu bergambar dan layar sambutan,
 /// tidak di daftar, formulir, atau layar pengurus.
 
-/// Putaran gerak yang berulang selama terlihat. Diam di tes
-/// ([mascotLoopProvider]) dan saat HP memakai "kurangi gerakan".
+/// Putaran gerak yang berulang sebentar lalu beristirahat ([YbIdleMotion]).
+/// Diam di tes ([mascotLoopProvider]) dan saat HP memakai "kurangi gerakan".
 class YbLoop extends ConsumerStatefulWidget {
   const YbLoop({
     super.key,
@@ -32,36 +34,25 @@ class YbLoop extends ConsumerStatefulWidget {
 }
 
 class _YbLoopState extends ConsumerState<YbLoop>
-    with SingleTickerProviderStateMixin {
-  late final _phase = AnimationController(
+    with SingleTickerProviderStateMixin, YbIdleMotion {
+  @override
+  late final idle = AnimationController(
     vsync: this,
     duration: widget.duration,
     value: widget.rest,
   );
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final run =
-        ref.read(mascotLoopProvider) &&
-        !MediaQuery.disableAnimationsOf(context);
-    if (!run) {
-      _phase
-        ..stop()
-        ..value = widget.rest;
-    } else if (!_phase.isAnimating) {
-      _phase.repeat();
-    }
-  }
+  double get idleRest => widget.rest;
 
   @override
   void dispose() {
-    _phase.dispose();
+    idle.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => widget.builder(context, _phase);
+  Widget build(BuildContext context) => widget.builder(context, idle);
 }
 
 /// Titik cetak di panel limau, membesar ke bawah seperti gradasi koran.
@@ -72,13 +63,18 @@ void paintPrintDots(Canvas canvas, Size size, {required double from}) {
   final start = size.height * from;
   final rows = ((size.height - start) / row).floor();
   if (rows < 1) return;
-  final paint = Paint()..color = YbBrand.limeDot;
+  final paint = Paint()
+    ..color = YbBrand.limeDot
+    ..strokeCap = StrokeCap.round;
   for (var r = 0; r <= rows; r++) {
     final radius = r / rows * gap * 0.42;
     if (radius <= 0.6) continue;
-    for (var x = r.isOdd ? gap / 2 - 4 : -4.0; x < size.width + gap; x += gap) {
-      canvas.drawCircle(Offset(x, start + r * row), radius, paint);
-    }
+    // Satu baris sekali jalan. Satu per satu, satu kartu butuh 150 sampai 300
+    // lingkaran, dan HP lama kewalahan.
+    canvas.drawPoints(PointMode.points, [
+      for (var x = r.isOdd ? gap / 2 - 4 : -4.0; x < size.width + gap; x += gap)
+        Offset(x, start + r * row),
+    ], paint..strokeWidth = radius * 2);
   }
 }
 

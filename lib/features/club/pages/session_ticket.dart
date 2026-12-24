@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
+import '../../../core/widgets/batch_paint.dart' show dashedBox;
 import '../../../core/widgets/photo.dart';
 import '../../../core/widgets/ticket.dart';
 import '../../../core/widgets/yb_brand.dart' show YbLogoMark;
@@ -237,18 +238,11 @@ class _DashedBox extends CustomPainter {
       ..color = color
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2;
-    final outline = Path()
-      ..addRRect(
-        RRect.fromRectAndRadius(
-          Offset.zero & size,
-          const Radius.circular(YbRadius.sm),
-        ),
-      );
-    for (final m in outline.computeMetrics()) {
-      for (var d = 0.0; d < m.length; d += 11) {
-        canvas.drawPath(m.extractPath(d, d + 6), paint);
-      }
-    }
+    final box = Offset.zero & size;
+    canvas.drawPath(
+      dashedBox(box, radius: YbRadius.sm, dash: 6, step: 11),
+      paint,
+    );
   }
 
   @override

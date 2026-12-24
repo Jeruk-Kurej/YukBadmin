@@ -35,6 +35,10 @@ TargetPlatform get ybPlatform => switch (_look) {
   YbLook.system => defaultTargetPlatform,
 };
 
+/// Android 13 ke bawah. HP-nya biasanya lebih tua, jadi perpindahan halamannya
+/// memakai gerak yang lebih ringan. Diisi sekali di `main`.
+var ybOldAndroid = false;
+
 /// Area sentuh minimal: 44 pt di iOS, 48 dp di Android.
 double get ybMinTap => ybIos ? 44 : 48;
 

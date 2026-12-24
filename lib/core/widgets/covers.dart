@@ -22,13 +22,17 @@ class PbCover extends StatelessWidget {
 
 /// Gambar produk: foto dari toko, atau ilustrasi sesuai kategori.
 class ProductImage extends StatelessWidget {
-  const ProductImage({super.key, required this.product});
+  const ProductImage({super.key, required this.product, this.thumb = false});
 
   final Product product;
+
+  /// Gambar kecil di baris daftar.
+  final bool thumb;
 
   @override
   Widget build(BuildContext context) => YbPhoto(
     path: product.photoPath,
+    thumb: thumb,
     fallback: ProductArt(category: product.category, seed: product.name.length),
   );
 }

@@ -96,7 +96,7 @@ class _ClubListPageState extends ConsumerState<ClubListPage> {
                     title: 'PB-ku gagal dimuat',
                     message: 'Periksa koneksimu, lalu coba lagi.',
                     actionLabel: 'Coba lagi',
-                    onAction: () => ref.invalidate(pbListProvider),
+                    onAction: () => reloadPbs(ref),
                   ),
                 ],
                 data: (list) {
@@ -356,7 +356,7 @@ class ClubDetailPage extends ConsumerWidget {
           title: 'Data PB gagal dimuat',
           message: 'Periksa koneksimu, lalu coba lagi.',
           actionLabel: 'Coba lagi',
-          onAction: () => ref.invalidate(pbListProvider),
+          onAction: () => reloadPbs(ref),
         ),
       ]),
       data: (pb) => pb == null || membership == null

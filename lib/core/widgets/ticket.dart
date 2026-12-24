@@ -164,9 +164,31 @@ class _TicketShape extends ShapeBorder {
       ..addOval(Rect.fromCircle(center: Offset(x, rect.bottom), radius: r));
   }
 
+  /// Ditelusuri langsung sepanjang tepinya. Memotong satu bentuk dengan bentuk
+  /// lain (`Path.combine`) jauh lebih berat, dan tiap tiket memerlukannya
+  /// beberapa kali.
   @override
-  Path getOuterPath(Rect rect, {TextDirection? textDirection}) =>
-      Path.combine(PathOperation.difference, _card(rect), _holes(rect));
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) {
+    const corner = Radius.circular(YbRadius.lg);
+    final hole = Radius.circular(notch / 2);
+    final x = rect.left + stub;
+    final Rect(:left, :top, :right, :bottom) = rect;
+    return Path()
+      ..moveTo(left + corner.x, top)
+      ..lineTo(x - hole.x, top)
+      ..arcToPoint(Offset(x + hole.x, top), radius: hole, clockwise: false)
+      ..lineTo(right - corner.x, top)
+      ..arcToPoint(Offset(right, top + corner.y), radius: corner)
+      ..lineTo(right, bottom - corner.y)
+      ..arcToPoint(Offset(right - corner.x, bottom), radius: corner)
+      ..lineTo(x + hole.x, bottom)
+      ..arcToPoint(Offset(x - hole.x, bottom), radius: hole, clockwise: false)
+      ..lineTo(left + corner.x, bottom)
+      ..arcToPoint(Offset(left, bottom - corner.y), radius: corner)
+      ..lineTo(left, top + corner.y)
+      ..arcToPoint(Offset(left + corner.x, top), radius: corner)
+      ..close();
+  }
 
   @override
   void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
@@ -194,21 +216,24 @@ class _TicketShadow extends CustomPainter {
   final _TicketShape shape;
   final Color color;
 
-  @override
-  void paint(Canvas canvas, Size size) {
+  /// Bentuk yang sudah dihitung. Tiket di satu daftar biasanya seukuran.
+  static final _made = <(Size, double, double), Path>{};
+
+  Path _path(Size size) {
     final rect = Offset.zero & size;
     final moved = rect.shift(const Offset(3, 5));
-    var shadow = Path.combine(
+    return Path.combine(
       PathOperation.difference,
       _TicketShape._card(moved),
-      shape._holes(rect),
+      shape._holes(rect)..addPath(shape._holes(moved), Offset.zero),
     );
-    shadow = Path.combine(
-      PathOperation.difference,
-      shadow,
-      shape._holes(moved),
-    );
-    canvas.drawPath(shadow, Paint()..color = color);
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (_made.length > 40) _made.clear();
+    final path = _made[(size, shape.stub, shape.notch)] ??= _path(size);
+    canvas.drawPath(path, Paint()..color = color);
   }
 
   @override

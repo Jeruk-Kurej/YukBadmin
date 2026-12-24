@@ -36,10 +36,10 @@ class EmptyDayCard extends StatelessWidget {
               bottom: 0,
               width: 170,
               // Net memudar ke kanan, jadi tidak ada tepi potong yang keras.
-              child: ExcludeSemantics(
-                child: CustomPaint(
-                  painter: _FadingNet(YbColors.ink.withValues(alpha: 0.12)),
-                ),
+              child: YbNetPattern(
+                color: YbColors.ink.withValues(alpha: 0.12),
+                cell: 10,
+                fadeOut: true,
               ),
             ),
             Padding(
@@ -88,28 +88,4 @@ class EmptyDayCard extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Jaring miring yang warnanya memudar dari kiri ke kanan. Gradien dipasang
-/// langsung pada goresan, tanpa lapisan topeng.
-class _FadingNet extends CustomPainter {
-  const _FadingNet(this.color);
-
-  final Color color;
-  static const _cell = 10.0;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final p = Paint()
-      ..strokeWidth = 1
-      ..shader = LinearGradient(colors: [color, color.withValues(alpha: 0)])
-          .createShader(Offset.zero & size);
-    for (var d = -size.height; d < size.width; d += _cell) {
-      canvas.drawLine(Offset(d, 0), Offset(d + size.height, size.height), p);
-      canvas.drawLine(Offset(d, size.height), Offset(d + size.height, 0), p);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_FadingNet old) => old.color != color;
 }

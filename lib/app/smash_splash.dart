@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/widgets/idle_motion.dart' show YbCovered;
 import '../core/widgets/yb_brand.dart' show YbLogoMark;
 import 'splash/player_painter.dart';
 import 'splash/player_pose.dart';
@@ -29,6 +30,21 @@ const splashDuration = Duration(milliseconds: 2400);
 /// app langsung dibuka.
 const _loadTimeout = Duration(milliseconds: 1500);
 
+/// Memberi tahu halaman di bawah pembuka kapan ia mulai terlihat, supaya gerak
+/// masuknya tidak habis selagi masih tertutup.
+class SplashGate extends InheritedWidget {
+  const SplashGate({super.key, required this.open, required super.child});
+
+  final bool open;
+
+  /// True kalau tidak ada pembuka, atau pembukanya sudah setengah terbuka.
+  static bool openOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<SplashGate>()?.open ?? true;
+
+  @override
+  bool updateShouldNotify(SplashGate old) => old.open != open;
+}
+
 /// Pembuka "smash": kok di tengah (sama dengan layar bawaan HP), pemain
 /// berikat kepala biru melompat masuk dan men-smash kok. Kok melesat lurus
 /// menembus tepi kanan bawah, kaca retak dari titik keluarnya, lalu kepingan
@@ -38,7 +54,7 @@ class SmashSplash extends StatefulWidget {
   const SmashSplash({
     super.key,
     required this.child,
-    this.loadSprites = PlayerSprites.load,
+    this.loadSprites = _ready,
   });
 
   /// Isi app yang dibuka di akhir animasi.
@@ -46,6 +62,15 @@ class SmashSplash extends StatefulWidget {
 
   /// Cara membaca gambar karakter; tes memberi gambar yang sudah siap.
   final Future<PlayerSprites> Function() loadSprites;
+
+  /// Gambar karakter sudah dibaca dan layar pertama sudah benar-benar tampil.
+  /// Di HP lama layar pertama butuh waktu; kalau adegannya mulai sebelum itu,
+  /// bagian awalnya terlewat dan terlihat meloncat.
+  static Future<PlayerSprites> _ready() async {
+    final sprites = await PlayerSprites.load();
+    await WidgetsBinding.instance.waitUntilFirstFrameRasterized;
+    return sprites;
+  }
 
   @override
   State<SmashSplash> createState() => _SmashSplashState();
@@ -57,6 +82,7 @@ class _SmashSplashState extends State<SmashSplash>
     vsync: this,
     duration: splashDuration,
   );
+  final _glass = ShatteredScene();
   PlayerSprites? _sprites;
   Timer? _timeout;
   var _done = false;
@@ -86,13 +112,20 @@ class _SmashSplashState extends State<SmashSplash>
   }
 
   void _play() {
-    _c.forward().whenComplete(() {
-      if (mounted) setState(() => _done = true);
-    });
+    _c.forward().whenComplete(_finish);
   }
 
   void _skip() {
-    if (mounted && !_c.isAnimating) setState(() => _done = true);
+    if (!_c.isAnimating) _finish();
+  }
+
+  /// Membuka app dan melepas semua gambar pembuka dari memori.
+  void _finish() {
+    if (!mounted || _done) return;
+    setState(() => _done = true);
+    _glass.dispose();
+    _sprites?.dispose();
+    _sprites = null;
   }
 
   @override
@@ -100,14 +133,15 @@ class _SmashSplashState extends State<SmashSplash>
     _timeout?.cancel();
     _c.dispose();
     _sprites?.dispose();
+    _glass.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_done) return widget.child;
     final reduced = MediaQuery.disableAnimationsOf(context);
-    final size = MediaQuery.sizeOf(context);
+    // Susunannya tetap sama setelah pembuka selesai. Kalau app dipindah ke
+    // tempat lain, semua isinya dibangun ulang tepat saat mulai terlihat.
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -115,39 +149,50 @@ class _SmashSplashState extends State<SmashSplash>
         AnimatedBuilder(
           animation: _c,
           builder: (context, child) {
-            final p = reduced ? 1.0 : revealProgress(_c.value);
+            final p = reduced || _done ? 1.0 : revealProgress(_c.value);
             return Transform.scale(
               scale: 1.04 - 0.04 * Curves.easeOutCubic.transform(p),
-              child: child,
+              // Selama adegan smash, app di bawahnya tidak digambar. Dibuka
+              // sejak kaca mulai retak, supaya sudah siap saat pecah.
+              child: YbCovered(
+                covered:
+                    !reduced && !_done && _c.value > 0 && _c.value < crackStart,
+                child: SplashGate(open: p > 0.6, child: child!),
+              ),
             );
           },
-          child: widget.child,
+          child: RepaintBoundary(child: widget.child),
         ),
         // Selama animasi, ketukan tidak sampai ke app, dan ikon status bar
         // putih di atas latar biru malam.
-        Positioned.fill(
-          child: AnnotatedRegion<SystemUiOverlayStyle>(
-            value: ybOverlay(lightStatus: true, lightNav: true),
-            child: AbsorbPointer(
-              child: Semantics(
-                label: 'YukBadmin',
-                child: reduced
-                    ? AnimatedBuilder(
-                        animation: _c,
-                        builder: (context, _) => Opacity(
-                          opacity: 1 - _c.value,
-                          child: const _StillLogo(),
+        if (!_done)
+          Positioned.fill(
+            child: AnnotatedRegion<SystemUiOverlayStyle>(
+              value: ybOverlay(lightStatus: true, lightNav: true),
+              child: AbsorbPointer(
+                child: Semantics(
+                  label: 'YukBadmin',
+                  child: reduced
+                      ? AnimatedBuilder(
+                          animation: _c,
+                          builder: (context, _) => Opacity(
+                            opacity: 1 - _c.value,
+                            child: const _StillLogo(),
+                          ),
+                        )
+                      : AnimatedBuilder(
+                          animation: _c,
+                          builder: (context, _) => _Scene(
+                            t: _c.value,
+                            size: MediaQuery.sizeOf(context),
+                            sprites: _sprites,
+                            glass: _glass,
+                          ),
                         ),
-                      )
-                    : AnimatedBuilder(
-                        animation: _c,
-                        builder: (context, _) =>
-                            _Scene(t: _c.value, size: size, sprites: _sprites),
-                      ),
+                ),
               ),
             ),
           ),
-        ),
       ],
     );
   }
@@ -159,11 +204,17 @@ double _interval(double t, double a, double b) =>
 
 /// Seluruh adegan pada saat [t]: latar, bidang terang, pemain, sapuan, kok.
 class _Scene extends StatelessWidget {
-  const _Scene({required this.t, required this.size, required this.sprites});
+  const _Scene({
+    required this.t,
+    required this.size,
+    required this.sprites,
+    required this.glass,
+  });
 
   final double t;
   final Size size;
   final PlayerSprites? sprites;
+  final ShatteredScene glass;
 
   @override
   Widget build(BuildContext context) {
@@ -175,7 +226,12 @@ class _Scene extends StatelessWidget {
       children: [
         // Latar dan pemain; setelah kok menghantam, pecah jadi kepingan kaca.
         CustomPaint(
-          painter: _GlassPainter(t: t, sprites: sprites),
+          painter: _GlassPainter(
+            t: t,
+            sprites: sprites,
+            glass: glass,
+            pixelRatio: MediaQuery.devicePixelRatioOf(context),
+          ),
         ),
         CustomPaint(
           painter: _EffectPainter(t: t, contact: contact),
@@ -206,24 +262,38 @@ class _Scene extends StatelessWidget {
 
 /// Latar biru malam dan pemain, dipecah jadi kepingan kaca sesudah hantaman.
 class _GlassPainter extends CustomPainter {
-  const _GlassPainter({required this.t, required this.sprites});
+  const _GlassPainter({
+    required this.t,
+    required this.sprites,
+    required this.glass,
+    required this.pixelRatio,
+  });
 
   final double t;
   final PlayerSprites? sprites;
+  final ShatteredScene glass;
+  final double pixelRatio;
 
   @override
   void paint(Canvas canvas, Size size) {
-    paintShattered(canvas, size, t, (c, s) {
-      c.drawRect(Offset.zero & s, Paint()..color = YbColors.night);
-      final sp = sprites;
-      if (sp != null) {
-        PlayerPainter(
-          sprites: sp,
-          pose: poseAt(t),
-          shadowColor: Colors.white.withValues(alpha: 0.12),
-        ).paint(c, s);
-      }
-    }, white: Colors.white);
+    glass.paint(
+      canvas,
+      size,
+      t,
+      (c, s) {
+        c.drawRect(Offset.zero & s, Paint()..color = YbColors.night);
+        final sp = sprites;
+        if (sp != null) {
+          PlayerPainter(
+            sprites: sp,
+            pose: poseAt(t),
+            shadowColor: Colors.white.withValues(alpha: 0.12),
+          ).paint(c, s);
+        }
+      },
+      white: Colors.white,
+      pixelRatio: pixelRatio,
+    );
   }
 
   @override
