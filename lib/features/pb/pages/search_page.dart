@@ -325,7 +325,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                 sliver: SliverToBoxAdapter(child: YbListSkeleton()),
               ),
               error: (_, _) => SliverPadding(
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.all(16),
                 sliver: SliverToBoxAdapter(
                   child: YbEmptyState(
                     icon: Icons.cloud_off_outlined,
@@ -338,7 +338,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
               ),
               data: (list) => list.isEmpty
                   ? SliverPadding(
-                      padding: const EdgeInsets.all(20),
+                      padding: const EdgeInsets.all(16),
                       sliver: SliverToBoxAdapter(
                         child: YbEmptyState(
                           icon: Icons.search_off,

@@ -220,14 +220,14 @@ class PaymentHistoryPage extends ConsumerWidget {
       body: YbNightLayout(
         header: const YbNightHeader(
           title: 'Riwayat pembayaran',
-          bottom: Text('Promosi lomba dan langganan toko, terbaru di atas.'),
+          bottom: Text('Promosi lomba, paket toko, dan PB Plus.'),
         ),
         body: SafeArea(
           bottom: false,
           child: RefreshIndicator.adaptive(
             onRefresh: () async => ref.invalidate(paymentLogProvider),
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
+              padding: EdgeInsets.fromLTRB(16, 20, 16, ybScrollBottom(context)),
               children: [
                 if (async.isLoading && !async.hasValue)
                   const YbListSkeleton(itemHeight: 88)
@@ -246,8 +246,8 @@ class PaymentHistoryPage extends ConsumerWidget {
                     icon: Icons.receipt_long_outlined,
                     title: 'Belum ada pembayaran',
                     message:
-                        'Pembayaran promosi lomba dan langganan toko muncul di '
-                        'sini.',
+                        'Pembayaran promosi lomba, paket toko, dan PB Plus '
+                        'muncul di sini.',
                   )
                 else
                   YbGroup(

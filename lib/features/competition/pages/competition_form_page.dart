@@ -338,25 +338,13 @@ class _CompetitionFormPageState extends ConsumerState<CompetitionFormPage> {
       label: '$label, ${value == null ? 'belum dipilih' : shortDate(value)}',
       excludeSemantics: true,
       onTap: () => _pick(help, value, set),
-      child: OutlinedButton.icon(
-        onPressed: () => _pick(help, value, set),
-        style: OutlinedButton.styleFrom(
-          minimumSize: const Size.fromHeight(52),
-          alignment: Alignment.centerLeft,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          foregroundColor: value == null ? YbColors.muted : YbColors.ink,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(YbRadius.md),
-          ),
-        ),
-        icon: const Icon(Icons.event_outlined, size: 20),
-        label: Text(
-          value == null ? 'Pilih tanggal' : competitionDateRange(value, value),
-          style: YbText.body(
-            size: 15,
-            color: value == null ? YbColors.muted : YbColors.ink,
-          ),
-        ),
+      child: PickerField(
+        icon: Icons.calendar_today_outlined,
+        text: value == null
+            ? 'Pilih tanggal'
+            : competitionDateRange(value, value),
+        empty: value == null,
+        onTap: () => _pick(help, value, set),
       ),
     ),
   );
@@ -414,7 +402,7 @@ class _CompetitionFormPageState extends ConsumerState<CompetitionFormPage> {
         autovalidateMode: AutovalidateMode.onUserInteraction,
         onChanged: () => _edit(() {}),
         child: SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(20, 12, 20, ybScrollBottom(context, 20)),
+          padding: EdgeInsets.fromLTRB(16, 12, 16, ybScrollBottom(context, 20)),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -448,12 +436,16 @@ class _CompetitionFormPageState extends ConsumerState<CompetitionFormPage> {
                     if (current.promoted) const YbTag('Promosi berbayar'),
                   ],
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 26),
               ],
+              const FormSection(1, 'Poster dan nama', first: true),
               LabeledField(
                 label: 'Poster lomba',
                 optional: widget.admin,
-                helper: 'Tim memeriksa poster sebelum lomba tayang.',
+                // Lomba dari admin langsung tayang, tidak ada pemeriksaan.
+                helper: widget.admin
+                    ? null
+                    : 'Tim memeriksa poster sebelum lomba tayang.',
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -523,6 +515,7 @@ class _CompetitionFormPageState extends ConsumerState<CompetitionFormPage> {
                       _required(v, 'Isi nama penyelenggara atau panitia.'),
                 ),
               ),
+              const FormSection(2, 'Tempat dan tanggal'),
               LabeledField(
                 label: 'Tempat lomba',
                 child: VenueField(
@@ -558,7 +551,8 @@ class _CompetitionFormPageState extends ConsumerState<CompetitionFormPage> {
                 FieldError(_dateError!),
                 const SizedBox(height: 16),
               ],
-              Text('Kategori', style: YbText.label()),
+              const FormSection(3, 'Kategori dan biaya'),
+              const FieldLabel('Kategori'),
               const SizedBox(height: 4),
               Text(
                 'Pilih semua yang dipertandingkan.',
@@ -594,11 +588,11 @@ class _CompetitionFormPageState extends ConsumerState<CompetitionFormPage> {
                 const SizedBox(height: 12),
                 LabeledField(
                   label: 'Kategori lain',
+                  helper: 'Kalau lebih dari satu, pisahkan dengan koma.',
                   child: TextFormField(
                     controller: _otherCategory,
                     decoration: const InputDecoration(
-                      hintText:
-                          'Misal: Veteran 40+, U-15 (pisahkan dengan koma)',
+                      hintText: 'Misal: Veteran 40+, U-15',
                     ),
                     maxLength: 150,
                     textCapitalization: TextCapitalization.sentences,
@@ -621,12 +615,10 @@ class _CompetitionFormPageState extends ConsumerState<CompetitionFormPage> {
                   controller: _fee,
                   keyboardType: TextInputType.number,
                   inputFormatters: [RupiahInputFormatter()],
-                  decoration: const InputDecoration(
-                    prefixText: 'Rp ',
-                    hintText: 'Kosongkan kalau gratis',
-                  ),
+                  decoration: rupiahDecoration(hint: 'Kosongkan kalau gratis'),
                 ),
               ),
+              const FormSection(4, 'Cara mendaftar'),
               LabeledField(
                 label: 'WhatsApp penyelenggara',
                 helper: 'Pemain menghubungi nomor ini untuk mendaftar.',

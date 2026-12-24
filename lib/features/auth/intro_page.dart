@@ -474,7 +474,12 @@ class _ArtCard extends StatelessWidget {
     width: width,
     padding: const EdgeInsets.all(14),
     decoration: BoxDecoration(
-      color: YbColors.surface,
+      // Di mode gelap warna kartu biasa hampir sama dengan latar biru malam
+      // di belakangnya, jadi kartunya dibuat lebih terang dan bertepi.
+      color: YbColors.isDark ? YbBrand.nightRaised : YbColors.surface,
+      border: YbColors.isDark
+          ? Border.all(color: Colors.white.withValues(alpha: 0.16))
+          : null,
       borderRadius: BorderRadius.circular(YbRadius.lg),
       boxShadow: [
         BoxShadow(

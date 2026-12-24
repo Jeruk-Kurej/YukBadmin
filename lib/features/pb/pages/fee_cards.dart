@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../../../app/theme.dart';
+import '../../../core/widgets/fit_text.dart' show ybFitLines;
 import '../../../core/widgets/yb_widgets.dart' show formatRupiah;
 import '../data/pb_models.dart';
 
 /// Iuran di Profil PB. Member tetap digambarkan sebagai kartu gantung, member
-/// insidental sebagai tiket sekali pakai, jadi bedanya langsung terlihat.
+/// insidental sebagai tiket sekali main, jadi bedanya langsung terlihat.
 class FeeCards extends StatelessWidget {
   const FeeCards({super.key, required this.pb});
 
@@ -15,27 +16,42 @@ class FeeCards extends StatelessWidget {
   Widget build(BuildContext context) {
     final tetap = pb.memberTypes.contains(MemberType.tetap);
     final insidental = pb.memberTypes.contains(MemberType.insidental);
-    final cards = [
-      if (tetap && pb.monthlyFee != null)
-        _LanyardCard(
-          pbName: pb.name,
-          amount: pb.monthlyFee!,
-          unit: 'per bulan',
-        ),
-      if (insidental)
-        _TornTicket(amount: pb.feePerSession, unit: 'per sesi')
-      else
-        _LanyardCard(
-          pbName: pb.name,
-          amount: pb.feePerSession,
-          unit: 'per sesi',
-        ),
-    ];
+    final monthly = tetap ? pb.monthlyFee : null;
     final note = Text(
-      'Sewa lapangan sudah termasuk. Pembayaran di luar app.',
+      'Termasuk sewa lapangan. Bayarnya di luar app.',
       style: YbText.body(size: 13, color: YbColors.muted),
     );
-    if (cards.length == 1) {
+    // Sampai tepi halaman; dua kartu berbagi lebarnya.
+    final full = MediaQuery.sizeOf(context).width - 32;
+    final cards = [
+      // Hanya member tetap: dua cara bayarnya jadi satu kartu, bukan dua
+      // kartu kembar.
+      if (!insidental)
+        _LanyardCard(
+          pbName: pb.name,
+          width: full,
+          prices: [
+            if (monthly != null) (monthly, 'per bulan'),
+            (pb.feePerSession, 'per sesi'),
+          ],
+        )
+      else ...[
+        if (monthly != null)
+          _LanyardCard(
+            pbName: pb.name,
+            width: (full - _gap) / 2,
+            prices: [(monthly, 'per bulan')],
+          ),
+        _FeeTicket(
+          title: tetap && monthly == null
+              ? 'Semua member'
+              : 'Member insidental',
+          amount: pb.feePerSession,
+        ),
+      ],
+    ];
+    // Satu kartu kecil: catatannya di samping, jadi tidak ada ruang kosong.
+    if (cards.length == 1 && monthly == null) {
       return IntrinsicHeight(
         child: Row(
           children: [
@@ -49,16 +65,19 @@ class FeeCards extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(child: cards.first),
-              const SizedBox(width: 14),
-              Expanded(child: cards.last),
-            ],
+        if (cards.length == 1)
+          cards.single
+        else
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: cards.first),
+                const SizedBox(width: _gap),
+                Expanded(child: cards.last),
+              ],
+            ),
           ),
-        ),
         const SizedBox(height: 14),
         note,
       ],
@@ -66,59 +85,127 @@ class FeeCards extends StatelessWidget {
   }
 }
 
+/// Jarak antara dua kartu bersebelahan.
+const _gap = 14.0;
+
 /// Tinggi tali di atas kartu gantung; tiket di sebelahnya turun setinggi ini.
 const _strap = 26.0;
 
-class _FeeText extends StatelessWidget {
-  const _FeeText({
-    required this.type,
-    required this.amount,
-    required this.unit,
-    required this.ink,
-    required this.amountInk,
-  });
+/// Tinggi pita nama di kartu gantung, sama dengan potongan di bawah tiket.
+/// Cukup untuk dua baris, lihat [_FootText].
+double _footHeight(BuildContext context) =>
+    MediaQuery.textScalerOf(context).scale(12) * 2.4 + 12;
 
-  final Color ink;
-  final Color amountInk;
-  final MemberType type;
-  final int amount;
-  final String unit;
+/// Tulisan di pita itu. Nama PB yang panjang turun ke baris kedua lalu
+/// mengecil, tanpa mengubah tinggi pitanya.
+class _FootText extends StatelessWidget {
+  const _FootText(this.text, {this.width});
+
+  final String text;
+
+  /// Lebar kartunya, kalau [text] bisa panjang.
+  final double? width;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Text(
-          type == MemberType.tetap ? 'Member tetap' : 'Member insidental',
-          style: YbText.body(size: 14, weight: FontWeight.w700, color: ink),
-        ),
-        const SizedBox(height: 4),
-        FittedBox(
-          fit: BoxFit.scaleDown,
+    final style = YbText.body(
+      size: 12,
+      weight: FontWeight.w700,
+      color: YbColors.onAccent,
+      height: 1.2,
+    );
+    final from = MediaQuery.textScalerOf(context).scale(style.fontSize!);
+    return SizedBox(
+      height: _footHeight(context),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        child: Align(
           alignment: Alignment.centerLeft,
           child: Text(
-            formatRupiah(amount),
-            style: YbText.score(size: 30, color: amountInk),
+            text,
+            style: style.copyWith(
+              fontSize: switch (width) {
+                null => from,
+                final width => ybFitLines(
+                  context,
+                  text,
+                  style,
+                  width - 28,
+                  maxLines: 2,
+                  from: from,
+                  min: 10,
+                ),
+              },
+            ),
+            textScaler: TextScaler.noScaling,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
           ),
         ),
-        Text(unit, style: YbText.body(size: 13, color: ink)),
-      ],
+      ),
     );
   }
+}
+
+class _Title extends StatelessWidget {
+  const _Title(this.text, this.color);
+
+  final String text;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    text,
+    style: YbText.body(size: 14, weight: FontWeight.w700, color: color),
+  );
+}
+
+class _Price extends StatelessWidget {
+  const _Price({
+    required this.amount,
+    required this.unit,
+    required this.ink,
+    required this.unitInk,
+  });
+
+  final int amount;
+  final String unit;
+  final Color ink;
+  final Color unitInk;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Text(
+          formatRupiah(amount),
+          style: YbText.score(size: 30, color: ink),
+          softWrap: false,
+        ),
+      ),
+      Text(unit, style: YbText.body(size: 13, color: unitInk)),
+    ],
+  );
 }
 
 class _LanyardCard extends StatelessWidget {
   const _LanyardCard({
     required this.pbName,
-    required this.amount,
-    required this.unit,
+    required this.width,
+    required this.prices,
   });
 
   final String pbName;
-  final int amount;
-  final String unit;
+
+  /// Lebar kartunya, untuk mengatur ukuran nama di pita. LayoutBuilder tidak
+  /// bisa dipakai: kartunya ada di dalam IntrinsicHeight.
+  final double width;
+
+  /// Satu atau dua harga: (rupiah, satuan).
+  final List<(int, String)> prices;
 
   @override
   Widget build(BuildContext context) => MergeSemantics(
@@ -151,36 +238,46 @@ class _LanyardCard extends StatelessWidget {
                   ),
                 ),
               ),
-              Flexible(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
-                  child: _FeeText(
-                    type: MemberType.tetap,
-                    ink: YbColors.onNight,
-                    amountInk: YbColors.accent,
-                    amount: amount,
-                    unit: unit,
-                  ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _Title('Member tetap', YbColors.onNight),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        for (final (i, (amount, unit)) in prices.indexed)
+                          Expanded(
+                            child: Container(
+                              padding: EdgeInsets.only(left: i > 0 ? 14 : 0),
+                              decoration: i > 0
+                                  ? BoxDecoration(
+                                      border: Border(
+                                        left: BorderSide(
+                                          color: YbColors.onNight.withValues(
+                                            alpha: 0.24,
+                                          ),
+                                        ),
+                                      ),
+                                    )
+                                  : null,
+                              child: _Price(
+                                amount: amount,
+                                unit: unit,
+                                ink: YbColors.accent,
+                                unitInk: YbColors.onNight,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
-              Container(
+              ColoredBox(
                 color: YbColors.accent,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 8,
-                ),
-                child: ExcludeSemantics(
-                  child: Text(
-                    pbName,
-                    style: YbText.body(
-                      size: 12,
-                      weight: FontWeight.w700,
-                      color: YbColors.onAccent,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
+                child: ExcludeSemantics(child: _FootText(pbName, width: width)),
               ),
             ],
           ),
@@ -211,108 +308,109 @@ class _StrapPainter extends CustomPainter {
   bool shouldRepaint(_StrapPainter old) => false;
 }
 
-class _TornTicket extends StatelessWidget {
-  const _TornTicket({required this.amount, required this.unit});
+/// Tiket limau sekali main: potongannya di bawah, dibatasi garis
+/// putus-putus dan dua lekukan, seperti [YbTicket] yang diputar tegak.
+class _FeeTicket extends StatelessWidget {
+  const _FeeTicket({required this.title, required this.amount});
 
+  final String title;
   final int amount;
-  final String unit;
 
   @override
-  Widget build(BuildContext context) => MergeSemantics(
-    child: Padding(
-      padding: const EdgeInsets.only(top: _strap),
-      child: ClipPath(
-        clipper: const _TornClipper(),
-        child: CustomPaint(
-          painter: const _TornPainter(),
-          foregroundPainter: const _TornEdge(),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 20, 10, 26),
-            child: _FeeText(
-              type: MemberType.insidental,
-              ink: YbColors.onAccent,
-              amountInk: YbColors.onAccent,
-              amount: amount,
-              unit: unit,
+  Widget build(BuildContext context) {
+    final foot = _footHeight(context);
+    return MergeSemantics(
+      child: Padding(
+        padding: const EdgeInsets.only(top: _strap),
+        child: ClipPath(
+          clipper: _TicketClipper(foot),
+          child: CustomPaint(
+            foregroundPainter: _TicketEdge(foot),
+            child: ColoredBox(
+              color: YbColors.accent,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 14, 10, 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _Title(title, YbColors.onAccent),
+                        const SizedBox(height: 4),
+                        _Price(
+                          amount: amount,
+                          unit: 'per sesi',
+                          ink: YbColors.onAccent,
+                          unitInk: YbColors.onAccent,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const _FootText('Sekali main'),
+                ],
+              ),
             ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
-/// Tiket limau yang bawahnya bekas sobekan.
-class _TornClipper extends CustomClipper<Path> {
-  const _TornClipper();
+class _TicketClipper extends CustomClipper<Path> {
+  const _TicketClipper(this.foot);
 
-  static const _teeth = 9;
-  static const _depth = 8.0;
+  /// Tinggi potongan di bawah garis putus-putus.
+  final double foot;
 
   @override
   Path getClip(Size size) {
-    const r = Radius.circular(YbRadius.md);
-    final step = size.width / _teeth;
-    final path = Path()
-      ..moveTo(0, r.y)
-      ..arcToPoint(Offset(r.x, 0), radius: r)
-      ..lineTo(size.width - r.x, 0)
-      ..arcToPoint(Offset(size.width, r.y), radius: r)
-      ..lineTo(size.width, size.height - _depth);
-    for (var i = 0; i < _teeth; i++) {
-      final x = size.width - i * step;
-      path
-        ..lineTo(x - step / 2, size.height)
-        ..lineTo(x - step, size.height - _depth);
-    }
-    return path..close();
+    final y = size.height - foot;
+    return Path.combine(
+      PathOperation.difference,
+      Path()..addRRect(
+        RRect.fromRectAndRadius(
+          Offset.zero & size,
+          const Radius.circular(YbRadius.md),
+        ),
+      ),
+      Path()
+        ..addOval(Rect.fromCircle(center: Offset(0, y), radius: 8))
+        ..addOval(Rect.fromCircle(center: Offset(size.width, y), radius: 8)),
+    );
   }
 
   @override
-  bool shouldReclip(_TornClipper old) => false;
+  bool shouldReclip(_TicketClipper old) => old.foot != foot;
 }
 
-class _TornPainter extends CustomPainter {
-  const _TornPainter();
+/// Garis putus-putus dan garis tepi tiket.
+class _TicketEdge extends CustomPainter {
+  const _TicketEdge(this.foot);
+
+  final double foot;
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawRect(Offset.zero & size, Paint()..color = YbColors.accent);
-    // Pita tua di atas dan garis lipatan, seperti tiket masuk.
-    canvas.drawRect(
-      Rect.fromLTWH(0, 0, size.width, 8),
-      Paint()..color = YbColors.night,
-    );
+    final y = size.height - foot;
     final dash = Paint()
-      ..color = YbPalette.light.ink.withValues(alpha: 0.3)
+      ..color = YbColors.onAccent.withValues(alpha: 0.45)
       ..strokeWidth = 1.5;
-    for (var x = 12.0; x < size.width - 12; x += 8) {
-      canvas.drawLine(
-        Offset(x, size.height - 17),
-        Offset(x + 4, size.height - 17),
-        dash,
-      );
+    for (var x = 14.0; x < size.width - 14; x += 8) {
+      canvas.drawLine(Offset(x, y), Offset(x + 4, y), dash);
     }
+    // Separuh garis terpotong bentuk tiketnya, jadi yang tampak 1,5.
+    canvas.drawPath(
+      _TicketClipper(foot).getClip(size),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3
+        ..color = YbDepth.popEdge,
+    );
   }
 
   @override
-  bool shouldRepaint(_TornPainter old) => false;
-}
-
-/// Garis tepi tiket, mengikuti bentuk sobekannya.
-class _TornEdge extends CustomPainter {
-  const _TornEdge();
-
-  // Separuh garis terpotong bentuk tiketnya, jadi yang tampak 1,5.
-  @override
-  void paint(Canvas canvas, Size size) => canvas.drawPath(
-    const _TornClipper().getClip(size),
-    Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3
-      ..color = YbDepth.popEdge,
-  );
-
-  @override
-  bool shouldRepaint(_TornEdge old) => false;
+  bool shouldRepaint(_TicketEdge old) => old.foot != foot;
 }
