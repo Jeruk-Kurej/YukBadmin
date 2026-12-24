@@ -28,7 +28,7 @@ final pushRegistrarProvider = Provider<PushRegistrar?>((ref) {
 });
 
 /// Mendaftarkan HP sekaligus memberi tahu server bahwa app ini menampilkan
-/// pengingat bergambar maskot dan mengganti ekspresi ikon. Hanya Android; HP
+/// pengingat bergambar dan mengganti ikonnya sendiri. Hanya Android; HP
 /// lain tetap menerima notifikasi biasa.
 Future<void> registerPushDevice(
   Future<void> Function(Map<String, Object?> params) call,
