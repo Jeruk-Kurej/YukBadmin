@@ -6,6 +6,9 @@ import 'package:flutter/services.dart';
 
 import '../../app/platform.dart';
 import '../../app/theme.dart';
+import 'fit_text.dart';
+import 'motion.dart' show YbMotion;
+import 'photo.dart' show YbPhoto;
 
 /// Logo YukBadmin: shuttlecock dengan lima bulu (biru malam, dua biru, dua limau),
 /// sama dengan komponen "V5 / Logo" di Figma Final Design V5.
@@ -253,6 +256,49 @@ class _CourtPainter extends CustomPainter {
   bool shouldRepaint(_CourtPainter old) => old.bottomInset != bottomInset;
 }
 
+/// Foto tipis di atas biru malam, memudar ke kiri supaya tulisan di atasnya
+/// tetap terbaca. Tanpa foto tidak menggambar apa pun.
+class YbNightPhoto extends StatelessWidget {
+  const YbNightPhoto({
+    super.key,
+    required this.path,
+    this.strength = 0.45,
+    this.night,
+  });
+
+  final String? path;
+
+  /// Seberapa jelas fotonya di sisi kanan.
+  final double strength;
+
+  /// Warna dasar di belakangnya; bawaannya biru malam.
+  final Color? night;
+
+  @override
+  Widget build(BuildContext context) {
+    final base = night ?? YbColors.night;
+    return ExcludeSemantics(
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Opacity(
+            opacity: strength,
+            child: YbPhoto(path: path, fallback: const SizedBox.expand()),
+          ),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                stops: const [0.3, 1],
+                colors: [base, base.withValues(alpha: 0.3)],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Kepala halaman biru malam dengan lembar terang melengkung di bawahnya
 /// (Cari PB dan Perlengkapan di Final Design V5).
 class YbSheetHeader extends StatelessWidget {
@@ -260,10 +306,25 @@ class YbSheetHeader extends StatelessWidget {
     super.key,
     required this.child,
     this.padding = const EdgeInsets.fromLTRB(16, topGap, 16, 20),
+    this.photo,
+    this.cover,
+    this.coverHeight = 0,
+    this.foot,
   });
 
   final Widget child;
   final EdgeInsets padding;
+
+  /// Foto tipis di belakang isi kepala, misalnya foto PB-nya.
+  final String? photo;
+
+  /// Gambar di bagian teratas kepala, setinggi [coverHeight] di bawah status
+  /// bar. [child] digambar di atasnya, jadi beri jarak sendiri di dalamnya.
+  final Widget? cover;
+  final double coverHeight;
+
+  /// Pengganti lembar melengkung di bawah kepala.
+  final Widget? foot;
 
   static const radius = 28.0;
 
@@ -283,19 +344,60 @@ class YbSheetHeader extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Padding(
-                padding: padding.copyWith(top: padding.top + top),
-                child: child,
-              ),
-              Container(
-                height: radius,
-                decoration: BoxDecoration(
-                  color: YbColors.bg,
-                  borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(radius),
+              Stack(
+                children: [
+                  if (photo != null)
+                    Positioned.fill(
+                      child: YbNightPhoto(path: photo, strength: 0.55),
+                    ),
+                  if (cover != null)
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      top: 0,
+                      height: coverHeight + top,
+                      // Berdiri sendiri untuk pembaca layar, supaya teks kepala
+                      // tidak ikut terbaca sebagai nama tombol gambarnya.
+                      // Ujung bawahnya memudar ke latar kepala, bukan ke satu
+                      // warna, supaya tidak ada garis di batas gambarnya.
+                      child: Semantics(
+                        container: true,
+                        child: ShaderMask(
+                          blendMode: BlendMode.dstIn,
+                          shaderCallback: (rect) => const LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            stops: [0.55, 1],
+                            colors: [Colors.white, Colors.transparent],
+                          ).createShader(rect),
+                          child: cover,
+                        ),
+                      ),
+                    ),
+                  Padding(
+                    padding: padding.copyWith(top: padding.top + top),
+                    child: child,
                   ),
-                ),
+                ],
               ),
+              foot ??
+                  Container(
+                    height: radius,
+                    decoration: BoxDecoration(
+                      color: YbColors.bg,
+                      borderRadius: const BorderRadius.vertical(
+                        top: Radius.circular(radius),
+                      ),
+                      // Tinggi kepala sering pecahan piksel; tanpa ini ada
+                      // garis gelap tipis di batasnya dengan isi halaman.
+                      boxShadow: [
+                        BoxShadow(
+                          color: YbColors.bg,
+                          offset: const Offset(0, 1),
+                        ),
+                      ],
+                    ),
+                  ),
             ],
           ),
         ),
@@ -386,6 +488,59 @@ class YbHeroChip extends StatelessWidget {
   }
 }
 
+class _NightBackButton extends StatelessWidget {
+  const _NightBackButton(this.onBack);
+
+  final VoidCallback? onBack;
+
+  @override
+  Widget build(BuildContext context) => YbNightIconButton(
+    icon: ybBackIcon,
+    tooltip: 'Kembali',
+    onPressed: onBack ?? () => Navigator.of(context).maybePop(),
+  );
+}
+
+/// Baris teratas kepala biru malam di layar dorongan: tombol kembali, judul
+/// di tengah layar, dan satu aksi di kanan.
+class YbNightBar extends StatelessWidget {
+  const YbNightBar({
+    super.key,
+    required this.title,
+    this.onBack,
+    this.trailing,
+  });
+
+  final String title;
+
+  /// Pengganti aksi kembali bawaan (`maybePop`).
+  final VoidCallback? onBack;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: math.max(48, MediaQuery.textScalerOf(context).scale(20) * 1.4 + 4),
+    child: NavigationToolbar(
+      leading: Center(widthFactor: 1, child: _NightBackButton(onBack)),
+      middle: Semantics(
+        header: true,
+        child: YbFitText(
+          title,
+          style: YbText.display(size: 20, color: YbColors.onNight),
+          minSize: 17,
+        ),
+      ),
+      trailing: trailing == null
+          ? null
+          : ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 140),
+              child: trailing!,
+            ),
+      middleSpacing: 8,
+    ),
+  );
+}
+
 /// Kepala biru malam untuk layar tab dan layar dorongan (Final Design V5).
 ///
 /// [back] `true`: tombol kembali bulat dan judul 22, untuk layar tujuan
@@ -399,10 +554,19 @@ class YbNightHeader extends StatelessWidget {
     this.onBack,
     this.trailing,
     this.bottom,
+    this.large = false,
+    this.photo,
   });
 
   final String title;
   final bool back;
+
+  /// Judul besar di bawah tombol kembali, untuk halaman yang judulnya nama
+  /// sesuatu (misalnya nama PB) dan bisa panjang.
+  final bool large;
+
+  /// Lihat [YbSheetHeader.photo].
+  final String? photo;
 
   /// Pengganti aksi kembali bawaan (`maybePop`, jadi [DiscardGuard] tetap bertanya), misalnya untuk kembali
   /// ke langkah sebelumnya di layar yang sama.
@@ -413,54 +577,47 @@ class YbNightHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return YbSheetHeader(
+      photo: photo,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (back)
-            // Sejajar tombol kembali, di tengah layar.
-            SizedBox(
-              height: math.max(
-                48,
-                MediaQuery.textScalerOf(context).scale(20) * 1.4 + 4,
+          if (large) ...[
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [_NightBackButton(onBack), ?trailing],
               ),
-              child: NavigationToolbar(
-                leading: Center(
-                  widthFactor: 1,
-                  child: YbNightIconButton(
-                    icon: ybBackIcon,
-                    tooltip: 'Kembali',
-                    onPressed: onBack ?? () => Navigator.of(context).maybePop(),
-                  ),
-                ),
-                middle: Semantics(
-                  header: true,
-                  child: Text(
-                    title,
-                    style: YbText.display(size: 20, color: YbColors.onNight),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                trailing: trailing == null
-                    ? null
-                    : ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 140),
-                        child: trailing!,
-                      ),
-                middleSpacing: 8,
+            ),
+            const SizedBox(height: 14),
+            Semantics(
+              header: true,
+              child: YbFitText(
+                title,
+                style: YbText.hero(size: 28, color: YbColors.onNight),
+                minSize: 20,
+                maxLines: 3,
               ),
-            )
+            ),
+          ] else if (back)
+            YbNightBar(title: title, onBack: onBack, trailing: trailing)
           else
             Row(
               children: [
                 Expanded(
-                  child: Semantics(
-                    header: true,
-                    child: Text(
-                      title,
-                      style: YbText.hero(size: 32, color: YbColors.onNight),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
+                  // Tinggi minimal: judul semua tab sejajar, ada tombol di
+                  // sampingnya atau tidak.
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    alignment: Alignment.centerLeft,
+                    child: Semantics(
+                      header: true,
+                      child: YbFitText(
+                        title,
+                        style: YbText.hero(size: 32, color: YbColors.onNight),
+                        minSize: 22,
+                        maxLines: 2,
+                      ),
                     ),
                   ),
                 ),
@@ -477,15 +634,104 @@ class YbNightHeader extends StatelessWidget {
               ],
             ),
           if (bottom != null) ...[
-            const SizedBox(height: 12),
+            SizedBox(height: large ? 4 : 12),
             DefaultTextStyle.merge(
               style: YbText.body(
                 size: 14,
                 color: YbColors.onNight.withValues(alpha: 0.75),
               ),
+              // Judul layar dorongan ada di tengah, jadi kalimatnya juga.
+              textAlign: back && !large ? TextAlign.center : TextAlign.start,
               child: bottom!,
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Pilihan segmen di atas kepala halaman biru malam.
+class YbNightSegmented<T> extends StatelessWidget {
+  const YbNightSegmented({
+    super.key,
+    required this.options,
+    required this.selected,
+    required this.onChanged,
+  });
+
+  final List<(T, String)> options;
+  final T selected;
+  final ValueChanged<T> onChanged;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: _track);
+
+  Widget _track(BuildContext context, BoxConstraints box) {
+    // Layar sempit: hurufnya mengecil bersama, bukan terpotong. Jalur 8,
+    // jarak dalam tiap pilihan 12.
+    final size = ybFitSize(
+      context,
+      [for (final o in options) o.$2],
+      YbText.body(size: 13, weight: FontWeight.w700),
+      (box.maxWidth - 8) / options.length - 12,
+      min: 11,
+    );
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(YbRadius.pill),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+      ),
+      child: Row(
+        children: [
+          for (final (value, label) in options)
+            Expanded(
+              child: Semantics(
+                button: true,
+                selected: value == selected,
+                label: label,
+                excludeSemantics: true,
+                onTap: () => onChanged(value),
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => onChanged(value),
+                  child: AnimatedContainer(
+                    duration: YbMotion.of(
+                      context,
+                      const Duration(milliseconds: 180),
+                    ),
+                    constraints: BoxConstraints(minHeight: ybMinTap),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: value == selected
+                          ? YbColors.accent
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(YbRadius.pill),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      child: Text(
+                        label,
+                        style: YbText.body(
+                          size: size,
+                          weight: value == selected
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                          color: value == selected
+                              ? YbColors.onAccent
+                              : YbColors.onNight,
+                        ),
+                        textScaler: TextScaler.noScaling,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );
@@ -509,8 +755,8 @@ class YbNightPill extends StatelessWidget {
   Widget build(BuildContext context) => FilledButton.icon(
     onPressed: onPressed,
     style: FilledButton.styleFrom(
-      backgroundColor: YbColors.surface,
-      foregroundColor: YbColors.ink,
+      backgroundColor: YbColors.onNight,
+      foregroundColor: YbColors.night,
       minimumSize: const Size(44, 44),
       padding: const EdgeInsets.symmetric(horizontal: 16),
       shape: const StadiumBorder(),
@@ -520,7 +766,11 @@ class YbNightPill extends StatelessWidget {
       label,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: YbText.body(size: 15, weight: FontWeight.w600),
+      style: YbText.body(
+        size: 15,
+        weight: FontWeight.w600,
+        color: YbColors.night,
+      ),
     ),
   );
 }
@@ -797,9 +1047,9 @@ class _YbCollapsingTitleState extends State<YbCollapsingTitle>
                     child: YbGlass.blurred(
                       child: Container(
                         height: top + height,
-                        // Judul di tengah di kedua platform. Jarak 56 di kedua
+                        // Judul di tengah di kedua platform. Jarak 68 di kedua
                         // sisi: tempat tombol kembali, dan supaya tetap simetris.
-                        padding: EdgeInsets.fromLTRB(56, top, 56, 0),
+                        padding: EdgeInsets.fromLTRB(68, top, 68, 0),
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
                           // Tembus pandang seperti bilah navigasi iOS: isi di
@@ -816,17 +1066,32 @@ class _YbCollapsingTitleState extends State<YbCollapsingTitle>
                         // judul saja, yaitu judul besar beserta tombolnya.
                         child: !_compact
                             ? null
-                            : RichText(
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                textScaler: MediaQuery.textScalerOf(context),
-                                text: TextSpan(
-                                  text: widget.title,
-                                  style: YbText.body(
+                            : LayoutBuilder(
+                                builder: (context, box) {
+                                  final style = YbText.body(
                                     size: 17,
                                     weight: FontWeight.w600,
-                                  ),
-                                ),
+                                    height: 1.15,
+                                  );
+                                  // Mengecil dulu, baru turun ke baris kedua.
+                                  return RichText(
+                                    maxLines: 2,
+                                    textAlign: TextAlign.center,
+                                    overflow: TextOverflow.ellipsis,
+                                    text: TextSpan(
+                                      text: widget.title,
+                                      style: style.copyWith(
+                                        fontSize: ybFitSize(
+                                          context,
+                                          [widget.title],
+                                          style,
+                                          box.maxWidth,
+                                          min: 14,
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                },
                               ),
                       ),
                     ),

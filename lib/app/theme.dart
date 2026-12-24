@@ -241,6 +241,11 @@ abstract final class YbDepth {
   static Color get popEdge =>
       YbColors.isDark ? const Color(0xFF8394AA) : YbPalette.light.night;
 
+  /// Tepi pilihan yang belum dipilih. Di mode gelap garis rambut hampir
+  /// hilang, jadi dibuat sedikit lebih terang.
+  static Color get choiceEdge =>
+      YbColors.isDark ? const Color(0xFF4E6178) : YbColors.line;
+
   /// Kartu sorotan bergaya stiker: isi berwarna, garis tepi tegas, dan
   /// bayangan padat bergeser ke kanan bawah. Dipakai hemat (satu atau dua
   /// kartu per layar) supaya tetap jadi sorotan.
@@ -283,8 +288,10 @@ abstract final class YbGlass {
   static const blur = 24.0;
 
   /// Isi kaca: di iOS tembus pandang, jadi isi di bawahnya samar terlihat.
+  /// Tidak lebih bening dari 88 %, supaya nama tab dan judul tetap terbaca
+  /// walau kartu biru malam atau foto gelap lewat di belakangnya.
   static Color get fill =>
-      ybIos ? YbColors.bg.withValues(alpha: 0.72) : YbColors.bg;
+      ybIos ? YbColors.bg.withValues(alpha: 0.88) : YbColors.bg;
 
   /// Membungkus bilah dengan latar buram di iOS; di Android [child] apa
   /// adanya.

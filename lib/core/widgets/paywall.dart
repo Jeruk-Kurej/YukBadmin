@@ -6,6 +6,7 @@ import '../../app/platform.dart';
 import '../../app/theme.dart';
 import 'mascot.dart';
 import 'motion.dart';
+import 'nav_area.dart';
 import 'yb_brand.dart' show YbNightIconButton;
 
 /// Satu adegan paywall: judul, penjelasan singkat dari maskot, dan contoh
@@ -130,169 +131,174 @@ class _YbPaywallState extends ConsumerState<YbPaywall>
     final soft = YbColors.onNight.withValues(alpha: 0.75);
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: ybOverlay(lightStatus: true, lightNav: true),
-      child: Scaffold(
-        backgroundColor: YbColors.night,
-        body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    YbNightIconButton(
-                      icon: Icons.close_rounded,
-                      tooltip: 'Tutup',
-                      onPressed: widget.onClose,
-                    ),
-                    const Spacer(),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 6,
+      child: YbNavTint(
+        color: YbColors.night,
+        child: Scaffold(
+          backgroundColor: YbColors.night,
+          body: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      YbNightIconButton(
+                        icon: Icons.close_rounded,
+                        tooltip: 'Tutup',
+                        onPressed: widget.onClose,
                       ),
-                      decoration: ShapeDecoration(
-                        color: YbColors.accent,
-                        shape: const StadiumBorder(),
-                      ),
-                      child: Text(
-                        widget.badge,
-                        style: YbText.body(
-                          size: 13,
-                          weight: FontWeight.w700,
-                          color: YbColors.onAccent,
+                      const Spacer(),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
                         ),
-                      ),
-                    ),
-                  ],
-                ),
-                Expanded(
-                  child: PageView.builder(
-                    controller: _pages,
-                    itemCount: widget.scenes.length,
-                    onPageChanged: (i) {
-                      setState(() => _scene = i);
-                      _start();
-                    },
-                    itemBuilder: (context, i) => Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const SizedBox(height: 12),
-                        Semantics(
-                          header: true,
-                          child: Text(
-                            widget.scenes[i].headline,
-                            textAlign: TextAlign.center,
-                            maxLines: 3,
-                            overflow: TextOverflow.ellipsis,
-                            style: YbText.display(
-                              size: height < 700 ? 22 : 28,
-                              color: YbColors.onNight,
-                            ),
+                        decoration: ShapeDecoration(
+                          color: YbColors.accent,
+                          shape: const StadiumBorder(),
+                        ),
+                        child: Text(
+                          widget.badge,
+                          style: YbText.body(
+                            size: 13,
+                            weight: FontWeight.w700,
+                            color: YbColors.onAccent,
                           ),
                         ),
-                        const SizedBox(height: 12),
-                        Expanded(
-                          child: Center(
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: SizedBox(
-                                width: 320,
-                                child: AnimatedBuilder(
-                                  animation: _play,
-                                  builder: (context, _) {
-                                    // Adegan yang sedang digeser masuk tetap
-                                    // pada keadaan awalnya.
-                                    final v = i == _scene ? _play.value : 0.0;
-                                    final paid = v >= _switchAt;
-                                    final t = paid
-                                        ? Curves.easeOutCubic.transform(
-                                            (v - _switchAt) / (1 - _switchAt),
-                                          )
-                                        : 0.0;
-                                    return Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        _Compare(
-                                          free: widget.freeLabel,
-                                          paid: widget.paidLabel,
-                                          on: paid,
-                                        ),
-                                        const SizedBox(height: 12),
-                                        widget.scenes[i].demo(paid, t),
-                                      ],
-                                    );
-                                  },
+                      ),
+                    ],
+                  ),
+                  Expanded(
+                    child: PageView.builder(
+                      controller: _pages,
+                      itemCount: widget.scenes.length,
+                      onPageChanged: (i) {
+                        setState(() => _scene = i);
+                        _start();
+                      },
+                      itemBuilder: (context, i) => Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const SizedBox(height: 12),
+                          Semantics(
+                            header: true,
+                            child: Text(
+                              widget.scenes[i].headline,
+                              textAlign: TextAlign.center,
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                              style: YbText.display(
+                                size: height < 700 ? 22 : 28,
+                                color: YbColors.onNight,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          Expanded(
+                            child: Center(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: SizedBox(
+                                  width: 320,
+                                  child: AnimatedBuilder(
+                                    animation: _play,
+                                    builder: (context, _) {
+                                      // Adegan yang sedang digeser masuk tetap
+                                      // pada keadaan awalnya.
+                                      final v = i == _scene ? _play.value : 0.0;
+                                      final paid = v >= _switchAt;
+                                      final t = paid
+                                          ? Curves.easeOutCubic.transform(
+                                              (v - _switchAt) / (1 - _switchAt),
+                                            )
+                                          : 0.0;
+                                      return Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          _Compare(
+                                            free: widget.freeLabel,
+                                            paid: widget.paidLabel,
+                                            on: paid,
+                                          ),
+                                          const SizedBox(height: 12),
+                                          widget.scenes[i].demo(paid, t),
+                                        ],
+                                      );
+                                    },
+                                  ),
                                 ),
                               ),
                             ),
                           ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  // Maskot menunjuk ke contoh dan menjelaskannya.
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Mascot(
+                        pose: scene.pose,
+                        height: (height * 0.19).clamp(84, 170),
+                        playKey: _scene,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: AnimatedSwitcher(
+                          duration: YbMotion.of(context, YbMotion.enter),
+                          child: Text(
+                            scene.caption,
+                            key: ValueKey(_scene),
+                            maxLines: 6,
+                            overflow: TextOverflow.ellipsis,
+                            style: YbText.body(size: 14, color: soft),
+                          ),
                         ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  ExcludeSemantics(
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        for (var i = 0; i < widget.scenes.length; i++)
+                          AnimatedContainer(
+                            duration: YbMotion.of(context, YbMotion.enter),
+                            margin: const EdgeInsets.symmetric(horizontal: 3),
+                            width: i == _scene ? 22 : 7,
+                            height: 7,
+                            decoration: BoxDecoration(
+                              color: i == _scene ? YbColors.accent : soft,
+                              borderRadius: BorderRadius.circular(
+                                YbRadius.pill,
+                              ),
+                            ),
+                          ),
                       ],
                     ),
                   ),
-                ),
-                // Maskot menunjuk ke contoh dan menjelaskannya.
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Mascot(
-                      pose: scene.pose,
-                      height: (height * 0.19).clamp(84, 170),
-                      playKey: _scene,
+                  const SizedBox(height: 12),
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: YbColors.accent,
+                      foregroundColor: YbColors.onAccent,
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: AnimatedSwitcher(
-                        duration: YbMotion.of(context, YbMotion.enter),
-                        child: Text(
-                          scene.caption,
-                          key: ValueKey(_scene),
-                          maxLines: 4,
-                          overflow: TextOverflow.ellipsis,
-                          style: YbText.body(size: 14, color: soft),
-                        ),
-                      ),
+                    onPressed: widget.onCta,
+                    child: Text(widget.ctaLabel, textAlign: TextAlign.center),
+                  ),
+                  if (widget.note != null) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      widget.note!,
+                      textAlign: TextAlign.center,
+                      style: YbText.body(size: 12, color: soft),
                     ),
                   ],
-                ),
-                const SizedBox(height: 8),
-                ExcludeSemantics(
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      for (var i = 0; i < widget.scenes.length; i++)
-                        AnimatedContainer(
-                          duration: YbMotion.of(context, YbMotion.enter),
-                          margin: const EdgeInsets.symmetric(horizontal: 3),
-                          width: i == _scene ? 22 : 7,
-                          height: 7,
-                          decoration: BoxDecoration(
-                            color: i == _scene ? YbColors.accent : soft,
-                            borderRadius: BorderRadius.circular(YbRadius.pill),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 12),
-                FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: YbColors.accent,
-                    foregroundColor: YbColors.onAccent,
-                  ),
-                  onPressed: widget.onCta,
-                  child: Text(widget.ctaLabel, textAlign: TextAlign.center),
-                ),
-                if (widget.note != null) ...[
-                  const SizedBox(height: 6),
-                  Text(
-                    widget.note!,
-                    textAlign: TextAlign.center,
-                    style: YbText.body(size: 12, color: soft),
-                  ),
                 ],
-              ],
+              ),
             ),
           ),
         ),
