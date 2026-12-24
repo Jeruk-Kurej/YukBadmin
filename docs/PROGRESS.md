@@ -1,8 +1,21 @@
 # YukBadmin: status dan konteks project
 
-Terakhir diperbarui: 23 Desember 2026, oleh Hanzelius. Sebelumnya oleh Bryan.
+Terakhir diperbarui: 24 Desember 2026, oleh Hanzelius. Sebelumnya oleh Bryan.
 
-## Pembaruan 23 Desember 2026: gaya tiket dan komik (belum di-commit)
+## Pembaruan 24 Desember 2026: semua halaman dicek ulang
+
+Dari masukan Hanzelius: halaman Notifikasi tidak setema dan bagian bawah halaman tertutup tombol HP. Aturannya ada di `docs/DESIGN.md` §5c.
+
+- **Halaman yang disusun ulang:** Notifikasi, PB-ku, Info lomba dan detailnya, Halaman toko, Tahukah Kamu?, Tips Legenda, isi artikel, Akun, Paket PB, dan Kirim pengingat. Masing-masing punya bentuk sendiri, tidak memakai ulang daftar yang sama.
+- **Notifikasi:** nama PB jadi kepala kartu. Notifikasi beruntun dari PB yang sama dilipat jadi satu kartu yang bisa dibuka.
+- **Tombol HP tidak menutupi isi lagi.** Tombol navigasi Android tampil terus, dan semua halaman berhenti di atasnya (`YbNavArea`). Sudah dilihat di emulator Android 16 dengan tiga tombol, terang dan gelap.
+- **Layar kecil, huruf besar, dan nama panjang:** tidak ada tulisan yang terpotong atau patah di tengah kata. `test/small_screen_test.dart` dan `test/nav_area_test.dart` membuka semua halaman kelima peran, jadi halaman baru yang bermasalah langsung gagal.
+- **Pengingat iuran:** ikon nota dan kalimat baru per tahap, dan setelah 30 hari pengingatnya seminggu sekali. Jalankan migrasi `20261223120000_kalimat_pengingat.sql` di SQL Editor.
+- **Transfer yang kurang:** pengurus memilih "Uangnya kurang" dan mengisi uang yang masuk, member cukup menambah satu bukti untuk sisanya. Butuh migrasi yang sama, `20261223120000_kalimat_pengingat.sql`; sebelum dijalankan, server menolak catatan uangnya dan buktinya kembali menunggu dicek.
+- **Sakelar "Ingatkan yang belum bayar" di Sistem iuran dihapus**, karena tidak tersambung ke apa pun. Pengingat otomatis diatur dari Iuran sesi.
+- **Hasil:** 1.209 tes lolos, `flutter analyze` bersih. Notifikasi dari server ke HP sungguhan belum dicoba.
+
+## Pembaruan 23 Desember 2026: gaya tiket dan komik
 
 Dari masukan Hanzelius setelah mencoba di HP. Aturan desainnya ada di `docs/DESIGN.md`, "Gaya tiket dan komik".
 
@@ -38,7 +51,7 @@ Aturannya ada di `docs/DESIGN.md` §1a.
 - **Tamu tidak bisa membuka detail produk.** Daftar Perlengkapan dan hasil saran tetap terlihat; menekan produk memunculkan "Masuk untuk melihat detail produk" (`openProduct` di `gear_feed_page.dart`). Rute `/produk/` dan `/toko/` juga ditutup untuk tamu.
 - **Judul bilah atas di tengah di Android juga**, sama seperti iPhone.
 - **Admin bisa memilih gaya app** (Akun, bagian "Gaya app": Sistem, iOS, Android). Saat diganti, pembuka smash diputar lagi dan app mulai dari Beranda. Tersimpan per akun di HP itu; saat keluar, app kembali mengikuti HP.
-- **Tombol navigasi Android disembunyikan** (HP tiga tombol saja): geser dari tepi bawah untuk memunculkannya. Android menampilkan pesan "Viewing full screen" sekali saat pertama kali; itu bawaan sistem.
+- **Tombol navigasi Android** sempat disembunyikan. Sejak 24 Desember tampil lagi, lihat bagian di atas.
 - **Tombol kembali Android:** ke tab pertama dulu, lalu keluar app. Tur dan pengenalan juga mengikuti tombol kembali.
 - **Isian tidak hilang diam-diam:** formulir, lembar isian, impor, dan kehadiran bertanya "Buang perubahan?" (`DiscardGuard`).
 - **Gagal memuat bukan berarti kosong atau dihapus:** ada pesan dan "Coba lagi" di PB, PB-ku, produk, toko, lomba, artikel, dan layar pengurus.
@@ -55,7 +68,6 @@ Aturannya ada di `docs/DESIGN.md` §1a.
 - **Ingatkan dari pengurus.** Di Iuran sesi, tiap member belum bayar punya tombol "Ingatkan" (lewat app kalau punya akun, "Ingatkan lewat WhatsApp" kalau tidak), dan bar bawah jadi "Ingatkan semua (N)". Setelah diingatkan, tombol mati 24 jam (`Due.remindCooldown`). Halaman `/sesi/:id/pengingat` sekarang hanya memuat member tanpa akun.
 - **Sisi member.** Waktu pengingat disimpan di `dues.reminded_at`. `playerNotices` mengubahnya jadi notifikasi "Pengurus … mengingatkan iuran" dengan waktu pengingat, jadi tiap pengingat baru juga jadi notifikasi HP baru lewat `phoneAlertsProvider`. **Belum ada push dari server:** notifikasi HP hanya muncul saat app berjalan.
 - **Migrasi yang harus dijalankan di SQL Editor:** `20261214090000_foto_member_publik.sql` (foto profil ikut di `pb_public_members`) dan `20261214100000_pengingat_iuran.sql` (kolom `reminded_at`). Sebelum dijalankan, app tetap jalan (foto jadi inisial, pengingat belum sampai ke member).
-- Saklar "Ingatkan yang belum bayar" di Sistem iuran masih belum terhubung ke apa pun.
 - **Mode tamu.** Teks "Masuk tanpa akun" di bawah tombol "Masuk dengan Google" (sebelumnya "Lanjut dengan Google") pada layar Masuk; catatan syarat di paling bawah, dan lencana "PB aktif di ..." dihapus (`guestProvider`, tidak disimpan: buka app lagi, layar Masuk muncul lagi). Tamu bisa melihat Beranda, Cari PB (daftar saja; detail PB butuh akun sejak 22 Desember 2026), Perlengkapan, info lomba, Bantuan, dan Tur. Yang butuh akun memunculkan lembar "Masuk untuk …" (`requireLogin` di `auth/guest_gate.dart`): simpan PB, tanya atau gabung PB, hubungi toko, daftar atau tanya lomba, notifikasi. Rute `_guestBlocked` di `router.dart` mengarahkan tamu ke Masuk (PB-ku, riwayat, tersimpan, daftar PB atau toko, Kelola, toko, admin, promosi lomba). Tab Akun tamu hanya berisi ajakan masuk, Bantuan, dan Tur. Kalimat layar sambutan diganti jadi "YukBadmin tidak menyediakan pemesanan lapangan."
 - Beranda: kartu hari kosong (`EmptyDayCard`), tanggal di atas. Titik di peta kecil lokasi memakai logo PB atau toko.
 
@@ -501,7 +513,7 @@ Empat revisi UAT yang tadinya menunggu backend sudah dibuat di front end dengan 
 - **Hanya pengurus yang bisa mengedit.** Tampilan member (`club/pages/club_view.dart`) tidak punya kontrol ubah sama sekali, ada catatan bahwa jadwal dan iuran diatur pengurus. Aturan siapa bisa apa ditampilkan di halaman Pengurus PB; penegakannya nanti lewat Row Level Security.
 - **Member melihat jadwal dan konfirmasi ikut.** Pemain: Beranda (kartu PB-ku) dan Akun → PB-ku → halaman PB (P18/P19). Pengurus melihat "Konfirmasi member: x ikut · y tidak ikut" di Jadwal dan dashboard, dan saat mencatat kehadiran yang konfirmasi ikut sudah dicentang (K7, K8).
 - **Status iuran terlihat oleh member** (Iuranku): belum bayar, menunggu dicek, ditolak (dengan alasan), lunas. Cara bayar diisi pengurus di Profil PB (isian baru "Cara bayar iuran", `Pb.paymentInfo`).
-- **Lunas dari bukti transfer.** Member mengirim foto bukti → pengurus melihat "x bukti transfer menunggu dicek" di dashboard dan tombol "Cek bukti" di Iuran sesi → Setujui (jadi lunas, bisa dibatalkan dari snackbar) atau Tolak dengan alasan (member bisa kirim ulang). Pengecekan manual oleh pengurus; otomatis penuh butuh integrasi bank/pembaca bukti. Yang sudah mengirim bukti tidak ikut dikirimi pengingat.
+- **Lunas dari bukti transfer.** Member mengirim foto bukti → pengurus melihat "x bukti transfer menunggu dicek" di dashboard dan tombol "Cek bukti" di Iuran sesi → Setujui (jadi lunas, bisa dibatalkan dari snackbar) Uangnya kurang (sisanya ditagih, member menambah bukti), atau Tolak dengan alasan (member bisa kirim ulang). Pengecekan manual oleh pengurus; otomatis penuh butuh integrasi bank/pembaca bukti. Yang sudah mengirim bukti tidak ikut dikirimi pengingat.
 - **Satu HP, dua sisi.** Karena belum ada server, pengurus bisa membuka "Lihat sebagai member" (dashboard) untuk mencoba sisi member PB-nya sendiri; jawaban dan bukti dari pratinjau tercatat atas nama member itu. PB-ku milik akun demo memakai data contoh PB Smash Surabaya; pengurusnya ada di HP lain, jadi bukti di sana tetap "Menunggu dicek".
 - `openWhatsApp` sekarang mengembalikan `false` (bukan melempar galat) kalau WhatsApp tidak bisa dibuka.
 
