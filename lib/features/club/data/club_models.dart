@@ -55,6 +55,13 @@ extension MembershipSummary on Membership {
         (e, due),
   ];
 
+  /// Batas bayar semua iuran yang masih perlu dibayar member ini. Yang
+  /// buktinya sedang dicek tinggal menunggu pengurus, jadi tidak termasuk.
+  List<PayDeadline> deadlines() => [
+    for (final (event, due) in unpaidDues())
+      if (due.remindable) duesSystem.deadlineOf(event, due),
+  ];
+
   /// Sesi mendatang yang belum dijawab ikut atau tidak.
   int unansweredCount(DateTime now) =>
       upcoming(now)

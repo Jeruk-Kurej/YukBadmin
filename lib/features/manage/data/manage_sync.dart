@@ -684,6 +684,8 @@ Due dueFromRow(Map<String, dynamic> d) => Due(
   remindedAt: _time(d['reminded_at']),
   remindNextAt: _time(d['remind_next_at']),
   remindEveryDays: d['remind_every_days'] as int?,
+  // Diisi server sendiri, jadi tidak pernah dikirim dari sini.
+  billedAt: _time(d['billed_at']),
   proof: d['proof_path'] == null
       ? null
       : PaymentProof(

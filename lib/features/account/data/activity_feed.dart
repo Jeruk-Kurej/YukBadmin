@@ -8,11 +8,21 @@ import '../../../core/widgets/yb_widgets.dart' show formatRupiah;
 
 /// Satu baris iuran milik pengguna di salah satu PB-nya.
 class DueEntry {
-  const DueEntry({required this.pbId, required this.event, required this.due});
+  const DueEntry({
+    required this.pbId,
+    required this.event,
+    required this.due,
+    required this.deadline,
+  });
 
   final String pbId;
   final SessionEvent event;
   final Due due;
+  final PayDeadline deadline;
+
+  /// Telat berapa hari. Null kalau belum lewat batas bayar atau tidak ada yang
+  /// perlu dibayar.
+  int? lateDays(DateTime now) => due.remindable ? deadline.lateDays(now) : null;
 
   DueState get state {
     if (due.refund != null) return DueState.refund;
@@ -46,7 +56,12 @@ List<DueEntry> dueEntries(List<Membership> memberships) => [
   for (final m in memberships)
     for (final e in m.events)
       if (e.dues[m.memberId] case final due? when !due.free)
-        DueEntry(pbId: m.pbId, event: e, due: due),
+        DueEntry(
+          pbId: m.pbId,
+          event: e,
+          due: due,
+          deadline: m.duesSystem.deadlineOf(e, due),
+        ),
 ]..sort((a, b) => b.event.start.compareTo(a.event.start));
 
 /// Satu notifikasi yang disusun dari jadwal dan iuran di PB-ku.
@@ -60,6 +75,7 @@ class PlayerNotice {
     this.action,
     this.event,
     this.due,
+    this.deadline,
     this.dues = const [],
     DateTime? arrived,
     this.arrivalKnown = true,
@@ -94,6 +110,9 @@ class PlayerNotice {
   /// Sesi dan iuran yang dikabarkan. Null untuk PB yang belum membalas.
   final SessionEvent? event;
   final Due? due;
+
+  /// Batas bayarnya, untuk kabar iuran yang belum dibayar.
+  final PayDeadline? deadline;
 
   /// Semua iuran dalam satu transfer yang kurang. Kosong untuk kabar lain.
   final List<Due> dues;
@@ -166,7 +185,12 @@ List<PlayerNotice> playerNotices(
         );
       }
       if (due == null) continue;
-      final entry = DueEntry(pbId: m.pbId, event: e, due: due);
+      final entry = DueEntry(
+        pbId: m.pbId,
+        event: e,
+        due: due,
+        deadline: m.duesSystem.deadlineOf(e, due),
+      );
       switch (entry.state) {
         case DueState.rejected:
           out.add(
@@ -201,6 +225,7 @@ List<PlayerNotice> playerNotices(
               action: 'Bayar iuran',
               event: e,
               due: due,
+              deadline: entry.deadline,
             ),
           );
         case DueState.unpaid when due.billable:
@@ -216,6 +241,7 @@ List<PlayerNotice> playerNotices(
               action: 'Bayar iuran',
               event: e,
               due: due,
+              deadline: entry.deadline,
             ),
           );
         case DueState.paid
@@ -333,7 +359,7 @@ String? noticeAge(PlayerNotice n, DateTime now) {
 }
 
 /// Kalimat satu kabar. `overdue` menyambung kalimatnya dan ditonjolkan: sudah
-/// berapa hari iurannya belum dibayar sejak selesai main.
+/// berapa hari iurannya lewat batas bayar.
 ({String text, String? overdue}) noticeSentence(PlayerNotice n, DateTime now) {
   ({String text, String? overdue}) plain(String text) =>
       (text: text, overdue: null);
@@ -357,14 +383,14 @@ String? noticeAge(PlayerNotice n, DateTime now) {
     case NoticeKind.short:
       return plain(_shortSentence(e, n.dues));
     case NoticeKind.unpaid || NoticeKind.reminder:
-      final days = now.difference(e.end).inDays;
+      final late = n.deadline!.lateDays(now);
       final what = n.due!.isShort ? 'Sisa iuran' : 'Iuran';
-      return days < 1
-          ? plain('$what $session belum dibayar.')
-          : (
-              text: '$what $session belum dibayar,',
-              overdue: 'sudah\u00A0$days\u00A0hari',
-            );
+      return late == null
+          ? plain(
+              '$what $session belum dibayar. '
+              'Batas bayarnya ${n.deadline!.label}.',
+            )
+          : (text: '$what $session belum dibayar,', overdue: lateText(late));
     case NoticeKind.rejected:
       final reason = n.due?.proof?.reason?.trim() ?? '';
       final end = RegExp(r'[.!?]$').hasMatch(reason) ? '' : '.';
@@ -381,10 +407,10 @@ String? noticeAge(PlayerNotice n, DateTime now) {
   }
 }
 
-/// "latihan rutin Selasa, 22 Desember"
+/// "latihan rutin Selasa, 22 Desember 2026"
 String _sessionName(SessionEvent e) =>
     '${_inSentence(e.title)} ${dayNames[e.start.weekday]}, '
-    '${e.start.day}\u00A0${monthNames[e.start.month - 1]}';
+    '${e.start.day}\u00A0${monthNames[e.start.month - 1]}\u00A0${e.start.year}';
 
 /// Sudah diingatkan pengurus sejak uang sebagiannya dicatat, jadi kabar
 /// terbarunya adalah pengingat itu.

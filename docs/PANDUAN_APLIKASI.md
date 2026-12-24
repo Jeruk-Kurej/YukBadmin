@@ -154,7 +154,7 @@ Masalah: pemain perlu tahu "hari ini ada apa" tanpa membuka banyak layar. Berand
 
 Isi dari atas ke bawah:
 1. **Hero biru malam berbusur**: logo, sapaan "Halo, …", keadaan hari ini, lonceng notifikasi. Member juga mendapat papan skor (sesi 7 hari, belum dijawab, belum lunas). Tombol "Cari PB" hanya untuk yang belum punya PB.
-2. **Untuk member PB**: "Jadwalmu" (tautan "PB-ku" di judulnya) berisi tiket sesi besar (`SessionTicket`), lalu kalender mini tujuh hari (lingkaran tanggal gaya Kalender iOS, titik di hari yang ada sesi, tekan hari untuk melihat tiketnya). "Iuranku" hanya muncul kalau ada tagihan belum lunas, sebagai kartu stiker limau.
+2. **Untuk member PB**: "Jadwalmu" (tautan "PB-ku" di judulnya) berisi tiket sesi besar (`SessionTicket`), lalu kalender mini tujuh hari (lingkaran tanggal gaya Kalender iOS, titik di hari yang ada sesi, tekan hari untuk melihat tiketnya). "Iuranku" hanya muncul kalau ada tagihan belum lunas, sebagai kartu stiker yang warnanya mengikuti batas bayar (limau, kuning, merah).
 3. **Untuk yang belum punya PB**: langkah memulai (isi preferensi, simpan PB, minta gabung), status permintaan gabung, dan PB tersimpan.
 4. **Komunitas**: Info lomba, lalu Tips Legenda, lalu Tahukah Kamu?. Seksi kosong tidak tampil.
 
@@ -194,9 +194,10 @@ Masalah: member perlu tahu jadwal, menjawab ikut, dan membayar iuran tanpa berta
 - **Jadwal**: sesi mendatang berupa tiket dengan sakelar "Ikut sesi ini".
 - **Kuota dan daftar tunggu**: pengurus boleh mengisi kuota pemain per sesi. Kalau penuh, member yang menjawab ikut masuk daftar tunggu (tanpa tagihan). Begitu ada yang batal atau kuota ditambah, antrean terdepan otomatis jadi ikut, ditagih, dan mendapat pemberitahuan "Kamu masuk dari daftar tunggu".
 - **Iuranku**: status per sesi: belum bayar, menunggu dicek, ditolak (dengan alasan), lunas. Cara bayar diisi pengurus di Profil PB.
+- **Batas bayar**: saat sesi mulai untuk PB yang dibayar sebelum main, atau 1, 3, atau 7 hari setelah sesi untuk PB yang dibayar setelah main. Tagihan yang baru dibuat setelah sesinya mulai dihitung sejak dibuat. Lewat batas, kartunya menulis "Telat 3 hari" dan berubah kuning, lalu merah setelah 7 hari. Tidak ada denda, dan member yang telat tetap bisa menjawab ikut sesi.
 - **Kirim bukti transfer**: foto bukti dikirim, pengurus mengecek.
 - **Batal ikut dan pengembalian**: di atas batas jam pembatalan, uang dikembalikan; lewat batas, member bisa mengajukan dengan alasan, lalu pengurus menyetujui, menolak, atau menandai sudah dikembalikan.
-- Kartu PB berupa tiket: tanggal, jam, dan tempat sesi terdekat, atau "Jadwal belum keluar". Paling banyak satu ajakan (`clubNextAction`): "Jawab n sesi", lalu "Bayar n iuran", lalu "n bukti menunggu dicek". Kalau tidak ada yang perlu dilakukan, tidak ada ajakan.
+- Kartu PB berupa tiket: tanggal, jam, dan tempat sesi terdekat, atau "Jadwal belum keluar". Ajakannya (`clubActions`): "Bayar Rp30rb, telat 2 hari", lalu "Jawab n sesi", atau "n bukti menunggu dicek". Kalau tidak ada yang perlu dilakukan, tidak ada ajakan.
 - Member tidak punya kontrol ubah; jadwal dan iuran diatur pengurus. Ada tombol "Tanya <pengurus>".
 
 ### 6.7 Perlengkapan (`/perlengkapan`, `/produk/:id`, `/toko/:id`)
@@ -283,10 +284,10 @@ Hero berbusur dengan nama PB dan panel angka; sorotan yang perlu ditindak (bukti
 ### 7.5 Iuran (`/kelola/iuran`, `/sesi/:id/iuran`, `/sesi/:id/pengingat`)
 
 Keputusan produk: **iuran dicatat per sesi per orang**, nominal diisi pengurus. App hanya mencatat status dan membantu menagih; uang tetap ditransfer di luar app.
-- **Sistem iuran** (`/kelola/sistem-iuran`): bayar sebelum main, setelah main dengan harga tetap, atau dihitung per orang (match + kok); batas jam pembatalan.
+- **Sistem iuran** (`/kelola/sistem-iuran`): bayar sebelum main, setelah main dengan harga tetap, atau dihitung per orang (match + kok); batas bayar 1, 3, atau 7 hari untuk yang dibayar setelah main; batas jam pembatalan.
 - **Catat dari foto** (`/sesi/:id/catat-iuran`): foto buku catatan (dibaca Gemini) atau teks dari grup dicocokkan dengan member, diperiksa pengurus, lalu dicatat lunas tunai, lunas transfer, atau belum bayar. Yang sudah lunas tidak diubah.
 - **Iuran sesi**: tandai lunas (bisa dibatalkan lewat pesan "Batalkan"), "Bayar di muka" sebelum kehadiran dicatat, **Cek bukti** (Setujui jadi lunas, atau Tolak dengan alasan dan member bisa kirim ulang).
-- **Kirim pengingat**: per penerima lewat WhatsApp atau "Salin pesan". Yang sudah mengirim bukti tidak ikut diingatkan.
+- **Kirim pengingat**: per penerima lewat WhatsApp atau "Salin pesan", lengkap dengan nominal dan batas bayarnya. Yang sudah mengirim bukti tidak ikut diingatkan.
 - **Pembatalan** (`/kelola/pembatalan`): permintaan pengembalian dari member.
 
 ### 7.6 Pengaturan PB (dari Akun mode pengurus)

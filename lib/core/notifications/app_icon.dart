@@ -5,8 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// Jalur ke bagian Android app (AppActivity.kt).
 const phoneChannel = MethodChannel('yukbadmin/hp');
 
-/// Tahap ikon app menurut lama iuran belum dibayar: nota di samping logo yang
-/// tersulut, terbakar, lalu membeku.
+/// Tahap ikon app menurut lama iuran lewat batas bayar: nota di samping logo
+/// yang tersulut, terbakar, lalu membeku.
 ///
 /// Yang memakainya adalah Android (Mood.kt), karena ikon harus tetap berubah
 /// walau app tertutup. Aturan yang sama ditulis di sini supaya bisa dites;
@@ -21,11 +21,11 @@ enum AppMood {
 
   const AppMood(this.fromDay);
 
-  /// Mulai dipakai setelah sekian hari penuh.
+  /// Mulai dipakai setelah telat sekian hari.
   final int fromDay;
 
-  /// [unpaidSince]: akhir sesi tertua yang iurannya belum dibayar, null kalau
-  /// tidak ada tagihan.
+  /// [unpaidSince]: tanggal batas bayar terlama yang sudah lewat, pukul 00.00.
+  /// Null kalau tidak ada yang telat.
   static AppMood of(DateTime? unpaidSince, DateTime now) {
     if (unpaidSince == null) return normal;
     final days = now.difference(unpaidSince).inDays;
@@ -40,7 +40,8 @@ abstract interface class AppIcon {
   /// pengingat iuran di HP ini.
   Future<void> setAccount(String? account);
 
-  /// Akhir sesi tertua yang iurannya belum dibayar, null kalau tidak ada.
+  /// Tanggal batas bayar terlama yang sudah lewat, null kalau tidak ada yang
+  /// telat.
   Future<void> setUnpaidSince(DateTime? since);
 }
 

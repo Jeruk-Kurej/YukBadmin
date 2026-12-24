@@ -756,6 +756,11 @@ class ManageNotifier extends Notifier<ManageState> {
     events: state.events.where((e) => !ids.contains(e.id)).toList(),
   );
 
+  /// Tagihan yang dibuat pengurus sekarang. Batas bayarnya dihitung sejak ini
+  /// kalau sesinya sudah lewat.
+  Due _newDue(int amount) =>
+      Due(amount: amount, billedAt: ref.read(nowProvider)());
+
   void _replaceEvent(SessionEvent event) => state = state.copyWith(
     events: [for (final e in state.events) e.id == event.id ? event : e],
   );
@@ -777,7 +782,7 @@ class ManageNotifier extends Notifier<ManageState> {
       for (final id in attendees) {
         final old = event.dues[id];
         if (old == null || old.refund?.status == RefundStatus.selesai) {
-          if (autoBill) dues[id] = Due(amount: pb.feePerSession);
+          if (autoBill) dues[id] = _newDue(pb.feePerSession);
         } else {
           dues[id] = SessionEvent.rejoin(old, pb.feePerSession);
         }
@@ -807,7 +812,7 @@ class ManageNotifier extends Notifier<ManageState> {
         dues: {
           ...event.dues,
           for (final id in event.unbilledAttendees)
-            if (state.memberById(id) != null) id: Due(amount: pb.feePerSession),
+            if (state.memberById(id) != null) id: _newDue(pb.feePerSession),
         },
       ),
     );
@@ -884,7 +889,7 @@ class ManageNotifier extends Notifier<ManageState> {
   void setAmount(String eventId, String memberId, int amount) {
     final due =
         state.eventById(eventId)?.dues[memberId] ??
-        Due(amount: state.pb?.feePerSession ?? 0);
+        _newDue(state.pb?.feePerSession ?? 0);
     setDue(eventId, memberId, due.withAmount(amount, ref.read(nowProvider)()));
   }
 
@@ -915,8 +920,7 @@ class ManageNotifier extends Notifier<ManageState> {
   void _markPaid(String eventId, String memberId, String? proofPath) {
     final event = state.eventById(eventId);
     if (event == null) return;
-    final due =
-        event.dues[memberId] ?? Due(amount: state.pb?.feePerSession ?? 0);
+    final due = event.dues[memberId] ?? _newDue(state.pb?.feePerSession ?? 0);
     final now = ref.read(nowProvider)();
     setDue(
       eventId,
@@ -973,7 +977,7 @@ class ManageNotifier extends Notifier<ManageState> {
       if (old?.refund?.status == RefundStatus.selesai) old = null;
       if (old != null && (old.paid || old.refund != null)) continue;
       billed.add(u.key);
-      dues[u.key] = (old ?? Due(amount: amount))
+      dues[u.key] = (old ?? _newDue(amount))
           .copyWith(clearCancelledAt: true)
           .withAmount(amount, ref.read(nowProvider)());
     }
@@ -1065,7 +1069,7 @@ class ManageNotifier extends Notifier<ManageState> {
     final event = state.eventById(eventId);
     final pb = state.pb;
     if (event == null || pb == null) return;
-    final due = event.dues[memberId] ?? Due(amount: pb.feePerSession);
+    final due = event.dues[memberId] ?? _newDue(pb.feePerSession);
     if (due.paid) return;
     setDue(
       eventId,
@@ -1197,7 +1201,7 @@ class ManageNotifier extends Notifier<ManageState> {
         // Membernya dihapus selagi hasilnya diperiksa.
         continue;
       }
-      final due = (dues[id] ?? Due(amount: e.amount)).withAmount(e.amount, now);
+      final due = (dues[id] ?? _newDue(e.amount)).withAmount(e.amount, now);
       dues[id] = e.paid && !due.paid && e.amount > 0
           ? due.copyWith(
               paid: true,
