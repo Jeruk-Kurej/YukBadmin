@@ -476,6 +476,7 @@ class _SessionDuesPageState extends ConsumerState<SessionDuesPage>
       reminderTemplate(pb?.name ?? 'PB', event),
       member,
       due,
+      ref.read(manageProvider).duesSystem.deadlineOf(event, due),
     );
     final ok =
         member.whatsapp != null &&
@@ -709,6 +710,11 @@ class _SessionDuesPageState extends ConsumerState<SessionDuesPage>
                                   due: due,
                                   now: now,
                                   ended: event.end,
+                                  late: due.remindable
+                                      ? state.duesSystem
+                                            .deadlineOf(event, due)
+                                            .lateDays(now)
+                                      : null,
                                   hasServer: hasServer,
                                   onRemind: recorded && due.remindable
                                       ? () =>
@@ -772,6 +778,7 @@ class _DueRow extends StatelessWidget {
     required this.due,
     required this.now,
     required this.ended,
+    required this.late,
     required this.hasServer,
     required this.onRemind,
     required this.onEditAmount,
@@ -786,6 +793,9 @@ class _DueRow extends StatelessWidget {
 
   /// Akhir sesinya.
   final DateTime ended;
+
+  /// Lewat batas bayar berapa hari, null kalau belum lewat atau sudah beres.
+  final int? late;
 
   /// Pengingat otomatis hanya ada kalau app tersambung ke server.
   final bool hasServer;
@@ -803,6 +813,7 @@ class _DueRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final reminded = onRemind != null && due.remindedAt != null;
     final status = [
+      if (late case final late?) lateText(late),
       if (reminded) 'diingatkan ${reminderAgo(due.remindedAt!, now)}',
       if (due.cancelledAt != null || due.refund != null)
         'batal ikut'

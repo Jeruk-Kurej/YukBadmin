@@ -1,8 +1,8 @@
 package com.oheb.yukbadmin
 
 /**
- * Tahap ikon app dan gambar notifikasi menurut lama iuran belum dibayar: nota
- * di samping logo yang tersulut, terbakar, lalu membeku.
+ * Tahap ikon app dan gambar notifikasi menurut lama iuran lewat batas bayar:
+ * nota di samping logo yang tersulut, terbakar, lalu membeku.
  *
  * Aturannya sama dengan AppMood di lib/core/notifications/app_icon.dart.
  * test/app_icon_test.dart membandingkan keduanya, jadi ubah bersamaan.
@@ -21,7 +21,10 @@ enum class Mood(val fromDay: Int, val alias: String, val picture: String) {
     companion object {
         private const val DAY = 24 * 60 * 60 * 1000L
 
-        /** [unpaidSince]: akhir sesi tertua yang belum dibayar, null kalau tidak ada. */
+        /**
+         * [unpaidSince]: tanggal batas bayar terlama yang sudah lewat, pukul
+         * 00.00. Null kalau tidak ada yang telat.
+         */
         fun of(unpaidSince: Long?, now: Long): Mood {
             if (unpaidSince == null) return NORMAL
             val days = (now - unpaidSince) / DAY

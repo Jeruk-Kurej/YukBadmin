@@ -12,19 +12,31 @@ import 'manage_widgets.dart';
 import 'reminder_sheet.dart';
 import 'sessions_page.dart' show MissingSession;
 
-/// Isi pesan pengingat bawaan. {nama} dan {nominal} diganti per penerima.
+/// Isi pesan pengingat bawaan. {nama}, {nominal}, dan {batas} diganti per
+/// penerima.
 String reminderTemplate(String pbName, SessionEvent event) =>
-    'Halo {nama}, iuran $pbName untuk sesi ${formatDate(event.start)} '
-    'sebesar {nominal} belum kami terima. Mohon dibayar ya. Terima kasih.';
+    'Halo {nama}, iuran $pbName untuk sesi ${formatFullDate(event.start)} '
+    'sebesar {nominal} belum kami terima. Batas bayarnya {batas}. '
+    'Mohon dibayar ya. Terima kasih.';
 
-final _blank = RegExp(r'\{nama\}|\{nominal\}');
+final _blank = RegExp(r'\{nama\}|\{nominal\}|\{batas\}');
 
-String _value(String blank, Member member, Due due) => blank == '{nama}'
-    ? member.name.split(' ').first
-    : formatRupiah(due.remaining);
+String _value(String blank, Member member, Due due, PayDeadline deadline) =>
+    switch (blank) {
+      '{nama}' => member.name.split(' ').first,
+      '{nominal}' => formatRupiah(due.remaining),
+      _ => deadline.label,
+    };
 
-String fillReminder(String template, Member member, Due due) =>
-    template.replaceAllMapped(_blank, (m) => _value(m[0]!, member, due));
+String fillReminder(
+  String template,
+  Member member,
+  Due due,
+  PayDeadline deadline,
+) => template.replaceAllMapped(
+  _blank,
+  (m) => _value(m[0]!, member, due, deadline),
+);
 
 /// K10 Kirim pengingat lewat WhatsApp, untuk member tanpa akun. WhatsApp dibuka
 /// per orang, karena satu pesan hanya bisa dikirim ke satu nomor. Yang ditulis
@@ -64,10 +76,10 @@ class _ReminderPageState extends ConsumerState<ReminderPage>
     return reminderTemplate(pb.name, event);
   }
 
-  Future<void> _send(Member member, Due due) async {
+  Future<void> _send(Member member, Due due, PayDeadline deadline) async {
     final ok = await openWhatsApp(
       member.whatsapp!,
-      fillReminder(_message.text, member, due),
+      fillReminder(_message.text, member, due, deadline),
     );
     if (!mounted) return;
     if (ok) {
@@ -83,9 +95,9 @@ class _ReminderPageState extends ConsumerState<ReminderPage>
     }
   }
 
-  Future<void> _copy(Member member, Due due) async {
+  Future<void> _copy(Member member, Due due, PayDeadline deadline) async {
     await Clipboard.setData(
-      ClipboardData(text: fillReminder(_message.text, member, due)),
+      ClipboardData(text: fillReminder(_message.text, member, due, deadline)),
     );
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -117,6 +129,7 @@ class _ReminderPageState extends ConsumerState<ReminderPage>
     final next = unpaid
         .where((u) => u.$1.whatsapp != null && !u.$2.remindedRecently(now))
         .firstOrNull;
+    PayDeadline deadline(Due due) => state.duesSystem.deadlineOf(event, due);
 
     return Scaffold(
       body: YbNightLayout(
@@ -157,7 +170,7 @@ class _ReminderPageState extends ConsumerState<ReminderPage>
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      '{nama} dan {nominal} diganti otomatis untuk tiap penerima.',
+                      '{nama}, {nominal}, dan {batas} diganti otomatis untuk tiap penerima.',
                       style: YbText.body(size: 14, color: YbColors.muted),
                     ),
                   ] else ...[
@@ -165,10 +178,11 @@ class _ReminderPageState extends ConsumerState<ReminderPage>
                       template: _message.text,
                       member: (next ?? unpaid.first).$1,
                       due: (next ?? unpaid.first).$2,
+                      deadline: deadline((next ?? unpaid.first).$2),
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Nama dan nominalnya menyesuaikan tiap orang.',
+                      'Nama, nominal, dan batas bayarnya menyesuaikan tiap orang.',
                       style: YbText.body(size: 14, color: YbColors.muted),
                     ),
                   ],
@@ -194,8 +208,8 @@ class _ReminderPageState extends ConsumerState<ReminderPage>
                           due: due,
                           now: now,
                           next: member.id == next?.$1.id,
-                          onSend: () => _send(member, due),
-                          onCopy: () => _copy(member, due),
+                          onSend: () => _send(member, due, deadline(due)),
+                          onCopy: () => _copy(member, due, deadline(due)),
                         ),
                     ],
                   ),
@@ -248,18 +262,21 @@ class _MessageHeading extends StatelessWidget {
   );
 }
 
-/// Balon chat berisi pesan persis seperti yang diterima [member]. Nama dan
-/// nominalnya ditebalkan karena hanya itu yang berubah untuk tiap orang.
+/// Balon chat berisi pesan persis seperti yang diterima [member]. Nama,
+/// nominal, dan batas bayarnya ditebalkan karena hanya itu yang berubah untuk
+/// tiap orang.
 class _MessageBubble extends StatelessWidget {
   const _MessageBubble({
     required this.template,
     required this.member,
     required this.due,
+    required this.deadline,
   });
 
   final String template;
   final Member member;
   final Due due;
+  final PayDeadline deadline;
 
   @override
   Widget build(BuildContext context) {
@@ -269,7 +286,7 @@ class _MessageBubble extends StatelessWidget {
       onMatch: (m) {
         spans.add(
           TextSpan(
-            text: _value(m[0]!, member, due),
+            text: _value(m[0]!, member, due, deadline),
             style: const TextStyle(fontWeight: FontWeight.w700),
           ),
         );
