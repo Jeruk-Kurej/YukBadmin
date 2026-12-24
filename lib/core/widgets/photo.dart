@@ -189,8 +189,6 @@ String resolvePhotoPath(String path, String? documentsDir) {
   return p.join(documentsDir, 'foto', p.basename(path));
 }
 
-/// Foto dari berkas di perangkat. Kalau [path] kosong atau berkasnya hilang,
-/// [fallback] yang ditampilkan.
 /// Awalan path berkas di Supabase Storage (`storage://bucket/path`).
 const storagePrefix = 'storage://';
 
@@ -198,6 +196,32 @@ const storagePrefix = 'storage://';
 /// aktif; null berarti tidak ada server.
 Future<String?> Function(String bucketPath)? signedPhotoUrl;
 
+/// Tautan yang sudah dibuat, supaya tidak diminta lagi setiap kali halamannya
+/// dibangun ulang. Berlaku satu jam, jadi dibuat baru setelah 50 menit.
+final _links = <String, ({DateTime at, Future<String?> url})>{};
+
+Future<String?> _signedLink(String bucketPath) {
+  final now = DateTime.now();
+  final known = _links[bucketPath];
+  if (known != null && now.difference(known.at).inMinutes < 50) {
+    return known.url;
+  }
+  final url = signedPhotoUrl!(bucketPath);
+  _links[bucketPath] = (at: now, url: url);
+  // Yang gagal dicoba lagi saat halamannya dibuka lagi.
+  url.then(
+    (link) {
+      if (link == null) _links.remove(bucketPath);
+    },
+    onError: (Object _) {
+      _links.remove(bucketPath);
+    },
+  );
+  return url;
+}
+
+/// Foto dari server atau dari berkas di HP. Kalau [path] kosong atau fotonya
+/// tidak bisa dibuka, [fallback] yang ditampilkan.
 class YbPhoto extends StatelessWidget {
   const YbPhoto({
     super.key,
@@ -206,6 +230,7 @@ class YbPhoto extends StatelessWidget {
     this.fit = BoxFit.cover,
     this.alignment = Alignment.center,
     this.expand = true,
+    this.thumb = false,
   });
 
   final String? path;
@@ -219,36 +244,79 @@ class YbPhoto extends StatelessWidget {
   /// Bagian foto yang tetap terlihat saat dipotong [fit].
   final Alignment alignment;
 
+  /// Foto kecil, paling lebar sepertiga layar: avatar, logo, pin peta, galeri,
+  /// dan gambar di baris daftar.
+  final bool thumb;
+
+  /// Lebar foto kecil saat dibaca, dalam piksel.
+  static const _small = 360;
+
+  /// Lebar foto di halaman saat dibaca, dalam piksel. Foto dari kamera jauh
+  /// lebih besar dari layar HP, dan membacanya utuh menghabiskan memori HP
+  /// lama. Sedikit lebih lebar dari layar, karena foto mendatar diperbesar
+  /// sampai menutup kepala halaman yang tinggi.
+  static int _wide(BuildContext context) =>
+      (MediaQuery.sizeOf(context).width *
+              MediaQuery.devicePixelRatioOf(context) *
+              1.25)
+          .round();
+
+  /// [full] yang sudah dibaca lebih kecil untuk halaman di belakangnya.
+  static ImageProvider? _known(BuildContext context, ImageProvider full) {
+    for (final width in [_wide(context), _small]) {
+      final small = ResizeImage(full, width: width);
+      var ready = false;
+      small
+          .obtainKey(ImageConfiguration.empty)
+          .then(
+            (key) => ready = PaintingBinding.instance.imageCache
+                .statusForKey(key)
+                .tracked,
+          );
+      if (ready) return small;
+    }
+    return null;
+  }
+
+  Widget _image(BuildContext context, ImageProvider full) {
+    Widget show(ImageProvider photo, {Widget? meanwhile}) => Image(
+      image: photo,
+      fit: fit,
+      alignment: alignment,
+      width: expand ? double.infinity : null,
+      height: expand ? double.infinity : null,
+      frameBuilder: meanwhile == null
+          ? null
+          : (_, child, frame, _) => frame == null ? meanwhile : child,
+      errorBuilder: (_, _, _) => meanwhile ?? fallback,
+    );
+    if (expand) {
+      return show(ResizeImage(full, width: thumb ? _small : _wide(context)));
+    }
+    // Jendela foto memakai foto utuh supaya tetap tajam saat diperbesar.
+    // Selagi dimuat, yang tadi terlihat di halamannya langsung tampil.
+    final known = _known(context, full);
+    return show(full, meanwhile: known == null ? null : show(known));
+  }
+
   @override
   Widget build(BuildContext context) {
     if (path == null || path!.isEmpty) return fallback;
     final p = path!;
-    Widget network(String url) => Image.network(
-      url,
-      fit: fit,
-      alignment: alignment,
-      width: expand ? double.infinity : null,
-      height: expand ? double.infinity : null,
-      errorBuilder: (_, _, _) => fallback,
-    );
-    if (p.startsWith('http')) return network(p);
+    if (p.startsWith('http')) return _image(context, NetworkImage(p));
     if (p.startsWith(storagePrefix)) {
       // Berkas di bucket privat (bukti transfer): tautan bertanda tangan.
-      final resolve = signedPhotoUrl;
-      if (resolve == null) return fallback;
+      if (signedPhotoUrl == null) return fallback;
       return FutureBuilder<String?>(
-        future: resolve(p.substring(storagePrefix.length)),
-        builder: (context, snap) =>
-            snap.data == null ? fallback : network(snap.data!),
+        future: _signedLink(p.substring(storagePrefix.length)),
+        builder: (context, snap) => snap.data == null
+            ? fallback
+            : _image(context, NetworkImage(snap.data!)),
       );
     }
-    return Image.file(
-      File(resolvePhotoPath(path!, photoDocumentsDir)),
-      fit: fit,
-      alignment: alignment,
-      width: expand ? double.infinity : null,
-      height: expand ? double.infinity : null,
-      errorBuilder: (_, _, _) => fallback,
+    return _image(
+      context,
+      FileImage(File(resolvePhotoPath(p, photoDocumentsDir))),
     );
   }
 }
@@ -291,7 +359,7 @@ class PhotoCircle extends StatelessWidget {
                   child: SizedBox(
                     width: size,
                     height: size,
-                    child: YbPhoto(path: path, fallback: fallback),
+                    child: YbPhoto(path: path, fallback: fallback, thumb: true),
                   ),
                 ),
                 // Tanpa foto, isi lingkaran sudah berupa ikon kamera; lencana
@@ -441,6 +509,7 @@ class PhotoStrip extends ConsumerWidget {
                       child: SizedBox.expand(
                         child: YbPhoto(
                           path: paths[i],
+                          thumb: true,
                           fallback: const PhotoPlaceholder(
                             icon: Icons.broken_image_outlined,
                           ),
@@ -530,6 +599,7 @@ class PhotoGallery extends StatelessWidget {
                 width: 120,
                 child: YbPhoto(
                   path: paths[i],
+                  thumb: true,
                   fallback: const PhotoPlaceholder(
                     icon: Icons.broken_image_outlined,
                   ),

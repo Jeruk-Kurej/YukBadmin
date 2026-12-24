@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../app/theme.dart';
+import 'batch_paint.dart';
 import 'mascot.dart';
 import 'motion.dart';
 
@@ -527,18 +528,8 @@ class _DashedBorder extends CustomPainter {
       ..color = color
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.5;
-    final path = Path()
-      ..addRRect(
-        RRect.fromRectAndRadius(
-          (Offset.zero & size).deflate(0.75),
-          Radius.circular(radius),
-        ),
-      );
-    for (final metric in path.computeMetrics()) {
-      for (var d = 0.0; d < metric.length; d += 12) {
-        canvas.drawPath(metric.extractPath(d, d + 7), paint);
-      }
-    }
+    final box = (Offset.zero & size).deflate(0.75);
+    canvas.drawPath(dashedBox(box, radius: radius, dash: 7, step: 12), paint);
   }
 
   @override

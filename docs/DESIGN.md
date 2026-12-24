@@ -23,7 +23,7 @@ Diputuskan Hanzelius: **iPhone mengikuti Apple HIG, Android mengikuti Material 3
 | Bagian | iPhone | Android |
 |---|---|---|
 | Tab bar (`YbTabBar`) | Kaca mengambang, ikon SF Symbols | `NavigationBar` menempel, penanda `primarySoft`, ikon Material |
-| Pindah halaman | Geser dari kanan, geser tepi kiri untuk kembali | Transisi Android, gestur kembali prediktif |
+| Pindah halaman | Geser dari kanan, geser tepi kiri untuk kembali | Transisi Android, gestur kembali prediktif. Android 13 ke bawah: `YbLightPageTurn` (§6a) |
 | Tombol kembali (`ybBackIcon`) | Chevron | Panah |
 | Bilah ringkas dan bar tombol bawah (`YbGlass`) | Kaca buram | Warna penuh |
 | Efek tekan | Redup sebentar | Riak |
@@ -100,8 +100,9 @@ Tiga keluarga huruf yang dibundel di `assets/fonts` (`YbFonts`), sama di iPhone 
 - **`YbSegmented`**: pilihan 2–3 opsi tetap (Ikut/Tidak ikut, Mendatang/Riwayat, Masuk/Daftar, Sistem/Terang/Gelap).
 - **`YbChoiceChip`**: chip pil; terpilih = isi limau dan garis `popEdge`. Di Android ditambah centang. `round: true` untuk kotak level F–S.
 - **`YbPullDown`** (`core/widgets/pull_down.dart`): pilihan dari daftar pendek (area, hari) memakai menu yang menempel di tombolnya, dengan centang di kiri pilihan aktif. Jangan memakai sheet dari bawah untuk dropdown.
-- **`showYbHalfSheet`** (`core/widgets/half_sheet.dart`): sheet penjelasan (misalnya "Arti level") terbuka setengah layar dengan grabber, lalu ditarik ke atas oleh pengguna. Tanpa tombol X.
+- **`showYbHalfSheet`** (`core/widgets/half_sheet.dart`): sheet penjelasan (misalnya "Arti level") terbuka dua pertiga layar dengan grabber, lalu ditarik ke atas oleh pengguna. Tanpa tombol X. Selama isinya belum habis, tepi bawahnya menipis, supaya isi yang terpotong pas di antara dua baris tidak dikira sudah selesai.
 - **`LevelHeading`**: label "Level" dengan ikon "?" persis di sebelahnya (bukan tautan rata kanan), membuka "Arti level".
+- **`LevelScale`** (`level_guide.dart`): urutan F sampai S yang hurufnya makin besar, di atas biru malam. Dipakai untuk **menampilkan** level: panel Akun dan kepala "Arti level". Hurufnya tidak pernah diberi kotak atau bulatan, karena itu bentuk pilihan (`YbChoiceChip`) dan orang mengira bisa ditekan.
 - **`YbTabBar`** (gaya iPhone; Android lihat §1a): tab bar pil mengambang dengan latar buram. Satu kapsul abu-abu bergeser halus ke tab aktif (320 ms, easeOutCubic, getar ringan), ikon dan teks tab aktif berwarna `primary`, tab lain `muted`, seperti tab bar iOS. Ikon tab memakai `CupertinoIcons` (gaya SF Symbols): garis saat tidak aktif, isi saat aktif (`house`/`house_fill`, `bag`/`bag_fill`, `person_crop_circle`/`person_crop_circle_fill`, dan seterusnya), bukan ikon Material. Kacanya memakai `YbGlass` (buram 24, latar `bg` 72 %, garis tipis), sama persis dengan bilah judul ringkas di atas. Shell memasang `Scaffold(extendBody: true)`, jadi isi halaman tab lewat di balik kaca. Padding bawah isi gulir di halaman tab memakai `ybScrollBottom(context)` (sudah termasuk tinggi tab bar) supaya item terakhir bisa digulir sampai di atas tab bar. Peta PB tidak lewat di balik tab bar karena panel bawahnya harus tetap terlihat.
 - **Kartu PB** (`PbPhotoCard`): foto dengan gradasi, label kuota di kiri atas, level `YbText.hero` di kanan atas, nama tebal; di bawahnya jadwal, iuran `YbText.score`, jumlah dan jenis member.
 - **Tombol:** utama pil 52 `primary`; kedua bergaris `control` 44. Satu tombol utama per kartu.
@@ -136,6 +137,7 @@ Tiga keluarga huruf yang dibundel di `assets/fonts` (`YbFonts`), sama di iPhone 
 - **Gaya tiket dan komik (23 Desember 2026):** tiket sesi jadi induk gaya kartu sorotan, dan sentuhan komik mengikuti warnanya: biru malam, limau, dan putih.
   - Semua kartu sorotan bertepi dan berbayangan padat sama (`YbDepth.popEdge`).
   - **Panel miring dan titik cetak** (`YbPanelPainter`, `core/widgets/comic.dart`) hanya di kartu bergambar: Selamat datang, Tahukah Kamu?, dan lembar "Bukti terkirim". Tidak untuk daftar, formulir, layar pengurus, dan layar admin.
+  - **Poster pengenalan** (`intro_posters.dart`): tiga layar pertama app adalah poster satu kata, "Cari", "Main", dan "Rapi", masing-masing dengan warna latar sendiri. Di bawah katanya ada contoh isi app, jadi orang langsung tahu app ini untuk apa. Contohnya memakai widget aslinya dengan data contoh: `PbListCard` (kartu PB di Peta), `SessionTicket` (tiket sesi di Beranda), dan `PbNumbers` (angka ringkas di Beranda pengurus). Jangan menggambar tiruannya; dengan widget asli, contohnya ikut berubah saat halamannya diubah. Tanpa maskot; maskot baru menyapa di Selamat datang.
   - **Tiket** (`YbTicket`, `core/widgets/ticket.dart`): tiket sesi di Beranda dan kartu PB-ku. Belum ada jadwal = potongan putus-putus berisi kok, "Jadwal belum keluar", dan maskot hanya di kartu pertama. Tombol kecil hanya muncul kalau ada yang perlu dilakukan; tidak ada "Semua beres".
   - **Cap** (`YbStamp`): "LUNAS" di tagihan terakhir yang sudah dibayar.
   - **Iuran di Profil PB** (`FeeCards`): member tetap = kartu gantung biru malam bertali limau, insidental = tiket limau berlekuk.
@@ -264,6 +266,21 @@ Label status di baris daftar diisi lewat `tag`, bukan `trailing`, supaya ikut tu
 - Komponen gerak ada di `lib/core/widgets/motion.dart`: `YbRollingText` (angka bergulir), `YbSubmitButton` (tombol, memuat, centang), `YbCollapse` (item mengecil sebelum dihapus), dan `YbShared` (foto kartu membesar ke halaman detail).
 - Durasi 150–250ms, yang masuk pakai ease-out, yang keluar lebih cepat (`YbMotion`).
 - Hormati "kurangi gerak" (`MediaQuery.disableAnimations`).
+
+### 6a. Ringan di HP lama (24 Desember 2026)
+
+Di Android, satu gambar kecil yang bergerak membuat seluruh layar digambar ulang di tiap bingkai. HP lama tidak sanggup kalau itu terjadi terus-menerus, jadi yang bergerak dan yang digambar dijaga sedikit.
+
+- **Gerak yang berulang sendiri** (maskot, kok, raket) memakai `YbIdleMotion` (`idle_motion.dart`): jalan sekitar 13 detik selama terlihat, berhenti saat halaman digulir, lalu istirahat. Digulir atau dibuka lagi, geraknya mulai lagi. Jangan membuat `AnimationController.repeat()` sendiri untuk hiasan.
+- **Yang tertutup tidak digambar.** Isi di bawah layar pembuka atau kerangka masuk dibungkus `YbCovered`.
+- **Pola dari banyak garis atau titik** digambar sekali jalan: `paintLines`, `paintNet`, serta `dashedPath` dan `dashedBox` untuk garis putus-putus (`batch_paint.dart`), `paintPrintDots` (`comic.dart`). Satu garis satu perintah membuat satu kartu berisi ratusan perintah gambar.
+- **Tanpa lapisan tembus pandang sebesar layar** (`Opacity`, `FadeTransition`, `ShaderMask`). Untuk memudar, tutup dengan warna latar yang menipis (`YbTabCover`).
+- **Android 13 ke bawah** memakai `YbLightPageTurn`: geraknya sama, tetapi yang digambar selalu satu halaman saja.
+- **Halaman gulir** yang bukan daftar dibagi jadi beberapa `RepaintBoundary`, supaya saat digulir cukup digeser. `YbArcHero`, `YbSheetHeader`, dan `YbGroup` sudah melakukannya sendiri.
+- **Daftar panjang** hanya membangun yang terlihat: baris langsung di `ListView` (`productRows`) atau berhalaman (`YbPagedGroup`).
+- **Foto** dibaca sebesar yang tampil. Avatar, logo, dan pin peta memakai `YbPhoto(thumb: true)`, gambar produk di baris daftar `ProductImage(thumb: true)`.
+
+Dijaga `test/light_phone_test.dart`: layar yang didiamkan tidak menggambar apa pun, dan halaman yang digulir hanya menggambar ulang sedikit.
 
 ## 7. Foto dan ikon
 

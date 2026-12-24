@@ -307,15 +307,19 @@ class _YbAutoCarouselState extends ConsumerState<YbAutoCarousel> {
                       children: [
                         for (var i = 0; i < count + copies; i++) ...[
                           if (i > 0) SizedBox(width: widget.gap),
-                          SizedBox(
-                            width: width,
-                            child: _copy(
-                              i >= count,
-                              widget.itemBuilder(
-                                context,
-                                i % count,
-                                width,
-                                i % count == _index,
+                          // Lapisan sendiri per kartu: saat bergeser, HP cukup
+                          // memindahkannya tanpa menggambar ulang.
+                          RepaintBoundary(
+                            child: SizedBox(
+                              width: width,
+                              child: _copy(
+                                i >= count,
+                                widget.itemBuilder(
+                                  context,
+                                  i % count,
+                                  width,
+                                  i % count == _index,
+                                ),
                               ),
                             ),
                           ),

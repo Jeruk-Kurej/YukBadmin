@@ -12,6 +12,7 @@ import 'package:intl/intl.dart';
 
 import '../../app/platform.dart';
 import '../../app/theme.dart';
+import 'batch_paint.dart';
 import 'fit_text.dart';
 import 'photo.dart';
 import 'yb_brand.dart' show ybTabReselected;
@@ -402,7 +403,9 @@ class YbGroup extends StatelessWidget {
         ],
       ),
     );
-    if (look != YbCardLook.sticker) return group;
+    // Lapisan sendiri: saat halaman digulir cukup digeser, tidak digambar
+    // ulang.
+    if (look != YbCardLook.sticker) return RepaintBoundary(child: group);
     // Ruang kanan bawah untuk bayangan padat, supaya lebarnya sejajar dengan
     // kartu stiker lain di layar yang sama.
     return Padding(
@@ -1373,7 +1376,7 @@ class YbAvatar extends StatelessWidget {
       child: SizedBox(
         width: size,
         height: size,
-        child: YbPhoto(path: photoPath, fallback: initialsCircle),
+        child: YbPhoto(path: photoPath, fallback: initialsCircle, thumb: true),
       ),
     );
     if (!zoomable) return photo;
@@ -1856,35 +1859,51 @@ class _YbPagedGroupState<T> extends State<YbPagedGroup<T>> {
 /// Motif jaring net badminton yang sangat samar untuk area kosong (sampul,
 /// keadaan kosong, kartu ajakan). Hanya hiasan, tidak dibacakan.
 class YbNetPattern extends StatelessWidget {
-  const YbNetPattern({super.key, required this.color, this.cell = 14});
+  const YbNetPattern({
+    super.key,
+    required this.color,
+    this.cell = 14,
+    this.fadeOut = false,
+    this.fadeInFrom,
+  });
 
   final Color color;
   final double cell;
+
+  /// Memudar dari kiri sampai hilang di tepi kanan.
+  final bool fadeOut;
+
+  /// Baru muncul mulai bagian lebar ini (0–1), lalu makin jelas ke kanan.
+  final double? fadeInFrom;
 
   @override
   Widget build(BuildContext context) =>
-      ExcludeSemantics(child: CustomPaint(painter: _NetPainter(color, cell)));
+      ExcludeSemantics(child: CustomPaint(painter: _NetPainter(this)));
 }
 
 class _NetPainter extends CustomPainter {
-  const _NetPainter(this.color, this.cell);
+  const _NetPainter(this.net);
 
-  final Color color;
-  final double cell;
+  final YbNetPattern net;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final p = Paint()
-      ..color = color
-      ..strokeWidth = 1;
+    final clear = net.color.withValues(alpha: 0);
     // Jaring miring 45°, seperti anyaman net dilihat dari dekat.
-    final span = size.width + size.height;
-    for (var d = -size.height; d < span; d += cell) {
-      canvas.drawLine(Offset(d, 0), Offset(d + size.height, size.height), p);
-      canvas.drawLine(Offset(d, size.height), Offset(d + size.height, 0), p);
-    }
+    paintNet(
+      canvas,
+      size,
+      cell: net.cell,
+      start: net.fadeInFrom == null ? net.color : clear,
+      end: net.fadeOut ? clear : net.color,
+      left: size.width * (net.fadeInFrom ?? 0),
+    );
   }
 
   @override
-  bool shouldRepaint(_NetPainter old) => old.color != color || old.cell != cell;
+  bool shouldRepaint(_NetPainter old) =>
+      old.net.color != net.color ||
+      old.net.cell != net.cell ||
+      old.net.fadeOut != net.fadeOut ||
+      old.net.fadeInFrom != net.fadeInFrom;
 }

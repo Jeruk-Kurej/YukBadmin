@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/theme.dart';
 import 'motion.dart' show YbMotion;
 
 /// Tombol kembali Android di layar tab: dari tab lain ke tab pertama dulu,
@@ -59,6 +60,35 @@ class _YbTabFadeState extends State<YbTabFade>
   }
 
   @override
-  Widget build(BuildContext context) =>
-      FadeTransition(opacity: _opacity, child: widget.child);
+  Widget build(BuildContext context) => CustomPaint(
+    foregroundPainter: YbTabCover(shown: _opacity, color: YbColors.bg),
+    child: RepaintBoundary(child: widget.child),
+  );
+}
+
+/// Warna latar yang menipis di atas isi tab. Hasilnya sama dengan isi yang
+/// memudar masuk, tapi tanpa lapisan selayar penuh yang berat untuk HP lama.
+class YbTabCover extends CustomPainter {
+  YbTabCover({required this.shown, required this.color})
+    : super(repaint: shown);
+
+  /// 0 = isinya belum terlihat, 1 = terlihat penuh.
+  final Animation<double> shown;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (shown.value >= 1) return;
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()..color = color.withValues(alpha: 1 - shown.value),
+    );
+  }
+
+  @override
+  bool? hitTest(Offset position) => false;
+
+  @override
+  bool shouldRepaint(YbTabCover old) =>
+      old.shown != shown || old.color != color;
 }

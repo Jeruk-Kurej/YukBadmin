@@ -4,6 +4,10 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'idle_motion.dart';
+
+export 'idle_motion.dart' show mascotLoopProvider;
+
 /// Pose maskot. Gambarnya dibuat oleh `tool/cut_mascot.py`.
 enum MascotPose {
   /// Menunjuk ke kanan atas.
@@ -31,12 +35,9 @@ enum MascotPose {
 /// Lebar dibanding tinggi gambar pose.
 const mascotAspect = 528 / 660;
 
-/// Gerak diam (bernapas) hanya menyala di app sungguhan (`main.dart`), supaya
-/// tes bisa menunggu layar tenang.
-final mascotLoopProvider = Provider<bool>((ref) => false);
-
 /// Maskot pemandu: muncul dari bawah, mendorong tangannya dua kali ke arah
-/// yang ditunjuk, lalu bernapas pelan. Bila animasi dikurangi, langsung diam.
+/// yang ditunjuk, lalu bernapas pelan sebentar ([YbIdleMotion]). Bila animasi
+/// dikurangi, langsung diam.
 class Mascot extends ConsumerStatefulWidget {
   const Mascot({
     super.key,
@@ -76,7 +77,8 @@ class Mascot extends ConsumerStatefulWidget {
   ConsumerState<Mascot> createState() => _MascotState();
 }
 
-class _MascotState extends ConsumerState<Mascot> with TickerProviderStateMixin {
+class _MascotState extends ConsumerState<Mascot>
+    with TickerProviderStateMixin, YbIdleMotion {
   /// Bagian awal [_enter] untuk naik; sisanya untuk dorongan tangan.
   static const _riseEnd = 0.4;
 
@@ -84,11 +86,15 @@ class _MascotState extends ConsumerState<Mascot> with TickerProviderStateMixin {
     vsync: this,
     duration: const Duration(milliseconds: 1300),
   );
-  late final _idle = AnimationController(
+  @override
+  late final idle = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 3200),
   );
   var _started = false;
+
+  @override
+  bool get idleActive => widget.active;
 
   bool get _reduce => MediaQuery.disableAnimationsOf(context);
 
@@ -101,7 +107,6 @@ class _MascotState extends ConsumerState<Mascot> with TickerProviderStateMixin {
       widget.active ? _enter.forward(from: 0) : _enter.value = 1;
     }
     _started = true;
-    _syncIdle();
   }
 
   @override
@@ -114,24 +119,15 @@ class _MascotState extends ConsumerState<Mascot> with TickerProviderStateMixin {
         _enter.forward(from: _riseEnd);
       }
     }
-    _syncIdle();
-  }
-
-  void _syncIdle() {
-    final run = !_reduce && widget.active && ref.read(mascotLoopProvider);
-    if (!run) {
-      _idle
-        ..stop()
-        ..value = 0;
-    } else if (!_idle.isAnimating) {
-      _idle.repeat();
+    if (old.active != widget.active || old.playKey != widget.playKey) {
+      syncIdle();
     }
   }
 
   @override
   void dispose() {
     _enter.dispose();
-    _idle.dispose();
+    idle.dispose();
     super.dispose();
   }
 
@@ -149,43 +145,54 @@ class _MascotState extends ConsumerState<Mascot> with TickerProviderStateMixin {
           pose: widget.pose,
           height: height,
           outline: widget.outline,
-          phase: _idle,
+          phase: idle,
         ),
       ),
     );
-    return AnimatedBuilder(
-      animation: Listenable.merge([_enter, _idle]),
-      child: image,
-      builder: (context, child) {
-        final t = _enter.value;
-        final rise = const Interval(
-          0,
-          _riseEnd,
-          curve: Curves.easeOutBack,
-        ).transform(t);
-        // Dua dorongan yang makin kecil.
-        final u = const Interval(_riseEnd, 1).transform(t);
-        final nudge = math.sin(u * 2 * math.pi).abs() * (1 - u * 0.5);
-        final breath = math.sin(_idle.value * 2 * math.pi);
-        final lift = widget.float ? height * 0.019 : 2;
-        final wave = widget.pose == MascotPose.sapa;
-        final push = wave ? Offset.zero : Offset(side, up) * (height * 0.04);
-        return Opacity(
-          opacity: (t / 0.2).clamp(0, 1),
-          child: Transform.translate(
-            offset:
-                push * nudge +
-                Offset(0, (1 - rise) * height * 0.4 - breath * lift),
-            child: Transform(
-              alignment: Alignment.bottomCenter,
-              transform: Matrix4.identity()
-                ..rotateZ(wave ? math.sin(u * 4 * math.pi) * (1 - u) * 0.08 : 0)
-                ..scaleByDouble(1, widget.float ? 1 : 1 + breath * 0.01, 1, 1),
-              child: child,
+    // Lapisan sendiri: tanpa ini, tiap gerak kecil ikut menggambar ulang
+    // seluruh halaman di sekitarnya.
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: Listenable.merge([_enter, idle]),
+        child: image,
+        builder: (context, child) {
+          final t = _enter.value;
+          final rise = const Interval(
+            0,
+            _riseEnd,
+            curve: Curves.easeOutBack,
+          ).transform(t);
+          // Dua dorongan yang makin kecil.
+          final u = const Interval(_riseEnd, 1).transform(t);
+          final nudge = math.sin(u * 2 * math.pi).abs() * (1 - u * 0.5);
+          final breath = math.sin(idle.value * 2 * math.pi);
+          final lift = widget.float ? height * 0.019 : 2;
+          final wave = widget.pose == MascotPose.sapa;
+          final push = wave ? Offset.zero : Offset(side, up) * (height * 0.04);
+          return Opacity(
+            opacity: (t / 0.2).clamp(0, 1),
+            child: Transform.translate(
+              offset:
+                  push * nudge +
+                  Offset(0, (1 - rise) * height * 0.4 - breath * lift),
+              child: Transform(
+                alignment: Alignment.bottomCenter,
+                transform: Matrix4.identity()
+                  ..rotateZ(
+                    wave ? math.sin(u * 4 * math.pi) * (1 - u) * 0.08 : 0,
+                  )
+                  ..scaleByDouble(
+                    1,
+                    widget.float ? 1 : 1 + breath * 0.01,
+                    1,
+                    1,
+                  ),
+                child: child,
+              ),
             ),
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 }
@@ -328,42 +335,61 @@ class _MascotFigureState extends State<MascotFigure> {
           pose: widget.pose,
           phase: widget.phase,
           outline: widget.outline,
+          pixelRatio: MediaQuery.devicePixelRatioOf(context),
         ),
       ),
     ),
   );
 }
 
-class _FigurePainter extends CustomPainter {
-  _FigurePainter({
-    required this.image,
-    required this.pose,
-    required this.phase,
-    required this.outline,
-  }) : super(repaint: phase);
+/// Gambar maskot yang sudah jadi untuk satu pose dan ukuran. Tepi putihnya
+/// dibuat dari dua belas salinan; kalau diulang di tiap bingkai, HP lama
+/// tersendat. Setelah jadi gambar, tiap bingkai cukup menempelkannya.
+class _FigureArt {
+  _FigureArt._(this.whole, this.parts);
 
-  final ui.Image? image;
-  final MascotPose pose;
-  final Animation<double> phase;
-  final bool outline;
+  /// Maskot utuh dalam pose diam.
+  final _Sheet whole;
+
+  /// Potongan yang bergerak sendiri, urut dari yang paling belakang. Kosong
+  /// kalau seluruh posenya diam.
+  final List<(_Sheet, _Limb?)> parts;
 
   static const _full = Rect.fromLTWH(0, 0, 528, 660);
+
+  /// Lebar tepi putih, dalam piksel gambar asli.
+  static const _edge = 8.0;
   static final _ink = Paint()..filterQuality = FilterQuality.medium;
   static final _white = Paint()
     ..filterQuality = FilterQuality.low
     ..colorFilter = const ColorFilter.mode(Colors.white, BlendMode.srcIn);
 
-  @override
-  void paint(Canvas canvas, Size size) {
-    final image = this.image;
-    if (image == null) return;
-    final source = Rect.fromLTWH(
-      0,
-      0,
-      image.width.toDouble(),
-      image.height.toDouble(),
-    );
-    canvas.scale(size.width / _full.width, size.height / _full.height);
+  static final _made = <(MascotPose, bool, int), _FigureArt>{};
+
+  /// Gambar untuk maskot setinggi [height] piksel layar.
+  static _FigureArt of(
+    ui.Image source,
+    MascotPose pose, {
+    required bool outline,
+    required int height,
+  }) {
+    // Tidak lebih besar dari gambar aslinya.
+    final rows = math.min(height, _full.height.toInt());
+    final key = (pose, outline, rows);
+    final art =
+        _made.remove(key) ?? _make(source, pose, outline, rows / _full.height);
+    // Yang terakhir dipakai di belakang; yang paling lama dilepas.
+    _made[key] = art;
+    if (_made.length > 8) _made.remove(_made.keys.first)!._dispose();
+    return art;
+  }
+
+  static _FigureArt _make(
+    ui.Image source,
+    MascotPose pose,
+    bool outline,
+    double scale,
+  ) {
     final limbs = _limbs[pose] ?? const <_Limb>[];
     var body = Path()..addRect(_full);
     if (pose == MascotPose.ajak) {
@@ -373,36 +399,146 @@ class _FigurePainter extends CustomPainter {
         body = Path.combine(PathOperation.difference, body, _polygon(l.shape));
       }
     }
+    final from = Rect.fromLTWH(
+      0,
+      0,
+      source.width.toDouble(),
+      source.height.toDouble(),
+    );
 
-    void part(Path clip, Paint paint, Offset shift) {
+    void ink(Canvas canvas, Path clip, [Paint? paint]) {
       canvas.save();
-      canvas.translate(shift.dx, shift.dy);
       canvas.clipPath(clip);
-      canvas.drawImageRect(image, source, _full, paint);
+      canvas.drawImageRect(source, from, _full, paint ?? _ink);
       canvas.restore();
     }
 
-    void whole(Paint paint, Offset shift) {
-      // Tangan di belakang badan.
-      for (final l in limbs) {
-        final angle = l.degrees * math.sin(2 * math.pi * l.beats * phase.value);
+    void edge(Canvas canvas, Path clip) {
+      for (var i = 0; i < 12; i++) {
+        final shift = Offset.fromDirection(i * math.pi / 6, _edge);
         canvas.save();
-        canvas.translate(l.pivot.dx, l.pivot.dy);
-        canvas.rotate(angle * math.pi / 180);
-        canvas.translate(-l.pivot.dx, -l.pivot.dy);
-        part(_polygon(l.shape), paint, shift);
+        canvas.translate(shift.dx, shift.dy);
+        ink(canvas, clip, _white);
         canvas.restore();
       }
-      part(body, paint, shift);
     }
 
-    if (outline) {
-      const r = 8.0;
-      for (var i = 0; i < 12; i++) {
-        whole(_white, Offset.fromDirection(i * math.pi / 6, r));
-      }
+    // Tangan di belakang badan.
+    final pieces = [
+      for (final l in limbs) (_polygon(l.shape), l),
+      (body, null),
+    ];
+    Rect room(Path clip) =>
+        clip.getBounds().intersect(_full).inflate(outline ? _edge + 2 : 1);
+    return _FigureArt._(
+      _Sheet.draw(_full.inflate(outline ? _edge + 2 : 0), scale, (canvas) {
+        if (outline) {
+          for (final (clip, _) in pieces) {
+            edge(canvas, clip);
+          }
+        }
+        for (final (clip, _) in pieces) {
+          ink(canvas, clip);
+        }
+      }),
+      limbs.isEmpty
+          ? const []
+          : [
+              if (outline)
+                for (final (clip, limb) in pieces)
+                  (_Sheet.draw(room(clip), scale, (c) => edge(c, clip)), limb),
+              for (final (clip, limb) in pieces)
+                (_Sheet.draw(room(clip), scale, (c) => ink(c, clip)), limb),
+            ],
+    );
+  }
+
+  void _dispose() {
+    whole.image.dispose();
+    for (final (sheet, _) in parts) {
+      sheet.image.dispose();
     }
-    whole(_ink, Offset.zero);
+  }
+}
+
+/// Gambar jadi dan letaknya di bidang maskot.
+class _Sheet {
+  _Sheet._(this.image, this.area);
+
+  factory _Sheet.draw(
+    Rect area,
+    double scale,
+    void Function(Canvas canvas) draw,
+  ) {
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder)
+      ..scale(scale)
+      ..translate(-area.left, -area.top);
+    draw(canvas);
+    final picture = recorder.endRecording();
+    final width = (area.width * scale).ceil();
+    final height = (area.height * scale).ceil();
+    final image = picture.toImageSync(width, height);
+    picture.dispose();
+    return _Sheet._(image, area.topLeft & Size(width / scale, height / scale));
+  }
+
+  final ui.Image image;
+  final Rect area;
+
+  static final _paint = Paint()..filterQuality = FilterQuality.low;
+
+  void paint(Canvas canvas) => canvas.drawImageRect(
+    image,
+    Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
+    area,
+    _paint,
+  );
+}
+
+class _FigurePainter extends CustomPainter {
+  _FigurePainter({
+    required this.image,
+    required this.pose,
+    required this.phase,
+    required this.outline,
+    required this.pixelRatio,
+  }) : super(repaint: _limbs.containsKey(pose) ? phase : null);
+
+  final ui.Image? image;
+  final MascotPose pose;
+  final Animation<double> phase;
+  final bool outline;
+  final double pixelRatio;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final image = this.image;
+    if (image == null || size.isEmpty) return;
+    final art = _FigureArt.of(
+      image,
+      pose,
+      outline: outline,
+      height: (size.height * pixelRatio).round(),
+    );
+    const full = _FigureArt._full;
+    canvas.scale(size.width / full.width, size.height / full.height);
+    final t = phase.value % 1;
+    if (t == 0 || art.parts.isEmpty) {
+      art.whole.paint(canvas);
+      return;
+    }
+    for (final (sheet, limb) in art.parts) {
+      canvas.save();
+      if (limb != null) {
+        final angle = limb.degrees * math.sin(2 * math.pi * limb.beats * t);
+        canvas.translate(limb.pivot.dx, limb.pivot.dy);
+        canvas.rotate(angle * math.pi / 180);
+        canvas.translate(-limb.pivot.dx, -limb.pivot.dy);
+      }
+      sheet.paint(canvas);
+      canvas.restore();
+    }
   }
 
   @override
@@ -410,5 +546,6 @@ class _FigurePainter extends CustomPainter {
       old.image != image ||
       old.pose != pose ||
       old.outline != outline ||
-      old.phase != phase;
+      old.phase != phase ||
+      old.pixelRatio != pixelRatio;
 }

@@ -189,50 +189,40 @@ class _PriceTag extends StatelessWidget {
   }
 }
 
-/// Grid dua kolom yang tingginya mengikuti isi, supaya teks panjang tidak
-/// terpotong di layar kecil atau teks besar.
-class ProductGrid extends StatelessWidget {
-  const ProductGrid({
-    super.key,
-    required this.products,
-    this.shopNames,
-    this.source = StatSource.perlengkapan,
-  });
-
-  final List<Product> products;
-  final Map<String, String>? shopNames;
-  final StatSource source;
-
-  @override
-  Widget build(BuildContext context) {
-    final rows = <Widget>[];
-    for (var i = 0; i < products.length; i += 2) {
-      rows.add(
-        IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (var j = i; j < i + 2; j++) ...[
-                if (j > i) const SizedBox(width: 10),
-                Expanded(
-                  child: j < products.length
-                      ? ProductCard(
-                          product: products[j],
-                          shopName: shopNames?[products[j].shopId],
-                          source: source,
-                        )
-                      : const SizedBox.shrink(),
-                ),
-              ],
+/// Produk dua kolom, satu baris per widget. Tingginya mengikuti isi, supaya
+/// teks panjang tidak terpotong di layar kecil atau teks besar.
+///
+/// Taruh langsung di dalam ListView. Dengan begitu yang dibangun hanya baris
+/// yang terlihat, bukan semua produk sekaligus.
+List<Widget> productRows(
+  List<Product> products, {
+  Map<String, String>? shopNames,
+  StatSource source = StatSource.perlengkapan,
+}) => [
+  for (var i = 0; i < products.length; i += 2)
+    Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var j = i; j < i + 2; j++) ...[
+              if (j > i) const SizedBox(width: 10),
+              Expanded(
+                child: j < products.length
+                    ? ProductCard(
+                        product: products[j],
+                        shopName: shopNames?[products[j].shopId],
+                        source: source,
+                      )
+                    : const SizedBox.shrink(),
+              ),
             ],
-          ),
+          ],
         ),
-      );
-      rows.add(const SizedBox(height: 10));
-    }
-    return Column(children: rows);
-  }
-}
+      ),
+    ),
+];
 
 /// P16 Perlengkapan (feed).
 class GearFeedPage extends ConsumerStatefulWidget {
@@ -258,6 +248,10 @@ class _GearFeedPageState extends ConsumerState<GearFeedPage> {
     final shops = ref.watch(shopsProvider).value ?? const <Shop>[];
     final shopNames = {for (final s in shops) s.id: s.name};
     final q = _search.text.trim().toLowerCase();
+    Widget pad(Widget child) => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: child,
+    );
 
     return YbCollapsingTitle(
       title: 'Perlengkapan',
@@ -339,51 +333,56 @@ class _GearFeedPageState extends ConsumerState<GearFeedPage> {
               ),
             ),
             const SizedBox(height: 16),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: products.when(
-                loading: () => const YbListSkeleton(itemHeight: 140),
-                error: (_, _) => YbEmptyState(
-                  icon: Icons.cloud_off_outlined,
-                  title: 'Produk gagal dimuat',
-                  message: 'Periksa koneksimu, lalu coba lagi.',
-                  actionLabel: 'Coba lagi',
-                  onAction: () => reloadGear(ref),
+            ...products.when(
+              loading: () => [pad(const YbListSkeleton(itemHeight: 140))],
+              error: (_, _) => [
+                pad(
+                  YbEmptyState(
+                    icon: Icons.cloud_off_outlined,
+                    title: 'Produk gagal dimuat',
+                    message: 'Periksa koneksimu, lalu coba lagi.',
+                    actionLabel: 'Coba lagi',
+                    onAction: () => reloadGear(ref),
+                  ),
                 ),
-                data: (all) {
-                  final shown =
-                      all
-                          .where(
-                            (p) => _category == null || p.category == _category,
-                          )
-                          .where(
-                            (p) =>
-                                q.isEmpty ||
-                                '${p.name} ${p.category.label} ${shopNames[p.shopId] ?? ''}'
-                                    .toLowerCase()
-                                    .contains(q),
-                          )
-                          .toList()
-                        ..sort((a, b) {
-                          if (a.inStock != b.inStock) return a.inStock ? -1 : 1;
-                          return a.name.compareTo(b.name);
-                        });
-                  if (shown.isEmpty) {
-                    return YbEmptyState(
-                      icon: Icons.search_off,
-                      title: 'Produk tidak ditemukan',
-                      message:
-                          'Coba kata kunci lain atau pilih kategori Semua.',
-                      actionLabel: 'Hapus pencarian',
-                      onAction: () => setState(() {
-                        _search.clear();
-                        _category = null;
-                      }),
-                    );
-                  }
-                  return ProductGrid(products: shown, shopNames: shopNames);
-                },
-              ),
+              ],
+              data: (all) {
+                final shown =
+                    all
+                        .where(
+                          (p) => _category == null || p.category == _category,
+                        )
+                        .where(
+                          (p) =>
+                              q.isEmpty ||
+                              '${p.name} ${p.category.label} ${shopNames[p.shopId] ?? ''}'
+                                  .toLowerCase()
+                                  .contains(q),
+                        )
+                        .toList()
+                      ..sort((a, b) {
+                        if (a.inStock != b.inStock) return a.inStock ? -1 : 1;
+                        return a.name.compareTo(b.name);
+                      });
+                if (shown.isEmpty) {
+                  return [
+                    pad(
+                      YbEmptyState(
+                        icon: Icons.search_off,
+                        title: 'Produk tidak ditemukan',
+                        message:
+                            'Coba kata kunci lain atau pilih kategori Semua.',
+                        actionLabel: 'Hapus pencarian',
+                        onAction: () => setState(() {
+                          _search.clear();
+                          _category = null;
+                        }),
+                      ),
+                    ),
+                  ];
+                }
+                return productRows(shown, shopNames: shopNames);
+              },
             ),
           ],
         ),

@@ -119,7 +119,7 @@ class _PbMapViewState extends ConsumerState<PbMapView> {
           title: 'Peta PB gagal dimuat',
           message: 'Periksa koneksimu, lalu coba lagi.',
           actionLabel: 'Coba lagi',
-          onAction: () => ref.invalidate(pbListProvider),
+          onAction: () => reloadPbs(ref),
         ),
       ),
       data: (list) {
@@ -311,6 +311,7 @@ class _PbPin extends StatelessWidget {
       child: ClipOval(
         child: YbPhoto(
           path: pb.logoPath ?? pb.photoPaths.firstOrNull,
+          thumb: true,
           fallback: Icon(
             Icons.sports_tennis,
             size: selected ? 24 : 18,

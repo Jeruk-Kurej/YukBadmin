@@ -12,7 +12,7 @@ import '../data/gear_models.dart';
 import '../state/gear_providers.dart';
 import '../../manage/state/manage_providers.dart' show nowProvider;
 import '../../shop/data/stats_models.dart';
-import 'gear_feed_page.dart' show ProductGrid;
+import 'gear_feed_page.dart' show productRows;
 import '../../manage/pages/manage_widgets.dart'
     show BottomActionBar, YbGlassBottomLayout, openExternal, webUri;
 import 'product_detail_page.dart' show MissingGear, contactShop, gearLoadState;
@@ -147,21 +147,19 @@ class _ShopDetailPageState extends ConsumerState<ShopDetailPage> {
                   ),
                   const SizedBox(height: 14),
                 ],
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child:
-                      productState ??
-                      (all.isEmpty
-                          ? const YbEmptyState(
-                              icon: Icons.inventory_2_outlined,
-                              title: 'Belum ada produk',
-                              message: 'Toko ini belum menambahkan produk. Tanya langsung lewat WhatsApp.',
-                            )
-                          : ProductGrid(
-                              products: shown,
-                              source: StatSource.toko,
-                            )),
-                ),
+                if (productState == null && all.isNotEmpty)
+                  ...productRows(shown, source: StatSource.toko)
+                else
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child:
+                        productState ??
+                        const YbEmptyState(
+                          icon: Icons.inventory_2_outlined,
+                          title: 'Belum ada produk',
+                          message: 'Toko ini belum menambahkan produk. Tanya langsung lewat WhatsApp.',
+                        ),
+                  ),
               ],
             ),
           ),

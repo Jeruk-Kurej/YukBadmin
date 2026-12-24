@@ -48,12 +48,15 @@ class _LogoPainter extends CustomPainter {
 
 /// Menggambar kok YukBadmin selebar [width] dari pojok kiri atas kanvas.
 /// [flutter] (0–1, berulang) menggetarkan bulunya sedikit; null berarti diam.
+/// [outline] memberi tepi di sekeliling seluruh kok, supaya gabus putihnya
+/// tetap terbaca di latar terang.
 void paintShuttle(
   Canvas canvas,
   double width, {
   bool onDark = true,
   Color gap = Colors.transparent,
   double? flutter,
+  Color? outline,
 }) {
   canvas.scale(width / 200);
   canvas.translate(58, 128);
@@ -74,42 +77,59 @@ void paintShuttle(
     ..color = onDark ? YbPalette.light.night : gap
     ..style = PaintingStyle.stroke
     ..strokeWidth = 3;
-  for (final (i, (deg, len, color)) in feathers.indexed) {
-    final sway = flutter == null
-        ? 0.0
-        : 1.5 * math.sin(2 * math.pi * (3 * flutter - i * 0.16)) +
-              (i - 2) * 0.8 * math.sin(4 * math.pi * flutter);
+  void eachFeather(void Function(Path path, Color color) draw) {
+    for (final (i, (deg, len, color)) in feathers.indexed) {
+      final sway = flutter == null
+          ? 0.0
+          : 1.5 * math.sin(2 * math.pi * (3 * flutter - i * 0.16)) +
+                (i - 2) * 0.8 * math.sin(4 * math.pi * flutter);
+      canvas.save();
+      canvas.rotate((deg + sway) * math.pi / 180);
+      draw(
+        Path()
+          ..moveTo(26, -6)
+          ..lineTo(len, -12)
+          ..quadraticBezierTo(len + 11, 0, len, 12)
+          ..lineTo(26, 6)
+          ..close(),
+        color,
+      );
+      canvas.restore();
+    }
+  }
+
+  const corkTilt = -32 * math.pi / 180;
+  final corkShape = Path()
+    ..moveTo(-4, -24)
+    ..lineTo(24, -20)
+    ..lineTo(24, 20)
+    ..lineTo(-4, 24)
+    ..arcTo(
+      Rect.fromCircle(center: const Offset(-4, 0), radius: 24),
+      math.pi / 2,
+      math.pi,
+      false,
+    )
+    ..close();
+  if (outline != null) {
+    final rim = Paint()
+      ..color = outline
+      ..style = PaintingStyle.stroke
+      ..strokeJoin = StrokeJoin.round
+      ..strokeWidth = 9;
+    eachFeather((path, _) => canvas.drawPath(path, rim));
     canvas.save();
-    canvas.rotate((deg + sway) * math.pi / 180);
-    final path = Path()
-      ..moveTo(26, -6)
-      ..lineTo(len, -12)
-      ..quadraticBezierTo(len + 11, 0, len, 12)
-      ..lineTo(26, 6)
-      ..close();
-    canvas.drawPath(path, Paint()..color = color);
-    canvas.drawPath(path, edge);
+    canvas.rotate(corkTilt);
+    canvas.drawPath(corkShape, rim);
     canvas.restore();
   }
+  eachFeather((path, color) {
+    canvas.drawPath(path, Paint()..color = color);
+    canvas.drawPath(path, edge);
+  });
   canvas.save();
-  canvas.rotate(-32 * math.pi / 180);
-  final cork = Paint()..color = night;
-  canvas.drawPath(
-    Path()
-      ..moveTo(-4, -24)
-      ..lineTo(24, -20)
-      ..lineTo(24, 20)
-      ..lineTo(-4, 24)
-      ..close(),
-    cork,
-  );
-  canvas.drawArc(
-    Rect.fromCircle(center: const Offset(-4, 0), radius: 24),
-    math.pi / 2,
-    math.pi,
-    true,
-    cork,
-  );
+  canvas.rotate(corkTilt);
+  canvas.drawPath(corkShape, Paint()..color = night);
   final band = Paint()..color = bandGap;
   canvas.drawRect(const Rect.fromLTRB(4, -23, 8, 23), band);
   canvas.drawRect(const Rect.fromLTRB(14, -21.5, 18, 21.5), band);
@@ -177,26 +197,30 @@ class YbArcHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final top = MediaQuery.paddingOf(context).top;
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: ybOverlay(lightStatus: true, lightNav: YbColors.isDark),
-      child: PhysicalShape(
-        clipper: _ArcClipper(depth),
-        clipBehavior: Clip.antiAlias,
-        color: YbColors.night,
-        elevation: 3,
-        shadowColor: YbPalette.light.night.withValues(alpha: 0.35),
-        child: bleed
-            ? child
-            : CustomPaint(
-                painter: _CourtPainter(bottomInset: depth),
-                child: Padding(
-                  padding: padding.copyWith(
-                    top: padding.top + top,
-                    bottom: padding.bottom + depth,
+    // Lapisan sendiri: saat halaman digulir cukup digeser, tidak digambar
+    // ulang.
+    return RepaintBoundary(
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: ybOverlay(lightStatus: true, lightNav: YbColors.isDark),
+        child: PhysicalShape(
+          clipper: _ArcClipper(depth),
+          clipBehavior: Clip.antiAlias,
+          color: YbColors.night,
+          elevation: 3,
+          shadowColor: YbPalette.light.night.withValues(alpha: 0.35),
+          child: bleed
+              ? child
+              : CustomPaint(
+                  painter: _CourtPainter(bottomInset: depth),
+                  child: Padding(
+                    padding: padding.copyWith(
+                      top: padding.top + top,
+                      bottom: padding.bottom + depth,
+                    ),
+                    child: child,
                   ),
-                  child: child,
                 ),
-              ),
+        ),
       ),
     );
   }
@@ -335,7 +359,7 @@ class YbSheetHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final top = MediaQuery.paddingOf(context).top;
-    return AnnotatedRegion<SystemUiOverlayStyle>(
+    final header = AnnotatedRegion<SystemUiOverlayStyle>(
       value: ybOverlay(lightStatus: true, lightNav: YbColors.isDark),
       child: ColoredBox(
         color: YbColors.night,
@@ -403,6 +427,9 @@ class YbSheetHeader extends StatelessWidget {
         ),
       ),
     );
+    // Lapisan sendiri: saat halaman digulir cukup digeser, tidak digambar
+    // ulang.
+    return RepaintBoundary(child: header);
   }
 }
 

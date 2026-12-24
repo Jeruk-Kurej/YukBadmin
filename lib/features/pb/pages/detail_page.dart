@@ -43,7 +43,7 @@ class PbDetailPage extends ConsumerWidget {
           title: 'PB gagal dimuat',
           message: 'Periksa koneksimu, lalu coba lagi.',
           actionLabel: 'Coba lagi',
-          onAction: () => ref.invalidate(pbListProvider),
+          onAction: () => reloadPbs(ref),
         ),
       ),
       data: (pb) =>

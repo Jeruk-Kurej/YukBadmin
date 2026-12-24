@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../app/platform.dart';
 import '../../../app/theme.dart';
 import '../../../core/widgets/fit_text.dart';
+import '../../../core/widgets/motion.dart' show YbRollingText;
 import '../../../core/widgets/yb_widgets.dart';
 
 /// Membaca isian nominal. Null kalau kosong atau bukan angka.
@@ -162,6 +163,66 @@ class BottomActionBar extends StatelessWidget {
           );
         },
       );
+}
+
+/// Angka ringkas PB di Beranda pengurus: angkanya besar, artinya di bawahnya.
+/// Pengenalan app memakai kotak yang sama sebagai contoh.
+class PbNumbers extends StatelessWidget {
+  const PbNumbers(this.numbers, {super.key});
+
+  /// Angka dan artinya, dari kiri ke kanan.
+  final List<(String, String)> numbers;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    decoration: BoxDecoration(
+      color: YbBrand.nightRaised,
+      borderRadius: BorderRadius.circular(YbRadius.lg),
+      border: Border.all(color: YbColors.onNight.withValues(alpha: 0.12)),
+    ),
+    padding: const EdgeInsets.symmetric(vertical: 12),
+    child: IntrinsicHeight(
+      child: Row(
+        children: [
+          for (final (i, (value, label)) in numbers.indexed) ...[
+            if (i > 0)
+              VerticalDivider(
+                width: 1,
+                color: YbColors.onNight.withValues(alpha: 0.16),
+              ),
+            Expanded(child: _number(value, label)),
+          ],
+        ],
+      ),
+    ),
+  );
+
+  Widget _number(String value, String label) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      FittedBox(
+        fit: BoxFit.scaleDown,
+        child: YbRollingText(
+          value,
+          style: YbText.score(size: 26, color: YbColors.onNight),
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            label,
+            style: YbText.body(
+              size: 13,
+              color: YbColors.onNight.withValues(alpha: 0.75),
+            ),
+            softWrap: false,
+          ),
+        ),
+      ),
+    ],
+  );
 }
 
 /// Judul bagian bernomor untuk formulir panjang: nomor di lingkaran stiker

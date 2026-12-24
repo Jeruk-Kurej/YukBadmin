@@ -241,10 +241,14 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                 ],
               ),
             ),
+            // Lapisan sendiri, supaya kolom cari di atasnya tidak ikut digambar
+            // ulang saat petanya digeser.
             Expanded(
-              child: PbMapView(
-                onClearFilters: _clearAll,
-                onShowList: () => context.pop(),
+              child: RepaintBoundary(
+                child: PbMapView(
+                  onClearFilters: _clearAll,
+                  onShowList: () => context.pop(),
+                ),
               ),
             ),
           ],
@@ -332,7 +336,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                     title: 'Daftar PB gagal dimuat',
                     message: 'Periksa koneksimu, lalu coba lagi.',
                     actionLabel: 'Coba lagi',
-                    onAction: () => ref.invalidate(pbListProvider),
+                    onAction: () => reloadPbs(ref),
                   ),
                 ),
               ),

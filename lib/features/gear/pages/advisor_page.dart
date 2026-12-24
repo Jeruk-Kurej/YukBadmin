@@ -739,7 +739,7 @@ class _SuggestionCard extends StatelessWidget {
                         child: SizedBox(
                           width: 56,
                           height: 56,
-                          child: ProductImage(product: p),
+                          child: ProductImage(product: p, thumb: true),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -809,7 +809,7 @@ class _StringTipCard extends StatelessWidget {
                     child: SizedBox(
                       width: 44,
                       height: 44,
-                      child: ProductImage(product: product),
+                      child: ProductImage(product: product, thumb: true),
                     ),
                   ),
                   const SizedBox(width: 10),
