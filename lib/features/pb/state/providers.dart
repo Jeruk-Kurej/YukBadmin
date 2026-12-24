@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show User;
 
@@ -22,14 +24,86 @@ final pbRepositoryProvider = Provider<PbRepository>((ref) {
 /// tidak boleh mengakses jaringan.
 final mapTilesEnabledProvider = Provider<bool>((ref) => true);
 
+/// Jeda sebelum daftar PB yang gagal diunduh dicoba lagi, selama daftar
+/// terakhir masih bisa ditampilkan.
+const pbListRetryDelay = Duration(seconds: 30);
+
+/// Daftar PB dari server atau data contoh, sebelum digabung dengan PB sendiri.
+///
+/// Terpisah dari [pbListProvider] supaya mengubah PB sendiri, misalnya
+/// menambah member, tidak mengunduh ulang semua PB. Daftar terakhir disimpan
+/// di HP, jadi saat app dibuka lagi Jadwalmu dan Cari PB langsung terisi
+/// selagi yang baru diunduh.
+class PbDownloadNotifier extends AsyncNotifier<List<Pb>> {
+  /// Bertambah tiap mulai mengunduh, supaya hasil yang datang terlambat tidak
+  /// menimpa yang lebih baru.
+  var _run = 0;
+
+  @override
+  FutureOr<List<Pb>> build() {
+    // Membuka PB lain: salinan PB yang tadi dibuka sudah lama.
+    ref.watch(manageProvider.select((s) => s.pb?.id));
+    final repository = ref.watch(pbRepositoryProvider);
+    if (ref.watch(supabaseClientProvider) == null) return repository.fetchAll();
+
+    final store = ref.watch(localStoreProvider);
+    final run = ++_run;
+    Future<List<Pb>> download() async {
+      final list = await repository.fetchAll();
+      writeCached(store, CacheKeys.pbList, [
+        for (final pb in list) pbToJson(pb),
+      ]);
+      return list;
+    }
+
+    final saved = readCached<List<Pb>?>(
+      store,
+      CacheKeys.pbList,
+      (json) => [for (final pb in json! as List) pbFromJson(pb)],
+      null,
+    );
+    if (saved == null) return download();
+
+    Timer? retry;
+    ref.onDispose(() => retry?.cancel());
+    bool current() => ref.mounted && run == _run;
+    download().then(
+      (list) {
+        if (current()) state = AsyncData(list);
+      },
+      onError: (_) {
+        if (current()) retry = Timer(pbListRetryDelay, ref.invalidateSelf);
+      },
+    );
+    return saved;
+  }
+}
+
+final pbDownloadProvider = AsyncNotifierProvider<PbDownloadNotifier, List<Pb>>(
+  PbDownloadNotifier.new,
+);
+
 /// Semua PB yang terdaftar, termasuk PB yang didaftarkan pengguna sendiri.
 /// PB sendiri diambil dari data pengurus (paling baru di HP ini) dan
 /// salinannya dari server tidak ikut, supaya tidak tampil dua kali.
 final pbListProvider = FutureProvider<List<Pb>>((ref) async {
   final own = ref.watch(manageProvider.select((s) => s.pb));
-  final list = await ref.watch(pbRepositoryProvider).fetchAll();
+  // Galatnya diteruskan sekarang juga. `.future` menunggu sampai semua
+  // percobaan ulang selesai, sekitar setengah menit tanpa kabar.
+  final failure = ref.watch(
+    pbDownloadProvider.select(
+      (list) => loadFailed(list) ? (list.error!, list.stackTrace!) : null,
+    ),
+  );
+  if (failure case (final error, final stack)) {
+    Error.throwWithStackTrace(error, stack);
+  }
+  final list = await ref.watch(pbDownloadProvider.future);
   return [?own, ...list.where((pb) => pb.id != own?.id)];
 });
+
+/// "Coba lagi" untuk daftar PB.
+void reloadPbs(WidgetRef ref) => ref.invalidate(pbDownloadProvider);
 
 final pbByIdProvider = Provider.family<AsyncValue<Pb?>, String>((ref, id) {
   return ref
@@ -67,6 +141,19 @@ class SessionUser {
   /// Daftar dengan email belum diverifikasi. Tidak menahan pengguna;
   /// hanya pengingat di Akun (P14b).
   final bool emailVerified;
+
+  /// Supabase mengabarkan sesi yang sama berkali-kali (saat app dibuka dan
+  /// tiap tokennya diperbarui). Isinya sama berarti tidak ada yang perlu
+  /// dimuat ulang.
+  @override
+  bool operator ==(Object other) =>
+      other is SessionUser &&
+      other.name == name &&
+      other.email == email &&
+      other.emailVerified == emailVerified;
+
+  @override
+  int get hashCode => Object.hash(name, email, emailVerified);
 
   String get firstName => name.split(' ').first;
 

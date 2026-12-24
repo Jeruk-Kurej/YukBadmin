@@ -82,17 +82,31 @@ final realtimeSyncProvider = Provider<void>((ref) {
   if (source == null || !signedIn) return;
 
   final timers = <String, Timer>{};
-  void later(String key, void Function() action) {
+  void later(
+    String key,
+    void Function() action, [
+    Duration wait = realtimeDebounce,
+  ]) {
     timers[key]?.cancel();
-    timers[key] = Timer(realtimeDebounce, () {
+    timers[key] = Timer(wait, () {
       if (ref.mounted) action();
     });
   }
 
-  void club() => later('club', () {
-    ref.read(manageProvider.notifier).reloadFromServer();
-    ref.read(membershipProvider.notifier).reload();
-  });
+  // Jumlah perubahan pengurus di HP ini saat data PB terakhir dimuat ulang.
+  var seen = ref.read(manageProvider.notifier).changes;
+  void club() {
+    // Perubahan pengurus di HP ini ikut dikabarkan balik oleh server.
+    // Ditunggu lebih lama, supaya menandai beberapa nama berturut-turut tidak
+    // memuat ulang seluruh data PB tiap ketukan.
+    final own = ref.read(manageProvider.notifier).changes != seen;
+    later('club', () {
+      final manage = ref.read(manageProvider.notifier);
+      seen = manage.changes;
+      manage.reloadFromServer();
+      ref.read(membershipProvider.notifier).reload();
+    }, own ? realtimeOwnDebounce : realtimeDebounce);
+  }
 
   void refresh(String table) {
     switch (table) {
@@ -118,20 +132,42 @@ final realtimeSyncProvider = Provider<void>((ref) {
 
   final sub = source.changes().listen(refresh);
 
+  // Sesi masuk yang kedaluwarsa diperbarui sendiri begitu ada internet. Data
+  // yang tadi gagal dimuat karenanya dicoba lagi.
+  final auth = ref.watch(supabaseClientProvider)?.auth.onAuthStateChange.listen(
+    (data) {
+      if (data.event != AuthChangeEvent.tokenRefreshed) return;
+      if (ref.read(membershipLoadProvider) == MembershipLoad.failed ||
+          ref.read(manageLoadErrorProvider) != null) {
+        club();
+      }
+    },
+    // Gagal diperbarui berarti belum ada internet; Supabase mencobanya lagi.
+    onError: (Object _) {},
+  );
+
   // Sambungan putus begitu app diminimalkan, dan perubahan selama itu tidak
   // dikirim ulang. Saat app dibuka lagi semuanya dimuat ulang, supaya
-  // misalnya pengingat iuran tetap muncul.
-  var away = false;
+  // misalnya pengingat iuran tetap muncul. Kalau hanya sebentar, misalnya
+  // membalas WhatsApp, cukup data PB dan permintaan gabung.
+  DateTime? leftAt;
   final lifecycle = AppLifecycleListener(
-    onPause: () => away = true,
+    onPause: () {
+      leftAt = ref.read(nowProvider)();
+      ref.read(manageProvider.notifier).saveNow();
+    },
     onResume: () {
-      if (!away) return;
-      away = false;
-      realtimeTables.forEach(refresh);
+      final left = leftAt;
+      if (left == null) return;
+      leftAt = null;
+      final brief =
+          ref.read(nowProvider)().difference(left) < realtimeBriefAbsence;
+      (brief ? const ['join_requests'] : realtimeTables).forEach(refresh);
     },
   );
   ref.onDispose(() {
     lifecycle.dispose();
+    auth?.cancel();
     sub.cancel();
     for (final t in timers.values) {
       t.cancel();
@@ -141,3 +177,9 @@ final realtimeSyncProvider = Provider<void>((ref) {
 
 /// Jeda penggabungan perubahan beruntun.
 const realtimeDebounce = Duration(milliseconds: 400);
+
+/// Jeda yang sama setelah pengurus mengubah sesuatu di HP ini.
+const realtimeOwnDebounce = Duration(milliseconds: 2500);
+
+/// App ditinggal kurang dari ini: hanya data PB yang dimuat ulang.
+const realtimeBriefAbsence = Duration(minutes: 1);

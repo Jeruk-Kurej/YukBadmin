@@ -1,8 +1,10 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:flutter/animation.dart';
 
+import '../../core/widgets/batch_paint.dart';
 import 'player_painter.dart';
 import 'player_pose.dart';
 
@@ -208,11 +210,14 @@ double shardFall(double t, Shard s) {
 
 /// Pergeseran kepingan [s] pada saat [t]: terseret searah terbang kok,
 /// sambil jatuh sedikit.
-Offset shardOffset(double t, Shard s, Size size) {
-  final g = Curves.easeIn.transform(shardFall(t, s));
+Offset shardOffset(double t, Shard s, Size size) =>
+    _sweep(size) * Curves.easeIn.transform(shardFall(t, s));
+
+/// Pergeseran kepingan yang sudah lepas habis.
+Offset _sweep(Size size) {
   final path = crackPoint(size) - impactContact(size);
-  return path / math.max(path.distance, 1) * (size.longestSide * 0.3 * g) +
-      Offset(0, size.height * 0.08 * g);
+  return path / math.max(path.distance, 1) * (size.longestSide * 0.3) +
+      Offset(0, size.height * 0.08);
 }
 
 /// Menggambar retakan: garis putih tipis yang menjalar dari titik hantam,
@@ -238,71 +243,143 @@ void paintCracks(
     unit: 1.2,
   );
   if (t >= shatterStart + 0.2 * (shatterEnd - shatterStart)) return;
-  for (final e in mesh.edges) {
-    if (e.distance > r) continue;
-    final near = 1 - (e.distance / (r + 1)).clamp(0.0, 1.0);
-    final a = (e.radial ? 0.9 : 0.6) * (0.35 + 0.65 * near);
-    canvas.drawLine(
-      e.a,
-      e.b,
-      Paint()
-        ..color = white.withValues(alpha: a)
-        ..strokeWidth = e.radial ? 1.6 : 1.1
-        ..strokeCap = StrokeCap.round,
-    );
-  }
+  paintLines(canvas, [
+    for (final e in mesh.edges)
+      if (e.distance <= r)
+        _line(
+          e,
+          e.radial ? 1.6 : 1.1,
+          white.withValues(
+            alpha:
+                (e.radial ? 0.9 : 0.6) *
+                (0.35 + 0.65 * (1 - (e.distance / (r + 1)).clamp(0.0, 1.0))),
+          ),
+        ),
+  ]);
 }
 
-/// Menggambar adegan [scene] (latar dan karakter) sebagai kepingan kaca yang
-/// satu per satu rontok setelah [shatterStart], mulai dari titik hantam.
-void paintShattered(
-  Canvas canvas,
-  Size size,
-  double t,
-  void Function(Canvas canvas, Size size) scene, {
-  required Color white,
-}) {
-  if (t < shatterStart) {
-    scene(canvas, size);
-    return;
-  }
-  final rec = PictureRecorder();
-  scene(Canvas(rec), size);
-  final picture = rec.endRecording();
-  final mesh = ShatterMesh(size);
-  for (final s in mesh.shards) {
-    final f = shardFall(t, s);
-    if (f >= 1) continue;
-    canvas.save();
-    if (f > 0) {
-      final move = shardOffset(t, s, size);
+YbLine _line(CrackEdge e, double width, Color color) =>
+    (a: e.a, b: e.b, width: width, from: color, to: color);
+
+/// Adegan (latar dan karakter) yang pecah jadi kepingan kaca: rontok satu per
+/// satu setelah [shatterStart], mulai dari titik hantam.
+///
+/// Begitu pecah, adegannya dijadikan satu gambar diam, lalu semua kepingan
+/// ditempeli gambar itu dan digambar sekali jalan. Menggambar ulang adegan di
+/// tiap kepingan membuat pembuka tersendat di HP lama.
+class ShatteredScene {
+  static final _identity = Float64List.fromList([
+    1, 0, 0, 0, //
+    0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1,
+  ]);
+
+  /// Tepi kosong di sekeliling gambar (piksel), supaya kepingan yang keluar
+  /// dari layar tembus pandang dan tidak menarik piksel tepi.
+  static const _margin = 2;
+
+  Image? _still;
+  Size? _size;
+
+  void paint(
+    Canvas canvas,
+    Size size,
+    double t,
+    void Function(Canvas canvas, Size size) scene, {
+    required Color white,
+    required double pixelRatio,
+  }) {
+    if (t < shatterStart || size.isEmpty) {
+      scene(canvas, size);
+      return;
+    }
+    if (_size != size) dispose();
+    _size = size;
+    final mesh = ShatterMesh(size);
+    final still = _still ??= _capture(size, mesh, scene, white, pixelRatio);
+    final sweep = _sweep(size);
+
+    final count = mesh.shards.length * 4;
+    final points = Float32List(count * 2);
+    final texture = Float32List(count * 2);
+    final colors = Int32List(count);
+    final corners = Uint16List(mesh.shards.length * 6);
+    var v = 0;
+    var c = 0;
+    for (final s in mesh.shards) {
+      final f = shardFall(t, s);
+      if (f >= 1) continue;
       final g = Curves.easeIn.transform(f);
-      canvas.translate(s.centroid.dx + move.dx, s.centroid.dy + move.dy);
-      canvas.rotate(s.spin * 0.7 * g);
-      canvas.translate(-s.centroid.dx, -s.centroid.dy);
+      final center = s.centroid + sweep * g;
+      final cos = math.cos(s.spin * 0.7 * g);
+      final sin = math.sin(s.spin * 0.7 * g);
+      final color = const Color(0xFFFFFFFF)
+          .withValues(alpha: 1 - f * f)
+          .toARGB32();
+      final first = v;
+      for (final p in s.points) {
+        final d = p - s.centroid;
+        points[v * 2] = center.dx + d.dx * cos - d.dy * sin;
+        points[v * 2 + 1] = center.dy + d.dx * sin + d.dy * cos;
+        texture[v * 2] = p.dx * pixelRatio + _margin;
+        texture[v * 2 + 1] = p.dy * pixelRatio + _margin;
+        colors[v] = color;
+        v++;
+      }
+      for (var k = first + 1; k < v - 1; k++) {
+        corners[c++] = first;
+        corners[c++] = k;
+        corners[c++] = k + 1;
+      }
     }
-    canvas.clipPath(s.path);
-    if (f > 0) {
-      canvas.saveLayer(
-        s.path.getBounds().inflate(2),
-        Paint()..color = const Color(0xFFFFFFFF).withValues(alpha: 1 - f * f),
-      );
-      canvas.drawPicture(picture);
-      canvas.restore();
-    } else {
-      canvas.drawPicture(picture);
-    }
-    // Tepi kepingan tampak sebagai retakan putih.
-    canvas.drawPath(
-      s.path,
-      Paint()
-        ..color = white.withValues(alpha: 0.75 * (1 - f))
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.4,
+    if (c == 0) return;
+    final vertices = Vertices.raw(
+      VertexMode.triangles,
+      Float32List.sublistView(points, 0, v * 2),
+      textureCoordinates: Float32List.sublistView(texture, 0, v * 2),
+      colors: Int32List.sublistView(colors, 0, v),
+      indices: Uint16List.sublistView(corners, 0, c),
     );
-    canvas.restore();
+    final shader = ImageShader(
+      still,
+      TileMode.clamp,
+      TileMode.clamp,
+      _identity,
+      filterQuality: FilterQuality.low,
+    );
+    canvas.drawVertices(vertices, BlendMode.modulate, Paint()..shader = shader);
+    vertices.dispose();
+    shader.dispose();
   }
-  picture.dispose();
+
+  /// Adegan saat mulai pecah, lengkap dengan retakan putih di tepi kepingan.
+  static Image _capture(
+    Size size,
+    ShatterMesh mesh,
+    void Function(Canvas canvas, Size size) scene,
+    Color white,
+    double pixelRatio,
+  ) {
+    final recorder = PictureRecorder();
+    final canvas = Canvas(recorder)
+      ..translate(_margin.toDouble(), _margin.toDouble())
+      ..scale(pixelRatio)
+      ..clipRect(Offset.zero & size);
+    scene(canvas, size);
+    final crack = white.withValues(alpha: 0.75);
+    paintLines(canvas, [for (final e in mesh.edges) _line(e, 1.4, crack)]);
+    final picture = recorder.endRecording();
+    final image = picture.toImageSync(
+      (size.width * pixelRatio).ceil() + _margin * 2,
+      (size.height * pixelRatio).ceil() + _margin * 2,
+    );
+    picture.dispose();
+    return image;
+  }
+
+  void dispose() {
+    _still?.dispose();
+    _still = null;
+  }
 }
 
 /// Angka acak tetap 0..1 untuk indeks [i], sama di setiap bingkai.

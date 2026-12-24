@@ -121,7 +121,7 @@ Animasi pembuka 2,4 detik (`lib/app/smash_splash.dart`): kok di tengah (sama den
 
 ### 5.2 Pengenalan (`/kenalan`)
 
-Tiga slide saat app pertama kali dibuka di HP itu, pindah lewat geser atau "Lanjut" (tidak berjalan sendiri), dengan tiga garis penanda langkah berwarna limau. Setelahnya layar sambutan berisi semua yang bisa dilakukan di YukBadmin. Hanya tampil sekali per HP, bukan per akun. Tiap slide dipandu maskot (anak berikat kepala biru dari splash) dengan pose berbeda: menunjuk, mengajak, dan menjelaskan.
+Tiga poster saat app pertama kali dibuka di HP itu: "Cari" (cari PB), "Main" (jadwal, konfirmasi ikut, dan iuran), dan "Rapi" (urus PB). Contoh di tiap poster adalah kartu yang sama dengan di halamannya: kartu PB di Peta, tiket sesi di Beranda, dan angka ringkas di Beranda pengurus. Pindah lewat geser atau "Lanjut" (tidak berjalan sendiri), dengan tiga garis penanda langkah. Setelahnya layar sambutan berisi semua yang bisa dilakukan di YukBadmin, dipandu maskot. Hanya tampil sekali per HP, bukan per akun.
 
 ### 5.3 Masuk (`/masuk`, `/masuk/email`)
 
@@ -298,6 +298,11 @@ Keputusan produk: **iuran dicatat per sesi per orang**, nominal diisi pengurus. 
 
 Setiap perubahan dikirim per langkah ke server dengan status "Mengirim", "Tersimpan", atau "Tertunda" (offline), lalu diambil ulang saat app dibuka. Realtime membuat status gabung, kehadiran, dan iuran berubah di HP lain tanpa membuka ulang halaman.
 
+Supaya ringan di HP lama dan hemat kuota:
+- App yang ditinggal kurang dari semenit hanya memuat ulang data PB dan permintaan gabung, bukan semuanya.
+- Perubahan pengurus yang beruntun digabung: data PB dimuat ulang dan ditulis ke HP sekali saja setelah berhenti mengetuk.
+- Daftar PB terakhir disimpan di HP. Saat app dibuka lagi, Jadwalmu dan Cari PB langsung terisi selagi yang baru diunduh.
+
 ---
 
 ## 8. Fitur toko partner (mode Toko)
@@ -473,6 +478,7 @@ Acuan lengkap di `docs/DESIGN.md` dan Figma file `tHtwD5zOj78nGucjBPecnc`, halam
 
 - Baca dokumen ini sebelum mengubah apa pun.
 - Setiap layar baru butuh keadaan kosong, keadaan galat, validasi isian dengan pesan yang menjelaskan cara memperbaiki, konfirmasi untuk tindakan yang menghapus data, dan tes layar kecil (320 × 640, teks 1,3).
+- App harus lancar di HP lama. Aturannya di `docs/DESIGN.md` §6a, dijaga `test/light_phone_test.dart` dan `test/data_loading_test.dart`.
 - Tambah tes untuk logika dan alur baru. Dalam tes widget, panggil `pumpAndSettle()` setelah setiap `tap` atau `ensureVisible` sebelum `enterText`, dan gulir dulu sebelum mencari teks di `ListView`.
 - Selesai berarti `flutter analyze` "No issues found!" dan `flutter test` lolos semua.
 - SQL ditulis sebagai file migrasi dan dijalankan Hanzelius; Edge Function di-deploy Hanzelius (lewat dashboard atau `npx supabase functions deploy <nama>`).

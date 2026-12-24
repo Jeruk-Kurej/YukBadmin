@@ -64,6 +64,9 @@ enum SyncStatus {
 /// Jeda sebelum perubahan yang tertunda dicoba lagi.
 const syncRetryDelay = Duration(seconds: 30);
 
+/// Jeda sebelum data PB ditulis ke HP, dihitung dari perubahan terakhir.
+const manageSaveDelay = Duration(seconds: 2);
+
 class SyncStatusNotifier extends Notifier<SyncStatus> {
   @override
   SyncStatus build() => SyncStatus.tersimpan;
@@ -187,15 +190,42 @@ class ManageNotifier extends Notifier<ManageState> {
   Future<void>? _pushing;
 
   /// Bertambah tiap ada perubahan, untuk mengenali data server yang basi.
+  int get changes => _changes;
   var _changes = 0;
   Timer? _retry;
+
+  /// Data yang belum ditulis ke HP, dan jeda sebelum menulisnya.
+  void Function()? _unsaved;
+  Timer? _saving;
+
+  /// Dengan server, perubahan beruntun ditulis ke HP satu kali: seluruh
+  /// riwayat PB ikut ditulis ulang, dan di HP lama itu terasa tiap ketukan.
+  /// Tidak ada yang hilang kalau app mati sebelum sempat ditulis, karena
+  /// perubahan yang belum terkirim lebih dulu masuk antrean yang tersimpan.
+  void _saveSoon(void Function() save) {
+    _unsaved = save;
+    _saving?.cancel();
+    _saving = Timer(manageSaveDelay, saveNow);
+  }
+
+  /// Menulis yang masih tertunda, misalnya sebelum app diminimalkan.
+  void saveNow() {
+    _saving?.cancel();
+    final save = _unsaved;
+    _unsaved = null;
+    save?.call();
+  }
 
   @override
   ManageState build() {
     final store = ref.watch(localStoreProvider);
     final key = accountCacheKey(ref, CacheKeys.manage);
-    listenSelf((_, next) => writeCached(store, key, manageStateToJson(next)));
     final client = ref.watch(supabaseClientProvider);
+    listenSelf((_, next) {
+      void save() => writeCached(store, key, manageStateToJson(next));
+      client == null ? save() : _saveSoon(save);
+    });
+    ref.onDispose(saveNow);
     final signedIn = ref.watch(sessionProvider.select((s) => s != null));
     final restored = readCached(
       store,
@@ -383,6 +413,7 @@ class ManageNotifier extends Notifier<ManageState> {
   /// `pb-media/<pb_id>/`, lalu path-nya diganti alamat web supaya terlihat
   /// di HP lain.
   Future<void> _uploadPhotos() async {
+    if (!ref.mounted) return;
     final client = ref.read(supabaseClientProvider);
     final pb = state.pb;
     if (client == null || pb == null) return;

@@ -13,7 +13,7 @@ import 'app/router.dart';
 import 'app/smash_splash.dart';
 import 'app/theme.dart';
 import 'app/theme_mode.dart';
-import 'core/widgets/mascot.dart';
+import 'core/widgets/idle_motion.dart';
 import 'core/data/local_store.dart';
 import 'core/data/supabase_config.dart';
 import 'core/notifications/app_icon.dart';
@@ -28,30 +28,17 @@ import 'features/auth/signing_in.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  // Android 14 ke bawah belum otomatis menggambar sampai ke balik bilah
-  // navigasi; tanpa ini tombolnya bisa berwarna sama dengan latarnya.
-  if (defaultTargetPlatform == TargetPlatform.android) {
-    await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-  }
-  // Cache dibuka sebelum app tampil supaya data tersimpan langsung terbaca.
-  final store = await PrefsLocalStore.open();
-  photoDocumentsDir = (await getApplicationDocumentsDirectory()).path;
-  if (SupabaseConfig.isConfigured) {
-    await Supabase.initialize(
-      url: SupabaseConfig.url,
-      publishableKey: SupabaseConfig.anonKey,
-    );
-    signedPhotoUrl = (bucketPath) async {
-      final i = bucketPath.indexOf('/');
-      return Supabase.instance.client.storage
-          .from(bucketPath.substring(0, i))
-          .createSignedUrl(bucketPath.substring(i + 1), 3600);
-    };
-  }
-  final phone = await LocalPhoneNotifier.create();
-  final push = SupabaseConfig.isConfigured
-      ? await FirebasePushService.create()
-      : null;
+  // Semuanya disiapkan bersamaan supaya app cepat tampil. Cache harus sudah
+  // terbuka sebelum itu, supaya data tersimpan langsung terbaca.
+  final (store, documents, phone, push, _, _) = await (
+    PrefsLocalStore.open(),
+    getApplicationDocumentsDirectory(),
+    LocalPhoneNotifier.create(),
+    SupabaseConfig.isConfigured ? FirebasePushService.create() : Future.value(),
+    _openServer(),
+    _setUpAndroid(),
+  ).wait;
+  photoDocumentsDir = documents.path;
   runApp(
     ProviderScope(
       overrides: [
@@ -67,6 +54,33 @@ Future<void> main() async {
       child: const YukBadminApp(),
     ),
   );
+}
+
+Future<void> _openServer() async {
+  if (!SupabaseConfig.isConfigured) return;
+  await Supabase.initialize(
+    url: SupabaseConfig.url,
+    publishableKey: SupabaseConfig.anonKey,
+  );
+  signedPhotoUrl = (bucketPath) async {
+    final i = bucketPath.indexOf('/');
+    return Supabase.instance.client.storage
+        .from(bucketPath.substring(0, i))
+        .createSignedUrl(bucketPath.substring(i + 1), 3600);
+  };
+}
+
+Future<void> _setUpAndroid() async {
+  if (defaultTargetPlatform != TargetPlatform.android) return;
+  // Android 14 ke bawah belum otomatis menggambar sampai ke balik bilah
+  // navigasi; tanpa ini tombolnya bisa berwarna sama dengan latarnya.
+  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  try {
+    final version = await phoneChannel.invokeMethod<int>('version');
+    ybOldAndroid = version != null && version < 34;
+  } catch (error) {
+    debugPrint('Versi Android tidak terbaca: $error');
+  }
 }
 
 class YukBadminApp extends ConsumerStatefulWidget {
@@ -185,7 +199,7 @@ class _YukBadminAppState extends ConsumerState<YukBadminApp>
           value: ybOverlay(lightStatus: dark, lightNav: dark),
           child: Stack(
             children: [
-              child!,
+              YbCovered(covered: signingIn, child: child!),
               if (signingIn) const Positioned.fill(child: SigningInSkeleton()),
             ],
           ),
