@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../core/widgets/nav_area.dart';
 import '../features/pb_plus/pb_plus_page.dart';
 import '../features/pb_plus/pb_plus_report_pages.dart';
 import '../features/account/account_page.dart';
 import '../features/account/activity_pages.dart';
+import '../features/account/notifications_page.dart';
 import '../features/account/help_page.dart';
 import '../features/admin/pages/admin_competitions_page.dart';
 import '../features/admin/pages/admin_content_page.dart';
@@ -47,6 +49,7 @@ import '../features/manage/pages/members_page.dart';
 import '../features/manage/pages/profile_page.dart';
 import '../features/manage/pages/refunds_page.dart';
 import '../features/manage/pages/register_pb_page.dart';
+import '../features/manage/pages/reminder_page.dart' show ReminderPage;
 import '../features/manage/pages/sessions_page.dart';
 import '../features/manage/pages/usage_page.dart';
 import '../features/manage/state/manage_providers.dart';
@@ -90,12 +93,16 @@ const _shopPrefix = '/toko-saya';
 /// Halaman dengan transisi bawaan platform. go_router 18 tidak mengenali
 /// MaterialApp dari Flutter, sehingga tanpa ini semua pindah halaman terjadi
 /// seketika: tanpa geser, tanpa geser-untuk-kembali, dan foto tidak membesar.
-Page<void> _page(GoRouterState state, Widget child) => MaterialPage<void>(
-  key: state.pageKey,
-  name: state.name ?? state.path,
-  restorationId: state.pageKey.value,
-  child: child,
-);
+///
+/// [YbNavArea] di sini berlaku untuk semua halaman: isinya berhenti di atas
+/// tombol HP. [tabs] untuk layar dengan tab bar.
+Page<void> _page(GoRouterState state, Widget child, {bool tabs = false}) =>
+    MaterialPage<void>(
+      key: state.pageKey,
+      name: state.name ?? state.path,
+      restorationId: state.pageKey.value,
+      child: YbNavArea(tabs: tabs, child: child),
+    );
 
 class _Route extends GoRoute {
   _Route({
@@ -204,7 +211,8 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
       ),
       StatefulShellRoute.indexedStack(
-        pageBuilder: (_, state, shell) => _page(state, HomeShell(shell: shell)),
+        pageBuilder: (_, state, shell) =>
+            _page(state, HomeShell(shell: shell), tabs: true),
         branches: [
           StatefulShellBranch(
             routes: [
@@ -340,7 +348,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       StatefulShellRoute.indexedStack(
         pageBuilder: (_, state, shell) =>
-            _page(state, AdminShell(shell: shell)),
+            _page(state, AdminShell(shell: shell), tabs: true),
         branches: [
           StatefulShellBranch(
             routes: [
@@ -402,7 +410,8 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, _) => const ShopStatsPage(),
       ),
       StatefulShellRoute.indexedStack(
-        pageBuilder: (_, state, shell) => _page(state, ShopShell(shell: shell)),
+        pageBuilder: (_, state, shell) =>
+            _page(state, ShopShell(shell: shell), tabs: true),
         branches: [
           StatefulShellBranch(
             routes: [
@@ -488,7 +497,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       StatefulShellRoute.indexedStack(
         pageBuilder: (_, state, shell) =>
-            _page(state, ManageShell(shell: shell)),
+            _page(state, ManageShell(shell: shell), tabs: true),
         branches: [
           StatefulShellBranch(
             routes: [

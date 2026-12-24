@@ -1,11 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme.dart';
 import '../../core/widgets/yb_brand.dart' show YbNightHeader, YbNightLayout;
 import '../../core/widgets/yb_widgets.dart';
+import '../club/state/club_providers.dart' show membershipProvider;
+import '../manage/data/manage_models.dart' show displayWhatsapp;
+import '../manage/pages/manage_widgets.dart' show openWhatsApp;
+import '../pb/data/pb_models.dart' show Pb;
+import '../pb/state/providers.dart' show pbListProvider;
 
-/// P26 Bantuan: pertanyaan umum dan ke mana harus bertanya. Hanya satu jawaban terbuka;
-/// membuka pertanyaan lain menutup yang sebelumnya.
+/// P26 Bantuan: jawaban singkat, lalu pengurus yang bisa ditanya. Hanya satu
+/// jawaban terbuka; membuka pertanyaan lain menutup yang sebelumnya.
 class HelpPage extends StatefulWidget {
   const HelpPage({super.key});
 
@@ -40,15 +46,15 @@ class _HelpPageState extends State<HelpPage> {
     ),
     (
       'Bagaimana cara bergabung ke PB?',
-      'Hubungi pengurus dari halaman PB. Kamu jadi member setelah pengurus menambahkanmu.',
+      'Buka halaman PB-nya, tekan Gabung, lalu isi nama dan nomor WhatsApp. Kamu jadi member setelah pengurus menerimanya. Kalau yang ada hanya tombol Tanya pengurus, hubungi pengurusnya dulu.',
     ),
     (
       'Kenapa bukti transferku ditolak?',
-      'Alasan dari pengurus tertulis di tagihan. Kirim bukti baru dari sana.',
+      'Alasan dari pengurus tertulis di tagihanmu, di halaman PB-ku. Kirim bukti baru dari sana.',
     ),
     (
       'Bagaimana kalau batal ikut?',
-      'Tergantung aturan PB. Lihat bagian Cara bayar di halaman PB.',
+      'Matikan "Ikut sesi ini" di halaman PB-ku. Uang yang sudah dibayar kembali atau tidak tergantung aturan PB-nya, tertulis di Aturan iuran di halaman yang sama.',
     ),
   ];
 
@@ -60,12 +66,10 @@ class _HelpPageState extends State<HelpPage> {
           title: 'Bantuan',
           bottom: Text('Jawaban singkat untuk pertanyaan yang sering muncul.'),
         ),
-        body: SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
+        body: Builder(
+          builder: (context) => ListView(
+            padding: EdgeInsets.fromLTRB(16, 0, 16, ybScrollBottom(context)),
             children: [
-              YbSectionTitle('Pertanyaan umum'),
-              const SizedBox(height: 10),
               YbGroup(
                 children: [
                   for (final (i, (q, a)) in _faq.indexed)
@@ -97,19 +101,87 @@ class _HelpPageState extends State<HelpPage> {
                     ),
                 ],
               ),
-              const SizedBox(height: 24),
-              YbSectionTitle('Masih bingung?'),
-              const SizedBox(height: 10),
-              // Belum ada nomor resmi tim; jangan arahkan ke nomor karangan.
-              Text(
-                'Tim YukBadmin belum punya kontak resmi yang bisa dihubungi dari app. '
-                'Untuk urusan jadwal, iuran, atau keanggotaan, buka halaman PB-nya lalu tanya pengurusnya lewat WhatsApp.',
-                style: YbText.body(size: 15, color: YbColors.muted),
-              ),
+              const SizedBox(height: 28),
+              const _AskManagers(),
             ],
           ),
         ),
       ),
     );
+  }
+}
+
+/// Pengurus dari PB yang diikuti, tinggal ditekan untuk membuka WhatsApp.
+/// Tim YukBadmin belum punya nomor resmi; jangan arahkan ke nomor karangan.
+class _AskManagers extends ConsumerWidget {
+  const _AskManagers();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final joined = {for (final m in ref.watch(membershipProvider)) m.pbId};
+    final pbs = [
+      for (final pb in ref.watch(pbListProvider).value ?? const <Pb>[])
+        if (joined.contains(pb.id)) pb,
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const YbSectionTitle('Tanya pengurus'),
+        const SizedBox(height: 4),
+        Text(
+          pbs.isEmpty
+              ? 'Soal jadwal, iuran, dan keanggotaan, tanya pengurus PB-nya. Buka halaman PB itu, lalu tekan tombol Tanya pengurus.'
+              : 'Soal jadwal, iuran, dan keanggotaan. Pesannya dibuka di WhatsApp.',
+          style: YbText.body(color: YbColors.muted),
+        ),
+        if (pbs.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          YbGroup(
+            children: [
+              for (final pb in pbs)
+                YbListRow(
+                  leading: YbAvatar(
+                    pb.manager.initials,
+                    size: 40,
+                    photoPath: pb.manager.photoPath,
+                  ),
+                  title: pb.manager.name,
+                  subtitle: pb.name,
+                  trailing: Icon(
+                    Icons.chat_outlined,
+                    size: 20,
+                    color: YbColors.primaryDark,
+                  ),
+                  onTap: () => _ask(context, pb),
+                ),
+            ],
+          ),
+        ],
+        const SizedBox(height: 16),
+        Text(
+          'Tim YukBadmin belum punya kontak resmi yang bisa dihubungi dari app.',
+          style: YbText.body(size: 13, color: YbColors.muted),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _ask(BuildContext context, Pb pb) async {
+    final manager = pb.manager;
+    final messenger = ScaffoldMessenger.of(context);
+    final ok = await openWhatsApp(
+      manager.whatsapp,
+      'Halo ${manager.name}, saya member ${pb.name}. ',
+    );
+    if (ok) return;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            'WhatsApp tidak bisa dibuka. Hubungi ${displayWhatsapp(manager.whatsapp)} secara manual.',
+          ),
+        ),
+      );
   }
 }

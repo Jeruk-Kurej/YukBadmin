@@ -44,13 +44,17 @@ class SavedPage extends ConsumerWidget {
 
     return Scaffold(
       body: YbNightLayout(
-        header: const YbNightHeader(
+        header: YbNightHeader(
           title: 'PB tersimpan',
-          bottom: Text('Status gabung dan PB yang kamu simpan.'),
+          bottom: Text(
+            joins.isEmpty
+                ? 'PB yang kamu tandai bintang.'
+                : 'Status gabung dan PB yang kamu tandai bintang.',
+          ),
         ),
-        body: SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
+        body: Builder(
+          builder: (context) => ListView(
+            padding: EdgeInsets.fromLTRB(16, 0, 16, ybScrollBottom(context)),
             children: [
               if (joins.isNotEmpty) ...[
                 YbSectionTitle('Status gabung'),
@@ -66,7 +70,7 @@ class SavedPage extends ConsumerWidget {
                           JoinSource.whatsapp =>
                             'Lewat WhatsApp · ${_date(j.at)}',
                         },
-                        trailing: JoinStageTag(progress: j),
+                        tag: JoinStageTag(progress: j),
                         onTap: () => switch ((j.source, j.stage)) {
                           (JoinSource.app, JoinStage.diterima) => context.push(
                             '/pb-ku/${j.pb.id}',
@@ -106,7 +110,7 @@ class SavedPage extends ConsumerWidget {
                     YbEmptyState(
                       icon: Icons.star_outline_rounded,
                       title: 'Belum ada PB tersimpan',
-                      message: 'Tekan bintang di kartu PB supaya gampang kamu bandingkan nanti.',
+                      message: 'Buka halaman sebuah PB, lalu tekan bintang di kanan atas. PB itu tersimpan di sini supaya gampang dibandingkan.',
                       actionLabel: 'Cari PB',
                       onAction: () => context.go('/cari'),
                     )

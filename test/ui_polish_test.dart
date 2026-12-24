@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yukbadmin/core/widgets/pull_down.dart';
 import 'package:yukbadmin/features/account/help_page.dart';
@@ -39,9 +40,11 @@ void main() {
   testWidgets('Bantuan: membuka pertanyaan lain menutup yang sebelumnya', (
     tester,
   ) async {
-    await tester.pumpWidget(const MaterialApp(home: HelpPage()));
-    const a1 = 'Hubungi pengurus dari halaman PB.';
-    const a2 = 'Alasan dari pengurus tertulis di tagihan.';
+    await tester.pumpWidget(
+      const ProviderScope(child: MaterialApp(home: HelpPage())),
+    );
+    const a1 = 'Buka halaman PB-nya, tekan Gabung';
+    const a2 = 'Alasan dari pengurus tertulis di tagihanmu';
     await tester.tap(find.text('Bagaimana cara bergabung ke PB?'));
     await tester.pumpAndSettle();
     expect(find.textContaining(a1), findsOneWidget);

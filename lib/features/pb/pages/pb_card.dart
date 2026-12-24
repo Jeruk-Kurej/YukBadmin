@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/widgets/fit_text.dart';
 import '../../../core/widgets/motion.dart';
 import '../../../app/theme.dart';
 import '../../../core/widgets/yb_widgets.dart';
@@ -85,8 +86,8 @@ class SaveStar extends ConsumerWidget {
 /// penuh, atau ramah pemula. Kosong kalau tidak ada yang perlu disorot.
 String? pbHighlight(Pb pb) {
   final left = pb.quota - pb.memberCount;
-  if (!pb.openForNewMembers) return 'Slot penuh';
-  if (left > 0 && left <= 8) return 'Sisa $left slot';
+  if (pb.isFull) return 'Slot penuh';
+  if (left <= 8) return 'Sisa $left slot';
   if (pb.minLevel.index <= Level.e.index) return 'Ramah pemula';
   return null;
 }
@@ -432,18 +433,34 @@ class PbPhotoCard extends ConsumerWidget {
                   child: PbCover(pb: pb, showLamps: false),
                 ),
                 const PbCoverShade(),
-                if (relation != null)
-                  Positioned(
-                    left: 12,
-                    top: 12,
-                    child: PbRelationTag(relation, memberType: memberType),
-                  )
-                else if (tag != null)
-                  Positioned(left: 12, top: 12, child: PbHighlightTag(tag)),
                 Positioned(
+                  left: 12,
                   right: 8,
                   top: 8,
-                  child: PbLevelBadge(range: pb.levelRange),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Layar kecil: stikernya mengecil, tidak tertimpa level.
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: 4, right: 8),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.topLeft,
+                            child: relation != null
+                                ? PbRelationTag(
+                                    relation,
+                                    memberType: memberType,
+                                  )
+                                : tag != null
+                                ? PbHighlightTag(tag)
+                                : const SizedBox(),
+                          ),
+                        ),
+                      ),
+                      PbLevelBadge(range: pb.levelRange),
+                    ],
+                  ),
                 ),
                 Positioned(
                   left: 14,
@@ -455,11 +472,11 @@ class PbPhotoCard extends ConsumerWidget {
                       Row(
                         children: [
                           Flexible(
-                            child: Text(
+                            child: YbFitText(
                               pb.name,
+                              minSize: 17,
+                              maxLines: 2,
                               style: YbText.hero(size: 22, color: Colors.white),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
                           if (pb.isPlus(DateTime.now())) ...[
@@ -497,9 +514,10 @@ class PbPhotoCard extends ConsumerWidget {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    // Angka miring lebih lebar; di layar kecil atau teks
-                    // besar diperkecil supaya tidak meluber.
-                    Flexible(
+                    // Di layar kecil atau teks besar diperkecil supaya tidak
+                    // meluber, tetap rapat ke tepi kanan.
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 160),
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
                         alignment: Alignment.centerRight,
@@ -509,6 +527,7 @@ class PbPhotoCard extends ConsumerWidget {
                             Text(
                               formatRupiahShort(pb.feePerSession),
                               style: YbText.score(size: 18),
+                              softWrap: false,
                             ),
                             Text(
                               ' /sesi',
@@ -525,9 +544,15 @@ class PbPhotoCard extends ConsumerWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '${pb.memberCount} member · ${pb.primaryType.label}',
+                  // "Terima", supaya tidak terbaca sebagai status akun ini
+                  // yang tertulis di label foto.
+                  '${pb.memberCount} member · Terima ${pb.memberTypes.length > 1
+                      ? 'tetap dan insidental'
+                      : pb.primaryType == MemberType.tetap
+                      ? 'member tetap'
+                      : 'insidental'}',
                   style: YbText.body(size: 13, color: YbColors.muted),
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
               ],
@@ -575,21 +600,21 @@ class PbListCard extends StatelessWidget {
                 Text(
                   pb.name,
                   style: YbText.body(size: 16, weight: FontWeight.w600),
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 2),
                 Text(
                   '${pb.district} · ${pb.memberCount} member · ${pb.primaryType == MemberType.tetap ? 'Tetap' : 'Insidental'}',
                   style: YbText.body(size: 13, color: YbColors.muted),
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 2),
                 Text(
                   '${s.dayName} ${s.start} · ${formatRupiahShort(pb.feePerSession)}/sesi',
                   style: YbText.body(size: 13, weight: FontWeight.w600),
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
               ],
