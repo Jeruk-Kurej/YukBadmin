@@ -2,6 +2,16 @@
 
 Terakhir diperbarui: 24 Desember 2026, oleh Hanzelius. Sebelumnya oleh Bryan.
 
+## Pembaruan 24 Desember 2026 (malam): batas bayar iuran
+
+- **Tiap iuran punya batas bayar.** PB yang dibayar sebelum main: saat sesinya mulai. PB yang dibayar setelah main: 3 hari setelah sesi, dan pengurus bisa memilih 1, 3, atau 7 hari di Sistem iuran. Member membacanya di Aturan iuran.
+- **Kartu tagihan berubah warna** di halaman PB, Beranda, dan PB-ku: limau selama belum telat, kuning setelah lewat batas, merah setelah telat 7 hari. Tulisannya "Telat 3 hari" dengan jumlah hari yang sebenarnya, dan ukuran kartunya sama di semua warna. Iuran yang buktinya sedang dicek tidak pernah ditulis telat.
+- **Tagihan yang baru dibuat setelah sesinya mulai** dihitung sejak dibuat, supaya orang tidak langsung telat saat pertama melihatnya.
+- **Tanggal di kartu iuran ditulis lengkap** dengan tahun dan jam ("Selasa, 8 Desember 2026, 19.00–21.00"), tetap satu baris di HP selebar 360 (`YbOneLine`).
+- **Pengurus** melihat "Telat 3 hari" di Iuran sesi, dan pesan pengingatnya menyebut batas bayar.
+- **Notifikasi dan ikon app** memakai hitungan yang sama setelah migrasi `20261224100000_batas_bayar.sql` dijalankan. Sebelum dijalankan, app tetap jalan, tetapi pengingat dari server masih menghitung sejak sesinya selesai, dan tagihan yang dibuat belakangan masih dihitung dari sesinya.
+- **Hasil:** 1.296 tes lolos, `flutter analyze` bersih. Migrasinya diuji di Postgres sementara. Ikon dan notifikasi di HP sungguhan belum dicoba.
+
 ## Pembaruan 24 Desember 2026 (malam): catat iuran dari foto
 
 - **Catat dari foto** di Iuran sesi (`/sesi/:id/catat-iuran`): foto buku catatan atau teks dari grup dibaca, namanya dicocokkan dengan member, lalu pengurus memeriksa sebelum menyimpan. Nama yang belum dikenal bisa sekalian jadi member baru.

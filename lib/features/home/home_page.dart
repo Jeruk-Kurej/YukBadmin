@@ -12,13 +12,15 @@ import '../../core/widgets/yb_widgets.dart';
 import '../account/state/notices.dart';
 import '../club/pages/membership_empty.dart';
 import '../club/data/club_models.dart';
+import '../club/pages/bill_slip.dart' show DueStageLook;
 import '../club/pages/session_ticket.dart';
 import '../club/state/club_providers.dart';
 import '../competition/widgets/competition_card.dart';
 import '../content/data/content_models.dart';
 import '../content/state/content_providers.dart';
 import '../content/widgets/article_card.dart';
-import '../manage/data/manage_models.dart' show SessionEvent, monthNames;
+import '../manage/data/manage_models.dart'
+    show DueStage, SessionEvent, lateText, lateTitle, longestLate, monthNames;
 import '../manage/state/manage_providers.dart' show nowProvider;
 import '../pb/data/pb_models.dart';
 import '../pb/pages/pb_card.dart';
@@ -691,7 +693,8 @@ class _PromotionCard extends ConsumerWidget {
 }
 
 /// Iuranku: total iuran yang belum lunas di semua PB-ku. Tidak tampil kalau
-/// semua sudah lunas.
+/// semua sudah lunas. Warna kartunya mengikuti iuran yang paling lama lewat
+/// batas bayar.
 class _MyDuesSection extends ConsumerWidget {
   const _MyDuesSection();
 
@@ -701,8 +704,12 @@ class _MyDuesSection extends ConsumerWidget {
     final unpaid = [for (final m in memberships) ...m.unpaidDues()];
     // Kalau semua lunas, papan skor hero sudah menulis "Lunas".
     if (unpaid.isEmpty) return const SizedBox.shrink();
+    final now = ref.watch(nowProvider)();
     final total = unpaid.fold(0, (sum, d) => sum + d.$2.remaining);
     final checking = unpaid.where((d) => d.$2.awaitingCheck).length;
+    final deadlines = [for (final m in memberships) ...m.deadlines()];
+    final late = longestLate(deadlines, now);
+    final stage = DueStage.of(late);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 28, 16, 0),
       child: Column(
@@ -715,15 +722,20 @@ class _MyDuesSection extends ConsumerWidget {
           ),
           const SizedBox(height: 8),
           _BigFigureCard(
-            semanticLabel: '${formatRupiah(total)} belum lunas',
-            label: 'Belum lunas',
-            fill: YbColors.accent,
-            ink: YbColors.onAccent,
+            semanticLabel:
+                '${formatRupiah(total)} belum lunas'
+                '${late == null ? '' : ', ${lateText(late)}'}',
+            label: late == null
+                ? 'Belum lunas'
+                : lateTitle(late, several: deadlines.length > 1),
+            fill: stage.fill,
+            ink: stage.ink,
             figure: formatRupiah(total),
-            caption: [
-              '${unpaid.length} sesi',
-              if (checking > 0) '$checking bukti menunggu dicek',
-            ].join(' · '),
+            // Selalu dua baris, supaya kartunya sama tinggi di semua keadaan.
+            caption: checking > 0
+                ? '${unpaid.length} sesi\n$checking bukti menunggu dicek'
+                : '${unpaid.length > 1 ? '${unpaid.length} sesi, batas bayar paling awal' : 'Batas bayar'}\n'
+                      '${deadlines.reduce((a, b) => b.lateFrom.isBefore(a.lateFrom) ? b : a).label}',
             onTap: () => context.push('/riwayat'),
           ),
         ],
@@ -758,10 +770,12 @@ class _BigFigureCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final soft = ink.withValues(alpha: 0.72);
+    // Tulisan putih di latar merah perlu lebih pekat supaya tetap terbaca.
+    final darkInk = ink == YbColors.onAccent;
+    final soft = ink.withValues(alpha: darkInk ? 0.72 : 0.88);
     return Semantics(
       button: true,
-      label: '$semanticLabel. $caption',
+      label: '$semanticLabel. ${caption.replaceAll('\n', ' ')}',
       excludeSemantics: true,
       onTap: onTap,
       child: Container(
@@ -796,7 +810,7 @@ class _BigFigureCard extends StatelessWidget {
                           decoration: BoxDecoration(
                             // Bukan warna tepi: di mode gelap tepinya terang
                             // dan tulisan lime di atasnya hilang.
-                            color: YbColors.night,
+                            color: darkInk ? YbColors.night : ink,
                             borderRadius: BorderRadius.circular(YbRadius.pill),
                           ),
                           child: Text(
@@ -804,7 +818,7 @@ class _BigFigureCard extends StatelessWidget {
                             style: YbText.body(
                               size: 12,
                               weight: FontWeight.w700,
-                              color: YbColors.accent,
+                              color: fill,
                             ),
                           ),
                         ),
@@ -818,14 +832,15 @@ class _BigFigureCard extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 4),
-                      Text(
-                        caption,
-                        style: YbText.body(
-                          size: 13,
-                          weight: FontWeight.w500,
-                          color: soft,
+                      for (final line in caption.split('\n'))
+                        YbOneLine(
+                          line,
+                          style: YbText.body(
+                            size: 13,
+                            weight: FontWeight.w500,
+                            color: soft,
+                          ),
                         ),
-                      ),
                     ],
                   ),
                 ),
