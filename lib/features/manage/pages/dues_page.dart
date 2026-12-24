@@ -450,6 +450,13 @@ class _SessionDuesPageState extends ConsumerState<SessionDuesPage>
     }
   }
 
+  Widget _noteRow(BuildContext context, SessionEvent event) => YbListRow(
+    icon: Icons.photo_camera_outlined,
+    title: 'Catat dari foto',
+    subtitle: 'Foto buku catatan atau tempel daftar dari grup',
+    onTap: () => context.push('/sesi/${event.id}/catat-iuran'),
+  );
+
   /// Ingatkan satu member. Untuk yang punya akun, lembar pengingat dibuka;
   /// untuk yang tidak, WhatsApp dibuka dengan pesan yang sudah terisi.
   Future<void> _remind(
@@ -580,7 +587,7 @@ class _SessionDuesPageState extends ConsumerState<SessionDuesPage>
                           actionLabel: 'Tambah member',
                           onAction: () => context.push('/member/baru'),
                         )
-                      else if (!event.attendanceSaved && rows.isEmpty)
+                      else if (!event.attendanceSaved && rows.isEmpty) ...[
                         YbEmptyState(
                           look: YbCardLook.edged,
                           icon: Icons.fact_check_outlined,
@@ -592,8 +599,10 @@ class _SessionDuesPageState extends ConsumerState<SessionDuesPage>
                           onAction: () => context.pushReplacement(
                             '/sesi/${event.id}/kehadiran',
                           ),
-                        )
-                      else ...[
+                        ),
+                        const SizedBox(height: 14),
+                        YbGroup(children: [_noteRow(context, event)]),
+                      ] else ...[
                         if (!event.attendanceSaved) ...[
                           Container(
                             padding: const EdgeInsets.all(16),
@@ -629,11 +638,11 @@ class _SessionDuesPageState extends ConsumerState<SessionDuesPage>
                           collected: event.collected,
                           outstanding: event.outstanding,
                         ),
-                        if (sys.timing == DuesTiming.perOrang &&
-                            event.attendanceSaved) ...[
-                          const SizedBox(height: 10),
-                          YbGroup(
-                            children: [
+                        const SizedBox(height: 10),
+                        YbGroup(
+                          children: [
+                            if (sys.timing == DuesTiming.perOrang &&
+                                event.attendanceSaved)
                               YbListRow(
                                 icon: Icons.edit_note_rounded,
                                 title: event.billsSent
@@ -645,9 +654,9 @@ class _SessionDuesPageState extends ConsumerState<SessionDuesPage>
                                 onTap: () =>
                                     context.push('/sesi/${event.id}/pemakaian'),
                               ),
-                            ],
-                          ),
-                        ],
+                            _noteRow(context, event),
+                          ],
+                        ),
                         if (sys.timing == DuesTiming.setelahTetap &&
                             event.attendanceSaved &&
                             event.unbilledAttendees.isNotEmpty) ...[
@@ -755,9 +764,6 @@ class _SessionDuesPageState extends ConsumerState<SessionDuesPage>
   }
 }
 
-/// Cara bayar yang dipilih saat menandai lunas.
-enum PayMethod { tunai, transfer }
-
 /// Satu baris iuran. Susunannya selalu sama supaya tingginya tidak
 /// berbeda-beda: nama dan nominal di atas, tombol selebar baris di bawah.
 class _DueRow extends StatelessWidget {
@@ -802,7 +808,9 @@ class _DueRow extends StatelessWidget {
         'batal ikut'
       else if (due.paid)
         due.paidByTransfer
-            ? 'lunas transfer'
+            ? due.proofPaths.isEmpty
+                  ? 'lunas transfer, tanpa bukti'
+                  : 'lunas transfer'
             : due.partProofs.isNotEmpty
             ? 'lunas transfer dan tunai'
             : 'lunas tunai',
