@@ -3,14 +3,35 @@ import 'package:flutter/services.dart';
 
 import '../../../app/theme.dart';
 import '../../../core/widgets/comic.dart';
+import '../../../core/widgets/fit_text.dart' show YbOneLine;
 import '../../../core/widgets/motion.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../../manage/data/manage_models.dart';
 import '../data/club_models.dart' show SessionDue;
 import '../data/payment_info.dart';
 
-/// Nota iuran yang belum dibayar: totalnya di kepala limau, lalu untuk sesi
-/// mana, ke mana mentransfer, dan tombol kirim bukti. Kalau iurannya lebih dari
+/// Warna kartu tagihan di halaman PB dan Beranda. Sama di mode terang dan
+/// gelap, dan searah dengan nota di ikon app: kuning lalu merah.
+extension DueStageLook on DueStage {
+  Color get fill => switch (this) {
+    DueStage.onTime => YbColors.accent,
+    DueStage.late => YbBrand.dueLate,
+    DueStage.veryLate => YbBrand.dueVeryLate,
+  };
+
+  Color get dots => switch (this) {
+    DueStage.onTime => YbBrand.limeDot,
+    DueStage.late => YbBrand.dueLateDot,
+    DueStage.veryLate => YbBrand.dueVeryLateDot,
+  };
+
+  Color get ink =>
+      this == DueStage.veryLate ? YbColors.onNight : YbColors.onAccent;
+}
+
+/// Nota iuran yang belum dibayar: totalnya di kepala, lalu untuk sesi mana, ke
+/// mana mentransfer, dan tombol kirim bukti. Kepalanya limau, lalu berubah
+/// warna setelah lewat batas bayar ([DueStageLook]). Kalau iurannya lebih dari
 /// satu, yang dibayar bisa dipilih dan satu bukti cukup untuk semuanya. Yang
 /// sudah dibayar sebagian hanya ditagih sisanya.
 class BillSlip extends StatefulWidget {
@@ -62,6 +83,8 @@ class _BillSlipState extends State<BillSlip> {
             if (!_skipped.contains(d.$1.id)) d,
         ];
 
+  PayDeadline _deadline(SessionDue d) => widget.system.deadlineOf(d.$1, d.$2);
+
   Future<bool> _send() async {
     final ids = [for (final (e, _) in _picked) e.id];
     final path = await widget.pickProof();
@@ -85,6 +108,8 @@ class _BillSlipState extends State<BillSlip> {
         picked.isNotEmpty &&
         picked.every((d) => d.$2.proof?.status == ProofStatus.ditolak);
     final ask = widget.ways.isEmpty ? widget.onAsk : null;
+    final owed = picked.isEmpty ? dues : picked;
+    final late = longestLate(owed.map(_deadline), widget.now);
 
     return DecoratedBox(
       decoration: YbDepth.pop(YbColors.surface),
@@ -97,10 +122,15 @@ class _BillSlipState extends State<BillSlip> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _Head(
-                title: short ? 'Kurang bayar' : 'Iuran belum dibayar',
+                stage: DueStage.of(late),
+                title: late != null
+                    ? lateTitle(late, several: owed.length > 1)
+                    : short
+                    ? 'Kurang bayar'
+                    : 'Iuran belum dibayar',
                 total: total,
                 note: !several
-                    ? null
+                    ? 'Batas bayar ${_deadline(dues.single).label}'
                     : picked.length == dues.length
                     ? '${dues.length} sesi'
                     : picked.isEmpty
@@ -117,6 +147,7 @@ class _BillSlipState extends State<BillSlip> {
                       _DueLine(
                         event: e,
                         due: due,
+                        deadline: _deadline((e, due)),
                         usage: e.usage[widget.memberId],
                         system: widget.system,
                         now: widget.now,
@@ -182,21 +213,29 @@ class _BillSlipState extends State<BillSlip> {
   }
 }
 
-/// Kepala nota: jumlah yang harus dibayar, terbaca dari jauh.
+/// Kepala nota: jumlah yang harus dibayar, terbaca dari jauh, dan batas
+/// bayarnya. Susunannya sama di semua warna, jadi tingginya juga sama.
 class _Head extends StatelessWidget {
-  const _Head({required this.title, required this.total, required this.note});
+  const _Head({
+    required this.stage,
+    required this.title,
+    required this.total,
+    required this.note,
+  });
 
+  final DueStage stage;
   final String title;
   final int total;
-  final String? note;
+  final String note;
 
   @override
   Widget build(BuildContext context) {
     final digits = formatRupiah(total).substring(2);
+    final ink = stage.ink;
     return ColoredBox(
-      color: YbColors.accent,
+      color: stage.fill,
       child: CustomPaint(
-        painter: const _HeadDots(),
+        painter: _HeadDots(stage.dots),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
           child: MergeSemantics(
@@ -207,10 +246,7 @@ class _Head extends StatelessWidget {
                   header: true,
                   child: Text(
                     title,
-                    style: YbText.body(
-                      weight: FontWeight.w700,
-                      color: YbColors.onAccent,
-                    ),
+                    style: YbText.body(weight: FontWeight.w700, color: ink),
                   ),
                 ),
                 FittedBox(
@@ -220,20 +256,16 @@ class _Head extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.baseline,
                     textBaseline: TextBaseline.alphabetic,
                     children: [
-                      Text(
-                        'Rp',
-                        style: YbText.score(size: 30, color: YbColors.onAccent),
-                      ),
+                      Text('Rp', style: YbText.score(size: 30, color: ink)),
                       const SizedBox(width: 3),
                       YbRollingText(
                         digits,
-                        style: YbText.score(size: 56, color: YbColors.onAccent),
+                        style: YbText.score(size: 56, color: ink),
                       ),
                     ],
                   ),
                 ),
-                if (note case final note?)
-                  Text(note, style: YbText.body(color: YbColors.onAccent)),
+                YbOneLine(note, style: YbText.body(size: 14, color: ink)),
               ],
             ),
           ),
@@ -270,9 +302,11 @@ class _SumRow extends StatelessWidget {
   }
 }
 
-/// Titik cetak limau di pojok kanan kepala nota.
+/// Titik cetak di pojok kanan kepala nota, sedikit lebih tua dari latarnya.
 class _HeadDots extends CustomPainter {
-  const _HeadDots();
+  const _HeadDots(this.color);
+
+  final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -287,20 +321,26 @@ class _HeadDots extends CustomPainter {
         ..close(),
     );
     canvas.translate(from, 0);
-    paintPrintDots(canvas, Size(size.width - from, size.height), from: 0);
+    paintPrintDots(
+      canvas,
+      Size(size.width - from, size.height),
+      from: 0,
+      color: color,
+    );
     canvas.restore();
   }
 
   @override
-  bool shouldRepaint(_HeadDots old) => false;
+  bool shouldRepaint(_HeadDots old) => old.color != color;
 }
 
-/// Satu iuran di nota: sesinya, sudah berapa lama, dan rincian kalau dihitung
-/// per orang.
+/// Satu iuran di nota: sesinya, batas bayarnya kalau iurannya beberapa, dan
+/// rincian kalau dihitung per orang.
 class _DueLine extends StatelessWidget {
   const _DueLine({
     required this.event,
     required this.due,
+    required this.deadline,
     required this.usage,
     required this.system,
     required this.now,
@@ -311,11 +351,12 @@ class _DueLine extends StatelessWidget {
 
   final SessionEvent event;
   final Due due;
+  final PayDeadline deadline;
   final Usage? usage;
   final DuesSystem system;
   final DateTime now;
 
-  /// False kalau nominalnya sudah tertulis besar di kepala nota.
+  /// False kalau nominal dan batas bayarnya sudah tertulis di kepala nota.
   final bool showAmount;
 
   /// Kotak centang di kiri. Null kalau tidak ada yang perlu dipilih.
@@ -325,39 +366,33 @@ class _DueLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final small = YbText.body(size: 14, color: YbColors.muted);
-    final days = now.difference(event.end).inDays;
-    // Warnanya mengikuti tahap ikon app: tiga hari menguning, seminggu merah.
-    final late = days >= 7
-        ? YbColors.error
-        : days >= 3
-        ? YbColors.warning
-        : YbColors.muted;
+    final late = deadline.lateDays(now);
 
     final line = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         AmountLine(event.title, amount: showAmount ? due.amount : null),
-        Text.rich(
-          TextSpan(
-            text: formatDate(event.start),
-            children: [
-              if (event.start.isAfter(now))
-                const TextSpan(text: ', bayar sebelum main')
-              else if (days > 0) ...[
-                const TextSpan(text: ', '),
-                TextSpan(
-                  text: 'sudah\u00A0$days\u00A0hari',
-                  style: YbText.body(
-                    size: 14,
-                    weight: FontWeight.w700,
-                    color: late,
-                  ),
-                ),
-              ],
-            ],
-          ),
+        YbOneLine(
+          '${formatFullDate(event.start)}, ${event.timeRange}',
           style: small,
         ),
+        if (showAmount) ...[
+          YbOneLine(
+            // Tanggal dan jam mulainya sudah tertulis di atasnya.
+            deadline.start == null
+                ? 'Batas bayar ${deadline.label}'
+                : 'Batas bayar sebelum sesi mulai',
+            style: small,
+          ),
+          if (late != null)
+            YbStatusText(
+              lateTitle(late),
+              tone: DueStage.of(late) == DueStage.veryLate
+                  ? YbTagTone.error
+                  : YbTagTone.warning,
+              size: 14,
+            ),
+        ],
         // Kalau hanya satu, hitungannya sudah ada di bawah.
         if (showAmount && due.received > 0)
           Text('Sudah masuk ${formatRupiah(due.received)}', style: small),

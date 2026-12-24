@@ -8,6 +8,7 @@ import '../../core/widgets/yb_widgets.dart';
 import '../club/pages/membership_empty.dart';
 import '../club/state/club_providers.dart';
 import '../manage/data/manage_models.dart';
+import '../manage/state/manage_providers.dart' show nowProvider;
 import '../pb/data/pb_models.dart' show Pb, dayShort;
 import 'data/activity_feed.dart';
 import '../pb/state/providers.dart';
@@ -28,6 +29,7 @@ class _TransactionsPageState extends ConsumerState<TransactionsPage> {
   @override
   Widget build(BuildContext context) {
     final entries = dueEntries(ref.watch(membershipProvider));
+    final now = ref.watch(nowProvider)();
     final names = {
       for (final pb in ref.watch(pbListProvider).value ?? const <Pb>[])
         pb.id: pb.name,
@@ -129,7 +131,11 @@ class _TransactionsPageState extends ConsumerState<TransactionsPage> {
                         YbGroup(
                           children: [
                             for (final e in items)
-                              _DueRow(entry: e, pbName: names[e.pbId] ?? 'PB'),
+                              _DueRow(
+                                entry: e,
+                                pbName: names[e.pbId] ?? 'PB',
+                                now: now,
+                              ),
                           ],
                         ),
                         const SizedBox(height: 14),
@@ -206,10 +212,11 @@ class _DuesBoard extends StatelessWidget {
 }
 
 class _DueRow extends StatelessWidget {
-  const _DueRow({required this.entry, required this.pbName});
+  const _DueRow({required this.entry, required this.pbName, required this.now});
 
   final DueEntry entry;
   final String pbName;
+  final DateTime now;
 
   @override
   Widget build(BuildContext context) => InkWell(
@@ -255,12 +262,16 @@ class _DueRow extends StatelessWidget {
         style: YbText.score(size: 20),
       ),
     );
+    final late = entry.lateDays(now);
     final status = YbStatusText(
-      state.label,
+      state == DueState.unpaid && late != null ? lateTitle(late) : state.label,
       textAlign: TextAlign.end,
       tone: switch (state) {
         DueState.paid => YbTagTone.success,
-        DueState.unpaid || DueState.short => YbTagTone.warning,
+        DueState.unpaid || DueState.short =>
+          DueStage.of(late) == DueStage.veryLate
+              ? YbTagTone.error
+              : YbTagTone.warning,
         DueState.rejected => YbTagTone.error,
         DueState.checking ||
         DueState.cancelled ||

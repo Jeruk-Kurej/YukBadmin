@@ -190,6 +190,13 @@ abstract final class YbBrand {
   /// Kuning penanda member insidental (tepi stiker dan kartu PB).
   static const amber = Color(0xFFE3A008);
 
+  /// Kartu tagihan yang lewat batas bayar, beserta titik cetaknya. Sama di
+  /// mode terang dan gelap, seperti [YbColors.accent].
+  static const dueLate = Color(0xFFFFD166);
+  static const dueLateDot = Color(0xFFEDB93F);
+  static const dueVeryLate = Color(0xFFA33136);
+  static const dueVeryLateDot = Color(0xFF85242A);
+
   /// Bulu biru versi logo di atas latar biru malam.
   static const featherBlueOnDark = Color(0xFF7FA6DD);
   static const featherBlueLightOnDark = Color(0xFFA9C8EF);
