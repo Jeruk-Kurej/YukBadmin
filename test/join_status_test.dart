@@ -127,7 +127,11 @@ void main() {
       await tester.pumpAndSettle();
       router.push('/notifikasi');
       await tester.pumpAndSettle();
-      expect(find.text('PB Smash Surabaya belum membalas'), findsOneWidget);
+      expect(find.text('PB Smash Surabaya'), findsOneWidget);
+      // Kabar dari PB yang sama dilipat jadi satu kartu; buka dulu.
+      await tester.tap(find.byIcon(Icons.keyboard_arrow_down_rounded).first);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('belum membalas sejak'), findsOneWidget);
       await tester.ensureVisible(find.text('Lihat PB tersimpan'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Lihat PB tersimpan'));

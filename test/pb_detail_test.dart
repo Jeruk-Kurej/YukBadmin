@@ -8,6 +8,7 @@ import 'package:yukbadmin/features/pb/data/pb_models.dart';
 import 'package:yukbadmin/features/pb/data/pb_repository.dart';
 import 'package:yukbadmin/features/pb/pages/contact_sheet.dart';
 import 'package:yukbadmin/features/pb/pages/detail_page.dart';
+import 'package:yukbadmin/features/pb/pages/fee_cards.dart';
 import 'package:yukbadmin/features/pb/pages/public_members.dart';
 import 'package:yukbadmin/features/pb/state/providers.dart';
 
@@ -33,6 +34,7 @@ Pb _pb({
   Level max = Level.c,
   List<int> days = const [2],
   String? photo,
+  int? monthly,
 }) => Pb(
   id: 'pb-uji',
   name: 'PB Uji',
@@ -45,6 +47,7 @@ Pb _pb({
   maxLevel: max,
   memberTypes: types,
   feePerSession: 35000,
+  monthlyFee: monthly,
   sessions: [for (final d in days) _session(d)],
   about: about,
   rules: rules,
@@ -179,18 +182,11 @@ void main() {
       );
       expect(find.text('Kurang cocok buat kamu'), findsOneWidget);
       expect(find.text('Level PB ini di atasmu'), findsOneWidget);
-      expect(
-        find.text('Levelmu F, PB ini hanya menerima B.'),
-        findsOneWidget,
-      );
+      expect(find.text('Levelmu F, PB ini hanya menerima B.'), findsOneWidget);
     });
 
     testWidgets('level pemain di atas batas PB', (tester) async {
-      await open(
-        tester,
-        _pb(),
-        prefs: const PlayerPreferences(level: Level.a),
-      );
+      await open(tester, _pb(), prefs: const PlayerPreferences(level: Level.a));
       expect(find.text('Level PB ini di bawahmu'), findsOneWidget);
     });
 
@@ -251,6 +247,48 @@ void main() {
     });
   });
 
+  testWidgets('Jadwal: tujuh hari, tempatnya tidak diulang dari Lokasi', (
+    tester,
+  ) async {
+    await open(tester, _pb(days: [2, 6]));
+    for (final day in ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min']) {
+      expect(find.text(day), findsOneWidget);
+    }
+    expect(find.text('19.00–22.00'), findsNWidgets(2));
+    expect(find.text('GOR Uji'), findsNothing);
+    expect(find.text('GOR Uji, Gubeng'), findsOneWidget);
+  });
+
+  group('Iuran', () {
+    Finder inCards(String text) =>
+        find.descendant(of: find.byType(FeeCards), matching: find.text(text));
+
+    testWidgets('khusus member tetap: dua harga di satu kartu', (tester) async {
+      await open(tester, _pb(types: {MemberType.tetap}, monthly: 120000));
+      expect(inCards('Member tetap'), findsOneWidget);
+      expect(inCards('Rp120.000'), findsOneWidget);
+      expect(inCards('Rp35.000'), findsOneWidget);
+      expect(inCards('Sekali main'), findsNothing);
+    });
+
+    testWidgets('tetap dan insidental: kartu gantung dan tiket', (
+      tester,
+    ) async {
+      await open(tester, _pb(monthly: 120000));
+      expect(inCards('Member tetap'), findsOneWidget);
+      expect(inCards('Member insidental'), findsOneWidget);
+      expect(inCards('Sekali main'), findsOneWidget);
+    });
+
+    testWidgets('tanpa iuran bulanan: harga per sesi untuk semua member', (
+      tester,
+    ) async {
+      await open(tester, _pb());
+      expect(inCards('Semua member'), findsOneWidget);
+      expect(inCards('Member insidental'), findsNothing);
+    });
+  });
+
   testWidgets('Tentang tidak tampil kalau kosong', (tester) async {
     await open(tester, _pb(about: '  '));
     expect(find.text('Tentang'), findsNothing);
@@ -268,11 +306,12 @@ void main() {
       );
       await tester.drag(find.byType(CustomScrollView), const Offset(0, -500));
       await tester.pumpAndSettle();
+      // Judul besar di hero rata kiri, judul bilah ringkas di tengah.
       final title = find.byWidgetPredicate(
         (w) =>
             w is RichText &&
             w.text.toPlainText() == 'PB Uji' &&
-            w.maxLines == 1,
+            w.textAlign == TextAlign.center,
       );
       final y = tester.getCenter(title).dy;
       expect(

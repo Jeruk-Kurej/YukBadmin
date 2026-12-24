@@ -229,7 +229,11 @@ void main() {
 
       await tapVisible(tester, find.text('Toko Gesit Sport'));
       expect(find.text('Buka di Google Maps'), findsOneWidget);
-      expect(find.textContaining(RegExp(r'^(Buka|Tutup) · ')), findsOneWidget);
+      // Papan pintu: BUKA atau TUTUP, jam berikutnya, lalu jam seminggu.
+      expect(find.textContaining(RegExp(r'^(BUKA|TUTUP)$')), findsOneWidget);
+      expect(find.text('Sen–Sab 09.00–20.00'), findsOneWidget);
+      // Keterangan tokonya terbaca utuh.
+      expect(find.textContaining('tunggu sekitar 30 menit'), findsOneWidget);
       expect(find.textContaining('Jl. Raya Nginden No. 12'), findsOneWidget);
     });
 
@@ -357,7 +361,7 @@ void main() {
       await tester.tap(find.text('Tambah'));
       await tester.pumpAndSettle();
       await type('Misal: Raket Falcon 80', 'Raket Uji Ringan');
-      await type('Misal: 1250000', '500000');
+      await type('Misal: 1.250.000', '500000');
 
       // Raket tanpa spesifikasi ditolak.
       await tester.tap(find.text('Simpan produk'));
@@ -394,7 +398,7 @@ void main() {
       await tester.tap(find.text('Tambah'));
       await tester.pumpAndSettle();
       await type('Misal: Raket Falcon 80', 'Pasang Senar Uji');
-      await type('Misal: 1250000', '35000');
+      await type('Misal: 1.250.000', '35000');
       await tapVisible(tester, find.text('Jasa'));
       expect(find.text('Ketersediaan'), findsOneWidget);
       expect(find.text('Penuh'), findsOneWidget);
@@ -406,7 +410,7 @@ void main() {
       await tester.tap(find.text('Tambah'));
       await tester.pumpAndSettle();
       await type('Misal: Raket Falcon 80', 'Grommet Uji isi 10');
-      await type('Misal: 1250000', '15000');
+      await type('Misal: 1.250.000', '15000');
       await tapVisible(tester, find.text('Lainnya'));
       expect(
         find.textContaining('Tulis jenis barangnya di nama produk'),
@@ -446,7 +450,10 @@ void main() {
       expect(find.text('Penawaran kerja sama'), findsOneWidget);
       await tapVisible(tester, find.text('Bayar Rp49.000'));
       await tester.pumpAndSettle();
-      expect(find.text('Kerja sama aktif'), findsOneWidget);
+      expect(
+        find.textContaining('produk tampil di Perlengkapan'),
+        findsOneWidget,
+      );
       c.read(routerProvider).go('/toko-saya/produk');
       await tester.pumpAndSettle();
 

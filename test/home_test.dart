@@ -35,6 +35,19 @@ class _PaidMemberships implements MembershipRepository {
   ];
 }
 
+/// PB contoh dengan nama lain.
+class _Renamed implements PbRepository {
+  const _Renamed(this.name);
+
+  final String name;
+
+  @override
+  Future<List<Pb>> fetchAll() async => [
+    for (final pb in await const SeedPbRepository().fetchAll())
+      copyPb(pb, name: name),
+  ];
+}
+
 bool _sameDay(DateTime a, DateTime b) =>
     a.year == b.year && a.month == b.month && a.day == b.day;
 
@@ -44,6 +57,7 @@ void main() {
     bool member = true,
     MembershipRepository? memberships,
     bool noSessions = false,
+    String? pbName,
     Size size = const Size(390, 844),
   }) async {
     tester.view.physicalSize = size;
@@ -54,6 +68,8 @@ void main() {
         overrides: [
           nowProvider.overrideWithValue(() => _now),
           if (noSessions) upcomingTicketsProvider.overrideWithValue(const []),
+          if (pbName != null)
+            pbRepositoryProvider.overrideWithValue(_Renamed(pbName)),
           if (!member)
             membershipRepositoryProvider.overrideWithValue(_NoMemberships())
           else if (memberships != null)
@@ -131,6 +147,20 @@ void main() {
         greaterThan(tester.getTopLeft(dayCell).dy),
       );
       expect(tester.getSize(dayCell).height, lessThan(72));
+    });
+
+    testWidgets('tiket menulis nama PB utuh, tidak dipendekkan', (
+      tester,
+    ) async {
+      const name = 'PB Surabaya Timur Raya';
+      await start(tester, pbName: name);
+      expect(
+        find.descendant(
+          of: find.byType(SessionTicket).first,
+          matching: find.text(name),
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('tautan PB-ku di judul Jadwalmu membuka daftar PB-ku', (

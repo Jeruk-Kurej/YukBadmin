@@ -167,9 +167,18 @@ void main() {
     await tester.pump();
     expect(find.text('PB Garuda Muda disimpan'), findsOneWidget);
 
-    // Pemula: Gabung, lalu tanya pengurus dulu lewat WhatsApp.
-    await tester.tap(find.text('Gabung'));
+    // Slotnya penuh: tombolnya jujur soal itu, dan pemula diarahkan bertanya
+    // dulu lewat WhatsApp.
+    expect(
+      find.text(
+        'Slot penuh, 28 dari 28 terisi. Permintaanmu tetap sampai ke pengurus.',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Minta gabung'));
     await tester.pumpAndSettle();
+    expect(find.text('Minta gabung PB Garuda Muda'), findsOneWidget);
+    expect(find.textContaining('bisa masuk daftar tunggu'), findsWidgets);
     await tester.ensureVisible(find.text('Tanya pengurus dulu'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Tanya pengurus dulu'));
@@ -235,7 +244,7 @@ void main() {
     expect(find.byTooltip('Simpan PB'), findsOneWidget);
     // Strip angka papan skor.
     expect(find.text('tempat terisi'), findsOneWidget);
-    expect(find.text('sesi/minggu'), findsOneWidget);
+    expect(find.text('per minggu'), findsOneWidget);
 
     // Setelah hero tergulir habis, nama PB tampil di bilah atas.
     await tester.drag(find.byType(CustomScrollView), const Offset(0, -600));

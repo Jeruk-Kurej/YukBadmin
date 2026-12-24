@@ -329,10 +329,17 @@ void main() {
 
       c.read(routerProvider).push('/pb-ku/$pbId');
       await tester.pumpAndSettle();
-      // Ikut sesi berikutnya langsung menambah tagihan (bayar sebelum main).
-      expect(find.text('Kirim bukti transfer'), findsNWidgets(2));
-      await tap(tester, find.text('Kirim bukti transfer').first);
+      // Ikut sesi berikutnya langsung menambah tagihan (bayar sebelum main):
+      // satu nota untuk dua iuran, dan yang dibayar bisa dipilih.
+      expect(find.text('2 sesi'), findsOneWidget);
+      expect(find.text('Kirim bukti transfer'), findsOneWidget);
+      await tester.tap(find.byType(Checkbox).last);
+      await tester.pumpAndSettle();
+      expect(find.text('1 dari 2 sesi'), findsOneWidget);
+      await tap(tester, find.text('Kirim bukti transfer'));
       await tap(tester, find.text('Pilih dari galeri'));
+      expect(find.text('Bukti terkirim'), findsOneWidget);
+      await tap(tester, find.text('Oke'));
       expect(find.text('Menunggu dicek'), findsOneWidget);
       final dues = c.read(membershipProvider).single.unpaidDues();
       expect(dues.first.$2.proof?.path, '/bukti-1.jpg');
@@ -341,19 +348,20 @@ void main() {
       expect(find.text('Tandai lunas'), findsNothing);
     });
 
-    testWidgets('Cara bayar terbaca utuh, isi sampai tepi bawah layar', (
+    testWidgets('rekening terbaca utuh, isi sampai tepi bawah layar', (
       tester,
     ) async {
       final c = await start(tester);
-      // Garis Home iPhone.
-      tester.view.padding = const FakeViewPadding(top: 59, bottom: 34);
+      // Garis gestur Android. Untuk tiga tombol lihat nav_area_test.dart.
+      tester.view.padding = const FakeViewPadding(top: 59, bottom: 24);
       final pbId = c.read(membershipProvider).single.pbId;
       c.read(routerProvider).push('/pb-ku/$pbId');
       await tester.pumpAndSettle();
       final list = find.byType(ListView).last;
       expect(tester.getBottomLeft(list).dy, 844);
 
-      final info = find.text('1234567890 a.n. Hendra');
+      // Masih ada iuran: rekeningnya ada di nota, tidak diulang di bawah.
+      final info = find.text('1234567890');
       await tester.scrollUntilVisible(
         info,
         200,
@@ -364,18 +372,18 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Transfer BCA'), findsOneWidget);
-      expect(find.text('Tunai'), findsOneWidget);
-      expect(find.text('Saat sesi'), findsOneWidget);
+      expect(find.text('a.n. Hendra'), findsOneWidget);
+      expect(find.text('Atau bayar tunai, saat sesi.'), findsOneWidget);
       final text = tester.renderObject<RenderParagraph>(
         find.descendant(of: info, matching: find.byType(RichText)),
       );
       expect(text.didExceedMaxLines, isFalse);
 
-      // Isi terakhir tetap bisa digulir ke atas garis Home.
+      // Isi terakhir tetap bisa digulir ke atas garis gestur.
       await tester.drag(list, const Offset(0, -3000));
       await tester.pumpAndSettle();
       final last = find.widgetWithText(OutlinedButton, 'Tanya Pak Hendra');
-      expect(tester.getBottomLeft(last).dy, lessThanOrEqualTo(844 - 34));
+      expect(tester.getBottomLeft(last).dy, lessThanOrEqualTo(844 - 24));
     });
 
     testWidgets('PB-ku kosong menawarkan cari PB', (tester) async {
@@ -422,7 +430,7 @@ void main() {
         await tester.pumpAndSettle();
         await tap(tester, find.text('Andi Pratama'));
         expect(find.text('Sebagai Andi'), findsOneWidget);
-        expect(find.text('1234567890 a.n. Bryan'), findsOneWidget);
+        expect(find.text('1234567890\na.n. Bryan'), findsOneWidget);
         await tap(tester, find.text('Ikut sesi ini'));
         expect(c.read(manageProvider).events.single.rsvps[andi.id], Rsvp.ikut);
 
