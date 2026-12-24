@@ -22,7 +22,7 @@ object PhoneNotifications {
 
     /**
      * [tag] yang sama menggantikan notifikasi sebelumnya. [mood] memberi gambar
-     * maskot di sisi kanan.
+     * di sisi kanan, sama dengan ikon app-nya.
      */
     fun show(
         context: Context,

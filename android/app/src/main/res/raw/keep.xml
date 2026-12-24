@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Dipanggil lewat nama: ikon notifikasi dari Dart, gambar maskot notifikasi
+<!-- Dipanggil lewat nama: ikon notifikasi dari Dart, gambar notifikasi
      dari Mood.kt, dan ikon app dari AndroidManifest. Jangan dibuang saat rilis. -->
 <resources xmlns:tools="http://schemas.android.com/tools"
     tools:keep="@drawable/ic_stat_shuttle,@drawable/notif_*,@mipmap/ic_mood_*" />
