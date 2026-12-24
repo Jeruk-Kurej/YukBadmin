@@ -76,7 +76,7 @@ class LocationField extends ConsumerStatefulWidget {
     required this.value,
     required this.onChanged,
     this.errorText,
-    this.hint = 'Nama GOR, alamat, atau link Google Maps',
+    this.hint = 'Nama, alamat, link Maps',
     this.markerPath,
     this.pinOnly = false,
   });
