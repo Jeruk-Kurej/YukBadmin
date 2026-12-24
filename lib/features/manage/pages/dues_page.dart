@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/data/photo_upload.dart';
 import '../../../core/data/supabase_config.dart';
+import '../../../core/widgets/fit_text.dart' show ybCompact;
 import '../../../core/widgets/action_sheet.dart';
 import '../../../core/widgets/motion.dart';
 import '../../../app/platform.dart';
@@ -15,10 +15,11 @@ import '../../../core/widgets/yb_widgets.dart';
 import '../data/manage_models.dart';
 import '../state/manage_providers.dart';
 import 'manage_controls.dart';
-import 'manage_shell.dart' show formatSessionDate;
+import 'manage_shell.dart' show formatSessionDate, sessionHeadline;
 import 'pb_picker.dart';
+import 'reminder_page.dart' show fillReminder, reminderTemplate;
 import 'reminder_sheet.dart';
-import '../../pb_plus/pb_plus_widgets.dart' show PlusRowTrailing;
+import '../../pb_plus/pb_plus_widgets.dart' show PlusListRow;
 import 'manage_widgets.dart';
 import 'sessions_page.dart' show MissingSession;
 
@@ -158,10 +159,9 @@ class DuesTabPage extends ConsumerWidget {
             YbGroup(
               look: YbCardLook.edged,
               children: [
-                YbListRow(
+                PlusListRow(
                   icon: Icons.account_balance_wallet_outlined,
                   title: 'Laporan kas',
-                  trailing: const PlusRowTrailing(),
                   subtitle: 'Tagihan dan uang masuk per bulan',
                   onTap: () => context.push('/kelola/laporan-kas'),
                 ),
@@ -209,14 +209,16 @@ class _DuesSummary extends StatelessWidget {
                   ),
                   const SizedBox(width: 6),
                   Flexible(
-                    child: Text(
-                      label,
-                      style: YbText.body(
-                        size: 13,
-                        color: YbColors.onNight.withValues(alpha: 0.75),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        label,
+                        style: YbText.body(
+                          size: 13,
+                          color: YbColors.onNight.withValues(alpha: 0.75),
+                        ),
+                        softWrap: false,
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                 ],
@@ -312,10 +314,8 @@ class _SessionDuesPageState extends ConsumerState<SessionDuesPage>
               autofocus: true,
               keyboardType: TextInputType.number,
               inputFormatters: [RupiahInputFormatter()],
-              decoration: const InputDecoration(
-                prefixText: 'Rp ',
-                helperText: 'Termasuk shuttlecock yang dipakai, kalau ada.',
-                helperMaxLines: 2,
+              decoration: rupiahDecoration(
+                helper: 'Termasuk shuttlecock yang dipakai, kalau ada.',
               ),
               validator: (v) {
                 final value = parseRupiah(v ?? '');
@@ -364,7 +364,9 @@ class _SessionDuesPageState extends ConsumerState<SessionDuesPage>
     final method = await showYbActionSheet<PayMethod>(
       context,
       title: 'Iuran ${member.name}',
-      message: '${formatRupiah(due.amount)}. Dibayar dengan apa?',
+      message: due.isShort
+          ? 'Sisanya ${formatRupiah(due.remaining)}. Dibayar dengan apa?'
+          : '${formatRupiah(due.amount)}. Dibayar dengan apa?',
       actions: [
         (label: 'Tunai', value: PayMethod.tunai),
         (label: 'Transfer, lampirkan bukti', value: PayMethod.transfer),
@@ -447,7 +449,7 @@ class _SessionDuesPageState extends ConsumerState<SessionDuesPage>
       context,
       title: 'Tandai belum lunas?',
       message:
-          '${member.name} akan kembali tercatat belum bayar ${formatRupiah(due.amount)}.',
+          '${member.name} akan kembali tercatat belum bayar ${formatRupiah(due.copyWith(paid: false).remaining)}.',
       confirmLabel: 'Tandai belum lunas',
       cancelLabel: 'Tetap lunas',
     );
@@ -558,11 +560,7 @@ class _SessionDuesPageState extends ConsumerState<SessionDuesPage>
         body: YbNightLayout(
           header: YbNightHeader(
             title: 'Iuran sesi',
-            trailing: YbTag(
-              event.shortLabel,
-              tone: YbTagTone.accent,
-              icon: Icons.schedule,
-            ),
+            bottom: Text(sessionHeadline(event, now)),
           ),
           body: SafeArea(
             bottom: false,
@@ -573,9 +571,9 @@ class _SessionDuesPageState extends ConsumerState<SessionDuesPage>
                 // lupa sedang di halaman berapa.
                 builder: (context) => SingleChildScrollView(
                   padding: EdgeInsets.fromLTRB(
-                    20,
+                    16,
                     12,
-                    20,
+                    16,
                     ybScrollBottom(context, 20),
                   ),
                   child: Column(
@@ -709,6 +707,7 @@ class _SessionDuesPageState extends ConsumerState<SessionDuesPage>
                                   member: member,
                                   due: due,
                                   now: now,
+                                  ended: event.end,
                                   hasServer: hasServer,
                                   onRemind: recorded && due.remindable
                                       ? () =>
@@ -774,6 +773,7 @@ class _DueRow extends StatelessWidget {
     required this.member,
     required this.due,
     required this.now,
+    required this.ended,
     required this.hasServer,
     required this.onRemind,
     required this.onEditAmount,
@@ -785,6 +785,9 @@ class _DueRow extends StatelessWidget {
   final Member member;
   final Due due;
   final DateTime now;
+
+  /// Akhir sesinya.
+  final DateTime ended;
 
   /// Pengingat otomatis hanya ada kalau app tersambung ke server.
   final bool hasServer;
@@ -806,12 +809,20 @@ class _DueRow extends StatelessWidget {
       if (due.cancelledAt != null || due.refund != null)
         'batal ikut'
       else if (due.paid)
-        due.paidByTransfer ? 'lunas transfer' : 'lunas tunai',
-      if (due.awaitingCheck) 'bukti dikirim',
+        due.paidByTransfer
+            ? 'lunas transfer'
+            : due.partProofs.isNotEmpty
+            ? 'lunas transfer dan tunai'
+            : 'lunas tunai',
+      if (due.awaitingCheck)
+        due.received > 0 ? 'bukti tambahan dikirim' : 'bukti dikirim',
       if (!due.paid && due.proof?.status == ProofStatus.ditolak)
         'bukti ditolak',
+      if (due.isShort) 'kurang ${formatRupiah(due.remaining)}',
     ].join(' · ');
-    final auto = onRemind == null ? null : autoReminderLabel(due, now);
+    final auto = onRemind == null
+        ? null
+        : autoReminderLabel(due, now, ended: ended);
     // Keadaan sekarang lebih berguna daripada jenis member, jadi jenisnya
     // mengalah kalau sudah ada keterangan pengingat.
     final details = [
@@ -822,55 +833,54 @@ class _DueRow extends StatelessWidget {
       ?auto,
     ];
     final buttons = _buttons(context);
+    final name = Text(
+      member.name,
+      style: YbText.body(size: 16, weight: FontWeight.w700),
+      maxLines: 3,
+      overflow: TextOverflow.ellipsis,
+    );
+    final amount = InkWell(
+      onTap: onEditAmount,
+      borderRadius: BorderRadius.circular(YbRadius.sm),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: ybMinTap, maxWidth: 144),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  formatRupiah(due.amount),
+                  style: YbText.score(size: 20),
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Icon(Icons.edit_outlined, size: 16, color: YbColors.muted),
+          ],
+        ),
+      ),
+    );
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  member.name,
-                  style: YbText.body(size: 16, weight: FontWeight.w700),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              const SizedBox(width: 12),
-              InkWell(
-                onTap: onEditAmount,
-                borderRadius: BorderRadius.circular(YbRadius.sm),
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    minHeight: ybMinTap,
-                    maxWidth: 144,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Flexible(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            formatRupiah(due.amount),
-                            style: YbText.score(size: 20),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Icon(
-                        Icons.edit_outlined,
-                        size: 16,
-                        color: YbColors.muted,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
+          // Layar kecil berhuruf besar: nominalnya turun ke bawah nama,
+          // supaya nama itu tidak terjepit.
+          if (ybCompact(context)) ...[
+            name,
+            Align(alignment: Alignment.centerLeft, child: amount),
+          ] else
+            Row(
+              children: [
+                Expanded(child: name),
+                const SizedBox(width: 12),
+                amount,
+              ],
+            ),
           // Selebar baris, supaya keterangannya terbaca utuh di layar kecil.
           for (final line in details) Text(line, style: YbText.label()),
           if (buttons.isNotEmpty) ...[
@@ -914,12 +924,16 @@ class _DueRow extends StatelessWidget {
       ];
     }
     if (due.paid) {
-      final proof = due.paidByTransfer ? due.proof!.path : null;
+      final proofs = [
+        ...due.partProofs,
+        if (due.proof case final p? when p.status == ProofStatus.disetujui)
+          p.path,
+      ];
       return [
-        if (proof != null)
+        if (proofs.isNotEmpty)
           OutlinedButton(
             style: style,
-            onPressed: () => showPhotoViewer(context, [proof]),
+            onPressed: () => showPhotoViewer(context, proofs),
             child: const Text('Lihat bukti', textAlign: TextAlign.center),
           ),
         OutlinedButton(
@@ -993,298 +1007,12 @@ final _waitingStyle = ButtonStyle(
 
 String _capital(String text) => text[0].toUpperCase() + text.substring(1);
 
-/// Isi pesan pengingat bawaan. {nama} dan {nominal} diganti per penerima.
-String reminderTemplate(String pbName, SessionEvent event) =>
-    'Halo {nama}, iuran $pbName untuk sesi ${formatDate(event.start)} '
-    'sebesar {nominal} belum kami terima. Mohon dibayar ya. Terima kasih.';
-
-String fillReminder(String template, Member member, Due due) => template
-    .replaceAll('{nama}', member.name.split(' ').first)
-    .replaceAll('{nominal}', formatRupiah(due.amount));
-
 /// "baru saja", "3 jam lalu", atau "2 hari lalu".
 String reminderAgo(DateTime at, DateTime now) {
   final d = now.difference(at);
   if (d.inMinutes < 60) return 'baru saja';
   if (d.inHours < 24) return '${d.inHours} jam lalu';
   return '${d.inDays} hari lalu';
-}
-
-/// K10 Kirim pengingat lewat WhatsApp, untuk member tanpa akun. WhatsApp dibuka per orang, karena satu pesan hanya
-/// bisa dikirim ke satu nomor.
-class ReminderPage extends ConsumerStatefulWidget {
-  const ReminderPage({super.key, required this.eventId});
-
-  final String eventId;
-
-  @override
-  ConsumerState<ReminderPage> createState() => _ReminderPageState();
-}
-
-class _ReminderPageState extends ConsumerState<ReminderPage>
-    with ReminderClock {
-  // Dibuat di initState, bukan malas: kalau baru dibuat saat dispose, ref
-  // sudah tidak boleh dipakai.
-  late final TextEditingController _message;
-  final _sent = <String>{};
-
-  static const _pageSize = 10;
-  final _recipients = GlobalKey();
-  int _page = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    _message = TextEditingController(text: _defaultMessage());
-  }
-
-  String _defaultMessage() {
-    final state = ref.read(manageProvider);
-    final event = state.eventById(widget.eventId);
-    final pb = state.pb;
-    if (event == null || pb == null) return '';
-    return reminderTemplate(pb.name, event);
-  }
-
-  String _fill(Member member, Due due) =>
-      fillReminder(_message.text, member, due);
-
-  Future<void> _send(Member member, Due due) async {
-    final ok = await openWhatsApp(member.whatsapp!, _fill(member, due));
-    if (!mounted) return;
-    if (ok) {
-      ref.read(manageProvider.notifier).remind(widget.eventId, member.id);
-      setState(() => _sent.add(member.id));
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'WhatsApp tidak bisa dibuka. Salin pesannya lalu kirim manual.',
-          ),
-        ),
-      );
-    }
-  }
-
-  Future<void> _copy(Member member, Due due) async {
-    await Clipboard.setData(ClipboardData(text: _fill(member, due)));
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Pesan untuk ${member.name} disalin')),
-    );
-  }
-
-  @override
-  void dispose() {
-    _message.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final state = ref.watch(manageProvider);
-    final event = state.eventById(widget.eventId);
-    if (event == null) return const MissingSession();
-    final now = ref.watch(nowProvider)();
-    keepReminderFresh(event, now);
-
-    // Hanya yang belum punya akun: yang punya akun diingatkan lewat app.
-    final unpaid = [
-      for (final entry in event.dues.entries)
-        if (entry.value.remindable)
-          if (state.memberById(entry.key) case final member?)
-            if (member.account == null) (member, entry.value),
-    ];
-
-    return Scaffold(
-      body: YbNightLayout(
-        header: const YbNightHeader(title: 'Kirim pengingat'),
-        body: SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (unpaid.isEmpty)
-                  YbEmptyState(
-                    look: YbCardLook.edged,
-                    icon: Icons.check_circle_outline,
-                    title: 'Tidak ada yang perlu lewat WhatsApp',
-                    message: 'Member yang punya akun diingatkan lewat app. Yang tanpa akun dan belum bayar akan muncul di sini.',
-                    actionLabel: 'Kembali',
-                    onAction: () => context.pop(),
-                  )
-                else ...[
-                  Text(
-                    'Member di bawah belum punya akun, jadi pengingatnya lewat WhatsApp. Yang punya akun diingatkan lewat app.',
-                    style: YbText.body(size: 13, color: YbColors.muted),
-                  ),
-                  const SizedBox(height: 14),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          'Isi pesan',
-                          style: YbText.body(weight: FontWeight.w700),
-                        ),
-                      ),
-                      const YbTag('Bisa diubah', tone: YbTagTone.accent),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: _message,
-                    minLines: 3,
-                    maxLines: 6,
-                    onChanged: (_) => setState(() {}),
-                    style: YbText.body(height: 1.5),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    '{nama} dan {nominal} diganti otomatis untuk tiap penerima.',
-                    style: YbText.label(),
-                  ),
-                  const SizedBox(height: 18),
-                  Row(
-                    key: _recipients,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          'Penerima',
-                          style: YbText.display(size: 17),
-                        ),
-                      ),
-                      YbTag('${unpaid.length} orang', tone: YbTagTone.primary),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  for (final (member, due) in ybPageSlice(
-                    unpaid,
-                    _page,
-                    _pageSize,
-                  )) ...[
-                    YbCard(
-                      look: YbCardLook.edged,
-                      padding: const EdgeInsets.all(12),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Row(
-                            children: [
-                              YbAvatar(
-                                member.initials,
-                                size: 40,
-                                photoPath: member.photoPath,
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      member.name,
-                                      style: YbText.body(
-                                        size: 15,
-                                        weight: FontWeight.w700,
-                                      ),
-                                    ),
-                                    Text(
-                                      member.whatsapp == null
-                                          ? '${formatRupiah(due.amount)} · nomor belum diisi'
-                                          : '${formatRupiah(due.amount)} · ${displayWhatsapp(member.whatsapp!)}',
-                                      style: YbText.label(),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              if (_sent.contains(member.id))
-                                const YbTag(
-                                  'Dibuka',
-                                  tone: YbTagTone.success,
-                                  icon: Icons.check,
-                                ),
-                            ],
-                          ),
-                          const SizedBox(height: 10),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: member.whatsapp == null
-                                    ? OutlinedButton(
-                                        onPressed: () => context.push(
-                                          '/member/${member.id}',
-                                        ),
-                                        child: const Text(
-                                          'Isi nomor',
-                                          textAlign: TextAlign.center,
-                                        ),
-                                      )
-                                    : FilledButton.icon(
-                                        style: FilledButton.styleFrom(
-                                          minimumSize: const Size.fromHeight(
-                                            44,
-                                          ),
-                                          disabledForegroundColor: YbColors.ink,
-                                        ),
-                                        onPressed: due.remindedRecently(now)
-                                            ? null
-                                            : () => _send(member, due),
-                                        icon: const Icon(
-                                          Icons.chat_bubble_outline,
-                                          size: 18,
-                                        ),
-                                        label: Text(
-                                          due.remindedRecently(now)
-                                              ? _capital(
-                                                  remindAgainLabel(
-                                                    due.remindAgainAt!,
-                                                    now,
-                                                  ),
-                                                )
-                                              : 'WhatsApp',
-                                          textAlign: TextAlign.center,
-                                        ),
-                                      ),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: OutlinedButton.icon(
-                                  onPressed: () => _copy(member, due),
-                                  icon: const Icon(Icons.copy, size: 16),
-                                  label: const Text(
-                                    'Salin pesan',
-                                    textAlign: TextAlign.center,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                  ],
-                  if (unpaid.length > _pageSize) ...[
-                    const SizedBox(height: 6),
-                    Center(
-                      child: YbPager(
-                        page: _page,
-                        pageCount: ybPageCount(unpaid.length, _pageSize),
-                        onChanged: (p) {
-                          setState(() => _page = p);
-                          showListStart(_recipients);
-                        },
-                      ),
-                    ),
-                  ],
-                ],
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 /// K19 Cek bukti transfer dari member.
@@ -1302,7 +1030,7 @@ Future<void> showProofReviewSheet(
 
 /// Alasan yang paling sering, supaya pengurus tidak perlu mengetik.
 const proofRejectReasons = [
-  'Nominal tidak sesuai',
+  'Fotonya salah',
   'Foto tidak terbaca',
   'Transfer belum masuk',
 ];
@@ -1317,41 +1045,96 @@ class _ProofReviewSheet extends ConsumerStatefulWidget {
   ConsumerState<_ProofReviewSheet> createState() => _ProofReviewSheetState();
 }
 
+/// Yang sedang dikerjakan pengurus di lembar cek bukti.
+enum _ReviewStep { choose, short, reject }
+
 class _ProofReviewSheetState extends ConsumerState<_ProofReviewSheet> {
   final _reason = TextEditingController();
-  var _rejecting = false;
+  final _money = TextEditingController();
+  var _step = _ReviewStep.choose;
   String? _reasonError;
+  String? _moneyError;
 
   @override
   void dispose() {
     _reason.dispose();
+    _money.dispose();
     super.dispose();
   }
 
-  void _approve(Member member, Due previous) {
+  /// Satu transfer bisa untuk beberapa sesi ([transfer]): semuanya disetujui
+  /// atau ditolak sekaligus.
+  void _approve(Member member, List<(SessionEvent, Due)> transfer) {
     final notifier = ref.read(manageProvider.notifier);
-    notifier.approveProof(widget.eventId, member.id);
+    for (final (e, _) in transfer) {
+      notifier.approveProof(e.id, member.id);
+    }
+    _close(
+      transfer.length > 1
+          ? 'Bukti ${member.name} disetujui, ${transfer.length} iuran lunas'
+          : 'Bukti ${member.name} disetujui, iuran lunas',
+      member,
+      transfer,
+    );
+  }
+
+  /// Uangnya masuk, tapi kurang dari [owed]. Fotonya tetap disimpan dan member
+  /// cukup menambah satu bukti untuk sisanya.
+  void _short(Member member, List<(SessionEvent, Due)> transfer, int owed) {
+    final money = parseRupiah(_money.text);
+    final error = money == null || money == 0
+        ? 'Isi berapa yang masuk. Kalau belum ada, pilih Tolak.'
+        : money == owed
+        ? 'Itu sudah pas. Kembali, lalu pilih Setujui.'
+        : money > owed
+        ? 'Lebih dari ${formatRupiah(owed)}. Kembali, lalu pilih Setujui.'
+        : null;
+    if (error != null) {
+      setState(() => _moneyError = error);
+      return;
+    }
+    ref
+        .read(manageProvider.notifier)
+        .markShort(widget.eventId, member.id, money!);
+    _close(
+      '${formatRupiah(money)} dicatat. ${member.name} diminta menambah '
+      '${formatRupiah(owed - money)}.',
+      member,
+      transfer,
+    );
+  }
+
+  /// Menutup lembar dengan pesan yang bisa dibatalkan.
+  void _close(
+    String message,
+    Member member,
+    List<(SessionEvent, Due)> transfer,
+  ) {
+    final notifier = ref.read(manageProvider.notifier);
     final messenger = ScaffoldMessenger.of(context);
     Navigator.of(context).pop();
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text('Bukti ${member.name} disetujui, iuran lunas'),
+          content: Text(message),
           duration: const Duration(seconds: 4),
           // Tanpa ini, pesan bertombol tidak pernah hilang sendiri.
           persist: false,
           action: SnackBarAction(
             label: 'Batalkan',
             textColor: YbColors.accent,
-            onPressed: () =>
-                notifier.setDue(widget.eventId, member.id, previous),
+            onPressed: () {
+              for (final (e, previous) in transfer) {
+                notifier.setDue(e.id, member.id, previous);
+              }
+            },
           ),
         ),
       );
   }
 
-  void _reject(Member member) {
+  void _reject(Member member, List<(SessionEvent, Due)> transfer) {
     final reason = _reason.text.trim();
     if (reason.length < 4) {
       setState(
@@ -1360,9 +1143,10 @@ class _ProofReviewSheetState extends ConsumerState<_ProofReviewSheet> {
       );
       return;
     }
-    ref
-        .read(manageProvider.notifier)
-        .rejectProof(widget.eventId, member.id, reason);
+    final notifier = ref.read(manageProvider.notifier);
+    for (final (e, _) in transfer) {
+      notifier.rejectProof(e.id, member.id, reason);
+    }
     final messenger = ScaffoldMessenger.of(context);
     Navigator.of(context).pop();
     messenger.showSnackBar(
@@ -1385,7 +1169,7 @@ class _ProofReviewSheetState extends ConsumerState<_ProofReviewSheet> {
     if (event == null || member == null || due == null || proof == null) {
       return const SafeArea(
         child: Padding(
-          padding: EdgeInsets.fromLTRB(20, 0, 20, 20),
+          padding: EdgeInsets.fromLTRB(16, 0, 16, 20),
           child: YbEmptyState(
             look: YbCardLook.edged,
             icon: Icons.receipt_long_outlined,
@@ -1396,12 +1180,30 @@ class _ProofReviewSheetState extends ConsumerState<_ProofReviewSheet> {
       );
     }
 
+    final now = ref.read(nowProvider)();
+    final transfer = state.sameTransfer(widget.eventId, member.id);
+    final several = transfer.length > 1;
+    final total = transfer.fold(0, (sum, t) => sum + t.$2.amount);
+    final received = transfer.fold(0, (sum, t) => sum + t.$2.received);
+    final owed = transfer.fold(0, (sum, t) => sum + t.$2.remaining);
+    // Satu foto disimpan di tiap sesi dengan nama yang sama.
+    final photos = {
+      for (final (_, d) in transfer)
+        for (final path in d.proofPaths)
+          path.split(RegExp(r'[/\\]')).last: path,
+    }.values.toList();
+    // Yang baru dikirim selalu paling akhir.
+    photos
+      ..remove(proof.path)
+      ..removeWhere((p) => p.endsWith('/${proof.fileName}'))
+      ..add(proof.path);
+
     return SafeArea(
       child: SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(
-          20,
+          16,
           0,
-          20,
+          16,
           12 + MediaQuery.viewInsetsOf(context).bottom,
         ),
         child: Column(
@@ -1411,47 +1213,107 @@ class _ProofReviewSheetState extends ConsumerState<_ProofReviewSheet> {
             Text('Cek bukti transfer', style: YbText.display(size: 22)),
             const SizedBox(height: 4),
             Text(
-              '${member.name} · ${event.title}, ${formatSessionDate(event.start, ref.read(nowProvider)())}',
+              several
+                  ? '${member.name} · satu transfer untuk ${transfer.length} sesi'
+                  : '${member.name} · ${event.title}, ${formatSessionDate(event.start, now)}',
               style: YbText.label(),
             ),
             const SizedBox(height: 12),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(YbRadius.md),
-              child: SizedBox(
-                height: 220,
-                child: ZoomablePhoto(
-                  paths: [proof.path],
-                  label: 'Perbesar bukti transfer',
-                  child: YbPhoto(
-                    path: proof.path,
-                    fit: BoxFit.contain,
-                    fallback: const PhotoPlaceholder(
-                      icon: Icons.receipt_long_outlined,
-                    ),
-                  ),
-                ),
-              ),
-            ),
+            _ProofPhotos(photos),
             const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Iuran yang harus dibayar',
-                    style: YbText.label(),
+            if (several) ...[
+              for (final (e, d) in transfer)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '${e.title}, ${formatSessionDate(e.start, now)}',
+                          style: YbText.body(size: 14),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Text(
+                        formatRupiah(d.amount),
+                        style: YbText.body(size: 14, weight: FontWeight.w600),
+                      ),
+                    ],
                   ),
                 ),
-                Text(formatRupiah(due.amount), style: YbText.display(size: 18)),
-              ],
+              Divider(height: 14, color: YbColors.line),
+            ],
+            if (received > 0) ...[
+              _SumLine(several ? 'Jumlah iuran' : 'Iuran', total),
+              const SizedBox(height: 4),
+              _SumLine('Sudah masuk', received),
+              const SizedBox(height: 4),
+            ],
+            _SumLine(
+              received > 0
+                  ? 'Harus masuk sekarang'
+                  : several
+                  ? 'Jumlah yang harus dibayar'
+                  : 'Iuran yang harus dibayar',
+              owed,
+              big: true,
             ),
             const SizedBox(height: 4),
             Text(
-              'Cocokkan nominal dan nama pengirim dengan mutasi rekeningmu sebelum menyetujui.',
+              received > 0
+                  ? 'Cocokkan bukti yang baru dengan mutasi rekeningmu.'
+                  : 'Cocokkan nominal dan nama pengirim dengan mutasi rekeningmu sebelum menyetujui.',
               style: YbText.label(),
             ),
             const SizedBox(height: 16),
-            if (_rejecting) ...[
-              Text('Alasan menolak', style: YbText.label()),
+            if (_step == _ReviewStep.short) ...[
+              FieldLabel(
+                received > 0
+                    ? 'Uang yang masuk dari bukti baru'
+                    : 'Uang yang masuk',
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _money,
+                autofocus: true,
+                keyboardType: TextInputType.number,
+                inputFormatters: [RupiahInputFormatter()],
+                onChanged: (_) => setState(() => _moneyError = null),
+                onSubmitted: (_) => _short(member, transfer, owed),
+                decoration: rupiahDecoration().copyWith(
+                  errorText: _moneyError,
+                  errorMaxLines: 3,
+                ),
+              ),
+              if (parseRupiah(_money.text) case final money?
+                  when money > 0 && money < owed) ...[
+                const SizedBox(height: 10),
+                _SumLine('Masih kurang', owed - money, big: true),
+              ],
+              const SizedBox(height: 14),
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () =>
+                            setState(() => _step = _ReviewStep.choose),
+                        child: const Text('Kembali'),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: () => _short(member, transfer, owed),
+                        child: const Text('Minta sisanya'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ] else if (_step == _ReviewStep.reject) ...[
+              const FieldLabel('Alasan menolak'),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
@@ -1482,45 +1344,155 @@ class _ProofReviewSheetState extends ConsumerState<_ProofReviewSheet> {
                 ),
               ),
               const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () => setState(() => _rejecting = false),
-                      child: const Text('Batal'),
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () =>
+                            setState(() => _step = _ReviewStep.choose),
+                        child: const Text('Batal'),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: FilledButton(
-                      onPressed: () => _reject(member),
-                      child: const Text('Tolak bukti'),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: () => _reject(member, transfer),
+                        child: const Text('Tolak bukti'),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ] else
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () => setState(() => _rejecting = true),
-                      child: const Text('Tolak'),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    flex: 2,
-                    child: FilledButton(
-                      onPressed: () => _approve(member, due),
-                      child: const Text('Setujui, lunas'),
-                    ),
-                  ),
-                ],
+            ] else ...[
+              FilledButton(
+                onPressed: () => _approve(member, transfer),
+                child: const Text('Setujui, lunas'),
               ),
+              const SizedBox(height: 10),
+              // Tombol sebaris selalu sama tinggi, juga kalau tulisannya
+              // turun baris.
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 8,
+                          ),
+                        ),
+                        onPressed: () =>
+                            setState(() => _step = _ReviewStep.short),
+                        child: const Text(
+                          'Uangnya kurang',
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () =>
+                            setState(() => _step = _ReviewStep.reject),
+                        child: const Text('Tolak'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ],
         ),
       ),
     );
   }
+}
+
+/// Foto bukti yang dicek. Kalau sebelumnya sudah ada yang masuk sebagian,
+/// semua fotonya berdampingan dan yang baru paling kanan.
+class _ProofPhotos extends StatelessWidget {
+  const _ProofPhotos(this.paths);
+
+  final List<String> paths;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget photo(int i) => ClipRRect(
+      borderRadius: BorderRadius.circular(YbRadius.md),
+      child: Semantics(
+        button: true,
+        label: paths.length > 1
+            ? 'Perbesar bukti transfer ke-${i + 1}'
+            : 'Perbesar bukti transfer',
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => showPhotoViewer(context, paths, initialIndex: i),
+          child: YbPhoto(
+            path: paths[i],
+            fit: BoxFit.contain,
+            fallback: const PhotoPlaceholder(icon: Icons.receipt_long_outlined),
+          ),
+        ),
+      ),
+    );
+
+    if (paths.length == 1) return SizedBox(height: 220, child: photo(0));
+    return LayoutBuilder(
+      builder: (context, box) => SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        // Bukti yang baru langsung terlihat walau fotonya banyak.
+        reverse: true,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (var i = 0; i < paths.length; i++) ...[
+              if (i > 0) const SizedBox(width: 10),
+              SizedBox(
+                width: (box.maxWidth - 10) / 2,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(height: 200, child: photo(i)),
+                    const SizedBox(height: 6),
+                    Text(
+                      i == paths.length - 1 ? 'Bukti baru' : 'Sudah dihitung',
+                      style: YbText.label(),
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Satu baris hitungan: keterangan di kiri, nominal di kanan.
+class _SumLine extends StatelessWidget {
+  const _SumLine(this.label, this.amount, {this.big = false});
+
+  final String label;
+  final int amount;
+  final bool big;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Expanded(child: Text(label, style: YbText.label())),
+      const SizedBox(width: 12),
+      Text(
+        formatRupiah(amount),
+        style: big
+            ? YbText.display(size: 18)
+            : YbText.body(size: 14, weight: FontWeight.w600),
+      ),
+    ],
+  );
 }
