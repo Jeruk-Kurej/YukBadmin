@@ -4,36 +4,9 @@ import 'package:go_router/go_router.dart';
 import '../../../app/theme.dart';
 import '../../../core/widgets/comic.dart';
 import '../../../core/widgets/mascot.dart';
-import '../../../core/widgets/photo.dart' show YbPhoto, ZoomablePhoto;
+import '../../../core/widgets/photo.dart' show YbPhoto;
 import '../../../core/widgets/yb_widgets.dart';
 import '../data/content_models.dart';
-
-/// Foto atau ilustrasi yang memenuhi kotaknya (tekan untuk melihat utuh).
-/// Tanpa gambar: ikon topik besar di latar lembut.
-class _Illustration extends StatelessWidget {
-  const _Illustration({
-    required this.path,
-    required this.topic,
-    this.iconSize = 48,
-  });
-
-  final String? path;
-  final ArticleTopic topic;
-  final double iconSize;
-
-  @override
-  Widget build(BuildContext context) {
-    final icon = Center(
-      child: Icon(topic.icon, size: iconSize, color: YbColors.primary),
-    );
-    return ColoredBox(
-      color: YbColors.primarySoft,
-      child: path == null || path!.isEmpty
-          ? icon
-          : YbPhoto(path: path, fallback: icon),
-    );
-  }
-}
 
 /// Huruf besar butuh panel pertanyaan yang lebih lebar supaya kata panjang
 /// seperti "shuttlecock" tidak terpotong di tengah.
@@ -381,120 +354,6 @@ class FactMiniCard extends StatelessWidget {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// Sampul di Detail; tekan untuk memperbesar.
-class FactCover extends StatelessWidget {
-  const FactCover({super.key, required this.article});
-
-  final Article article;
-
-  @override
-  Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(YbRadius.lg),
-      child: SizedBox(
-        height: 220,
-        child: ZoomablePhoto(
-          paths: [article.coverPath],
-          label: 'Perbesar gambar ${article.title}',
-          child: _Illustration(
-            path: article.coverPath,
-            topic: article.topic,
-            iconSize: 72,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Bagian "Macam-macam ..." di Detail. Tidak tampil kalau daftarnya kosong.
-class FactItemsSection extends StatelessWidget {
-  const FactItemsSection({super.key, required this.article});
-
-  final Article article;
-
-  @override
-  Widget build(BuildContext context) {
-    final a = article;
-    if (a.items.isEmpty) return const SizedBox.shrink();
-    final title = a.itemsTitle?.trim();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Semantics(
-          header: true,
-          child: Text(
-            title == null || title.isEmpty ? 'Macam-macam' : title,
-            style: YbText.display(size: 20),
-          ),
-        ),
-        const SizedBox(height: 10),
-        YbGroup(
-          children: [
-            for (final item in a.items) FactItemRow(item: item, topic: a.topic),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-/// Satu jenis: gambar kecil (tekan untuk memperbesar), nama, keterangan.
-class FactItemRow extends StatelessWidget {
-  const FactItemRow({super.key, required this.item, required this.topic});
-
-  final ArticleItem item;
-  final ArticleTopic topic;
-
-  @override
-  Widget build(BuildContext context) {
-    final description = item.description?.trim();
-    return Padding(
-      padding: const EdgeInsets.all(12),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(YbRadius.md),
-            child: SizedBox(
-              width: 72,
-              height: 72,
-              child: ZoomablePhoto(
-                paths: [item.imagePath],
-                label: 'Perbesar gambar ${item.name}',
-                child: _Illustration(
-                  path: item.imagePath,
-                  topic: topic,
-                  iconSize: 28,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  item.name,
-                  style: YbText.body(size: 15, weight: FontWeight.w700),
-                ),
-                if (description != null && description.isNotEmpty) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    description,
-                    style: YbText.body(size: 14, color: YbColors.muted),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ],
       ),
     );
   }

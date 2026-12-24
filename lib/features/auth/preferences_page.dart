@@ -175,9 +175,7 @@ class _PreferencesPageState extends ConsumerState<PreferencesPage> {
                   ),
                   const SizedBox(height: 24),
                   const _Section('Hari kamu bisa main'),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
+                  YbEqualChips(
                     children: [
                       for (final day in dayShort.entries)
                         YbChoiceChip(

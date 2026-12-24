@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/widgets/fit_text.dart';
 import '../../core/widgets/motion.dart';
 import '../../app/theme.dart';
 import '../../app/tours.dart';
@@ -142,18 +143,36 @@ class _HomeHero extends ConsumerWidget {
 
     // Judul hero sebesar papan skor: dua baris rapat, baris kedua limau.
     final title = YbText.hero(size: 46, color: YbColors.onNight, height: 1.0);
-    final lime = title.copyWith(color: YbColors.accent);
-    TextSpan lines(String first, String second) => TextSpan(
-      children: [
-        TextSpan(text: '$first\n'),
-        TextSpan(text: second, style: lime),
-      ],
+    // Di layar kecil hurufnya mengecil, supaya tetap dua baris dan tidak ada
+    // kata yang patah.
+    Widget lines(String first, String second) => LayoutBuilder(
+      builder: (context, box) => Text.rich(
+        TextSpan(
+          children: [
+            TextSpan(text: '$first\n'),
+            TextSpan(
+              text: second,
+              style: TextStyle(color: YbColors.accent),
+            ),
+          ],
+        ),
+        style: title.copyWith(
+          fontSize: ybFitSize(
+            context,
+            [first, second],
+            title,
+            box.maxWidth,
+            min: 28,
+          ),
+        ),
+        textScaler: TextScaler.noScaling,
+      ),
     );
 
     // Selama PB-ku belum diketahui, jangan menyebut belum punya PB.
     final known = ref.watch(membershipLoadProvider) == MembershipLoad.ready;
 
-    final (TextSpan headline, String label) = switch (member) {
+    final (Widget headline, String label) = switch (member) {
       false when !known => (
         lines('Yuk main', 'badminton.'),
         'Jadwalmu muncul setelah data PB termuat',
@@ -207,7 +226,7 @@ class _HomeHero extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 6),
-          Semantics(header: true, child: Text.rich(headline, style: title)),
+          Semantics(header: true, child: headline),
           const SizedBox(height: 10),
           Text(
             label,
@@ -265,7 +284,7 @@ class _MemberScoreboard extends ConsumerWidget {
     );
     final unpaid = memberships.fold(
       0,
-      (sum, m) => sum + m.unpaidDues().fold(0, (s, d) => s + d.$2.amount),
+      (sum, m) => sum + m.unpaidDues().fold(0, (s, d) => s + d.$2.remaining),
     );
     return _Scoreboard(
       cells: [
@@ -371,7 +390,7 @@ class _ScoreCellView extends StatelessWidget {
               const SizedBox(height: 2),
               Text(
                 cell.label,
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: YbText.body(
                   size: 12,
@@ -678,7 +697,7 @@ class _MyDuesSection extends ConsumerWidget {
     final unpaid = [for (final m in memberships) ...m.unpaidDues()];
     // Kalau semua lunas, papan skor hero sudah menulis "Lunas".
     if (unpaid.isEmpty) return const SizedBox.shrink();
-    final total = unpaid.fold(0, (sum, d) => sum + d.$2.amount);
+    final total = unpaid.fold(0, (sum, d) => sum + d.$2.remaining);
     final checking = unpaid.where((d) => d.$2.awaitingCheck).length;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 28, 16, 0),
@@ -856,6 +875,7 @@ class _GettingStarted extends ConsumerWidget {
                 leading: _StepMark(number: i + 1, done: s.done),
                 title: s.title,
                 subtitle: s.done ? 'Sudah' : s.hint,
+                subtitleMaxLines: null,
                 onTap: s.onTap,
               ),
           ],
@@ -968,7 +988,7 @@ class _JoinRequestsSection extends ConsumerWidget {
                   subtitle: j.source == JoinSource.app
                       ? 'Permintaan di app'
                       : 'Lewat WhatsApp',
-                  trailing: JoinStageTag(progress: j),
+                  tag: JoinStageTag(progress: j),
                   chevron: true,
                   onTap: () => context.push('/pb/${j.pb.id}'),
                 ),

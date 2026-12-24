@@ -92,9 +92,9 @@ class OfferDetails extends StatelessWidget {
   }
 }
 
-/// Status kerja sama di tab Produk toko: pengajuan ditinjau, ditolak,
-/// penawaran yang bisa dibayar, atau kerja sama aktif dengan batas
-/// produknya.
+/// Status kerja sama yang perlu diketahui atau dikerjakan toko: pengajuan
+/// ditinjau, ditolak, masa kerja sama berakhir, atau penawaran yang bisa
+/// dibayar. Paket yang berjalan biasa sudah ada di kepala halaman Paket toko.
 class ShopSubscriptionCard extends ConsumerStatefulWidget {
   const ShopSubscriptionCard({super.key});
 
@@ -189,22 +189,25 @@ class _ShopSubscriptionCardState extends ConsumerState<ShopSubscriptionCard> {
     required String message,
     bool highlight = true,
     List<Widget> children = const [],
-  }) => YbCard(
-    highlight: highlight,
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            Icon(icon, color: color, size: 22),
-            const SizedBox(width: 10),
-            Expanded(child: Text(title, style: YbText.display(size: 17))),
-          ],
-        ),
-        const SizedBox(height: 6),
-        Text(message, style: YbText.body(size: 14, color: YbColors.muted)),
-        ...children,
-      ],
+  }) => Padding(
+    padding: const EdgeInsets.only(bottom: 28),
+    child: YbCard(
+      highlight: highlight,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(icon, color: color, size: 22),
+              const SizedBox(width: 10),
+              Expanded(child: Text(title, style: YbText.display(size: 17))),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(message, style: YbText.body(size: 14, color: YbColors.muted)),
+          ...children,
+        ],
+      ),
     ),
   );
 
@@ -304,22 +307,23 @@ class _ShopSubscriptionCardState extends ConsumerState<ShopSubscriptionCard> {
     }
 
     if (shop.status == ShopStatus.aktif) {
-      final used = own.products.length;
-      final shown = used < shop.maxProducts ? used : shop.maxProducts;
-      final active = shop.isSubscribed(now);
-      final until = shop.subscribedUntil;
+      if (shop.isSubscribed(now)) {
+        if (!payable) return const SizedBox.shrink();
+        return _card(
+          icon: Icons.local_offer_outlined,
+          color: YbColors.success,
+          title: 'Penawaran perpanjangan',
+          message: 'Dikirim tim YukBadmin. Paketmu yang sekarang tetap jalan.',
+          children: _offerActions(offer, demo),
+        );
+      }
       return _card(
-        icon: active ? Icons.check_circle_rounded : Icons.error_outline_rounded,
-        color: active ? YbColors.success : YbColors.warning,
-        title: active ? 'Kerja sama aktif' : 'Masa kerja sama berakhir',
-        highlight: !active || payable,
-        message: active
-            ? 'Berlaku sampai ${until == null ? '-' : shortDate(until)}. '
-                  '$shown dari ${shop.maxProducts} produk tampil di '
-                  'Perlengkapan.'
-                  '${used > shop.maxProducts ? ' Produk lainnya tersimpan, tetapi tidak tampil sampai batasnya ditambah.' : ''}'
-            : 'Produkmu tidak tampil di Perlengkapan. Hubungi tim YukBadmin '
-                  'lewat WhatsApp untuk penawaran perpanjangan.',
+        icon: Icons.error_outline_rounded,
+        color: YbColors.warning,
+        title: 'Masa kerja sama berakhir',
+        message:
+            'Produkmu tidak tampil di Perlengkapan. Hubungi tim YukBadmin '
+            'lewat WhatsApp untuk penawaran perpanjangan.',
         children: [
           if (payable) ...[
             const SizedBox(height: 12),

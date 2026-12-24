@@ -3,9 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/data/load_state.dart';
+import '../../../core/widgets/fit_text.dart';
 import '../../../core/widgets/motion.dart';
 import '../../../app/theme.dart';
-import '../../../core/widgets/yb_brand.dart' show YbCollapsingTitle;
+import '../../../core/widgets/yb_brand.dart'
+    show YbCollapsingTitle, YbNightHeader, YbNightLayout;
 import '../../../core/widgets/yb_widgets.dart';
 import '../../manage/data/manage_models.dart' show displayWhatsapp;
 import '../../manage/pages/manage_widgets.dart';
@@ -56,21 +58,23 @@ class MissingGear extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(20),
-          children: [
-            PageHeader(title: title),
-            const SizedBox(height: 20),
-            gearLoadState(ref, title: title, sources: sources) ??
-                YbEmptyState(
-                  icon: Icons.search_off,
-                  title: '$title tidak ditemukan',
-                  message: 'Mungkin sudah dihapus tokonya.',
-                  actionLabel: 'Lihat perlengkapan lain',
-                  onAction: () => context.go('/perlengkapan'),
-                ),
-          ],
+      body: YbNightLayout(
+        header: YbNightHeader(title: title),
+        body: Builder(
+          builder: (context) => ListView(
+            padding: EdgeInsets.fromLTRB(16, 0, 16, ybScrollBottom(context)),
+            children: [
+              gearLoadState(ref, title: title, sources: sources) ??
+                  YbEmptyState(
+                    look: YbCardLook.edged,
+                    icon: Icons.search_off,
+                    title: '$title tidak ditemukan',
+                    message: 'Mungkin sudah dihapus tokonya.',
+                    actionLabel: 'Lihat perlengkapan lain',
+                    onAction: () => context.go('/perlengkapan'),
+                  ),
+            ],
+          ),
         ),
       ),
     );
@@ -95,6 +99,7 @@ class ShopTile extends ConsumerWidget {
           subtitle: status == null
               ? shop.address
               : '${status.text}\n${shop.address}',
+          subtitleMaxLines: null,
           onTap: () => context.push('/toko/${shop.id}'),
         ),
       ],
@@ -231,14 +236,6 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
                                 color: YbColors.primary,
                               ),
                             ),
-                            const SizedBox(height: 4),
-                            Text(
-                              product.category.label,
-                              style: YbText.body(
-                                size: 13,
-                                color: YbColors.muted,
-                              ),
-                            ),
                             const SizedBox(height: 12),
                             Text(
                               product.description,
@@ -342,7 +339,7 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
                                 Icons.chat_bubble_outline,
                                 size: 20,
                               ),
-                              label: Text(
+                              label: YbFitLabel(
                                 product.inStock
                                     ? 'Tanya stok via WhatsApp'
                                     : 'Tanya kapan ada lagi',

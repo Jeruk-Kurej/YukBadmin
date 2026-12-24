@@ -117,18 +117,21 @@ from public.push_queue order by created_at desc limit 5;
 | `error` terisi | Sebabnya tertulis di situ (secret salah, HP belum terdaftar, atau jawaban Firebase) |
 | `sent` 1 atau lebih | Sudah diterima Firebase. Cek izin notifikasi dan penghemat baterai di HP penerima |
 
-### Pengingat otomatis dan ikon berekspresi (23 Desember 2026)
+### Pengingat otomatis dan ikon nota (23 Desember 2026)
 
 Migrasi `20261223110000_pengingat_otomatis.sql`. Pengurus mengisi `dues.remind_next_at` (kapan) dan `dues.remind_every_days` (ulang tiap berapa hari, kosong berarti sekali). `pg_cron` memanggil `run_due_reminders()` tiap menit, jadi pengingat tetap terkirim walau app pengurus tertutup.
 
 - Jadwal kosong sendiri begitu iuran lunas, batal, dikembalikan, atau Rp0. Selama bukti transfer dicek, jadwalnya digeser; kalau bukti ditolak, jalan lagi.
 - Paling banyak 3 pengingat per orang per sesi dalam 24 jam. Yang keempat ditunda ke hari berikutnya.
+- Lewat 30 hari dari sesinya, pengingat yang berulang dikirim paling sering seminggu sekali (migrasi `20261223120000`). Isi `remind_every_days` tidak diubah.
+- Iuran yang baru dibayar sebagian (migrasi `20261223120000`): uangnya di `dues.received`, waktunya di `received_at`, dan foto yang sudah dihitung di `part_proofs`. Pengingat hanya menagih `amount - received`. Begitu pengurus mencatatnya, `push_due_short` mengirim satu notifikasi untuk satu transfer, walau transfernya untuk beberapa sesi. Kalau membernya batal ikut atau dihapus, uang yang sudah masuk tetap tercatat.
 - HP dengan app baru (`push_devices.mascot`) hanya menerima data, lalu menampilkan notifikasi dan mengganti ikonnya sendiri. Saat iurannya beres, HP itu dikirimi pesan diam (`push_queue.kind` = `iuran_ubah`). HP lain tetap menerima notifikasi biasa.
 
 Memasang (sekali, berurutan):
 
 1. SQL Editor → jalankan `supabase/migrations/20261223110000_pengingat_otomatis.sql`. File ini juga menyalakan ekstensi `pg_cron`. Sesudahnya, jangan menjalankan ulang `20261222090000_notifikasi_hp.sql`, karena file itu mengembalikan fungsi versi lama.
 2. Deploy ulang `kirim-notifikasi` dengan isi `index.ts` yang baru, **Verify JWT tetap dimatikan**: `npx supabase functions deploy kirim-notifikasi --no-verify-jwt`. Sebelum langkah ini, semua HP tetap menerima notifikasi biasa dan pesan diam tidak terkirim.
+3. SQL Editor → jalankan `supabase/migrations/20261223120000_kalimat_pengingat.sql`: kalimat per tahap yang baru, pengingat mingguan setelah 30 hari, dan transfer yang kurang. Tidak perlu deploy ulang. Kalau file nomor 1 dijalankan ulang, jalankan file ini lagi sesudahnya.
 
 Memeriksa apakah penjadwalnya jalan (baris terbaru paling lama 1 menit yang lalu, `status` = `succeeded`):
 
@@ -154,9 +157,9 @@ where d.remind_next_at is not null
 order by d.remind_next_at;
 ```
 
-Menghentikan semua pengingat otomatis: `select cron.unschedule('pengingat-iuran');`. Menyalakannya lagi: jalankan ulang file migrasinya.
+Menghentikan semua pengingat otomatis: `select cron.unschedule('pengingat-iuran');`. Menyalakannya lagi: jalankan ulang `20261223110000`, lalu `20261223120000`.
 
-Uji di Postgres sementara: `supabase/tests/pengingat_otomatis_test.sql`.
+Uji di Postgres sementara: `supabase/tests/pengingat_otomatis_test.sql` dan `supabase/tests/kurang_bayar_test.sql`.
 
 iPhone menyusul: butuh akun Apple Developer berbayar, kunci APNs di Firebase, dan `GoogleService-Info.plist`. Server sudah siap; di app, `FirebasePushService.create` baru dinyalakan untuk Android.
 

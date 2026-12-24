@@ -45,9 +45,24 @@ class DayHours {
 
 /// Sedang buka atau tutup, dengan kalimat untuk pemain.
 class OpenStatus {
-  const OpenStatus(this.isOpen, this.text);
+  const OpenStatus(this.isOpen, [this.next]);
   final bool isOpen;
-  final String text;
+
+  /// Perubahan berikutnya: "tutup 20.00", "buka besok 09.00". Null kalau tidak
+  /// ada hari buka sama sekali.
+  final String? next;
+
+  String get word => isOpen ? 'Buka' : 'Tutup';
+
+  /// "Buka · tutup 20.00".
+  String get text => next == null ? word : '$word · $next';
+
+  /// Kelanjutan [word] di papan pintu: "Sampai 20.00", "Buka besok 09.00".
+  String? get after => switch (next) {
+    null => null,
+    final n when isOpen => n.replaceFirst('tutup', 'Sampai'),
+    final n => n[0].toUpperCase() + n.substring(1),
+  };
 }
 
 /// Jam buka seminggu. Null di suatu hari berarti tutup.
@@ -64,18 +79,18 @@ class OpeningHours {
     final minute = now.hour * 60 + now.minute;
     final t = days[today];
     if (t != null && minute >= t.open && minute < t.close) {
-      return OpenStatus(true, 'Buka · tutup ${formatClock(t.close)}');
+      return OpenStatus(true, 'tutup ${formatClock(t.close)}');
     }
     if (t != null && minute < t.open) {
-      return OpenStatus(false, 'Tutup · buka ${formatClock(t.open)}');
+      return OpenStatus(false, 'buka ${formatClock(t.open)}');
     }
     for (var i = 1; i <= 7; i++) {
       final d = days[(today + i) % 7];
       if (d == null) continue;
       final when = i == 1 ? 'besok' : dayNames[(today + i) % 7];
-      return OpenStatus(false, 'Tutup · buka $when ${formatClock(d.open)}');
+      return OpenStatus(false, 'buka $when ${formatClock(d.open)}');
     }
-    return const OpenStatus(false, 'Tutup');
+    return const OpenStatus(false);
   }
 
   /// Ringkasan pendek, misalnya "Sen–Jum 10.00–16.00, Min tutup". Disimpan
