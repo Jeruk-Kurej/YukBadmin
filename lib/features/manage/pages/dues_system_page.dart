@@ -15,7 +15,7 @@ import 'manage_controls.dart';
 import 'manage_widgets.dart';
 
 /// K22 Sistem iuran: cara bayar (sebelum main, setelah main harga tetap,
-/// atau dihitung per orang), harga, batas pembatalan, dan pengingat.
+/// atau dihitung per orang), batas bayar, harga, dan batas pembatalan.
 class DuesSystemPage extends ConsumerStatefulWidget {
   const DuesSystemPage({super.key});
 
@@ -137,6 +137,25 @@ class _DuesSystemPageState extends ConsumerState<DuesSystemPage> {
                   ],
                 ),
                 const SizedBox(height: 24),
+                if (sys.afterPlay) ...[
+                  YbSectionTitle('Batas bayar'),
+                  const SizedBox(height: 10),
+                  YbSegmented<int>(
+                    options: [
+                      for (final d in DuesSystem.payDayChoices)
+                        (d, '$d hari', null),
+                    ],
+                    selected: sys.payDays,
+                    onChanged: (d) =>
+                        setState(() => _sys = sys.copyWith(payDays: d)),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Dihitung setelah hari main. Lewat dari itu, member melihat iurannya sudah telat berapa hari.',
+                    style: YbText.body(size: 13, color: YbColors.muted),
+                  ),
+                  const SizedBox(height: 24),
+                ],
                 if (sys.timing == DuesTiming.perOrang) ...[
                   YbSectionTitle('Cara mencatat'),
                   const SizedBox(height: 10),
