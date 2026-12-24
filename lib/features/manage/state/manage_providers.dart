@@ -14,6 +14,7 @@ import '../data/manage_codec.dart';
 
 import '../../pb/data/pb_models.dart';
 import '../../pb/state/providers.dart' show accountCacheKey, sessionProvider;
+import '../data/dues_note.dart';
 import '../data/import_parser.dart';
 import '../data/photo_note_reader.dart';
 import '../data/manage_models.dart';
@@ -922,6 +923,7 @@ class ManageNotifier extends Notifier<ManageState> {
       memberId,
       due.copyWith(
         paid: true,
+        transferred: false,
         paidAt: now,
         clearProof: proofPath == null,
         proof: proofPath == null
@@ -1168,6 +1170,49 @@ class ManageNotifier extends Notifier<ManageState> {
     }
     if (added.isNotEmpty) _setMembers([...state.members, ...added]);
     return added.length;
+  }
+
+  /// Menyimpan catatan iuran yang sudah diperiksa pengurus. Nama baru
+  /// ditambahkan sebagai member. Iuran yang sudah lunas, sedang dicek, atau
+  /// batal tidak disentuh. [method] dipakai kalau catatannya tidak menyebut
+  /// cara bayar.
+  ({int dues, int members}) recordDuesNote(
+    String eventId,
+    List<DuesNoteEntry> entries,
+    PayMethod method,
+  ) {
+    final event = state.eventById(eventId);
+    if (event == null) return (dues: 0, members: 0);
+    final now = ref.read(nowProvider)();
+    final added = <Member>[];
+    final dues = {...event.dues};
+    var count = 0;
+    for (final e in entries) {
+      if (!e.changes(event)) continue;
+      var id = e.memberId;
+      if (id == null) {
+        id = _id('m');
+        added.add(Member(id: id, name: e.name, type: e.type));
+      } else if (state.memberById(id) == null) {
+        // Membernya dihapus selagi hasilnya diperiksa.
+        continue;
+      }
+      final due = (dues[id] ?? Due(amount: e.amount)).withAmount(e.amount, now);
+      dues[id] = e.paid && !due.paid && e.amount > 0
+          ? due.copyWith(
+              paid: true,
+              paidAt: now,
+              transferred: (e.method ?? method) == PayMethod.transfer,
+              // Bukti lama yang pernah ditolak bukan bukti pembayaran ini.
+              clearProof: true,
+            )
+          : due;
+      count++;
+    }
+    if (count == 0) return (dues: 0, members: 0);
+    if (added.isNotEmpty) _setMembers([...state.members, ...added]);
+    _replaceEvent(event.copyWith(dues: dues));
+    return (dues: count, members: added.length);
   }
 
   void clear() => state = const ManageState();

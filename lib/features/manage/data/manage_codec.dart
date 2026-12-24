@@ -173,6 +173,7 @@ DuesSystem duesSystemFromJson(Object? json) {
 Map<String, Object?> _dueToJson(Due d) => {
   'amount': d.amount,
   'paid': d.paid,
+  if (d.transferred) 'transferred': true,
   'paidAt': d.paidAt?.toIso8601String(),
   'cancelledAt': d.cancelledAt?.toIso8601String(),
   'remindedAt': d.remindedAt?.toIso8601String(),
@@ -213,6 +214,7 @@ Due _dueFromJson(Object? json) {
   return Due(
     amount: m['amount']! as int,
     paid: m['paid']! as bool,
+    transferred: (m['transferred'] as bool?) ?? false,
     received: (m['received'] as int?) ?? 0,
     partProofs: [...(m['partProofs'] as List? ?? const []).cast<String>()],
     receivedAt: receivedAt == null ? null : DateTime.parse(receivedAt),

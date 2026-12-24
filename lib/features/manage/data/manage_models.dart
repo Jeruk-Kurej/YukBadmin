@@ -197,11 +197,15 @@ List<int>? _shares(List<int> owed, int total, int short, int step) {
   return out;
 }
 
+/// Cara bayar yang dipilih saat menandai lunas.
+enum PayMethod { tunai, transfer }
+
 /// Iuran satu member untuk satu sesi.
 class Due {
   const Due({
     required this.amount,
     this.paid = false,
+    this.transferred = false,
     this.received = 0,
     this.partProofs = const [],
     this.receivedAt,
@@ -216,6 +220,10 @@ class Due {
 
   final int amount;
   final bool paid;
+
+  /// Lunas lewat transfer tapi tanpa foto bukti, misalnya disalin dari buku
+  /// catatan. Selalu false selama belum lunas.
+  final bool transferred;
 
   /// Uang yang sudah masuk selama iurannya belum lunas, misalnya Rp40.000 dari
   /// Rp60.000. Diisi pengurus saat mengecek bukti yang nominalnya kurang.
@@ -293,11 +301,12 @@ class Due {
   bool get billable =>
       refund == null && (paid || (cancelledAt == null && amount > 0));
 
-  /// Lunas lewat transfer: ada bukti yang disetujui. Lunas tanpa bukti berarti
-  /// tunai, jadi cara bayar tidak perlu kolom sendiri.
+  /// Lunas lewat transfer: ada bukti yang disetujui, atau dicatat begitu oleh
+  /// pengurus. Selain itu berarti tunai.
   bool get paidByTransfer =>
       paid &&
-      (proof?.status == ProofStatus.disetujui ||
+      (transferred ||
+          proof?.status == ProofStatus.disetujui ||
           received > 0 && received >= amount);
 
   /// Bukti sudah dikirim dan menunggu dicek pengurus.
@@ -325,6 +334,7 @@ class Due {
   Due copyWith({
     int? amount,
     bool? paid,
+    bool? transferred,
     int? received,
     List<String>? partProofs,
     DateTime? receivedAt,
@@ -340,6 +350,7 @@ class Due {
   }) => Due(
     amount: amount ?? this.amount,
     paid: paid ?? this.paid,
+    transferred: (paid ?? this.paid) && (transferred ?? this.transferred),
     received: received ?? this.received,
     partProofs: partProofs ?? this.partProofs,
     receivedAt: receivedAt ?? this.receivedAt,
@@ -358,6 +369,7 @@ class Due {
     return Due(
       amount: amount,
       paid: paid,
+      transferred: transferred,
       received: received,
       partProofs: partProofs,
       receivedAt: receivedAt,
