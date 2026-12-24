@@ -1,5 +1,5 @@
 import '../../pb_plus/pb_plus_widgets.dart'
-    show PlusRowTrailing, ensureCanAddMembers;
+    show PlusListRow, ensureCanAddMembers;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -153,7 +153,7 @@ class _MembersPageState extends ConsumerState<MembersPage> {
                         subtitle: m.level == null
                             ? 'Level belum diisi'
                             : 'Level ${m.level!.label}',
-                        trailing: memberTag(m),
+                        tag: memberTag(m),
                         onTap: () => context.push('/member/${m.id}'),
                       ),
                   ],
@@ -178,10 +178,9 @@ class _MembersPageState extends ConsumerState<MembersPage> {
               YbGroup(
                 look: YbCardLook.edged,
                 children: [
-                  YbListRow(
+                  PlusListRow(
                     icon: Icons.fact_check_outlined,
                     title: 'Rekap kehadiran',
-                    trailing: const PlusRowTrailing(),
                     subtitle: 'Berapa kali tiap member hadir',
                     onTap: () => context.push('/kelola/rekap-kehadiran'),
                   ),
@@ -298,7 +297,7 @@ class _MemberFormPageState extends ConsumerState<MemberFormPage> {
           header: const YbNightHeader(title: 'Detail member'),
           body: SafeArea(
             child: Padding(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.all(16),
               child: Column(
                 children: [
                   YbEmptyState(
@@ -330,9 +329,9 @@ class _MemberFormPageState extends ConsumerState<MemberFormPage> {
             onChanged: () => _edit(() {}),
             child: SingleChildScrollView(
               padding: EdgeInsets.fromLTRB(
-                20,
+                16,
                 12,
-                20,
+                16,
                 ybScrollBottom(context, 20),
               ),
               child: Column(
@@ -438,11 +437,10 @@ class _MemberFormPageState extends ConsumerState<MemberFormPage> {
                           : null,
                     ),
                   ),
-                  Text('Level', style: YbText.label()),
+                  const FieldLabel('Level'),
                   const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
+                  YbEqualChips(
+                    letters: 1,
                     children: [
                       for (final level in Level.values)
                         YbChoiceChip(
@@ -456,7 +454,7 @@ class _MemberFormPageState extends ConsumerState<MemberFormPage> {
                     ],
                   ),
                   const SizedBox(height: 18),
-                  Text('Jenis member', style: YbText.label()),
+                  const FieldLabel('Jenis member'),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,

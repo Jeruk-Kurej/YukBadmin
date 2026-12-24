@@ -88,7 +88,7 @@ Future<void> showLevelGuide(
   context,
   builder: (context, controller) => ListView(
     controller: controller,
-    padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
     children: [
       Semantics(
         header: true,

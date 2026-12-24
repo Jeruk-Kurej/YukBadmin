@@ -102,7 +102,14 @@ class _AdminCompetitionsPageState extends ConsumerState<AdminCompetitionsPage> {
               YbEmptyState(
                 look: YbCardLook.edged,
                 icon: Icons.emoji_events_outlined,
-                title: 'Tidak ada lomba ${_group.label.toLowerCase()}',
+                title: switch (_group) {
+                  AdminCompetitionGroup.tinjau =>
+                    'Tidak ada yang perlu ditinjau',
+                  AdminCompetitionGroup.bayar =>
+                    'Tidak ada yang menunggu dibayar',
+                  AdminCompetitionGroup.tayang => 'Belum ada lomba tayang',
+                  AdminCompetitionGroup.lainnya => 'Belum ada lomba lainnya',
+                },
                 message: _group == AdminCompetitionGroup.tinjau
                     ? 'Pengajuan lomba dari penyelenggara muncul di sini.'
                     : _group == AdminCompetitionGroup.tayang

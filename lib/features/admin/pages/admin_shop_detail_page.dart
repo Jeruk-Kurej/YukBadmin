@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/load_state.dart';
 import '../../../app/theme.dart';
+import '../../../core/widgets/covers.dart';
 import '../../../core/widgets/discard_guard.dart';
+import '../../../core/widgets/fit_text.dart';
 import '../../../core/widgets/yb_brand.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../../competition/data/competition_models.dart' show shortDate;
@@ -12,6 +14,7 @@ import '../../competition/pages/competition_review.dart' show askReason;
 import '../../gear/data/gear_models.dart';
 import '../../gear/pages/product_detail_page.dart' show gearLoadState;
 import '../../gear/state/gear_providers.dart';
+import '../../manage/data/manage_models.dart' show displayWhatsapp;
 import '../../manage/pages/manage_widgets.dart' show openWhatsApp;
 import '../../manage/state/manage_providers.dart' show nowProvider;
 import '../../shop/data/shop_backend.dart';
@@ -243,29 +246,34 @@ class _AdminShopDetailPageState extends ConsumerState<AdminShopDetailPage> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  shop.address,
-                  style: YbText.body(size: 14, color: YbColors.muted),
-                ),
-                if (shop.hours.isNotEmpty)
-                  Text(
-                    'Buka ${shop.hours}',
-                    style: YbText.body(size: 14, color: YbColors.muted),
+                const SizedBox(height: 4),
+                YbFacts([
+                  (label: 'Alamat', value: shop.address, action: null),
+                  if (shop.hours.isNotEmpty)
+                    (label: 'Jam buka', value: shop.hours, action: null),
+                  (
+                    label: 'WhatsApp',
+                    value: displayWhatsapp(shop.whatsapp),
+                    action: null,
                   ),
-                Text(
-                  'WhatsApp ${shop.whatsapp}',
-                  style: YbText.body(size: 14, color: YbColors.muted),
-                ),
-                if (shop.status == ShopStatus.aktif &&
-                    shop.subscribedUntil != null)
-                  Text(
-                    shop.isSubscribed(now)
-                        ? 'Aktif sampai ${shortDate(shop.subscribedUntil!)} · '
-                              'batas ${shop.maxProducts} produk'
-                        : 'Masa kerja sama berakhir',
-                    style: YbText.body(size: 14, color: YbColors.muted),
-                  ),
+                  if (shop.status == ShopStatus.aktif &&
+                      shop.subscribedUntil != null)
+                    (
+                      label: 'Paket',
+                      value: shop.isSubscribed(now)
+                          ? 'Aktif sampai ${shortDate(shop.subscribedUntil!)}, '
+                                'batas ${shop.maxProducts} produk'
+                          : 'Masa kerja sama berakhir',
+                      action: null,
+                    ),
+                  if (shop.status == ShopStatus.ditolak &&
+                      shop.reviewNote != null)
+                    (
+                      label: 'Alasan ditolak',
+                      value: shop.reviewNote!,
+                      action: null,
+                    ),
+                ]),
                 if (shop.planRequest case final plan?) ...[
                   const SizedBox(height: 12),
                   Container(
@@ -295,12 +303,6 @@ class _AdminShopDetailPageState extends ConsumerState<AdminShopDetailPage> {
                     ),
                   ),
                 ],
-                if (shop.status == ShopStatus.ditolak &&
-                    shop.reviewNote != null)
-                  Text(
-                    'Alasan ditolak: ${shop.reviewNote}',
-                    style: YbText.body(size: 14, color: YbColors.muted),
-                  ),
                 const SizedBox(height: 14),
                 OutlinedButton.icon(
                   onPressed: () => _chat(shop),
@@ -310,7 +312,7 @@ class _AdminShopDetailPageState extends ConsumerState<AdminShopDetailPage> {
                 const SizedBox(height: 8),
                 FilledButton(
                   onPressed: _busy ? null : () => _offer(shop),
-                  child: Text(
+                  child: YbFitLabel(
                     pending
                         ? 'Kirim penawaran'
                         : 'Kirim penawaran perpanjangan',
@@ -351,7 +353,13 @@ class _AdminShopDetailPageState extends ConsumerState<AdminShopDetailPage> {
                   _pageSize,
                 ))
                   YbListRow(
-                    icon: Icons.inventory_2_outlined,
+                    leading: ClipRRect(
+                      borderRadius: BorderRadius.circular(YbRadius.sm),
+                      child: SizedBox.square(
+                        dimension: 48,
+                        child: ProductImage(product: p),
+                      ),
+                    ),
                     title: p.name,
                     subtitle: '${p.category.label} · ${formatRupiah(p.price)}',
                     trailing: limit != null && i >= limit
@@ -542,7 +550,7 @@ class _OfferSheetState extends State<_OfferSheet> {
       child: SafeArea(
         top: false,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/platform.dart';
 import '../../../app/theme.dart';
+import '../../../core/widgets/fit_text.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../state/manage_providers.dart';
 
@@ -142,15 +143,15 @@ class PbModeLine extends ConsumerWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Flexible(
-                      child: Text(
+                      child: YbFitText(
                         label,
                         style: YbText.body(
                           size: 14,
                           weight: FontWeight.w600,
                           color: YbColors.onNight,
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                        minSize: 13,
+                        maxLines: 2,
                       ),
                     ),
                     Icon(Icons.arrow_drop_down_rounded, color: YbColors.accent),
