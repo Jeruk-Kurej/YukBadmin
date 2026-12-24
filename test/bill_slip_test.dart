@@ -1,7 +1,11 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yukbadmin/app/router.dart';
+import 'package:yukbadmin/app/theme.dart';
 import 'package:yukbadmin/core/widgets/photo.dart';
 import 'package:yukbadmin/core/widgets/ticket.dart';
 import 'package:yukbadmin/features/club/data/club_models.dart';
@@ -74,6 +78,26 @@ class _NoAccount implements PbRepository {
 }
 
 void main() {
+  // Huruf aslinya dimuat, karena ukuran kartu dan barisnya ikut diperiksa.
+  setUpAll(() async {
+    final files = Directory('assets/fonts').listSync().whereType<File>();
+    for (final (family, name) in [
+      (YbFonts.isi, 'PlusJakartaSans'),
+      (YbFonts.judul, 'BricolageGrotesque'),
+      (YbFonts.skor, 'BarlowCondensed'),
+    ]) {
+      final loader = FontLoader(family);
+      for (final f in files) {
+        if (f.path.contains(name) && f.path.endsWith('.ttf')) {
+          loader.addFont(
+            Future.value(ByteData.sublistView(f.readAsBytesSync())),
+          );
+        }
+      }
+      await loader.load();
+    }
+  });
+
   final oldest = _event(
     'lama',
     DateTime(2026, 12, 2, 19),
@@ -171,7 +195,7 @@ void main() {
         for (final a in clubActions(_member([oldest, newer, next]), _now))
           a.label,
       ],
-      ['Bayar Rp240rb', 'Jawab 1 sesi'],
+      ['Bayar Rp240rb, telat\u00A021\u00A0hari', 'Jawab 1 sesi'],
     );
   });
 
@@ -179,6 +203,7 @@ void main() {
     WidgetTester tester,
     List<Membership> memberships, {
     PbRepository pbs = const SeedPbRepository(),
+    DateTime? now,
   }) async {
     tester.view.physicalSize = const Size(390, 2400);
     tester.view.devicePixelRatio = 1;
@@ -186,7 +211,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          nowProvider.overrideWithValue(() => _now),
+          nowProvider.overrideWithValue(() => now ?? _now),
           mapTilesEnabledProvider.overrideWithValue(false),
           photoPickerProvider.overrideWithValue(_Gallery()),
           pbRepositoryProvider.overrideWithValue(pbs),
@@ -225,11 +250,251 @@ void main() {
       top(tester, find.byType(BillSlip)),
       lessThan(top(tester, find.text('Sesi berikutnya'))),
     );
-    // Lama belum bayar dihitung dari selesainya sesi, tanpa tenggat yang
-    // sudah lewat.
-    expect(find.textContaining('sudah\u00A020\u00A0hari'), findsOneWidget);
-    expect(find.textContaining('sebelum jam'), findsNothing);
-    expect(find.textContaining('bayar sebelum main'), findsNothing);
+    // Kepalanya menyebut yang paling lama, tiap sesi menyebut telatnya
+    // sendiri.
+    expect(find.text('Paling lama telat\u00A021\u00A0hari'), findsOneWidget);
+    expect(find.text('Telat\u00A021\u00A0hari'), findsOneWidget);
+    expect(find.text('Telat\u00A07\u00A0hari'), findsOneWidget);
+    expect(find.text('Rabu, 2 Desember 2026, 19.00–22.00'), findsOneWidget);
+    expect(find.text('Batas bayar sebelum sesi mulai'), findsNWidgets(2));
+  });
+
+  group('batas bayar', () {
+    // Main Selasa, 8 Desember. Batas bayarnya Jumat, 11 Desember.
+    const afterPlay = DuesSystem(timing: DuesTiming.setelahTetap);
+    final played = _event(
+      'main',
+      DateTime(2026, 12, 8, 19),
+      due: const Due(amount: 30000),
+      rsvp: Rsvp.ikut,
+    );
+
+    Color head(WidgetTester tester) => tester
+        .widget<ColoredBox>(
+          find
+              .descendant(
+                of: find.byType(BillSlip),
+                matching: find.byType(ColoredBox),
+              )
+              .first,
+        )
+        .color;
+
+    testWidgets('kartunya limau, kuning, lalu merah, dan sama besar', (
+      tester,
+    ) async {
+      final sizes = <Size>{};
+      for (final (day, title, color) in [
+        (11, 'Iuran belum dibayar', YbColors.accent),
+        (12, 'Telat\u00A01\u00A0hari', YbBrand.dueLate),
+        (14, 'Telat\u00A03\u00A0hari', YbBrand.dueLate),
+        (17, 'Telat\u00A06\u00A0hari', YbBrand.dueLate),
+        (18, 'Telat\u00A07\u00A0hari', YbBrand.dueVeryLate),
+        (21, 'Telat\u00A010\u00A0hari', YbBrand.dueVeryLate),
+      ]) {
+        final c = await start(tester, [
+          _member([played], system: afterPlay),
+        ], now: DateTime(2026, 12, day, 21));
+        await open(tester, c);
+        expect(find.text(title), findsOneWidget, reason: 'tanggal $day');
+        expect(head(tester), color, reason: 'tanggal $day');
+        expect(
+          find.text('Batas bayar Jumat, 11 Desember 2026'),
+          findsOneWidget,
+        );
+        expect(
+          find.text('Selasa, 8 Desember 2026, 19.00–22.00'),
+          findsOneWidget,
+        );
+        sizes.add(tester.getSize(find.byType(BillSlip)));
+        await tester.pumpWidget(const SizedBox());
+      }
+      expect(sizes, hasLength(1));
+    });
+
+    testWidgets('bayar sebelum main: batasnya saat sesi mulai', (tester) async {
+      for (final (now, title) in [
+        (DateTime(2026, 12, 8, 18, 59), 'Iuran belum dibayar'),
+        (DateTime(2026, 12, 8, 19), 'Lewat batas bayar'),
+        (DateTime(2026, 12, 9, 1), 'Telat\u00A01\u00A0hari'),
+      ]) {
+        final c = await start(tester, [
+          _member([played]),
+        ], now: now);
+        await open(tester, c);
+        expect(find.text(title), findsOneWidget, reason: '$now');
+        expect(
+          find.text('Batas bayar Selasa, 8 Desember 2026, 19.00'),
+          findsOneWidget,
+        );
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('warnanya mengikuti iuran yang dipilih', (tester) async {
+      final c = await start(tester, [
+        _member([
+          oldest,
+          _event(
+            'nanti',
+            DateTime(2026, 12, 21, 19),
+            due: const Due(amount: 30000),
+          ),
+        ], system: afterPlay),
+      ]);
+      await open(tester, c);
+      expect(head(tester), YbBrand.dueVeryLate);
+      expect(find.text('Paling lama telat\u00A018\u00A0hari'), findsOneWidget);
+      expect(find.text('Batas bayar Kamis, 24 Desember 2026'), findsOneWidget);
+      await tester.tap(find.byType(Checkbox).first);
+      await tester.pumpAndSettle();
+      expect(head(tester), YbColors.accent);
+      expect(find.text('Iuran belum dibayar'), findsOneWidget);
+      // Tidak ada yang dipilih: tetap mengikuti yang paling lama.
+      await tester.tap(find.byType(Checkbox).last);
+      await tester.pumpAndSettle();
+      expect(head(tester), YbBrand.dueVeryLate);
+    });
+
+    testWidgets('bukti yang sudah dikirim tidak pernah ditulis telat', (
+      tester,
+    ) async {
+      final c = await start(tester, [
+        _member([
+          _event(
+            'cek',
+            DateTime(2026, 11, 2, 19),
+            due: Due(
+              amount: 30000,
+              proof: PaymentProof(path: '/a.jpg', sentAt: _now),
+            ),
+          ),
+        ]),
+      ]);
+      expect(find.text('Belum lunas'), findsOneWidget);
+      expect(find.textContaining('elat\u00A0'), findsNothing);
+      await open(tester, c);
+      expect(find.byType(BillSlip), findsNothing);
+      expect(find.text('Menunggu dicek'), findsOneWidget);
+      expect(find.text('Senin, 2 November 2026, 19.00–22.00'), findsOneWidget);
+      expect(find.textContaining('elat\u00A0'), findsNothing);
+    });
+
+    testWidgets('kartu di Beranda ikut berubah warna', (tester) async {
+      for (final (day, label, color) in [
+        (11, 'Belum lunas', YbColors.accent),
+        (13, 'Telat\u00A02\u00A0hari', YbBrand.dueLate),
+        (21, 'Telat\u00A010\u00A0hari', YbBrand.dueVeryLate),
+      ]) {
+        await start(tester, [
+          _member([played], system: afterPlay),
+        ], now: DateTime(2026, 12, day, 21));
+        expect(find.text(label), findsOneWidget, reason: 'tanggal $day');
+        final fills = [
+          for (final box in tester.widgetList<Container>(
+            find.ancestor(
+              of: find.text(label),
+              matching: find.byType(Container),
+            ),
+          ))
+            if (box.decoration case BoxDecoration(:final color?)) color,
+        ];
+        expect(fills, contains(color), reason: 'tanggal $day');
+        expect(find.text('Batas bayar'), findsOneWidget);
+        expect(find.text('Jumat, 11 Desember 2026'), findsOneWidget);
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('kartu di Beranda sama tinggi di semua keadaan', (
+      tester,
+    ) async {
+      Due checking() => Due(
+        amount: 30000,
+        proof: PaymentProof(path: '/a.jpg', sentAt: _now),
+      );
+      final heights = <double>{};
+      for (final (events, caption) in [
+        ([played], 'Batas bayar'),
+        ([played, oldest], '2 sesi, batas bayar paling awal'),
+        (
+          [played, _event('cek', DateTime(2026, 12, 9, 19), due: checking())],
+          '1 bukti menunggu dicek',
+        ),
+        (
+          [_event('cek', DateTime(2026, 12, 9, 19), due: checking())],
+          '1 bukti menunggu dicek',
+        ),
+      ]) {
+        await start(tester, [_member(events, system: afterPlay)]);
+        expect(find.text(caption), findsOneWidget);
+        if (events.contains(oldest)) {
+          expect(find.text('Sabtu, 5 Desember 2026'), findsOneWidget);
+        }
+        heights.add(
+          tester
+              .getSize(
+                find
+                    .ancestor(
+                      of: find.text(caption),
+                      matching: find.byType(InkWell),
+                    )
+                    .first,
+              )
+              .height,
+        );
+        await tester.pumpWidget(const SizedBox());
+      }
+      expect(heights, hasLength(1));
+    });
+
+    testWidgets('kartu di PB-ku sama tinggi, ajakannya tetap satu baris', (
+      tester,
+    ) async {
+      final heights = <double>{};
+      for (final (day, label) in [
+        (10, 'Bayar Rp30rb'),
+        (13, 'Bayar Rp30rb, telat\u00A02\u00A0hari'),
+        (21, 'Bayar Rp30rb, telat\u00A010\u00A0hari'),
+      ]) {
+        final c = await start(tester, [
+          _member([played, next], system: afterPlay),
+        ], now: DateTime(2026, 12, day, 9));
+        tester.view.physicalSize = const Size(360, 800);
+        c.read(routerProvider).push('/pb-ku');
+        await tester.pumpAndSettle();
+        expect(find.text(label), findsOneWidget);
+        heights.add(tester.getSize(find.byType(YbTicket)).height);
+        await tester.pumpWidget(const SizedBox());
+      }
+      expect(heights, hasLength(1));
+    });
+
+    testWidgets('Riwayat transaksi menyebut telatnya', (tester) async {
+      final c = await start(tester, [
+        _member([played], system: afterPlay),
+      ], now: DateTime(2026, 12, 14, 9));
+      c.read(routerProvider).push('/riwayat');
+      await tester.pumpAndSettle();
+      expect(find.text('Telat\u00A03\u00A0hari'), findsOneWidget);
+      expect(find.text('Belum dibayar'), findsNothing);
+    });
+
+    testWidgets('Aturan iuran menulis batasnya', (tester) async {
+      for (final (system, rule) in [
+        (const DuesSystem(), 'Sebelum sesi mulai'),
+        (afterPlay, '3 hari setelah main'),
+        (afterPlay.copyWith(payDays: 7), '7 hari setelah main'),
+      ]) {
+        final c = await start(tester, [
+          _member([next], system: system),
+        ]);
+        await open(tester, c);
+        expect(find.text('Batas bayar'), findsOneWidget);
+        expect(find.text(rule), findsOneWidget);
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
   });
 
   testWidgets('tanpa tagihan, sesi berikutnya yang paling atas', (
@@ -261,11 +526,11 @@ void main() {
       _member([next]),
     ]);
     await open(tester, c);
-    final before = top(tester, find.text('Ikut sesi ini'));
+    final before = top(tester, find.text('Sesi berikutnya'));
     await tester.tap(find.text('Ikut sesi ini'));
     await tester.pumpAndSettle();
     expect(find.byType(BillSlip), findsOneWidget);
-    expect(top(tester, find.text('Ikut sesi ini')), before);
+    expect(top(tester, find.text('Sesi berikutnya')), before);
     expect(find.text('Iuran Rp150.000 belum dibayar'), findsOneWidget);
     // Dibuka lagi, notanya naik ke atas.
     c.read(routerProvider).pop();
@@ -352,13 +617,30 @@ void main() {
     );
   });
 
-  testWidgets('kurang bayar: nota hanya menagih sisanya', (tester) async {
-    Due short(int amount, int received) => Due(
-      amount: amount,
-      received: received,
-      receivedAt: _now,
-      partProofs: const ['/a.jpg'],
+  Due short(int amount, int received) => Due(
+    amount: amount,
+    received: received,
+    receivedAt: _now,
+    partProofs: const ['/a.jpg'],
+  );
+
+  testWidgets('kurang bayar yang belum telat disebut di kepala nota', (
+    tester,
+  ) async {
+    final c = await start(tester, [
+      _member([
+        _event('besok', DateTime(2026, 12, 25, 19), due: short(30000, 20000)),
+      ]),
+    ]);
+    await open(tester, c);
+    expect(find.text('Kurang bayar'), findsOneWidget);
+    expect(
+      find.text('Batas bayar Jumat, 25 Desember 2026, 19.00'),
+      findsOneWidget,
     );
+  });
+
+  testWidgets('kurang bayar: nota hanya menagih sisanya', (tester) async {
     final c = await start(tester, [
       _member([
         _event('lama', DateTime(2026, 12, 2, 19), due: short(30000, 20000)),
@@ -366,7 +648,8 @@ void main() {
       ]),
     ]);
     await open(tester, c);
-    expect(find.text('Kurang bayar'), findsOneWidget);
+    expect(find.text('Paling lama telat\u00A021\u00A0hari'), findsOneWidget);
+    expect(find.text('Kurang'), findsOneWidget);
     expect(find.text('Sudah masuk Rp20.000'), findsNWidgets(2));
     for (final text in ['Rp60.000', 'Rp40.000', 'Rp20.000']) {
       expect(find.text(text), findsOneWidget);

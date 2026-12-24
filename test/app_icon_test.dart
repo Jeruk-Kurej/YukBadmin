@@ -15,7 +15,8 @@ import 'package:yukbadmin/features/pb/state/providers.dart';
 
 final _now = DateTime(2026, 12, 23, 12);
 
-/// Sesi 2 jam yang selesai [daysAgo] hari lalu.
+/// Sesi 2 jam yang selesai [daysAgo] hari lalu. PB-nya dibayar sebelum main,
+/// jadi batas bayarnya hari sesi itu.
 SessionEvent _event(double daysAgo, Due? due) {
   final end = _now.subtract(Duration(minutes: (daysAgo * 24 * 60).round()));
   return SessionEvent(
@@ -28,7 +29,8 @@ SessionEvent _event(double daysAgo, Due? due) {
   );
 }
 
-DateTime _end(double daysAgo) => _event(daysAgo, null).end;
+/// Tanggal [daysAgo] hari lalu, pukul 00.00.
+DateTime _day(int daysAgo) => DateTime(2026, 12, 23 - daysAgo);
 
 Membership _pb(String id, List<SessionEvent> events) =>
     Membership(pbId: id, memberId: 'm', type: MemberType.tetap, events: events);
@@ -113,21 +115,42 @@ void main() {
     });
   });
 
-  group('akhir sesi tertua yang belum dibayar', () {
+  group('batas bayar terlama yang sudah lewat', () {
     test('dicari di semua PB', () {
       expect(
-        oldestUnpaidEnd([
+        oldestMissedDeadline([
           _pb('a', [_event(2, unpaid)]),
           _pb('b', [_event(9, unpaid), _event(4, unpaid)]),
         ], _now),
-        _end(9),
+        _day(9),
+      );
+    });
+
+    test('tiap PB memakai aturannya sendiri', () {
+      Membership after(int payDays) => Membership(
+        pbId: 'b',
+        memberId: 'm',
+        type: MemberType.tetap,
+        events: [_event(9, unpaid)],
+        duesSystem: DuesSystem(
+          timing: DuesTiming.setelahTetap,
+          payDays: payDays,
+        ),
+      );
+      expect(oldestMissedDeadline([after(3)], _now), _day(6));
+      expect(
+        oldestMissedDeadline([
+          after(7),
+          _pb('a', [_event(1, unpaid)]),
+        ], _now),
+        _day(2),
       );
     });
 
     test('yang tidak perlu dibayar sendiri dilewati', () {
       final sent = _now.subtract(const Duration(days: 1));
       expect(
-        oldestUnpaidEnd([
+        oldestMissedDeadline([
           _pb('a', [
             _event(20, null),
             _event(19, const Due(amount: 30000, paid: true)),
@@ -140,13 +163,21 @@ void main() {
                 proof: PaymentProof(path: 'x', sentAt: sent),
               ),
             ),
-            // Belum selesai: baru mulai satu jam lalu, dan besok.
-            _event(-1 / 24, unpaid),
+            // Sesinya besok.
             _event(-1, unpaid),
           ]),
         ], _now),
         isNull,
       );
+    });
+
+    test('sesi yang baru mulai: ikonnya baru berubah besok', () {
+      final since = oldestMissedDeadline([
+        _pb('a', [_event(-1 / 24, unpaid)]),
+      ], _now);
+      expect(since, _day(0));
+      expect(AppMood.of(since, _now), AppMood.normal);
+      expect(AppMood.of(since, DateTime(2026, 12, 24)), AppMood.mohon);
     });
 
     test('bukti yang ditolak kembali perlu dibayar', () {
@@ -159,10 +190,10 @@ void main() {
         ),
       );
       expect(
-        oldestUnpaidEnd([
+        oldestMissedDeadline([
           _pb('a', [_event(5, due)]),
         ], _now),
-        _end(5),
+        _day(5),
       );
     });
   });
@@ -200,7 +231,7 @@ void main() {
         _pb('a', [_event(3, unpaid)]),
       ]);
       await settle();
-      expect(icon.log.last, _end(3));
+      expect(icon.log.last, _day(3));
     });
 
     test('isi cache tidak dikirim sebelum server menjawab', () async {
@@ -236,7 +267,7 @@ void main() {
         ]);
         await settle();
       }
-      expect(icon.log.skip(2), [_end(3), _end(3)]);
+      expect(icon.log.skip(2), [_day(3), _day(3)]);
     });
 
     test('keluar dan ganti akun', () async {

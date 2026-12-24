@@ -10,6 +10,10 @@ import 'package:yukbadmin/core/widgets/court_art.dart';
 import 'package:yukbadmin/core/widgets/paywall.dart';
 import 'package:yukbadmin/core/widgets/photo.dart';
 import 'package:yukbadmin/core/widgets/yb_brand.dart';
+import 'package:yukbadmin/features/club/data/club_models.dart';
+import 'package:yukbadmin/features/club/data/club_repository.dart';
+import 'package:yukbadmin/features/club/state/club_providers.dart';
+import 'package:yukbadmin/features/manage/data/manage_models.dart';
 import 'package:yukbadmin/features/pb/data/pb_models.dart';
 import 'package:yukbadmin/features/pb/pages/detail_page.dart';
 import 'package:yukbadmin/features/pb/pages/pb_card.dart';
@@ -42,6 +46,35 @@ Color boxBehind(WidgetTester tester, Finder finder) {
 Color textColor(WidgetTester tester, Finder finder) =>
     tester.widget<Text>(finder).style!.color!;
 
+/// Satu iuran untuk sesi [daysAgo] hari lalu. PB-nya dibayar setelah main,
+/// jadi batas bayarnya 3 hari setelah itu.
+class _OneDue implements MembershipRepository {
+  const _OneDue(this.daysAgo);
+
+  final int daysAgo;
+
+  @override
+  List<Membership> forUser(String email, DateTime now) => [
+    Membership(
+      pbId: 'pb-smash-surabaya',
+      memberId: 'saya',
+      type: MemberType.tetap,
+      fee: 30000,
+      duesSystem: const DuesSystem(timing: DuesTiming.setelahTetap),
+      events: [
+        SessionEvent(
+          id: 'sesi',
+          title: 'Latihan rutin',
+          start: DateTime(now.year, now.month, now.day - daysAgo, 19),
+          durationMinutes: 120,
+          venue: 'GOR Kertajaya',
+          dues: const {'saya': Due(amount: 30000)},
+        ),
+      ],
+    ),
+  ];
+}
+
 /// Teks minimal 4,5:1 serta ikon dan tepi kontrol minimal 3:1, di mode terang
 /// dan gelap.
 void main() {
@@ -50,14 +83,19 @@ void main() {
   Future<ProviderContainer> start(
     WidgetTester tester,
     ThemeMode mode,
-    String route,
-  ) async {
+    String route, {
+    MembershipRepository? memberships,
+  }) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [mapTilesEnabledProvider.overrideWithValue(false)],
+        overrides: [
+          mapTilesEnabledProvider.overrideWithValue(false),
+          if (memberships != null)
+            membershipRepositoryProvider.overrideWithValue(memberships),
+        ],
         child: const YukBadminApp(),
       ),
     );
@@ -269,14 +307,28 @@ void main() {
         );
       });
 
-      testWidgets('label "Belum lunas" di Beranda terbaca', (tester) async {
-        await start(tester, mode, '/beranda');
-        final label = find.text('Belum lunas');
-        expect(label, findsOneWidget);
-        expect(
-          contrast(textColor(tester, label), boxBehind(tester, label)),
-          greaterThanOrEqualTo(4.5),
-        );
+      testWidgets('kartu iuran di Beranda terbaca di semua warnanya', (
+        tester,
+      ) async {
+        for (final (daysAgo, label) in [
+          (1, 'Belum lunas'),
+          (5, 'Telat\u00A02\u00A0hari'),
+          (12, 'Telat\u00A09\u00A0hari'),
+        ]) {
+          await start(tester, mode, '/beranda', memberships: _OneDue(daysAgo));
+          for (final text in [label, 'Batas bayar']) {
+            expect(find.text(text), findsOneWidget, reason: label);
+            expect(
+              contrast(
+                textColor(tester, find.text(text)),
+                boxBehind(tester, find.text(text)),
+              ),
+              greaterThanOrEqualTo(4.5),
+              reason: '$text di kartu "$label"',
+            );
+          }
+          await tester.pumpWidget(const SizedBox());
+        }
       });
 
       testWidgets('tombol di notifikasi terlihat di atas kartunya', (

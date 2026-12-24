@@ -230,6 +230,22 @@ void main() {
       expect(where(c), '/kelola/jadwal');
       expect(c.read(manageProvider).duesSystem.timing, DuesTiming.perOrang);
     });
+
+    testWidgets('batas bayar hanya dipilih kalau dibayar setelah main', (
+      tester,
+    ) async {
+      final c = await start(tester, open: '/kelola/sistem-iuran');
+      expect(find.text('Batas bayar'), findsNothing);
+      await tap(tester, find.text(DuesTiming.setelahTetap.label));
+      expect(find.text('Batas bayar'), findsOneWidget);
+      for (final days in DuesSystem.payDayChoices) {
+        expect(find.text('$days hari'), findsOneWidget);
+      }
+      await tap(tester, find.text('7 hari'));
+      await tester.tap(find.text('Simpan'));
+      await tester.pumpAndSettle();
+      expect(c.read(manageProvider).duesSystem.payDays, 7);
+    });
   });
 
   group('Buat sesi', () {

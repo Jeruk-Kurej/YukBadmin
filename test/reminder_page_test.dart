@@ -90,7 +90,7 @@ void main() {
     // Diubah lewat isian, lalu balonnya ikut berubah.
     await tap(tester, find.text('Ubah pesan'));
     expect(
-      find.textContaining('{nama} dan {nominal} diganti otomatis'),
+      find.textContaining('{nama}, {nominal}, dan {batas} diganti otomatis'),
       findsOneWidget,
     );
     await tester.enterText(find.byType(TextField), 'Hai {nama}, yuk lunasi.');

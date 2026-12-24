@@ -237,17 +237,29 @@ void main() {
       return s.overdue == null ? s.text : '${s.text} *${s.overdue}*';
     }
 
-    test('iuran menyebut sudah berapa hari sejak selesai main', () {
+    test('iuran menyebut batas bayarnya, atau sudah telat berapa hari', () {
       Due due() => const Due(amount: 30000);
       expect(
         say(_session(DateTime(2026, 12, 8, 19), due: due())),
-        'Iuran latihan rutin Selasa, 8\u00A0Desember belum dibayar, '
-        '*sudah\u00A014\u00A0hari*',
+        'Iuran latihan rutin Selasa, 8\u00A0Desember\u00A02026 belum dibayar, '
+        '*telat\u00A015\u00A0hari*',
       );
-      // Belum sehari: tidak perlu disebut.
+      // Mulai pagi ini, jadi baru lewat hari ini.
       expect(
         say(_session(DateTime(2026, 12, 23, 8), due: due())),
-        'Iuran latihan rutin Rabu, 23\u00A0Desember belum dibayar.',
+        'Iuran latihan rutin Rabu, 23\u00A0Desember\u00A02026 belum dibayar, '
+        '*sudah lewat batasnya*',
+      );
+      expect(
+        say(
+          _session(
+            DateTime(2026, 12, 25, 19),
+            due: due(),
+            rsvps: {'m1': Rsvp.ikut},
+          ),
+        ),
+        'Iuran latihan rutin Jumat, 25\u00A0Desember\u00A02026 belum dibayar. '
+        'Batas bayarnya Jumat, 25 Desember 2026, 19.00.',
       );
     });
 
@@ -292,13 +304,14 @@ void main() {
       );
       expect(
         say(rejected('Nominal tidak terbaca')),
-        'Bukti transfer iuran latihan rutin Selasa, 8\u00A0Desember belum '
-        'diterima pengurus. Alasannya: Nominal tidak terbaca.',
+        'Bukti transfer iuran latihan rutin Selasa, '
+        '8\u00A0Desember\u00A02026 belum diterima pengurus. '
+        'Alasannya: Nominal tidak terbaca.',
       );
       expect(
         say(rejected(null)),
-        'Bukti transfer iuran latihan rutin Selasa, 8\u00A0Desember belum '
-        'diterima pengurus.',
+        'Bukti transfer iuran latihan rutin Selasa, '
+        '8\u00A0Desember\u00A02026 belum diterima pengurus.',
       );
     });
 
@@ -311,7 +324,8 @@ void main() {
             due: Due(amount: 30000, paid: true, paidAt: _now),
           ),
         ),
-        'Iuran Rp30.000 untuk sparing Sabtu, 19\u00A0Desember sudah lunas.',
+        'Iuran Rp30.000 untuk sparing Sabtu, 19\u00A0Desember\u00A02026 '
+        'sudah lunas.',
       );
       final notice = _of(
         const [],

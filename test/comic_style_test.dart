@@ -119,7 +119,7 @@ void main() {
       expect(clubActions(_member('x'), _now), isEmpty);
       expect(
         clubActions(_member('x', [_past(paid: false)]), _now).single.label,
-        'Bayar Rp150rb',
+        'Bayar Rp150rb, telat\u00A05\u00A0hari',
       );
     });
 

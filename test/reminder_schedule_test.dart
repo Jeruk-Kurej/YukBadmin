@@ -437,7 +437,11 @@ void main() {
         await tap(tester, find.text('Kirim sekarang'));
         expect(find.text('Pengingat dikirim ke Andi'), findsOneWidget);
         expect(server.dues.single.keys, ['reminded_at']);
-        expect(find.text('Diingatkan baru saja'), findsOneWidget);
+        // Dibayar sebelum main, dan mainnya kemarin.
+        expect(
+          find.text('Telat\u00A01\u00A0hari · diingatkan baru saja'),
+          findsOneWidget,
+        );
 
         // Selama jeda barisnya tetap bisa ditekan.
         await tap(tester, find.text('Atur pengingat'));
