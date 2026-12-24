@@ -65,24 +65,14 @@ void main() {
     });
   });
 
-  testWidgets('tiap slide pengenalan punya pose sendiri', (tester) async {
+  testWidgets('maskot baru menyapa setelah pengenalan selesai', (tester) async {
     await pumpIntro(tester);
-    for (final pose in [
-      MascotPose.tunjuk,
-      MascotPose.ajak,
-      MascotPose.jelasin,
-    ]) {
-      expect(
-        find.byWidgetPredicate(
-          (w) => w is Mascot && w.pose == pose && w.active,
-        ),
-        findsOneWidget,
-      );
-      if (pose != MascotPose.jelasin) {
-        await tester.tap(find.text('Lanjut'));
-        await tester.pumpAndSettle();
-      }
+    for (var i = 0; i < 3; i++) {
+      expect(find.byType(MascotFigure), findsNothing, reason: 'slide $i');
+      await tester.tap(find.text('Lanjut'));
+      await tester.pumpAndSettle();
     }
+    expect(find.byType(MascotFigure), findsOneWidget);
   });
 
   testWidgets('pengenalan di layar kecil dan teks besar tidak meluber', (

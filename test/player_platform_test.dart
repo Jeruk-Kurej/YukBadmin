@@ -539,9 +539,9 @@ void main() {
         ],
       );
       await tap(tester, find.text('Lanjut'));
-      expect(find.text('Main lebih rutin'), findsOneWidget);
+      expect(find.textContaining('Ikut sesi lebih'), findsOneWidget);
       expect(await back(tester), isFalse);
-      expect(find.text('Cari PB yang pas'), findsOneWidget);
+      expect(find.textContaining('Temukan PB'), findsOneWidget);
       expect(await back(tester), isTrue);
     }, variant: android);
 
@@ -559,7 +559,7 @@ void main() {
       );
       await tap(tester, find.text('Lanjut'));
       expect(await back(tester), isFalse);
-      expect(find.text('Cari PB yang pas'), findsOneWidget);
+      expect(find.textContaining('Temukan PB'), findsOneWidget);
     }, variant: android);
   });
 

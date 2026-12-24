@@ -464,17 +464,18 @@ void main() {
 
   testWidgets('pindah tab memudar singkat, lalu selesai', (tester) async {
     await start(tester);
-    double opacity() => tester
-        .widget<FadeTransition>(
-          find
-              .descendant(
-                of: find.byType(YbTabFade),
-                matching: find.byType(FadeTransition),
-              )
-              .first,
-        )
-        .opacity
-        .value;
+    double opacity() {
+      final cover = tester.widget<CustomPaint>(
+        find
+            .descendant(
+              of: find.byType(YbTabFade),
+              matching: find.byType(CustomPaint),
+            )
+            .first,
+      );
+      return (cover.foregroundPainter! as YbTabCover).shown.value;
+    }
+
     expect(opacity(), 1);
     await tester.tap(cariPbTab);
     await tester.pump();

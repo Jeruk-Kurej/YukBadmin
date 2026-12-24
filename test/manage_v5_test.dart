@@ -103,6 +103,63 @@ void main() {
     });
   });
 
+  group('ringkasan dan daftar iuran', () {
+    Future<void> withSessions(
+      WidgetTester tester, {
+      required Size size,
+      required int count,
+    }) async {
+      final c = await start(tester, size: size);
+      final n = c.read(manageProvider.notifier);
+      final members = [
+        for (var i = 0; i < 8; i++)
+          n.addMember(name: 'Member $i', type: MemberType.tetap).id,
+      ];
+      for (var i = 1; i <= count; i++) {
+        final e = n.addEvent(
+          title: 'Sesi $i',
+          start: DateTime(2026, 11, 15, 8).subtract(Duration(days: i)),
+          durationMinutes: 120,
+          venue: 'GOR Uji',
+        );
+        n
+          ..saveAttendance(e.id, members.toSet())
+          ..billAttendees(e.id);
+        for (final id in members.skip(1)) {
+          n.setPaid(e.id, id, true);
+        }
+      }
+      await tester.pumpAndSettle();
+      await go(tester, c, '/kelola/iuran');
+    }
+
+    testWidgets('sesi dibagi sepuluh per halaman, yang terbaru dulu', (
+      tester,
+    ) async {
+      await withSessions(tester, size: const Size(390, 6000), count: 23);
+      expect(find.textContaining(RegExp(r'^Sesi \d+$')), findsNWidgets(10));
+      expect(find.text('Sesi 1'), findsOneWidget);
+      expect(find.text('Sesi 11'), findsNothing);
+      await tester.tap(find.byTooltip('Halaman berikutnya'));
+      await tester.pumpAndSettle();
+      expect(find.text('Sesi 1'), findsNothing);
+      expect(find.text('Sesi 11'), findsOneWidget);
+    });
+
+    testWidgets('angka belasan juta: keduanya tetap sama besar dan sejajar', (
+      tester,
+    ) async {
+      await withSessions(tester, size: const Size(320, 640), count: 15);
+      final collected = tester.getRect(find.text('Rp15.750.000'));
+      final outstanding = tester.getRect(find.text('Rp2.250.000'));
+      expect(collected.height, moreOrLessEquals(outstanding.height));
+      expect(collected.top, moreOrLessEquals(outstanding.top));
+      expect(collected.right, lessThan(outstanding.left));
+      expect(outstanding.right, lessThan(320 - 16));
+      expect(tester.takeException(), isNull);
+    });
+  });
+
   group('tab Member, Jadwal, Iuran', () {
     const tabs = {
       '/kelola/member': 'Member',

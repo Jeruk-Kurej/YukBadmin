@@ -29,14 +29,16 @@ void main() {
   final binding = TestWidgetsFlutterBinding.ensureInitialized();
   late MemoryLocalStore store;
   late _FakeSource source;
+  late DateTime now;
 
   ProviderContainer make({bool signIn = true}) {
     store = MemoryLocalStore();
     source = _FakeSource();
+    now = _now;
     final c = ProviderContainer(
       overrides: [
         localStoreProvider.overrideWithValue(store),
-        nowProvider.overrideWithValue(() => _now),
+        nowProvider.overrideWithValue(() => now),
         realtimeSourceProvider.overrideWithValue(source),
       ],
     );
@@ -106,26 +108,38 @@ void main() {
     expect(loads, 1);
   });
 
-  test('kembali dari latar belakang mengambil yang terlewat', () async {
-    final c = make();
-    await c.read(articlesProvider.future);
+  /// App diminimalkan selama [away], lalu dibuka lagi. Sementara itu semua
+  /// artikel dihapus di server, yang tidak mengirim kabarnya.
+  Future<void> leave(Duration away) async {
     void go(List<AppLifecycleState> states) =>
         states.forEach(binding.handleAppLifecycleStateChanged);
-
-    // Berubah selagi app diminimalkan: server tidak mengirim kabarnya.
     go([
       AppLifecycleState.inactive,
       AppLifecycleState.hidden,
       AppLifecycleState.paused,
     ]);
     await store.write(CacheKeys.articles, jsonEncode(<Object>[]));
+    now = now.add(away);
     go([
       AppLifecycleState.hidden,
       AppLifecycleState.inactive,
       AppLifecycleState.resumed,
     ]);
     await wait();
+  }
+
+  test('kembali dari latar belakang mengambil yang terlewat', () async {
+    final c = make();
+    await c.read(articlesProvider.future);
+    await leave(const Duration(minutes: 5));
     expect(await c.read(articlesProvider.future), isEmpty);
+  });
+
+  test('ditinggal sebentar: artikel dan lomba tidak dimuat ulang', () async {
+    final c = make();
+    await c.read(articlesProvider.future);
+    await leave(const Duration(seconds: 20));
+    expect(await c.read(articlesProvider.future), isNotEmpty);
   });
 
   test('gangguan sebentar tanpa diminimalkan tidak memuat ulang', () async {
