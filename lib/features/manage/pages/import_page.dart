@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../../app/theme.dart';
 import '../../../core/widgets/discard_guard.dart';
 import '../../../core/widgets/photo.dart' show PhotoSource, photoPickerProvider;
+import '../../../core/widgets/fit_text.dart';
 import '../../../core/widgets/yb_brand.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../../pb/data/pb_models.dart';
@@ -190,9 +191,9 @@ class _ImportPageState extends ConsumerState<ImportPage> {
           builder: (context, setSheet) => SafeArea(
             child: SingleChildScrollView(
               padding: EdgeInsets.fromLTRB(
-                20,
+                16,
                 0,
-                20,
+                16,
                 12 + MediaQuery.viewInsetsOf(context).bottom,
               ),
               child: Column(
@@ -385,22 +386,19 @@ class _ImportPageState extends ConsumerState<ImportPage> {
               )
             else ...[
               Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Expanded(
-                    child: Text(
-                      'Daftar member',
-                      style: YbText.body(size: 14, color: YbColors.muted),
-                    ),
-                  ),
-                  // Flexible: di layar kecil dengan teks besar, tombol ini
-                  // sempat mendesak label sampai tidak terlihat.
+                  // Dua-duanya Flexible: di layar kecil dengan teks besar,
+                  // tombol ini sempat mendesak label sampai tidak terlihat.
+                  const Flexible(child: FieldLabel('Daftar member')),
                   Flexible(
                     child: TextButton(
-                      onPressed: _useExample,
-                      child: const Text(
-                        'Isi dengan contoh',
-                        textAlign: TextAlign.end,
+                      // Tulisannya lurus dengan tepi kanan kolom di bawahnya.
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.only(left: 12),
                       ),
+                      onPressed: _useExample,
+                      child: const YbFitLabel('Isi dengan contoh'),
                     ),
                   ),
                 ],

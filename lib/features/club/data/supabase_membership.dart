@@ -92,21 +92,30 @@ class SupabaseMembership {
     params: {'p_event': eventId, 'p_reason': reason},
   );
 
-  /// Mengunggah foto bukti ke `bukti-transfer/<pb>/<sesi>/<akun>/` lalu
-  /// mencatatnya di iuran.
+  /// Mengirim satu bukti transfer untuk satu atau beberapa iuran. Fotonya
+  /// diunggah ke `bukti-transfer/<pb>/<sesi>/<akun>/` tiap sesi dengan nama
+  /// berkas yang sama, supaya pengurus tahu itu satu transfer
+  /// ([PaymentProof.fileName]). Semua foto diunggah dulu, jadi kalau koneksi
+  /// putus di tengah jalan tidak ada iuran yang tercatat setengah.
   Future<void> submitProof(
     String pbId,
-    String eventId,
+    List<String> eventIds,
     String localPath,
   ) async {
     final uid = client.auth.currentUser!.id;
-    final name = localPath.split(Platform.pathSeparator).last;
-    final path =
-        '$pbId/$eventId/$uid/${DateTime.now().millisecondsSinceEpoch}-$name';
-    await client.storage.from('bukti-transfer').upload(path, File(localPath));
-    await client.rpc(
-      'member_submit_proof',
-      params: {'p_event': eventId, 'p_path': path},
-    );
+    final name =
+        '${DateTime.now().millisecondsSinceEpoch}-'
+        '${localPath.split(Platform.pathSeparator).last}';
+    String pathOf(String eventId) => '$pbId/$eventId/$uid/$name';
+    final bucket = client.storage.from('bukti-transfer');
+    for (final eventId in eventIds) {
+      await bucket.upload(pathOf(eventId), File(localPath));
+    }
+    for (final eventId in eventIds) {
+      await client.rpc(
+        'member_submit_proof',
+        params: {'p_event': eventId, 'p_path': pathOf(eventId)},
+      );
+    }
   }
 }

@@ -14,6 +14,7 @@ import '../../../core/widgets/time_wheel.dart';
 import '../../../app/platform.dart';
 import '../../../app/theme.dart';
 import '../../../app/tours.dart';
+import '../../../core/widgets/fit_text.dart';
 import '../../../core/widgets/yb_brand.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../../pb/data/pb_models.dart' show dayNames, dayShort;
@@ -21,7 +22,7 @@ import '../data/manage_models.dart';
 import '../data/repeat.dart';
 import '../state/manage_providers.dart';
 import 'manage_controls.dart';
-import 'manage_shell.dart' show formatSessionDate, rsvpSummary;
+import 'manage_shell.dart' show formatSessionDate, rsvpSummary, sessionHeadline;
 import 'pb_picker.dart';
 import 'manage_widgets.dart';
 
@@ -196,6 +197,8 @@ class _SessionCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final label = formatSessionDate(event.start, now);
     final today = label == 'Hari ini';
+    // Sebelum harinya, belum ada yang bisa dicatat hadir atau tidak.
+    final upcoming = !today && event.start.isAfter(now);
     final perOrang = ref.watch(
       manageProvider.select((s) => s.duesSystem.timing == DuesTiming.perOrang),
     );
@@ -203,7 +206,14 @@ class _SessionCard extends ConsumerWidget {
         ? '${event.attendees.length} dari $memberCount member hadir'
         : event.rsvps.isNotEmpty
         ? 'Konfirmasi: ${rsvpSummary(event)}'
+        : upcoming
+        ? 'Belum ada yang menjawab'
         : 'Kehadiran belum dicatat';
+    final attendance = YbFitLabel(
+      event.attendanceSaved ? 'Ubah kehadiran' : 'Catat kehadiran',
+    );
+    void openAttendance() => context.push('/sesi/${event.id}/kehadiran');
+    final attendanceKey = tourTarget ? TourKeys.firstSessionAttendance : null;
 
     return YbCard(
       look: YbCardLook.edged,
@@ -257,22 +267,29 @@ class _SessionCard extends ConsumerWidget {
             child: Row(
               children: [
                 Expanded(
-                  child: FilledButton(
-                    key: tourTarget ? TourKeys.firstSessionAttendance : null,
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(0, 44),
-                      // Bantalan bawaan terlalu lebar untuk setengah kartu.
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                    ),
-                    onPressed: () =>
-                        context.push('/sesi/${event.id}/kehadiran'),
-                    child: Text(
-                      event.attendanceSaved
-                          ? 'Ubah kehadiran'
-                          : 'Catat kehadiran',
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
+                  // Tombol penuh hanya untuk yang memang sudah waktunya
+                  // dicatat, supaya kartu yang lain tidak ikut menonjol.
+                  child: upcoming || event.attendanceSaved
+                      ? OutlinedButton(
+                          key: attendanceKey,
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(0, 44),
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                          ),
+                          onPressed: openAttendance,
+                          child: attendance,
+                        )
+                      : FilledButton(
+                          key: attendanceKey,
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size(0, 44),
+                            // Bantalan bawaan terlalu lebar untuk setengah
+                            // kartu.
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                          ),
+                          onPressed: openAttendance,
+                          child: attendance,
+                        ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -282,7 +299,7 @@ class _SessionCard extends ConsumerWidget {
                           ? '/sesi/${event.id}/pemakaian'
                           : '/sesi/${event.id}/iuran',
                     ),
-                    child: Text(
+                    child: YbFitLabel(
                       perOrang && event.attendanceSaved && !event.billsSent
                           ? 'Pemakaian'
                           : 'Iuran',
@@ -430,9 +447,6 @@ class _DateTile extends StatelessWidget {
     );
   }
 }
-
-/// Jenis sesi yang umum di PB. Nama sesi tetap bisa ditulis bebas.
-const sessionKinds = ['Latihan rutin', 'Sparing', 'Main bareng'];
 
 /// Pilihan "Sampai" untuk sesi berulang, dalam bulan. Paling jauh 1 tahun
 /// supaya jadwal tidak menumpuk tanpa ujung.
@@ -758,9 +772,9 @@ class _CreateSessionSheetState extends ConsumerState<_CreateSessionSheet> {
     return SafeArea(
       child: SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(
-          20,
+          16,
           12,
-          20,
+          16,
           12 + MediaQuery.viewInsetsOf(context).bottom,
         ),
         child: Form(
@@ -810,14 +824,10 @@ class _CreateSessionSheetState extends ConsumerState<_CreateSessionSheet> {
               ),
               LabeledField(
                 label: 'Tanggal',
-                child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size.fromHeight(50),
-                    alignment: Alignment.centerLeft,
-                  ),
-                  onPressed: _pickDate,
-                  icon: const Icon(Icons.calendar_today_outlined, size: 18),
-                  label: Text('${formatDate(_date)} ${_date.year}'),
+                child: PickerField(
+                  icon: Icons.calendar_today_outlined,
+                  text: '${formatDate(_date)} ${_date.year}',
+                  onTap: _pickDate,
                 ),
               ),
               Row(
@@ -825,12 +835,10 @@ class _CreateSessionSheetState extends ConsumerState<_CreateSessionSheet> {
                   Expanded(
                     child: LabeledField(
                       label: 'Mulai',
-                      child: OutlinedButton(
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size.fromHeight(50),
-                        ),
-                        onPressed: () => _pickTime(start: true),
-                        child: Text(formatTimeOfDay(_start)),
+                      child: PickerField(
+                        icon: Icons.schedule_rounded,
+                        text: formatTimeOfDay(_start),
+                        onTap: () => _pickTime(start: true),
                       ),
                     ),
                   ),
@@ -838,12 +846,10 @@ class _CreateSessionSheetState extends ConsumerState<_CreateSessionSheet> {
                   Expanded(
                     child: LabeledField(
                       label: 'Selesai',
-                      child: OutlinedButton(
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size.fromHeight(50),
-                        ),
-                        onPressed: () => _pickTime(start: false),
-                        child: Text(formatTimeOfDay(_end)),
+                      child: PickerField(
+                        icon: Icons.schedule_rounded,
+                        text: formatTimeOfDay(_end),
+                        onTap: () => _pickTime(start: false),
                       ),
                     ),
                   ),
@@ -901,7 +907,7 @@ class MissingSession extends StatelessWidget {
         header: const YbNightHeader(title: 'Sesi'),
         body: SafeArea(
           child: Padding(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Column(
               children: [
                 YbEmptyState(
@@ -990,7 +996,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
       body: YbNightLayout(
         header: YbNightHeader(
           title: 'Kehadiran',
-          bottom: Text('${event.title} · ${event.shortLabel}'),
+          bottom: Text(sessionHeadline(event, ref.watch(nowProvider)())),
         ),
         body: SafeArea(
           bottom: false,
@@ -1236,16 +1242,16 @@ class _AttendanceRow extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    YbFitText(
                       member.name,
                       style: YbText.body(size: 16, weight: FontWeight.w600),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                      minSize: 16,
+                      maxLines: 3,
                     ),
                     Text(
                       details,
                       style: YbText.body(size: 13, color: YbColors.muted),
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
                   ],

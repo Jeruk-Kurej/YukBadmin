@@ -14,6 +14,7 @@ import 'manage_widgets.dart';
 import '../../../core/widgets/covers.dart';
 import '../../../core/widgets/discard_guard.dart';
 import '../../../core/widgets/photo.dart';
+import '../../../core/widgets/fit_text.dart';
 import '../../../core/widgets/yb_brand.dart';
 import '../../../core/widgets/yb_widgets.dart';
 
@@ -187,291 +188,306 @@ class _PbProfilePageState extends ConsumerState<PbProfilePage> {
             onPressed: () => context.push('/pb/${pb.id}'),
           ),
         ),
-        body: SafeArea(
-          bottom: false,
-          child: Form(
-            key: _form,
-            onChanged: () => _edit(() {}),
-            // Bukan ListView, supaya bagian bawah sudah dibangun dan bisa
-            // disorot tur pengurus.
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // Sampul yang sama dengan hero Detail PB: foto pertama,
-                  // atau ilustrasi lapangan kalau belum ada foto.
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(YbRadius.md),
-                    child: SizedBox(
-                      height: 150,
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          PbCover(pb: copyPb(pb, photoPaths: _photos)),
-                          Positioned(
-                            right: 10,
-                            bottom: 10,
-                            child: FilledButton.icon(
-                              style: FilledButton.styleFrom(
-                                backgroundColor: YbColors.night.withValues(
-                                  alpha: 0.7,
-                                ),
-                                foregroundColor: YbColors.onNight,
-                                minimumSize: const Size(0, 40),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                ),
-                              ),
-                              onPressed: _changeCover,
-                              icon: const Icon(
-                                Icons.photo_camera_outlined,
-                                size: 18,
-                              ),
-                              label: Text(
-                                _photos.isEmpty
-                                    ? 'Pasang sampul'
-                                    : 'Ganti sampul',
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  const FormSection(1, 'Identitas PB', first: true),
-                  Row(
-                    children: [
-                      PhotoCircle(
-                        path: _logoPath,
-                        size: 64,
-                        fallback: const PhotoPlaceholder(),
-                        tooltip: 'Ubah logo PB',
-                        onTap: () async {
-                          final change = await changePhoto(
-                            context,
-                            ref,
-                            title: 'Logo PB',
-                            current: _logoPath,
-                          );
-                          if (change != null) {
-                            _edit(() => _logoPath = change.path);
-                          }
-                        },
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          'Logo PB tampil di halaman PB.',
-                          style: YbText.label(),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  LabeledField(
-                    label: 'Foto PB',
-                    helper: 'Foto pertama jadi sampul di halaman PB. Maksimal 6 foto.',
-                    child: PhotoStrip(
-                      paths: _photos,
-                      onChanged: (paths) => _edit(() => _photos = paths),
-                    ),
-                  ),
-                  LabeledField(
-                    label: 'Nama PB',
-                    child: TextFormField(
-                      controller: _name,
-                      textCapitalization: TextCapitalization.words,
-                      validator: (v) => (v ?? '').trim().length < 3
-                          ? 'Isi nama PB, minimal 3 huruf.'
-                          : null,
-                    ),
-                  ),
-                  LabeledField(
-                    label: 'Tempat main',
-                    child: VenueField(
-                      name: _venue,
-                      location: _location,
-                      markerPath: _logoPath,
-                      onNameChanged: () => _edit(() {}),
-                      onChanged: (v) => _edit(() => _location = v),
-                    ),
-                  ),
-                  const FormSection(2, 'Tentang PB'),
-                  LabeledField(
-                    label: 'Deskripsi',
-                    optional: true,
-                    child: TextFormField(
-                      controller: _about,
-                      decoration: const InputDecoration(
-                        hintText: 'Misal: Main santai tiap Rabu malam, cocok untuk pemula yang ingin rutin.',
-                      ),
-                      minLines: 3,
-                      maxLines: 6,
-                      maxLength: 300,
-                      textCapitalization: TextCapitalization.sentences,
-                    ),
-                  ),
-                  LabeledField(
-                    label: 'Aturan main',
-                    optional: true,
-                    child: TextFormField(
-                      controller: _rules,
-                      minLines: 3,
-                      maxLines: 6,
-                      textCapitalization: TextCapitalization.sentences,
-                      decoration: const InputDecoration(
-                        hintText: 'Satu aturan per baris, misal:\nBawa raket sendiri\nDatang 10 menit sebelum sesi',
-                      ),
-                    ),
-                  ),
-                  LabeledField(
-                    label: 'Tahun berdiri',
-                    optional: true,
-                    child: TextFormField(
-                      controller: _foundedYear,
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [
-                        FilteringTextInputFormatter.digitsOnly,
-                        LengthLimitingTextInputFormatter(4),
-                      ],
-                      decoration: const InputDecoration(
-                        hintText: 'Misal: 2019',
-                      ),
-                      validator: (v) =>
-                          foundedYearError(v ?? '', DateTime.now().year),
-                    ),
-                  ),
-                  const FormSection(3, 'Iuran dan kontak'),
-                  LabeledField(
-                    label: 'Iuran per sesi',
-                    child: TextFormField(
-                      controller: _fee,
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [RupiahInputFormatter()],
-                      decoration: const InputDecoration(prefixText: 'Rp '),
-                      validator: (v) {
-                        final amount = parseRupiah(v ?? '');
-                        if (amount == null) return 'Isi iuran per sesi.';
-                        if (amount > 5000000) {
-                          return 'Nominal terlalu besar, cek lagi.';
-                        }
-                        return null;
-                      },
-                    ),
-                  ),
-                  LabeledField(
-                    label: 'Cara bayar iuran',
-                    optional: true,
-                    helper: 'Hanya tampil untuk member, di halaman iuran mereka. Pembayaran tetap di luar app.',
-                    child: TextFormField(
-                      controller: _paymentInfo,
-                      minLines: 2,
-                      maxLines: 4,
-                      maxLength: 200,
-                      textCapitalization: TextCapitalization.sentences,
-                      decoration: const InputDecoration(
-                        hintText: 'Misal: Transfer BCA 1234567890 a.n. Bryan, atau tunai saat sesi',
-                      ),
-                    ),
-                  ),
-                  LabeledField(
-                    label: 'Nomor WhatsApp pengurus',
-                    child: TextFormField(
-                      controller: _whatsapp,
-                      keyboardType: TextInputType.phone,
-                      inputFormatters: [
-                        FilteringTextInputFormatter.allow(RegExp(r'[0-9+ -]')),
-                      ],
-                      validator: (v) => normalizeWhatsapp(v ?? '') == null
-                          ? 'Isi nomor ponsel yang benar, misalnya 0812 3456 7890.'
-                          : null,
-                    ),
-                  ),
-                  YbSwitchTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(
-                      'Terima member baru',
-                      style: YbText.body(size: 15, weight: FontWeight.w700),
-                    ),
-                    subtitle: Text(
-                      'Kalau dimatikan, halaman PB menampilkan "Slot penuh".',
-                      style: YbText.label(),
-                    ),
-                    value: _open,
-                    onChanged: (v) => _edit(() => _open = v),
-                  ),
-                  YbSwitchTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(
-                      'Pakai tes level',
-                      style: YbText.body(size: 15, weight: FontWeight.w700),
-                    ),
-                    subtitle: Text(
-                      'Calon member main sekali dulu supaya levelnya cocok.',
-                      style: YbText.label(),
-                    ),
-                    value: _levelTest,
-                    onChanged: (v) => _edit(() => _levelTest = v),
-                  ),
-                  const SizedBox(height: 8),
-                  Consumer(
-                    builder: (context, ref, _) {
-                      final count = ref.watch(
-                        manageProvider.select((s) => s.coManagers.length),
-                      );
-                      return YbCard(
-                        key: TourKeys.profileManagers,
-                        onTap: () => context.push('/kelola/pengurus'),
-                        child: Row(
+        body: YbGlassBottomLayout(
+          bar: BottomActionBar(
+            children: [
+              Expanded(
+                child: FilledButton(
+                  onPressed: _save,
+                  child: const Text('Simpan perubahan'),
+                ),
+              ),
+            ],
+          ),
+          // Builder: jarak bawah dibaca di bawah YbGlassBottomLayout.
+          body: Builder(
+            builder: (context) => Form(
+              key: _form,
+              onChanged: () => _edit(() {}),
+              // Bukan ListView, supaya bagian bawah sudah dibangun dan bisa
+              // disorot tur pengurus.
+              child: SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(
+                  16,
+                  0,
+                  16,
+                  ybScrollBottom(context, 20),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Sampul yang sama dengan hero Detail PB: foto pertama,
+                    // atau ilustrasi lapangan kalau belum ada foto.
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(YbRadius.md),
+                      child: SizedBox(
+                        height: 150,
+                        child: Stack(
+                          fit: StackFit.expand,
                           children: [
-                            Icon(
-                              Icons.admin_panel_settings_outlined,
-                              color: YbColors.primary,
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Pengurus PB',
-                                    style: YbText.body(
-                                      size: 15,
-                                      weight: FontWeight.w700,
-                                    ),
+                            PbCover(pb: copyPb(pb, photoPaths: _photos)),
+                            Positioned(
+                              right: 10,
+                              bottom: 10,
+                              child: FilledButton.icon(
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: YbColors.night.withValues(
+                                    alpha: 0.7,
                                   ),
-                                  Text(
-                                    count == 0
-                                        ? 'Hanya kamu. Undang pengurus lain.'
-                                        : 'Kamu dan $count pengurus lain',
-                                    style: YbText.label(),
+                                  foregroundColor: YbColors.onNight,
+                                  minimumSize: const Size(0, 40),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
                                   ),
-                                ],
+                                ),
+                                onPressed: _changeCover,
+                                icon: const Icon(
+                                  Icons.photo_camera_outlined,
+                                  size: 18,
+                                ),
+                                label: Text(
+                                  _photos.isEmpty
+                                      ? 'Pasang sampul'
+                                      : 'Ganti sampul',
+                                ),
                               ),
                             ),
-                            Icon(Icons.chevron_right, color: YbColors.muted),
                           ],
                         ),
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 16),
-                  FilledButton(
-                    onPressed: _save,
-                    child: const Text('Simpan perubahan'),
-                  ),
-                  const SizedBox(height: 10),
-                  OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size.fromHeight(52),
+                      ),
                     ),
-                    onPressed: _leave,
-                    icon: const Icon(Icons.swap_horiz, size: 20),
-                    label: const Text('Kembali ke mode pemain'),
-                  ),
-                ],
+                    const SizedBox(height: 18),
+                    const FormSection(1, 'Identitas PB', first: true),
+                    Row(
+                      children: [
+                        PhotoCircle(
+                          path: _logoPath,
+                          size: 64,
+                          fallback: const PhotoPlaceholder(),
+                          tooltip: 'Ubah logo PB',
+                          onTap: () async {
+                            final change = await changePhoto(
+                              context,
+                              ref,
+                              title: 'Logo PB',
+                              current: _logoPath,
+                            );
+                            if (change != null) {
+                              _edit(() => _logoPath = change.path);
+                            }
+                          },
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            'Logo PB tampil di halaman PB.',
+                            style: YbText.label(),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    LabeledField(
+                      label: 'Foto PB',
+                      helper: 'Foto pertama jadi sampul di halaman PB. Maksimal 6 foto.',
+                      child: PhotoStrip(
+                        paths: _photos,
+                        onChanged: (paths) => _edit(() => _photos = paths),
+                      ),
+                    ),
+                    LabeledField(
+                      label: 'Nama PB',
+                      child: TextFormField(
+                        controller: _name,
+                        textCapitalization: TextCapitalization.words,
+                        validator: (v) => (v ?? '').trim().length < 3
+                            ? 'Isi nama PB, minimal 3 huruf.'
+                            : null,
+                      ),
+                    ),
+                    LabeledField(
+                      label: 'Tempat main',
+                      child: VenueField(
+                        name: _venue,
+                        location: _location,
+                        markerPath: _logoPath,
+                        onNameChanged: () => _edit(() {}),
+                        onChanged: (v) => _edit(() => _location = v),
+                      ),
+                    ),
+                    const FormSection(2, 'Tentang PB'),
+                    LabeledField(
+                      label: 'Deskripsi',
+                      optional: true,
+                      child: TextFormField(
+                        controller: _about,
+                        decoration: const InputDecoration(
+                          hintText: 'Misal: Main santai tiap Rabu malam, cocok untuk pemula yang ingin rutin.',
+                        ),
+                        minLines: 3,
+                        maxLines: 6,
+                        maxLength: 300,
+                        textCapitalization: TextCapitalization.sentences,
+                      ),
+                    ),
+                    LabeledField(
+                      label: 'Aturan main',
+                      optional: true,
+                      child: TextFormField(
+                        controller: _rules,
+                        minLines: 3,
+                        maxLines: 6,
+                        textCapitalization: TextCapitalization.sentences,
+                        decoration: const InputDecoration(
+                          hintText: 'Satu aturan per baris, misal:\nBawa raket sendiri\nDatang 10 menit sebelum sesi',
+                        ),
+                      ),
+                    ),
+                    LabeledField(
+                      label: 'Tahun berdiri',
+                      optional: true,
+                      child: TextFormField(
+                        controller: _foundedYear,
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                          LengthLimitingTextInputFormatter(4),
+                        ],
+                        decoration: const InputDecoration(
+                          hintText: 'Misal: 2019',
+                        ),
+                        validator: (v) =>
+                            foundedYearError(v ?? '', DateTime.now().year),
+                      ),
+                    ),
+                    const FormSection(3, 'Iuran dan kontak'),
+                    LabeledField(
+                      label: 'Iuran per sesi',
+                      child: TextFormField(
+                        controller: _fee,
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [RupiahInputFormatter()],
+                        decoration: rupiahDecoration(),
+                        validator: (v) {
+                          final amount = parseRupiah(v ?? '');
+                          if (amount == null) return 'Isi iuran per sesi.';
+                          if (amount > 5000000) {
+                            return 'Nominal terlalu besar, cek lagi.';
+                          }
+                          return null;
+                        },
+                      ),
+                    ),
+                    LabeledField(
+                      label: 'Cara bayar iuran',
+                      optional: true,
+                      helper: 'Hanya tampil untuk member, di halaman iuran mereka. Pembayaran tetap di luar app.',
+                      child: TextFormField(
+                        controller: _paymentInfo,
+                        minLines: 2,
+                        maxLines: 4,
+                        maxLength: 200,
+                        textCapitalization: TextCapitalization.sentences,
+                        decoration: const InputDecoration(
+                          hintText: 'Misal: Transfer BCA 1234567890 a.n. Bryan, atau tunai saat sesi',
+                        ),
+                      ),
+                    ),
+                    LabeledField(
+                      label: 'Nomor WhatsApp pengurus',
+                      child: TextFormField(
+                        controller: _whatsapp,
+                        keyboardType: TextInputType.phone,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.allow(
+                            RegExp(r'[0-9+ -]'),
+                          ),
+                        ],
+                        validator: (v) => normalizeWhatsapp(v ?? '') == null
+                            ? 'Isi nomor ponsel yang benar, misalnya 0812 3456 7890.'
+                            : null,
+                      ),
+                    ),
+                    YbSwitchTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        'Terima member baru',
+                        style: YbText.body(size: 15, weight: FontWeight.w700),
+                      ),
+                      subtitle: Text(
+                        'Kalau dimatikan, halaman PB menampilkan "Slot penuh".',
+                        style: YbText.label(),
+                      ),
+                      value: _open,
+                      onChanged: (v) => _edit(() => _open = v),
+                    ),
+                    const SizedBox(height: 14),
+                    YbSwitchTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        'Pakai tes level',
+                        style: YbText.body(size: 15, weight: FontWeight.w700),
+                      ),
+                      subtitle: Text(
+                        'Calon member main sekali dulu supaya levelnya cocok.',
+                        style: YbText.label(),
+                      ),
+                      value: _levelTest,
+                      onChanged: (v) => _edit(() => _levelTest = v),
+                    ),
+                    const SizedBox(height: 20),
+                    Consumer(
+                      builder: (context, ref, _) {
+                        final count = ref.watch(
+                          manageProvider.select((s) => s.coManagers.length),
+                        );
+                        return YbCard(
+                          key: TourKeys.profileManagers,
+                          onTap: () => context.push('/kelola/pengurus'),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.admin_panel_settings_outlined,
+                                color: YbColors.primary,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Pengurus PB',
+                                      style: YbText.body(
+                                        size: 15,
+                                        weight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    Text(
+                                      count == 0
+                                          ? 'Hanya kamu. Undang pengurus lain.'
+                                          : 'Kamu dan $count pengurus lain',
+                                      style: YbText.label(),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Icon(Icons.chevron_right, color: YbColors.muted),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(52),
+                      ),
+                      onPressed: _leave,
+                      icon: const Icon(Icons.swap_horiz, size: 20),
+                      label: const YbFitLabel('Kembali ke mode pemain'),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

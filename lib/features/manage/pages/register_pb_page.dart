@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
+import '../../../core/widgets/fit_text.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../../pb/data/pb_models.dart';
 import '../../pb/state/providers.dart';
@@ -281,7 +282,7 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
                               minimumSize: const Size.fromHeight(52),
                             ),
                             onPressed: _createNow,
-                            child: const Text('Buat sekarang'),
+                            child: const YbFitLabel('Buat sekarang'),
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -469,11 +470,10 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
           children: [
             _StepHint(_stepHints[1]),
             const SizedBox(height: 16),
-            Text('Level pemain di PB', style: YbText.label()),
+            const FieldLabel('Level pemain di PB'),
             const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
+            YbEqualChips(
+              letters: 1,
               children: [
                 for (final level in Level.values)
                   YbChoiceChip(
@@ -520,7 +520,7 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
             const SizedBox(height: 18),
             Text('Biaya', style: YbText.display(size: 17)),
             const SizedBox(height: 10),
-            Text('Jenis member yang diterima', style: YbText.label()),
+            const FieldLabel('Jenis member yang diterima'),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
@@ -549,10 +549,7 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
                 controller: _sessionFee,
                 keyboardType: TextInputType.number,
                 inputFormatters: [RupiahInputFormatter()],
-                decoration: const InputDecoration(
-                  prefixText: 'Rp ',
-                  hintText: 'Misal: 150000',
-                ),
+                decoration: rupiahDecoration(hint: 'Misal: 150.000'),
                 validator: (v) {
                   final amount = parseRupiah(v ?? '');
                   if (amount == null) {
@@ -573,10 +570,7 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
                   controller: _monthlyFee,
                   keyboardType: TextInputType.number,
                   inputFormatters: [RupiahInputFormatter()],
-                  decoration: const InputDecoration(
-                    prefixText: 'Rp ',
-                    hintText: 'Misal: 300000',
-                  ),
+                  decoration: rupiahDecoration(hint: 'Misal: 300.000'),
                   validator: (v) => (parseRupiah(v ?? '') ?? 0) > 50000000
                       ? 'Nominal terlalu besar, cek lagi.'
                       : null,
@@ -584,7 +578,7 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
               ),
             Row(
               children: [
-                Expanded(child: Text('Kuota member', style: YbText.label())),
+                Expanded(child: const FieldLabel('Kuota member')),
                 Text(
                   '${_quota.round()} orang',
                   style: YbText.body(
@@ -615,6 +609,7 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
               value: _open,
               onChanged: (v) => _edit(() => _open = v),
             ),
+            const SizedBox(height: 14),
             YbSwitchTile(
               contentPadding: EdgeInsets.zero,
               title: Text(
@@ -639,7 +634,7 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
     if (_step < 2) return const SizedBox.shrink();
     final pb = _build();
     return ListView(
-      padding: EdgeInsets.fromLTRB(20, 20, 20, bottom),
+      padding: EdgeInsets.fromLTRB(16, 20, 16, bottom),
       children: [
         _StepHint(_stepHints[2]),
         const SizedBox(height: 20),

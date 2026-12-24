@@ -42,7 +42,7 @@ class _RefundsPageState extends ConsumerState<RefundsPage> {
     String initials(String id) => state.memberById(id)?.initials ?? '?';
 
     String title((SessionEvent, String, Due) r) =>
-        '${name(r.$2)} · ${formatRupiah(r.$3.amount)}';
+        '${name(r.$2)} · ${formatRupiah(r.$3.moneyIn)}';
 
     String cancelLine((SessionEvent, String, Due) r) {
       final refund = r.$3.refund!;
@@ -189,7 +189,7 @@ class _RefundsPageState extends ConsumerState<RefundsPage> {
                             context,
                             title: 'Tolak pengajuan ${name(r.$2)}?',
                             message:
-                                'Uang ${formatRupiah(r.$3.amount)} tidak dikembalikan. Member melihat pengajuannya ditolak.',
+                                'Uang ${formatRupiah(r.$3.moneyIn)} tidak dikembalikan. Member melihat pengajuannya ditolak.',
                             confirmLabel: 'Tolak',
                           );
                           if (ok) {

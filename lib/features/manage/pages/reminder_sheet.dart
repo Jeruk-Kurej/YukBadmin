@@ -35,8 +35,13 @@ String remindAgainLabel(DateTime at, DateTime now) {
   return 'lagi ${today ? 'jam' : 'besok'} ${SessionEvent.hmOf(shown)}';
 }
 
-/// "Otomatis besok 15.45, tiap hari". Null kalau tidak diatur.
-String? autoReminderLabel(Due due, DateTime now) {
+/// Sesudah sekian hari dari akhir sesi, server mengirim pengingat yang
+/// berulang paling sering seminggu sekali (run_due_reminders).
+const weeklyReminderAfterDays = 30;
+
+/// "Otomatis besok 15.45, tiap hari". Null kalau tidak diatur. [ended]: akhir
+/// sesinya, karena tagihan yang sudah lama diingatkan seminggu sekali.
+String? autoReminderLabel(Due due, DateTime now, {DateTime? ended}) {
   final at = due.remindNextAt;
   if (at == null) return null;
   // Server mengirimnya beberapa saat setelah waktunya lewat.
@@ -46,8 +51,11 @@ String? autoReminderLabel(Due due, DateTime now) {
     'Besok' => 'besok',
     final other => other,
   };
+  final weekly =
+      ended != null && now.difference(ended).inDays >= weeklyReminderAfterDays;
   final repeat = switch (due.remindEveryDays) {
     null => 'sekali',
+    < 7 when weekly => 'tiap minggu',
     1 => 'tiap hari',
     7 => 'tiap minggu',
     final days => 'tiap $days hari',
@@ -294,7 +302,7 @@ class _ReminderSheetState extends ConsumerState<_ReminderSheet>
     return SafeArea(
       top: false,
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
         child: event == null || unpaid.isEmpty
             ? const YbEmptyState(
                 look: YbCardLook.edged,
@@ -352,7 +360,7 @@ class _ReminderSheetState extends ConsumerState<_ReminderSheet>
         Text(
           _all
               ? '${unpaid.length} orang belum bayar · ${event.title}, $when'
-              : '${formatRupiah(rows.first.$2.amount)} · ${event.title}, $when',
+              : '${formatRupiah(rows.first.$2.remaining)} · ${event.title}, $when',
           style: YbText.label(),
         ),
         const SizedBox(height: 16),
@@ -435,10 +443,6 @@ class _ReminderSheetState extends ConsumerState<_ReminderSheet>
     final plan = _draft ?? current;
     final changed =
         mixed || plan.on != current.on || (plan.on && plan != current);
-    final fieldStyle = OutlinedButton.styleFrom(
-      minimumSize: const Size.fromHeight(50),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-    );
 
     return [
       YbSwitchTile(
@@ -477,14 +481,11 @@ class _ReminderSheetState extends ConsumerState<_ReminderSheet>
               flex: 3,
               child: LabeledField(
                 label: 'Tanggal',
-                child: OutlinedButton(
+                child: PickerField(
                   key: const Key('tanggal-pengingat'),
-                  style: fieldStyle,
-                  onPressed: () => _pickDate(plan),
-                  child: Text(
-                    formatSessionDate(plan.at, now),
-                    textAlign: TextAlign.center,
-                  ),
+                  icon: Icons.calendar_today_outlined,
+                  text: formatSessionDate(plan.at, now),
+                  onTap: () => _pickDate(plan),
                 ),
               ),
             ),
@@ -493,11 +494,11 @@ class _ReminderSheetState extends ConsumerState<_ReminderSheet>
               flex: 2,
               child: LabeledField(
                 label: 'Jam',
-                child: OutlinedButton(
+                child: PickerField(
                   key: const Key('jam-pengingat'),
-                  style: fieldStyle,
-                  onPressed: () => _pickTime(plan),
-                  child: Text(SessionEvent.hmOf(plan.at)),
+                  icon: Icons.schedule_rounded,
+                  text: SessionEvent.hmOf(plan.at),
+                  onTap: () => _pickTime(plan),
                 ),
               ),
             ),
@@ -518,6 +519,15 @@ class _ReminderSheetState extends ConsumerState<_ReminderSheet>
             ],
           ),
         ),
+        if (plan.everyDays case final days? when days < 7)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              'Lewat $weeklyReminderAfterDays hari dari sesinya, dikirim paling '
+              'sering seminggu sekali.',
+              style: YbText.label(),
+            ),
+          ),
       ],
       if (_planError != null) FieldError(_planError!),
       // Tidak ada yang bisa disimpan selama mati dan memang belum pernah diatur.

@@ -541,7 +541,7 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
         autovalidateMode: AutovalidateMode.onUserInteraction,
         onChanged: () => _edit(() {}),
         child: SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(20, 12, 20, ybScrollBottom(context, 20)),
+          padding: EdgeInsets.fromLTRB(16, 12, 16, ybScrollBottom(context, 20)),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -636,7 +636,7 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
                   child: TextFormField(
                     controller: _personRole,
                     decoration: const InputDecoration(
-                      hintText: 'Misal: Emas Olimpiade Barcelona 1992',
+                      hintText: 'Misal: Emas Olimpiade 1992',
                     ),
                     maxLength: 80,
                     textCapitalization: TextCapitalization.sentences,
@@ -756,9 +756,7 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
                 optional: true,
                 child: TextFormField(
                   controller: _sourceUrl,
-                  decoration: const InputDecoration(
-                    hintText: 'Misal: https://www.antaranews.com/...',
-                  ),
+                  decoration: const InputDecoration(hintText: 'https://'),
                   keyboardType: TextInputType.url,
                   autocorrect: false,
                   onChanged: (_) => _form.currentState?.validate(),

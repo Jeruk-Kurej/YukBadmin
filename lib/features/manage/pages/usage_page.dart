@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
+import '../../../core/widgets/fit_text.dart' show YbFitText;
 import '../../../core/widgets/motion.dart';
 import '../../../core/widgets/yb_brand.dart';
 import '../../../core/widgets/yb_widgets.dart';
@@ -68,7 +69,7 @@ class UsagePage extends ConsumerWidget {
           bottom: Text(
             perMatch
                 ? '$date · Pilih 4 pemain dan jumlah shuttlecock.'
-                : '$date · Match ${formatRupiah(sys.matchPrice)} · Shuttlecock ${formatRupiah(sys.shuttlePrice)}',
+                : '$date\nMatch ${formatRupiah(sys.matchPrice)} · Shuttlecock\u00A0${formatRupiah(sys.shuttlePrice)}',
           ),
         ),
         body: SafeArea(
@@ -92,13 +93,15 @@ class UsagePage extends ConsumerWidget {
                 else ...[
                   Text(
                     '${players.length} hadir',
-                    style: YbText.body(size: 13, color: YbColors.muted),
+                    style: YbText.body(size: 14, color: YbColors.muted),
                   ),
                   const SizedBox(height: 8),
                   _Paged(
                     items: players,
                     builder: (shown) => YbGroup(
+                      look: YbCardLook.edged,
                       children: [
+                        const _UsageHead(),
                         for (final m in shown)
                           _UsageRow(
                             key: ValueKey(m.id),
@@ -140,11 +143,15 @@ class UsagePage extends ConsumerWidget {
                     ],
                   ),
                 ),
+                const SizedBox(width: 12),
                 FilledButton(
                   style: FilledButton.styleFrom(
                     minimumSize: const Size(150, 52),
                   ),
-                  onPressed: () => context.push('/sesi/$eventId/tagihan'),
+                  // Belum ada yang diisi, jadi belum ada tagihannya.
+                  onPressed: total == 0
+                      ? null
+                      : () => context.push('/sesi/$eventId/tagihan'),
                   child: const Text('Lihat tagihan'),
                 ),
               ],
@@ -216,7 +223,66 @@ class _UsageRow extends StatelessWidget {
   final ValueChanged<Usage> onChanged;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) =>
+        _UsageColumns.fits(context, box.maxWidth) ? _inColumns() : _stacked(),
+  );
+
+  Widget _bill() => Text(
+    formatRupiah(bill),
+    style: YbText.body(
+      size: 14,
+      weight: bill == 0 ? FontWeight.w400 : FontWeight.w600,
+      color: bill == 0 ? YbColors.muted : YbColors.ink,
+    ),
+  );
+
+  /// Satu baris per pemain: nama dan jumlahnya di kiri, lalu dua penghitung di
+  /// bawah kolomnya masing-masing.
+  Widget _inColumns() => Padding(
+    padding: _UsageColumns.pad,
+    child: Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                member.name,
+                style: YbText.body(size: 15, weight: FontWeight.w600),
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+              ),
+              _bill(),
+            ],
+          ),
+        ),
+        for (final (label, value, set) in _counters)
+          SizedBox(
+            width: _UsageColumns.width,
+            child: _Stepper(
+              label: label,
+              value: value,
+              onChanged: set,
+              showLabel: false,
+            ),
+          ),
+      ],
+    ),
+  );
+
+  List<(String, int, ValueChanged<int>)> get _counters => [
+    ('Match', usage.matches, (v) => onChanged(usage.copyWith(matches: v))),
+    (
+      'Shuttlecock',
+      usage.shuttles,
+      (v) => onChanged(usage.copyWith(shuttles: v)),
+    ),
+  ];
+
+  /// Layar sempit atau huruf besar: tiap penghitung di barisnya sendiri,
+  /// lengkap dengan namanya.
+  Widget _stacked() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       child: Column(
@@ -231,33 +297,28 @@ class _UsageRow extends StatelessWidget {
                 zoomable: true,
               ),
               const SizedBox(width: 10),
+              // Jumlahnya di bawah nama, sama seperti tampilan berkolom.
               Expanded(
-                child: Text(
-                  member.name,
-                  style: YbText.body(size: 16, weight: FontWeight.w600),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    YbFitText(
+                      member.name,
+                      style: YbText.body(size: 16, weight: FontWeight.w600),
+                      minSize: 16,
+                      maxLines: 3,
+                    ),
+                    _bill(),
+                  ],
                 ),
-              ),
-              Text(
-                formatRupiah(bill),
-                style: YbText.body(size: 16, weight: FontWeight.w600),
               ),
             ],
           ),
           const SizedBox(height: 10),
           Column(
             children: [
-              _Stepper(
-                label: 'Match',
-                value: usage.matches,
-                onChanged: (v) => onChanged(usage.copyWith(matches: v)),
-              ),
-              _Stepper(
-                label: 'Shuttlecock',
-                value: usage.shuttles,
-                onChanged: (v) => onChanged(usage.copyWith(shuttles: v)),
-              ),
+              for (final (label, value, set) in _counters)
+                _Stepper(label: label, value: value, onChanged: set),
             ],
           ),
         ],
@@ -266,18 +327,69 @@ class _UsageRow extends StatelessWidget {
   }
 }
 
-/// Penambah/pengurang angka kecil: "Match − 3 +". Labelnya memakai sisa
-/// lebar supaya "Shuttlecock" tidak terpenggal di layar kecil.
+/// Ukuran kolom daftar pemakaian, dipakai kepala daftar dan tiap barisnya.
+abstract final class _UsageColumns {
+  /// Dua tombol 48 dan angkanya.
+  static const width = 120.0;
+
+  static const pad = EdgeInsets.fromLTRB(14, 10, 4, 10);
+
+  /// Cukup lebar untuk nama dan dua penghitung bersebelahan.
+  static bool fits(BuildContext context, double max) =>
+      max - width * 2 - pad.horizontal >=
+      MediaQuery.textScalerOf(context).scale(88);
+}
+
+/// Nama kolom daftar pemakaian, sekali saja di atas.
+class _UsageHead extends StatelessWidget {
+  const _UsageHead();
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      if (!_UsageColumns.fits(context, box.maxWidth)) {
+        return const SizedBox.shrink();
+      }
+      final style = YbText.body(size: 13, color: YbColors.muted);
+      return ExcludeSemantics(
+        child: Padding(
+          padding: _UsageColumns.pad,
+          child: Row(
+            children: [
+              Expanded(child: Text('Pemain', style: style)),
+              for (final label in const ['Match', 'Shuttlecock'])
+                SizedBox(
+                  width: _UsageColumns.width,
+                  child: Text(
+                    label,
+                    textAlign: TextAlign.center,
+                    softWrap: false,
+                    style: style,
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+}
+
+/// Penambah/pengurang angka kecil: "Match − 3 +". Namanya memakai sisa lebar
+/// supaya "Shuttlecock" tidak terpenggal di layar kecil. Tanpa [showLabel],
+/// namanya sudah ada di kepala kolom.
 class _Stepper extends StatelessWidget {
   const _Stepper({
     required this.label,
     required this.value,
     required this.onChanged,
+    this.showLabel = true,
   });
 
   final String label;
   final int value;
   final ValueChanged<int> onChanged;
+  final bool showLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -292,24 +404,32 @@ class _Stepper extends StatelessWidget {
       icon: Icon(icon, size: 18, color: YbColors.ink),
     );
     return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Expanded(
-          child: Text(
-            label,
-            style: YbText.body(size: 14, color: YbColors.muted),
+        if (showLabel)
+          Expanded(
+            child: Text(
+              label,
+              style: YbText.body(size: 14, color: YbColors.muted),
+            ),
           ),
-        ),
         btn(
           Icons.remove,
           'Kurangi $label',
           value > 0 ? () => onChanged(value - 1) : null,
         ),
         ConstrainedBox(
-          constraints: const BoxConstraints(minWidth: 32),
-          child: Text(
-            '$value',
-            textAlign: TextAlign.center,
-            style: YbText.body(size: 16, weight: FontWeight.w600),
+          constraints: BoxConstraints(
+            minWidth: showLabel ? 32 : 24,
+            maxWidth: showLabel ? double.infinity : 24,
+          ),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              '$value',
+              softWrap: false,
+              style: YbText.body(size: 16, weight: FontWeight.w600),
+            ),
           ),
         ),
         btn(Icons.add, 'Tambah $label', () => onChanged(value + 1)),

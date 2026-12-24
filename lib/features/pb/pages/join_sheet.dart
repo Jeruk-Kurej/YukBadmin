@@ -78,6 +78,13 @@ class JoinBar extends ConsumerWidget {
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 8),
+          ] else if (pb.isFull) ...[
+            Text(
+              '${_fullText(pb)} Permintaanmu tetap sampai ke pengurus.',
+              style: YbText.body(size: 13, color: YbColors.muted),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 8),
           ],
           // Jalur utama: Gabung di app. Bertanya lewat WhatsApp tetap ada
           // sebagai tombol kedua.
@@ -102,7 +109,7 @@ class JoinBar extends ConsumerWidget {
                 child: FilledButton.icon(
                   onPressed: () => showJoinSheet(context, pb),
                   icon: const Icon(Icons.group_add_outlined, size: 20),
-                  label: const Text('Gabung'),
+                  label: Text(pb.isFull ? 'Minta gabung' : 'Gabung'),
                 ),
               ),
             ],
@@ -129,6 +136,11 @@ class JoinBar extends ConsumerWidget {
     await ref.read(joinRequestsProvider.notifier).cancel(r);
   }
 }
+
+/// Alasan PB tidak punya tempat untuk member baru.
+String _fullText(Pb pb) => pb.memberCount >= pb.quota
+    ? 'Slot penuh, ${pb.memberCount} dari ${pb.quota} terisi.'
+    : 'PB ini sedang tidak membuka slot baru.';
 
 Future<void> showJoinSheet(BuildContext context, Pb pb) =>
     showModalBottomSheet<void>(
@@ -216,9 +228,9 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
     return SafeArea(
       child: SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(
-          20,
+          16,
           12,
-          20,
+          16,
           20 + MediaQuery.viewInsetsOf(context).bottom,
         ),
         child: Form(
@@ -230,7 +242,7 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
                 children: [
                   Expanded(
                     child: Text(
-                      'Gabung ${pb.name}',
+                      '${pb.isFull ? 'Minta gabung' : 'Gabung'} ${pb.name}',
                       style: YbText.display(size: 22),
                     ),
                   ),
@@ -300,7 +312,9 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
               ),
               const SizedBox(height: 4),
               Text(
-                'Tanya pengurus dulu lewat WhatsApp. Pesannya sudah kami siapkan.',
+                pb.isFull
+                    ? '${_fullText(pb)} Tanya pengurus lewat WhatsApp, apa kamu bisa masuk daftar tunggu.'
+                    : 'Tanya pengurus dulu lewat WhatsApp. Pesannya sudah kami siapkan.',
                 style: YbText.body(size: 14, color: YbColors.muted),
               ),
               const SizedBox(height: 10),
