@@ -135,6 +135,10 @@ class PaymentProof {
   /// Alasan penolakan dari pengurus, supaya member tahu apa yang diperbaiki.
   final String? reason;
 
+  /// Nama berkasnya tanpa folder. Satu transfer untuk beberapa sesi disimpan
+  /// dengan nama yang sama di folder tiap sesi.
+  String get fileName => path.split(RegExp(r'[/\\]')).last;
+
   PaymentProof copyWith({ProofStatus? status, String? reason}) => PaymentProof(
     path: path,
     sentAt: sentAt,
@@ -143,11 +147,64 @@ class PaymentProof {
   );
 }
 
+/// Membagi [received] rupiah ke beberapa iuran yang dibayar dengan satu
+/// transfer, sesuai sisa tagihannya ([owed]). Kekurangannya ikut terbagi, jadi
+/// selama uangnya belum cukup tidak ada iuran yang lunas duluan.
+List<int> splitReceived(List<int> owed, int received) {
+  final total = owed.fold(0, (sum, o) => sum + o);
+  final short = total - received;
+  if (short <= 0) return [...owed];
+  // Dicoba dari pecahan yang enak dibaca.
+  for (final step in const [1000, 500, 100, 1]) {
+    final shares = short % step == 0 ? _shares(owed, total, short, step) : null;
+    if (shares != null) {
+      return [for (final (i, o) in owed.indexed) o - shares[i]];
+    }
+  }
+  // Kurangnya hanya beberapa rupiah: tidak cukup dibagi ke semua sesi.
+  var left = received;
+  return [
+    for (final o in owed)
+      () {
+        final part = left < o ? left : o;
+        left -= part;
+        return part;
+      }(),
+  ];
+}
+
+/// Pembagian [short] per kelipatan [step], minimal satu [step] tiap iuran.
+/// Null kalau tidak bisa.
+List<int>? _shares(List<int> owed, int total, int short, int step) {
+  if (owed.any((o) => o < step)) return null;
+  final out = [
+    for (final o in owed) (short * o ~/ total ~/ step * step).clamp(step, o),
+  ];
+  var left = short - out.fold(0, (sum, x) => sum + x);
+  while (left != 0) {
+    final before = left;
+    for (var i = 0; i < out.length && left != 0; i++) {
+      if (left > 0 && out[i] + step <= owed[i]) {
+        out[i] += step;
+        left -= step;
+      } else if (left < 0 && out[i] > step) {
+        out[i] -= step;
+        left += step;
+      }
+    }
+    if (left == before) return null;
+  }
+  return out;
+}
+
 /// Iuran satu member untuk satu sesi.
 class Due {
   const Due({
     required this.amount,
     this.paid = false,
+    this.received = 0,
+    this.partProofs = const [],
+    this.receivedAt,
     this.proof,
     this.refund,
     this.paidAt,
@@ -159,6 +216,29 @@ class Due {
 
   final int amount;
   final bool paid;
+
+  /// Uang yang sudah masuk selama iurannya belum lunas, misalnya Rp40.000 dari
+  /// Rp60.000. Diisi pengurus saat mengecek bukti yang nominalnya kurang.
+  final int received;
+
+  /// Bukti yang uangnya sudah dihitung di [received]. Bukti berikutnya
+  /// ditambahkan, bukan menggantikan.
+  final List<String> partProofs;
+
+  /// Kapan [received] terakhir dicatat.
+  final DateTime? receivedAt;
+
+  /// Yang masih harus dibayar.
+  int get remaining => paid || received >= amount ? 0 : amount - received;
+
+  /// Uang iuran ini yang sudah di tangan pengurus.
+  int get moneyIn => paid ? amount : received;
+
+  /// Sudah dibayar sebagian dan masih menunggu sisanya.
+  bool get isShort => billable && !paid && !awaitingCheck && received > 0;
+
+  /// Semua foto bukti, dari yang paling lama.
+  List<String> get proofPaths => [...partProofs, ?proof?.path];
 
   /// Terakhir kali pengurus mengingatkan iuran ini (notifikasi di app atau
   /// WhatsApp). Null kalau belum pernah.
@@ -215,15 +295,39 @@ class Due {
 
   /// Lunas lewat transfer: ada bukti yang disetujui. Lunas tanpa bukti berarti
   /// tunai, jadi cara bayar tidak perlu kolom sendiri.
-  bool get paidByTransfer => paid && proof?.status == ProofStatus.disetujui;
+  bool get paidByTransfer =>
+      paid &&
+      (proof?.status == ProofStatus.disetujui ||
+          received > 0 && received >= amount);
 
   /// Bukti sudah dikirim dan menunggu dicek pengurus.
   bool get awaitingCheck =>
       !paid && refund == null && proof?.status == ProofStatus.menunggu;
 
+  /// Bukti dicek dan yang masuk baru [money] rupiah: uangnya dicatat, fotonya
+  /// disimpan, dan sisanya masih ditagih.
+  Due withPartial(int money, DateTime at) => copyWith(
+    received: received + money,
+    partProofs: proofPaths,
+    receivedAt: at,
+    clearProof: true,
+  );
+
+  /// Mengubah nominal. Kalau uang yang sudah masuk ternyata cukup, iurannya
+  /// langsung lunas.
+  Due withAmount(int amount, DateTime now) {
+    final next = copyWith(amount: amount);
+    return !paid && refund == null && received > 0 && received >= amount
+        ? next.copyWith(paid: true, paidAt: now)
+        : next;
+  }
+
   Due copyWith({
     int? amount,
     bool? paid,
+    int? received,
+    List<String>? partProofs,
+    DateTime? receivedAt,
     PaymentProof? proof,
     bool clearProof = false,
     Refund? refund,
@@ -236,6 +340,9 @@ class Due {
   }) => Due(
     amount: amount ?? this.amount,
     paid: paid ?? this.paid,
+    received: received ?? this.received,
+    partProofs: partProofs ?? this.partProofs,
+    receivedAt: receivedAt ?? this.receivedAt,
     proof: clearProof ? null : (proof ?? this.proof),
     refund: clearRefund ? null : (refund ?? this.refund),
     paidAt: clearPaidAt ? null : (paidAt ?? this.paidAt),
@@ -251,6 +358,9 @@ class Due {
     return Due(
       amount: amount,
       paid: paid,
+      received: received,
+      partProofs: partProofs,
+      receivedAt: receivedAt,
       proof: proof,
       refund: refund,
       paidAt: paidAt,
@@ -477,6 +587,9 @@ class MatchRecord {
   final int shuttles;
 }
 
+/// Jenis sesi yang umum di PB. Nama sesi tetap bisa ditulis bebas.
+const sessionKinds = ['Latihan rutin', 'Sparing', 'Main bareng'];
+
 /// Satu pertemuan PB pada tanggal tertentu.
 class SessionEvent {
   const SessionEvent({
@@ -496,6 +609,7 @@ class SessionEvent {
     this.quota,
     this.waitlist = const [],
     this.promoted = const {},
+    this.createdAt,
   });
 
   final String id;
@@ -536,6 +650,10 @@ class SessionEvent {
   /// Member yang otomatis masuk dari daftar tunggu, untuk pemberitahuan.
   final Set<String> promoted;
 
+  /// Kapan sesinya dibuat pengurus. Null untuk data lama yang belum
+  /// mencatatnya.
+  final DateTime? createdAt;
+
   /// Kuota terisi penuh.
   bool get isFull => quota != null && goingCount >= quota!;
 
@@ -571,21 +689,20 @@ class SessionEvent {
   DateTime get end => start.add(Duration(minutes: durationMinutes));
 
   String get timeRange => '${_hm(start)}–${_hm(end)}';
-  String get shortLabel => '${dayShort[start.weekday]} ${_hm(start)}';
+  String get startTime => _hm(start);
 
   /// Iuran yang masih berlaku.
   Iterable<Due> get _active => dues.values.where((d) => d.billable);
 
-  /// Uang yang jadi milik PB, termasuk batal mendadak yang tidak dikembalikan.
+  /// Uang yang jadi milik PB, termasuk yang baru dibayar sebagian dan batal
+  /// mendadak yang tidak dikembalikan.
   int get collected => dues.values
       .where(
         (d) =>
-            d.paid &&
-            (d.refund == null || d.refund!.status == RefundStatus.tidakKembali),
+            d.refund == null || d.refund!.status == RefundStatus.tidakKembali,
       )
-      .fold(0, (sum, d) => sum + d.amount);
-  int get outstanding =>
-      _active.where((d) => !d.paid).fold(0, (sum, d) => sum + d.amount);
+      .fold(0, (sum, d) => sum + d.moneyIn);
+  int get outstanding => _active.fold(0, (sum, d) => sum + d.remaining);
   int get unpaidCount => _active.where((d) => !d.paid).length;
 
   /// Belum lunas dan belum mengirim bukti: yang perlu diingatkan, termasuk
@@ -668,7 +785,7 @@ class SessionEvent {
       : old.copyWith(clearRefund: true, clearCancelledAt: true);
 
   /// Batal ikut. Belum bayar: tagihan dihapus, kecuali bukti transfernya masih
-  /// menunggu dicek. Sudah bayar: uang kembali kalau batal paling lambat
+  /// menunggu dicek. Sudah bayar, juga kalau baru sebagian: uang kembali kalau batal paling lambat
   /// [DuesSystem.cancelHours] jam sebelumnya, kalau lebih mepet tidak kembali
   /// kecuali member mengajukan. Pengembalian yang sudah berjalan tidak diubah.
   ///
@@ -688,6 +805,8 @@ class SessionEvent {
         dues[memberId] = due.copyWith(refund: _refundAt(now, sys));
       } else if (due.awaitingCheck) {
         dues[memberId] = due.copyWith(cancelledAt: now);
+      } else if (due.received > 0) {
+        dues[memberId] = due.copyWith(refund: _refundAt(now, sys));
       } else if (due.cancelledAt == null) {
         dues.remove(memberId);
       }
@@ -699,11 +818,15 @@ class SessionEvent {
   }
 
   /// Menyesuaikan pengembalian setelah status bayar member yang sudah batal
-  /// berubah: begitu dinyatakan lunas, uangnya ikut aturan pembatalan.
+  /// berubah: begitu uangnya dinyatakan masuk, semua atau sebagian, uang itu
+  /// ikut aturan pembatalan.
   Due settleCancelled(Due due, DuesSystem sys) {
     final at = due.cancelledAt;
     if (at == null) return due;
-    if (!due.paid) return due.copyWith(clearRefund: true);
+    final checking = due.proof?.status == ProofStatus.menunggu;
+    if (!due.paid && (due.received == 0 || checking)) {
+      return due.copyWith(clearRefund: true);
+    }
     if (due.refund != null) return due;
     return due.copyWith(refund: _refundAt(at, sys));
   }
@@ -826,6 +949,7 @@ class SessionEvent {
     quota: quota == null ? this.quota : quota(),
     waitlist: waitlist ?? this.waitlist,
     promoted: promoted ?? this.promoted,
+    createdAt: createdAt,
   );
 }
 
@@ -873,6 +997,19 @@ class ManageState {
 
   /// Bukti transfer yang menunggu dicek, di semua sesi.
   int get proofsToCheck => events.fold(0, (sum, e) => sum + e.proofsToCheck);
+
+  /// Iuran [memberId] yang dibayar dengan transfer yang sama dengan sesi
+  /// [eventId], termasuk sesi itu sendiri, dari yang paling lama.
+  List<(SessionEvent, Due)> sameTransfer(String eventId, String memberId) {
+    final file = eventById(eventId)?.dues[memberId]?.proof?.fileName;
+    return [
+      for (final e in events)
+        if (e.dues[memberId] case final due?
+            when due.awaitingCheck &&
+                (e.id == eventId || due.proof!.fileName == file))
+          (e, due),
+    ]..sort((a, b) => a.$1.start.compareTo(b.$1.start));
+  }
 
   bool get hasPb => pb != null;
 

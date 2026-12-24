@@ -636,7 +636,11 @@ class ManageNotifier extends Notifier<ManageState> {
                 attendees: {...e.attendees}..remove(memberId),
                 dues: {...e.dues}
                   ..removeWhere(
-                    (id, d) => id == memberId && !d.paid && d.refund == null,
+                    (id, d) =>
+                        id == memberId &&
+                        !d.paid &&
+                        d.received == 0 &&
+                        d.refund == null,
                   ),
                 usage: {...e.usage}..remove(memberId),
                 rsvps: {...e.rsvps}..remove(memberId),
@@ -673,6 +677,7 @@ class ManageNotifier extends Notifier<ManageState> {
     int? quota,
   }) {
     final series = starts.length > 1 ? _id('k').split('-').last : null;
+    final now = ref.read(nowProvider)();
     final events = [
       for (final start in starts)
         SessionEvent(
@@ -682,6 +687,7 @@ class ManageNotifier extends Notifier<ManageState> {
           durationMinutes: durationMinutes,
           venue: venue.trim(),
           quota: quota,
+          createdAt: now,
         ),
     ];
     state = state.copyWith(events: [...state.events, ...events]);
@@ -746,6 +752,7 @@ class ManageNotifier extends Notifier<ManageState> {
       }
       for (final entry in event.dues.entries) {
         if (entry.value.paid ||
+            entry.value.received > 0 ||
             entry.value.proof != null ||
             entry.value.refund != null) {
           dues.putIfAbsent(entry.key, () => entry.value);
@@ -846,7 +853,7 @@ class ManageNotifier extends Notifier<ManageState> {
     final due =
         state.eventById(eventId)?.dues[memberId] ??
         Due(amount: state.pb?.feePerSession ?? 0);
-    setDue(eventId, memberId, due.copyWith(amount: amount));
+    setDue(eventId, memberId, due.withAmount(amount, ref.read(nowProvider)()));
   }
 
   /// Menandai lunas atau membatalkannya, lengkap dengan waktunya.
@@ -933,15 +940,15 @@ class ManageNotifier extends Notifier<ManageState> {
       if (old?.refund?.status == RefundStatus.selesai) old = null;
       if (old != null && (old.paid || old.refund != null)) continue;
       billed.add(u.key);
-      dues[u.key] = (old ?? Due(amount: amount)).copyWith(
-        amount: amount,
-        clearCancelledAt: true,
-      );
+      dues[u.key] = (old ?? Due(amount: amount))
+          .copyWith(clearCancelledAt: true)
+          .withAmount(amount, ref.read(nowProvider)());
     }
     dues.removeWhere(
       (id, d) =>
           !billed.contains(id) &&
           !d.paid &&
+          d.received == 0 &&
           d.proof == null &&
           d.refund == null,
     );
@@ -1069,6 +1076,20 @@ class ManageNotifier extends Notifier<ManageState> {
     );
   }
 
+  /// Bukti dicek dan uangnya kurang: yang masuk baru [money] rupiah. Uangnya
+  /// dibagi ke semua sesi dalam transfer itu ([ManageState.sameTransfer]) dan
+  /// member cukup menambah satu bukti untuk sisanya.
+  void markShort(String eventId, String memberId, int money) {
+    final transfer = state.sameTransfer(eventId, memberId);
+    final parts = splitReceived([
+      for (final (_, d) in transfer) d.remaining,
+    ], money);
+    final now = ref.read(nowProvider)();
+    for (final (i, (e, due)) in transfer.indexed) {
+      setDue(e.id, memberId, due.withPartial(parts[i], now));
+    }
+  }
+
   /// Mode lokal: memperpanjang PB Plus [months] bulan dari yang lebih akhir
   /// antara [now] dan tanggal berakhir sekarang (pembayaran demo). Di mode
   /// Supabase paket hanya diubah server lewat pembayaran.
@@ -1134,6 +1155,7 @@ class ManageNotifier extends Notifier<ManageState> {
         durationMinutes:
             (s.endHour * 60 + s.endMinute) - (s.startHour * 60 + s.startMinute),
         venue: s.venue,
+        createdAt: ref.read(nowProvider)(),
       );
 
   /// Tanggal terdekat (hari ini atau sesudahnya) untuk jadwal mingguan itu.

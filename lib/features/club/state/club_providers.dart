@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/local_store.dart';
@@ -97,19 +95,22 @@ class MembershipNotifier extends Notifier<List<Membership>> {
   }
 
   /// Di mode Supabase perubahan dikirim lewat fungsi server, lalu data diambil
-  /// ulang. Mengembalikan true kalau sudah ditangani.
-  bool _sendRemote(Future<void> Function(SupabaseMembership r) send) {
+  /// ulang. Hasilnya false kalau gagal terkirim. Null di mode lokal: perubahan
+  /// dikerjakan pemanggil.
+  Future<bool>? _sendRemote(Future<void> Function(SupabaseMembership r) send) {
     final remote = _remote;
-    if (remote == null) return false;
-    unawaited(() async {
+    if (remote == null) return null;
+    return () async {
+      var sent = true;
       try {
         await send(remote);
       } on Object {
         // Galat ditampilkan sebagai data lama; layar bisa dicoba lagi.
+        sent = false;
       }
       await reload();
-    }());
-    return true;
+      return sent;
+    }();
   }
 
   void _updateEvent(
@@ -131,11 +132,14 @@ class MembershipNotifier extends Notifier<List<Membership>> {
   }
 
   /// Menjawab ikut atau batal, mengikuti aturan iuran PB-nya. Null
-  /// menghapus jawaban.
-  void setRsvp(String pbId, String eventId, Rsvp? rsvp) {
-    if (rsvp != null && _sendRemote((r) => r.setRsvp(eventId, rsvp))) return;
+  /// menghapus jawaban. Hasilnya false kalau jawabannya gagal terkirim.
+  Future<bool> setRsvp(String pbId, String eventId, Rsvp? rsvp) async {
+    if (rsvp != null) {
+      final sent = _sendRemote((r) => r.setRsvp(eventId, rsvp));
+      if (sent != null) return sent;
+    }
     final m = state.where((x) => x.pbId == pbId).firstOrNull;
-    if (m == null) return;
+    if (m == null) return false;
     final now = ref.read(nowProvider)();
     _updateEvent(
       pbId,
@@ -146,30 +150,40 @@ class MembershipNotifier extends Notifier<List<Membership>> {
         null => e.clearRsvp(me, m.duesSystem, m.fee),
       },
     );
+    return true;
   }
 
   /// Batal mendadak: mengajukan pengembalian ke pengurus dengan alasan.
   void requestRefund(String pbId, String eventId, String reason) {
-    if (_sendRemote((r) => r.requestRefund(eventId, reason))) return;
+    if (_sendRemote((r) => r.requestRefund(eventId, reason)) != null) return;
     _updateEvent(pbId, eventId, (e, me) => e.requestRefund(me, reason));
   }
 
-  /// Mengirim bukti transfer untuk iuran yang belum lunas.
-  void submitProof(String pbId, String eventId, String path) {
-    if (_sendRemote((r) => r.submitProof(pbId, eventId, path))) return;
+  /// Mengirim satu bukti transfer untuk satu atau beberapa iuran yang belum
+  /// lunas. Hasilnya false kalau gagal terkirim.
+  Future<bool> submitProof(
+    String pbId,
+    List<String> eventIds,
+    String path,
+  ) async {
+    final sent = _sendRemote((r) => r.submitProof(pbId, eventIds, path));
+    if (sent != null) return sent;
     final now = ref.read(nowProvider)();
-    _updateEvent(pbId, eventId, (e, me) {
-      final due = e.dues[me];
-      if (due == null || due.paid) return e;
-      return e.copyWith(
-        dues: {
-          ...e.dues,
-          me: due.copyWith(
-            proof: PaymentProof(path: path, sentAt: now),
-          ),
-        },
-      );
-    });
+    for (final id in eventIds) {
+      _updateEvent(pbId, id, (e, me) {
+        final due = e.dues[me];
+        if (due == null || due.paid) return e;
+        return e.copyWith(
+          dues: {
+            ...e.dues,
+            me: due.copyWith(
+              proof: PaymentProof(path: path, sentAt: now),
+            ),
+          },
+        );
+      });
+    }
+    return true;
   }
 }
 
