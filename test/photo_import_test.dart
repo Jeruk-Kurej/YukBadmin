@@ -184,7 +184,7 @@ void main() {
       await start(tester, reader: reader);
       await tester.tap(find.text('Foto'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('Gemini (Google)'), findsOneWidget);
+      expect(find.textContaining('dibaca AI Google'), findsOneWidget);
 
       await tester.tap(find.text('Kamera'));
       await tester.pumpAndSettle();
