@@ -611,8 +611,10 @@ class PbListCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 2),
+                // Penyambung tak terlihat, supaya "/sesi" tidak terpisah dari
+                // harganya saat turun baris.
                 Text(
-                  '${s.dayName} ${s.start} · ${formatRupiahShort(pb.feePerSession)}/sesi',
+                  '${s.dayName} ${s.start} · ${formatRupiahShort(pb.feePerSession)}/\u2060sesi',
                   style: YbText.body(size: 13, weight: FontWeight.w600),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,

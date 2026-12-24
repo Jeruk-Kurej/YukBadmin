@@ -147,7 +147,7 @@ class _PreferencesPageState extends ConsumerState<PreferencesPage> {
                       borderRadius: BorderRadius.circular(YbRadius.md),
                     ),
                     child: Text(
-                      'Level ${_level.label}: ${levelDescriptions[_level]}',
+                      'Level ${_level.label}: ${levelDescription(_level)}',
                       style: YbText.body(size: 14, color: YbColors.primaryDark),
                     ),
                   ),

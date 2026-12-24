@@ -88,7 +88,7 @@ class HomePage extends ConsumerWidget {
                   title: 'Data PB gagal dimuat',
                   message: 'Periksa koneksimu, lalu coba lagi.',
                   actionLabel: 'Coba lagi',
-                  onAction: () => ref.invalidate(pbListProvider),
+                  onAction: () => reloadPbs(ref),
                 ),
               ),
               gap,
@@ -103,22 +103,26 @@ class HomePage extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 8),
-              const _WeekSchedule(),
+              // Lapisan sendiri: saat halaman digulir cukup digeser, tidak
+              // digambar ulang.
+              const RepaintBoundary(child: _WeekSchedule()),
               ...tour,
               // Hanya muncul saat ada tagihan; PB-ku ada di tautan judul
               // Jadwalmu, dan ringkasan kas pengurus ada di dasbor Kelola.
-              const _MyDuesSection(),
+              const RepaintBoundary(child: _MyDuesSection()),
             ] else ...[
-              pad(const MembershipEmpty(child: _GettingStarted())),
+              RepaintBoundary(
+                child: pad(const MembershipEmpty(child: _GettingStarted())),
+              ),
               ...tour,
               const _JoinRequestsSection(),
               const _SavedSection(),
             ],
             // Konten komunitas setelah bagian pribadi. Seksi kosong tidak
             // tampil (jaraknya ikut di dalam seksi).
-            const CompetitionSection(),
+            const RepaintBoundary(child: CompetitionSection()),
             for (final kind in ArticleKind.values)
-              _CommunitySection(kind: kind),
+              RepaintBoundary(child: _CommunitySection(kind: kind)),
           ],
         ),
       ),

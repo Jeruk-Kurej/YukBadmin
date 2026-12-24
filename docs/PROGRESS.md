@@ -2,6 +2,21 @@
 
 Terakhir diperbarui: 24 Desember 2026, oleh Hanzelius. Sebelumnya oleh Bryan.
 
+## Pembaruan 24 Desember 2026 (malam): ringan di HP lama, pengenalan baru
+
+Dari masukan Hanzelius dan temannya, yang HP lamanya tersendat. Aturannya ada di `docs/DESIGN.md` §6a.
+
+- **Yang didiamkan tidak digambar ulang lagi.** Dulu maskot dan kok yang bergerak terus membuat seluruh layar digambar ulang tanpa henti. Sekarang geraknya jalan sekitar 13 detik, berhenti saat digulir, lalu istirahat.
+- **Menggulir lebih ringan:** hero, kepala halaman, dan kelompok baris cukup digeser, tidak digambar ulang. Pola garis dan titik digambar sekali jalan. Foto dibaca sebesar yang tampil, dan daftar panjang hanya membangun yang terlihat.
+- **Pindah halaman di Android 13 ke bawah** memakai gerak yang lebih ringan (`YbLightPageTurn`).
+- **Pembuka smash:** kok dari layar pembuka HP langsung disambung oleh app, tidak lagi memudar dulu (`AppActivity.kt`, Android 12 ke atas). App yang tertutup pembuka tidak digambar, dan animasinya baru mulai setelah layar pertama tampil.
+- **Data lebih hemat:** daftar PB terakhir disimpan di HP dan langsung tampil, kembali ke app dalam semenit tidak memuat ulang semuanya, dan perubahan pengurus yang beruntun digabung.
+- **Iuran:** "Per sesi" sepuluh sesi per halaman. Angka Terkumpul dan Belum masuk tetap sama besar walau sudah belasan juta.
+- **Pengenalan diganti** jadi tiga poster: "Cari", "Main", dan "Rapi", masing-masing dengan contoh isi app. Contohnya memakai kartu aslinya (kartu PB di Peta, tiket sesi di Beranda, angka ringkas di Beranda pengurus), jadi selalu sama dengan halamannya.
+- **Level di Akun dan lembar "Arti level"** memakai urutan F sampai S yang hurufnya makin besar (`LevelScale`), tanpa kotak, supaya tidak dikira tombol. Lembarnya terbuka lebih tinggi, dan tepi bawahnya menipis selama levelnya belum habis.
+- **Kartu "Punya PB sendiri?" dan "Punya toko perlengkapan?"** kembali ke bentuk sebelumnya.
+- **Hasil:** 1.247 tes lolos, `flutter analyze` bersih. Diukur di emulator tanpa kartu grafis: Beranda yang didiamkan 4 detik dulu digambar ulang 108 kali, sekarang tidak sama sekali. Animasi pembuka dulu rata-rata 78 ms per gambar, sekarang 43 ms. HP lama sungguhan belum dicoba.
+
 ## Pembaruan 24 Desember 2026: semua halaman dicek ulang
 
 Dari masukan Hanzelius: halaman Notifikasi tidak setema dan bagian bawah halaman tertutup tombol HP. Aturannya ada di `docs/DESIGN.md` §5c.
