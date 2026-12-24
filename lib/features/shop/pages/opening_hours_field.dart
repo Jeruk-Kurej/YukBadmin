@@ -145,6 +145,10 @@ class _OpeningHoursFieldState extends State<OpeningHoursField> {
         Align(
           alignment: Alignment.centerLeft,
           child: TextButton(
+            // Tulisannya lurus dengan tepi kolom lain.
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.only(right: 12),
+            ),
             onPressed: perDay
                 ? (open.isEmpty ? null : _useShared)
                 : () => setState(() => _perDay = true),

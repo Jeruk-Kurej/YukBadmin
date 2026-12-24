@@ -2,15 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme.dart';
+import '../../../core/widgets/fit_text.dart';
 import '../../../core/widgets/photo.dart';
-import '../../../core/widgets/yb_brand.dart' show YbCollapsingTitle;
+import '../../../core/widgets/yb_brand.dart'
+    show YbCollapsingTitle, YbNightBar, YbSheetHeader;
 import '../../../core/widgets/yb_widgets.dart';
+import '../../content/widgets/fact_detail.dart' show NightFade;
 import '../data/gear_models.dart';
 import '../state/gear_providers.dart';
 import '../../manage/state/manage_providers.dart' show nowProvider;
 import '../../shop/data/stats_models.dart';
 import 'gear_feed_page.dart' show ProductGrid;
-import '../../manage/pages/manage_widgets.dart' show openExternal, webUri;
+import '../../manage/pages/manage_widgets.dart'
+    show BottomActionBar, YbGlassBottomLayout, openExternal, webUri;
 import 'product_detail_page.dart' show MissingGear, contactShop, gearLoadState;
 
 /// Membuka lokasi toko di Google Maps: tautan dari toko kalau ada, kalau
@@ -68,154 +72,244 @@ class _ShopDetailPageState extends ConsumerState<ShopDetailPage> {
         .where((p) => _category == null || p.category == _category)
         .toList();
 
-    final top = MediaQuery.viewPaddingOf(context).top;
     return Scaffold(
       // Setelah kepala gelap tergulir, bilah ringkas berisi nama toko dan
       // tombol kembali menggantikannya.
       body: YbCollapsingTitle(
         title: shop.name,
         back: true,
-        darkTop: true,
-        child: ListView(
-          padding: EdgeInsets.zero,
-          children: [
-            // Header gelap: sampul toko (kalau ada) diredupkan di belakang.
-            Container(
-              color: YbColors.night,
-              child: Stack(
-                children: [
-                  if (shop.coverPath != null)
-                    Positioned.fill(
-                      child: Opacity(
-                        opacity: 0.25,
-                        child: YbPhoto(
-                          path: shop.coverPath,
-                          fallback: const SizedBox.shrink(),
-                        ),
+        child: YbGlassBottomLayout(
+          bar: BottomActionBar(
+            children: [
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: () => contactShop(
+                    context,
+                    shop,
+                    'Halo ${shop.name}, saya lihat toko kamu di YukBadmin. Mau tanya soal perlengkapan badminton.',
+                  ),
+                  icon: const Icon(Icons.chat_bubble_outline, size: 20),
+                  label: const YbFitLabel('Tanya stok via WhatsApp'),
+                ),
+              ),
+            ],
+          ),
+          // Builder: jarak bawah dibaca di bawah YbGlassBottomLayout.
+          body: Builder(
+            builder: (context) => ListView(
+              padding: EdgeInsets.only(bottom: ybScrollBottom(context)),
+              children: [
+                _ShopHeader(shop: shop),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: YbGroup(
+                    look: YbCardLook.edged,
+                    children: [
+                      _HoursRow(shop: shop),
+                      _AddressRow(
+                        shop: shop,
+                        onTap: () => openShopMap(context, shop),
                       ),
-                    ),
-                  if (shop.coverPath != null)
-                    Positioned.fill(
-                      child: ZoomablePhoto(
-                        paths: [shop.coverPath],
-                        label: 'Perbesar sampul ${shop.name}',
-                        child: const SizedBox.expand(),
-                      ),
-                    ),
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(16, top + 8, 16, 24),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 28),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: YbSectionTitle(
+                    productState == null && all.isNotEmpty
+                        ? '${all.length} produk'
+                        : 'Produk',
+                  ),
+                ),
+                const SizedBox(height: 10),
+                if (categories.length > 1 && productState == null) ...[
+                  // Satu baris yang digeser, sama dengan di Perlengkapan.
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Row(
+                      spacing: 8,
                       children: [
-                        const YbBackButton(),
-                        const SizedBox(height: 16),
-                        Row(
-                          children: [
-                            YbAvatar(
-                              shop.initials,
-                              size: 64,
-                              photoPath: shop.logoPath,
-                              zoomable: true,
-                            ),
-                            const SizedBox(width: 14),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    shop.name,
-                                    style: YbText.display(
-                                      size: 24,
-                                      color: YbColors.onNight,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    'Toko partner · ${shop.district}',
-                                    style: YbText.body(
-                                      size: 14,
-                                      color: YbColors.onNight.withValues(
-                                        // Terbaca juga di atas sampul terang.
-                                        alpha: 0.85,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
+                        YbChoiceChip(
+                          label: 'Semua',
+                          selected: _category == null,
+                          onTap: () => setState(() => _category = null),
                         ),
+                        for (final c in categories)
+                          YbChoiceChip(
+                            label: c.label,
+                            selected: _category == c,
+                            onTap: () => setState(() => _category = c),
+                          ),
                       ],
                     ),
                   ),
+                  const SizedBox(height: 14),
+                ],
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child:
+                      productState ??
+                      (all.isEmpty
+                          ? const YbEmptyState(
+                              icon: Icons.inventory_2_outlined,
+                              title: 'Belum ada produk',
+                              message: 'Toko ini belum menambahkan produk. Tanya langsung lewat WhatsApp.',
+                            )
+                          : ProductGrid(
+                              products: shown,
+                              source: StatSource.toko,
+                            )),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Kepala toko: sampul (kalau ada) memudar ke biru malam, lalu logo, nama, dan
+/// keterangan toko yang terbaca utuh.
+class _ShopHeader extends StatelessWidget {
+  const _ShopHeader({required this.shop});
+
+  final Shop shop;
+
+  static const _photo = 190.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final cover = shop.coverPath;
+    return YbSheetHeader(
+      coverHeight: _photo,
+      cover: cover == null
+          ? null
+          : ZoomablePhoto(
+              paths: [cover],
+              label: 'Perbesar sampul ${shop.name}',
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  YbPhoto(path: cover, fallback: const SizedBox.shrink()),
+                  const NightFade(),
                 ],
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  FilledButton.icon(
-                    onPressed: () => contactShop(
-                      context,
-                      shop,
-                      'Halo ${shop.name}, saya lihat toko kamu di YukBadmin. Mau tanya soal perlengkapan badminton.',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const YbNightBar(title: 'Toko'),
+          SizedBox(height: cover == null ? 16 : _photo - 86),
+          Row(
+            children: [
+              YbAvatar(
+                shop.initials,
+                size: 64,
+                photoPath: shop.logoPath,
+                zoomable: true,
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        shop.name,
+                        style: YbText.hero(size: 26, color: YbColors.onNight),
+                      ),
                     ),
-                    icon: const Icon(Icons.chat_bubble_outline, size: 20),
-                    label: const Text('Tanya stok via WhatsApp'),
-                  ),
-                  const SizedBox(height: 16),
-                  // Hasil UAT: alamat toko diminta lebih jelas, jadi alamat
-                  // lengkap, jam buka, dan peta ditampilkan terpisah.
-                  YbGroup(
-                    children: [
-                      YbListRow(
-                        icon: Icons.map_outlined,
-                        title: 'Buka di Google Maps',
-                        subtitle: shop.address,
-                        onTap: () => openShopMap(context, shop),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Toko partner di ${shop.district}',
+                      style: YbText.body(
+                        size: 14,
+                        color: YbColors.onNight.withValues(alpha: 0.78),
                       ),
-                      _HoursRow(shop: shop),
-                    ],
-                  ),
-                  const SizedBox(height: 24),
-                  YbSectionTitle(
-                    productState == null ? 'Produk (${all.length})' : 'Produk',
-                  ),
-                  const SizedBox(height: 10),
-                  if (productState != null)
-                    productState
-                  else if (all.isEmpty)
-                    const YbEmptyState(
-                      icon: Icons.inventory_2_outlined,
-                      title: 'Belum ada produk',
-                      message: 'Toko ini belum menambahkan produk. Tanya langsung lewat WhatsApp.',
-                    )
-                  else ...[
-                    if (categories.length > 1) ...[
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          YbChoiceChip(
-                            label: 'Semua',
-                            selected: _category == null,
-                            onTap: () => setState(() => _category = null),
-                          ),
-                          for (final c in categories)
-                            YbChoiceChip(
-                              label: c.label,
-                              selected: _category == c,
-                              onTap: () => setState(() => _category = c),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                    ],
-                    ProductGrid(products: shown, source: StatSource.toko),
+                    ),
                   ],
-                ],
+                ),
+              ),
+            ],
+          ),
+          if (shop.description.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            Text(
+              shop.description,
+              style: YbText.body(
+                size: 15,
+                color: YbColors.onNight.withValues(alpha: 0.92),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Jam buka toko: papan gantung "BUKA" atau "TUTUP" seperti di pintu toko, lalu
+/// perubahan berikutnya dan jam seminggu. Toko lama tanpa jam per hari hanya
+/// menampilkan teks jam bukanya.
+class _HoursRow extends ConsumerWidget {
+  const _HoursRow({required this.shop});
+
+  final Shop shop;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final hours = shop.openingHours;
+    if (hours == null) {
+      return Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            Icon(Icons.schedule_rounded, size: 24, color: YbColors.primary),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                shop.hours,
+                style: YbText.body(size: 16, weight: FontWeight.w600),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    final status = hours.statusAt(ref.watch(nowProvider)());
+    return Semantics(
+      container: true,
+      label: '${status.text}. ${hours.summary}',
+      excludeSemantics: true,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _OpenSign(status),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (status.after case final after?)
+                      Text(
+                        after,
+                        style: YbText.body(size: 16, weight: FontWeight.w600),
+                      ),
+                    for (final line in hours.summary.split(', '))
+                      Text(
+                        line,
+                        style: YbText.body(size: 14, color: YbColors.muted),
+                      ),
+                  ],
+                ),
               ),
             ),
           ],
@@ -225,28 +319,110 @@ class _ShopDetailPageState extends ConsumerState<ShopDetailPage> {
   }
 }
 
-/// Jam buka toko: status sekarang (buka atau tutup) dan ringkasan seminggu.
-/// Toko lama tanpa jam per hari hanya menampilkan teks jam bukanya.
-class _HoursRow extends ConsumerWidget {
-  const _HoursRow({required this.shop});
+/// Papan pintu toko yang tergantung dari tepi atas kartunya.
+class _OpenSign extends StatelessWidget {
+  const _OpenSign(this.status);
 
-  final Shop shop;
+  final OpenStatus status;
+
+  static const _width = 88.0;
+  static const _string = 18.0;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final hours = shop.openingHours;
-    final status = hours?.statusAt(ref.watch(nowProvider)());
-    final lines = [
-      if (hours != null) hours.summary,
-      if (shop.description.isNotEmpty) shop.description,
-    ];
-    return YbListRow(
-      icon: Icons.schedule_rounded,
-      iconTone: status == null
-          ? YbTagTone.primarySoft
-          : (status.isOpen ? YbTagTone.success : YbTagTone.neutral),
-      title: status?.text ?? shop.hours,
-      subtitle: lines.isEmpty ? null : lines.join('\n'),
-    );
+  Widget build(BuildContext context) => Column(
+    children: [
+      CustomPaint(
+        size: const Size(_width, _string),
+        painter: _StringPainter(YbColors.control),
+      ),
+      Container(
+        width: _width,
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
+        alignment: Alignment.center,
+        decoration: YbDepth.pop(
+          status.isOpen ? YbColors.accent : YbColors.night,
+          radius: YbRadius.sm,
+          offset: Offset.zero,
+        ),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            status.word.toUpperCase(),
+            textScaler: TextScaler.noScaling,
+            style: YbText.score(
+              size: 28,
+              color: status.isOpen ? YbColors.onAccent : YbColors.onNight,
+            ),
+          ),
+        ),
+      ),
+    ],
+  );
+}
+
+/// Dua tali papan, bertemu di satu titik di tepi atas.
+class _StringPainter extends CustomPainter {
+  const _StringPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final line = Paint()
+      ..color = color
+      ..strokeWidth = 1.5;
+    final top = Offset(size.width / 2, 0);
+    canvas
+      ..drawLine(top, Offset(size.width * 0.2, size.height), line)
+      ..drawLine(top, Offset(size.width * 0.8, size.height), line);
   }
+
+  @override
+  bool shouldRepaint(_StringPainter old) => old.color != color;
+}
+
+/// Alamat lengkap yang membuka peta. Hasil UAT minta alamat toko lebih jelas,
+/// jadi alamatnya yang jadi judul baris.
+class _AddressRow extends StatelessWidget {
+  const _AddressRow({required this.shop, required this.onTap});
+
+  final Shop shop;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    button: true,
+    label: '${shop.address}. Buka di Google Maps',
+    excludeSemantics: true,
+    onTap: onTap,
+    child: InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    shop.address,
+                    style: YbText.body(size: 15, weight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Buka di Google Maps',
+                    style: YbText.body(size: 13, color: YbColors.muted),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Icon(Icons.map_outlined, size: 24, color: YbColors.primary),
+          ],
+        ),
+      ),
+    ),
+  );
 }

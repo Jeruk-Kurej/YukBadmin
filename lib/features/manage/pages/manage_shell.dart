@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
 import '../../../app/tours.dart';
+import '../../../core/widgets/fit_text.dart';
 import '../../../core/widgets/tour.dart' show TourBanner;
 import '../../../core/widgets/yb_brand.dart';
 import '../../../core/widgets/tab_back.dart';
@@ -121,14 +122,14 @@ class DashboardPage extends ConsumerWidget {
                         children: [
                           Semantics(
                             header: true,
-                            child: Text(
+                            child: YbFitText(
                               pb.name,
                               style: YbText.hero(
                                 size: 32,
                                 color: YbColors.onNight,
                               ),
+                              minSize: 18,
                               maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
                           const PbModeLine(showName: false),
@@ -297,14 +298,19 @@ class _Stat extends StatelessWidget {
               style: YbText.score(size: 26, color: YbColors.onNight),
             ),
           ),
-          Text(
-            label,
-            style: YbText.body(
-              size: 13,
-              color: YbColors.onNight.withValues(alpha: 0.75),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                style: YbText.body(
+                  size: 13,
+                  color: YbColors.onNight.withValues(alpha: 0.75),
+                ),
+                softWrap: false,
+              ),
             ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
           ),
         ],
       ),
@@ -331,7 +337,7 @@ class _NextSessionCard extends StatelessWidget {
           ? (YbColors.success, YbColors.success)
           : i < going + notGoing
           ? (YbColors.control, YbColors.control)
-          : (Colors.transparent, YbColors.line);
+          : (Colors.transparent, YbColors.control);
       return Container(
         width: 20,
         height: 20,
@@ -400,13 +406,17 @@ class _NextSessionCard extends StatelessWidget {
               children: [
                 legend(YbColors.success, '$going ikut'),
                 legend(YbColors.control, '$notGoing tidak ikut'),
-                legend(YbColors.line, '$unanswered belum jawab', hollow: true),
+                legend(
+                  YbColors.control,
+                  '$unanswered belum jawab',
+                  hollow: true,
+                ),
               ],
             ),
             const SizedBox(height: 16),
             FilledButton(
               onPressed: () => context.push('/sesi/${event.id}/kehadiran'),
-              child: const Text('Catat kehadiran'),
+              child: const YbFitLabel('Catat kehadiran'),
             ),
           ],
         ),
@@ -498,6 +508,13 @@ String rsvpSummary(SessionEvent e) => [
   if (e.waitingCount > 0) '${e.waitingCount} menunggu',
   if (e.notGoingCount > 0) '${e.notGoingCount} tidak ikut',
 ].join(' · ');
+
+/// "Latihan rutin · Sabtu, 19 Des · 08.00", untuk kepala halaman satu sesi.
+/// Tanggal dan jamnya tidak terpisah baris.
+String sessionHeadline(SessionEvent e, DateTime now) {
+  final time = '${formatSessionDate(e.start, now)} · ${e.startTime}';
+  return '${e.title} · ${time.replaceAll(' ', '\u00A0')}';
+}
 
 /// "Rabu, 18 November", atau "Hari ini" / "Besok" kalau dekat.
 String formatSessionDate(DateTime start, [DateTime? now]) {

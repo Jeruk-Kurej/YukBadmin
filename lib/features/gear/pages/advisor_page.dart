@@ -106,33 +106,7 @@ class _AdvisorPageState extends ConsumerState<AdvisorPage> {
           children: [
             const YbFormHeader(
               title: 'Saran perlengkapan',
-              subtitle:
-                  'Jawab beberapa pertanyaan, kami carikan dari toko partner.',
-            ),
-            const SizedBox(height: 16),
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: YbColors.primarySoft,
-                borderRadius: BorderRadius.circular(YbRadius.md),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(
-                    Icons.info_outline_rounded,
-                    size: 20,
-                    color: YbColors.primaryDark,
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      'Dicocokkan dari level dan gaya main, lengkap dengan alasannya. Kamu tetap bisa lihat semua produk sendiri.',
-                      style: YbText.body(size: 14, color: YbColors.primaryDark),
-                    ),
-                  ),
-                ],
-              ),
+              subtitle: 'Dicocokkan dengan level dan gaya mainmu, dari barang di toko partner.',
             ),
             const SizedBox(height: 20),
             _Question(
@@ -194,7 +168,7 @@ class _AdvisorPageState extends ConsumerState<AdvisorPage> {
               _Question(
                 number: 4,
                 title: 'Posisi yang paling sering',
-                subtitle: '(opsional)',
+                optional: true,
                 child: Wrap(
                   spacing: 8,
                   runSpacing: 8,
@@ -374,11 +348,15 @@ class _Question extends StatelessWidget {
     required this.title,
     required this.child,
     this.subtitle,
+    this.optional = false,
   });
 
   final int number;
   final String title;
   final String? subtitle;
+
+  /// Menulis "(opsional)" di samping judul, sama dengan kolom formulir.
+  final bool optional;
   final Widget child;
 
   @override
@@ -411,8 +389,14 @@ class _Question extends StatelessWidget {
               Expanded(
                 child: Semantics(
                   header: true,
-                  child: Text(
-                    title,
+                  child: Text.rich(
+                    TextSpan(
+                      text: title,
+                      children: [
+                        if (optional)
+                          TextSpan(text: ' (opsional)', style: YbText.label()),
+                      ],
+                    ),
                     style: YbText.body(size: 17, weight: FontWeight.w600),
                   ),
                 ),
@@ -458,11 +442,13 @@ class _OptionTile extends StatelessWidget {
         excludeSemantics: true,
         onTap: onTap,
         child: Material(
-          color: selected ? YbColors.primarySoft : YbColors.surface,
+          // Warna pilihan sama dengan chip di halaman ini (limau), tetapi
+          // lembut karena petaknya besar.
+          color: selected ? YbColors.accentSoft : YbColors.surface,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(YbRadius.md),
             side: BorderSide(
-              color: selected ? YbColors.primary : YbColors.line,
+              color: selected ? YbDepth.popEdge : YbDepth.choiceEdge,
               width: 1.5,
             ),
           ),
@@ -477,7 +463,11 @@ class _OptionTile extends StatelessWidget {
                     selected
                         ? Icons.radio_button_checked
                         : Icons.radio_button_off,
-                    color: selected ? YbColors.primary : YbColors.muted,
+                    color: !selected
+                        ? YbColors.muted
+                        : YbColors.isDark
+                        ? YbColors.accent
+                        : YbColors.night,
                     size: 20,
                   ),
                   const SizedBox(width: 12),
@@ -548,7 +538,7 @@ class _MethodSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     return SafeArea(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,

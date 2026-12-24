@@ -14,6 +14,7 @@ class YbTicket extends StatelessWidget {
     this.fill,
     this.dashColor,
     this.edge,
+    this.pop = true,
   });
 
   final double stubWidth;
@@ -30,6 +31,10 @@ class YbTicket extends StatelessWidget {
   /// Warna garis sobekan.
   final Color? dashColor;
 
+  /// Bayangan padat. Dimatikan kalau di layar yang sama ada sorotan lain yang
+  /// lebih penting.
+  final bool pop;
+
   static const _notch = 18.0;
 
   @override
@@ -42,16 +47,21 @@ class YbTicket extends StatelessWidget {
         customBorder: shape,
         child: Stack(
           children: [
+            // Bayangan padat bergaya stiker.
+            if (pop)
+              Positioned.fill(
+                child: ExcludeSemantics(
+                  child: CustomPaint(
+                    painter: _TicketShadow(shape, YbDepth.popEdge),
+                  ),
+                ),
+              ),
             // Lubang tiket dipotong langsung dari bentuk kartu, jadi tepinya
-            // rapi dan bayangannya ikut melengkung.
+            // rapi.
             DecoratedBox(
               decoration: ShapeDecoration(
                 color: fill ?? YbColors.night,
                 shape: shape,
-                // Bayangan padat bergaya stiker, mengikuti lubang tiket.
-                shadows: [
-                  BoxShadow(color: YbDepth.popEdge, offset: const Offset(3, 5)),
-                ],
               ),
               child: ClipPath(
                 clipper: ShapeBorderClipper(shape: shape),
@@ -141,19 +151,22 @@ class _TicketShape extends ShapeBorder {
   Path getInnerPath(Rect rect, {TextDirection? textDirection}) =>
       getOuterPath(rect, textDirection: textDirection);
 
-  @override
-  Path getOuterPath(Rect rect, {TextDirection? textDirection}) {
-    final card = Path()
-      ..addRRect(
-        RRect.fromRectAndRadius(rect, const Radius.circular(YbRadius.lg)),
-      );
+  static Path _card(Rect rect) => Path()
+    ..addRRect(
+      RRect.fromRectAndRadius(rect, const Radius.circular(YbRadius.lg)),
+    );
+
+  Path _holes(Rect rect) {
     final x = rect.left + stub;
     final r = notch / 2;
-    final holes = Path()
+    return Path()
       ..addOval(Rect.fromCircle(center: Offset(x, rect.top), radius: r))
       ..addOval(Rect.fromCircle(center: Offset(x, rect.bottom), radius: r));
-    return Path.combine(PathOperation.difference, card, holes);
   }
+
+  @override
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) =>
+      Path.combine(PathOperation.difference, _card(rect), _holes(rect));
 
   @override
   void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
@@ -171,6 +184,38 @@ class _TicketShape extends ShapeBorder {
   @override
   ShapeBorder scale(double t) =>
       _TicketShape(stub: stub * t, notch: notch * t, edge: edge);
+}
+
+/// Bayangan padat tiket. Lubang tiketnya ikut dipotong dari bayangan, jadi yang
+/// terlihat lewat lubang selalu latar halaman, bukan bayangannya.
+class _TicketShadow extends CustomPainter {
+  const _TicketShadow(this.shape, this.color);
+
+  final _TicketShape shape;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final moved = rect.shift(const Offset(3, 5));
+    var shadow = Path.combine(
+      PathOperation.difference,
+      _TicketShape._card(moved),
+      shape._holes(rect),
+    );
+    shadow = Path.combine(
+      PathOperation.difference,
+      shadow,
+      shape._holes(moved),
+    );
+    canvas.drawPath(shadow, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_TicketShadow old) =>
+      old.color != color ||
+      old.shape.stub != shape.stub ||
+      old.shape.notch != shape.notch;
 }
 
 class _Dashes extends CustomPainter {

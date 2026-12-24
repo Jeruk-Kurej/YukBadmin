@@ -85,6 +85,16 @@ class ProductCard extends StatelessWidget {
                     tag: 'produk-${product.id}',
                     child: ProductImage(product: product),
                   ),
+                  // Yang tersedia tidak perlu ditandai: hampir semua begitu.
+                  if (!product.inStock)
+                    Positioned(
+                      left: 10,
+                      top: 10,
+                      child: stockTag(
+                        false,
+                        service: product.category.isService,
+                      ),
+                    ),
                   // Tidak bergeser otomatis: cukup penanda ada foto lain.
                   if (product.photoPaths.length > 1)
                     Positioned(
@@ -112,15 +122,10 @@ class ProductCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  stockTag(
-                    product.inStock,
-                    service: product.category.isService,
-                  ),
-                  const SizedBox(height: 8),
                   Text(
                     product.name,
                     style: YbText.body(size: 14, weight: FontWeight.w700),
-                    maxLines: 2,
+                    maxLines: 3,
                     overflow: TextOverflow.ellipsis,
                   ),
                   if (shopName != null) ...[
@@ -137,7 +142,7 @@ class ProductCard extends StatelessWidget {
                           child: Text(
                             shopName!,
                             style: YbText.label(),
-                            maxLines: 1,
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
@@ -430,7 +435,7 @@ class _AdvisorBanner extends StatelessWidget {
                       const SizedBox(height: 2),
                       // Spasi tak-putus supaya panah tidak turun sendirian.
                       Text(
-                        '3 pertanyaan, lengkap dengan alasannya\u00A0→',
+                        'Lihat saran dan alasannya\u00A0→',
                         style: YbText.body(
                           size: 13,
                           weight: FontWeight.w500,

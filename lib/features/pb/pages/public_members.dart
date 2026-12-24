@@ -110,7 +110,7 @@ class _CountBoard extends StatelessWidget {
   Widget build(BuildContext context) {
     final left = pb.quota - pb.memberCount;
     // Sama dengan label di foto PB: yang tutup tidak menjanjikan tempat.
-    final full = !pb.openForNewMembers || left <= 0;
+    final full = pb.isFull;
     return YbCard(
       look: YbCardLook.board,
       child: Column(
@@ -179,7 +179,7 @@ Future<void> showPublicMemberSheet(BuildContext context, PublicMember m) =>
         // Bisa digulir supaya tidak meluber di layar kecil atau teks besar.
         child: SingleChildScrollView(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [

@@ -1,20 +1,23 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
 import '../../core/data/supabase_config.dart';
-import '../../core/widgets/yb_brand.dart' show YbCollapsingTitle;
+import '../../core/widgets/yb_brand.dart'
+    show YbCollapsingTitle, YbNightBar, YbSheetHeader;
 import '../../core/widgets/yb_widgets.dart';
 import '../competition/data/competition_models.dart' show shortDate;
-import '../manage/pages/manage_widgets.dart' show PageHeader;
+import '../manage/pages/manage_widgets.dart'
+    show BottomActionBar, YbGlassBottomLayout;
 import '../manage/state/manage_providers.dart';
 import '../payment/payment.dart';
 import '../payment/payment_log.dart';
 import '../payment/purchase_channel.dart';
 import 'pb_plus_models.dart';
 import 'pb_plus_providers.dart';
-import 'pb_plus_widgets.dart';
 
 /// Gerbang bayar PB Plus: Midtrans kalau memakai Supabase, pembayaran demo di
 /// mode lokal (dicatat sebesar harga paket supaya Ringkasan admin memakai
@@ -35,8 +38,8 @@ final pbPlusPaymentGatewayProvider = Provider<PaymentGateway>((ref) {
   );
 });
 
-/// Halaman Paket PB: status paket, member aktif dibanding batas,
-/// perbandingan Gratis dan Plus, dan tombol bayar.
+/// Halaman Paket PB: paket yang berlaku di kepala biru malam, tabel beda Gratis
+/// dan Plus, lalu pilihan masa berlaku dengan satu tombol bayar di bawah layar.
 class PbPlusPage extends ConsumerStatefulWidget {
   const PbPlusPage({super.key});
 
@@ -46,6 +49,7 @@ class PbPlusPage extends ConsumerStatefulWidget {
 
 class _PbPlusPageState extends ConsumerState<PbPlusPage> {
   bool _busy = false;
+  PbPlusPeriod _period = PbPlusPeriod.bulan;
 
   /// Halaman Midtrans sudah dibuka dan belum dipastikan lunas.
   PbPlusPeriod? _waiting;
@@ -114,7 +118,8 @@ class _PbPlusPageState extends ConsumerState<PbPlusPage> {
         PurchaseChannel.inApp;
     final demo = ref.watch(pbPlusPaymentGatewayProvider).isDemo;
 
-    Widget body;
+    final status = pb == null ? null : async.value;
+    final Widget body;
     if (pb == null) {
       body = const YbEmptyState(
         look: YbCardLook.edged,
@@ -134,16 +139,39 @@ class _PbPlusPageState extends ConsumerState<PbPlusPage> {
         onAction: () => ref.invalidate(pbPlusStatusProvider),
       );
     } else {
-      final status = async.value!;
-      body = _Content(
-        status: status,
-        now: now,
-        busy: _busy,
-        canBuy: canBuy,
-        demo: demo,
-        waiting: _waiting,
-        onPay: (p) => _pay(p, pb.id),
-        onCheck: (p) => _check(p, pb.id),
+      body = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (status!.plus) ...[
+            const _PlusShortcuts(),
+            const SizedBox(height: 28),
+          ],
+          _PlanTable(status),
+          const SizedBox(height: 14),
+          _PlanNotes(status),
+          if (canBuy) ...[
+            const SizedBox(height: 28),
+            YbSectionTitle(status.plus ? 'Perpanjang' : 'Naik ke PB Plus'),
+            const SizedBox(height: 10),
+            if (_waiting case final waiting?)
+              _WaitingPayment(
+                onReopen: _busy ? null : () => _pay(waiting, pb.id),
+              )
+            else
+              _PeriodPicker(
+                config: status.config,
+                selected: _period,
+                onChanged: _busy ? null : (p) => setState(() => _period = p),
+              ),
+            if (demo) ...[
+              const SizedBox(height: 10),
+              Text(
+                'Mode demo: pembayaran disimulasikan, tanpa uang sungguhan.',
+                style: YbText.body(size: 13, color: YbColors.muted),
+              ),
+            ],
+          ],
+        ],
       );
     }
 
@@ -151,15 +179,42 @@ class _PbPlusPageState extends ConsumerState<PbPlusPage> {
       body: YbCollapsingTitle(
         title: 'Paket PB',
         back: true,
-        child: SafeArea(
-          bottom: false,
-          child: ListView(
-            padding: EdgeInsets.fromLTRB(20, 16, 20, ybScrollBottom(context)),
-            children: [
-              const PageHeader(title: 'Paket PB'),
-              const SizedBox(height: 16),
-              body,
-            ],
+        child: YbGlassBottomLayout(
+          bar: pb == null || status == null || !canBuy
+              ? null
+              : BottomActionBar(
+                  children: [
+                    Expanded(
+                      child: switch (_waiting) {
+                        final waiting? => FilledButton(
+                          onPressed: _busy
+                              ? null
+                              : () => _check(waiting, pb.id),
+                          child: const Text('Cek status'),
+                        ),
+                        null => FilledButton(
+                          onPressed: _busy ? null : () => _pay(_period, pb.id),
+                          child: Text(
+                            '${status.plus ? 'Perpanjang' : 'Bayar'} '
+                            '${formatRupiah(_period.price(status.config))}',
+                          ),
+                        ),
+                      },
+                    ),
+                  ],
+                ),
+          // Builder: jarak bawah dibaca di bawah YbGlassBottomLayout.
+          body: Builder(
+            builder: (context) => ListView(
+              padding: EdgeInsets.only(bottom: ybScrollBottom(context)),
+              children: [
+                _PlanHeader(status: status, now: now),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: body,
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -167,26 +222,291 @@ class _PbPlusPageState extends ConsumerState<PbPlusPage> {
   }
 }
 
-class _Content extends StatelessWidget {
-  const _Content({
-    required this.status,
-    required this.now,
-    required this.busy,
-    required this.canBuy,
-    required this.demo,
-    required this.waiting,
-    required this.onPay,
-    required this.onCheck,
+/// Kepala: paket yang sedang berlaku. PB Gratis melihat berapa tempat member
+/// aktif yang sudah terisi, PB Plus melihat sampai kapan paketnya.
+class _PlanHeader extends StatelessWidget {
+  const _PlanHeader({required this.status, required this.now});
+
+  final PbPlusStatus? status;
+  final DateTime now;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = status;
+    final left = s?.daysLeft(now);
+    final until = s?.graceUntil;
+    return YbSheetHeader(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const YbNightBar(title: 'Paket PB'),
+          if (s != null) ...[
+            const SizedBox(height: 14),
+            Text(
+              s.plus ? 'PB Plus' : 'PB Gratis',
+              style: YbText.hero(size: 32, color: YbColors.onNight),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              s.plus
+                  ? s.planUntil == null
+                        ? 'Aktif'
+                        : 'Berlaku sampai ${shortDate(s.planUntil!)}'
+                              '${left == null ? '' : ' · $left hari lagi'}'
+                  : 'Member aktif ${s.activeMembers} dari ${s.memberLimit}',
+              style: YbText.body(
+                size: 15,
+                color: YbColors.onNight.withValues(alpha: 0.82),
+              ),
+            ),
+            if (!s.plus) ...[
+              const SizedBox(height: 12),
+              CustomPaint(
+                size: const Size(double.infinity, 14),
+                painter: _SlotPainter(
+                  filled: s.activeMembers,
+                  total: s.memberLimit,
+                  full: s.atLimit,
+                ),
+              ),
+            ],
+            if (s.blocked || s.atLimit && until != null) ...[
+              const SizedBox(height: 12),
+              Text(
+                s.blocked
+                    ? 'Penerimaan member baru ditahan. Naik ke PB Plus untuk '
+                          'menerimanya lagi.'
+                    : 'Batas tercapai. Member baru masih diterima sampai '
+                          '${shortDate(until!)}.',
+                style: YbText.body(
+                  size: 14,
+                  weight: FontWeight.w600,
+                  color: s.blocked
+                      ? YbPalette.dark.error
+                      : YbPalette.dark.warning,
+                ),
+              ),
+            ],
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Satu kotak kecil untuk tiap tempat member aktif, supaya sisa tempatnya
+/// kelihatan. Batas yang besar diringkas jadi paling banyak 60 kotak.
+class _SlotPainter extends CustomPainter {
+  const _SlotPainter({
+    required this.filled,
+    required this.total,
+    required this.full,
   });
 
+  final int filled;
+  final int total;
+  final bool full;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (total <= 0) return;
+    final n = math.min(total, 60);
+    final on = (filled / total * n).ceil().clamp(0, n);
+    const gap = 3.0;
+    final width = (size.width - gap * (n - 1)) / n;
+    final color = full ? YbPalette.dark.warning : YbColors.accent;
+    final empty = YbColors.onNight.withValues(alpha: 0.2);
+    for (var i = 0; i < n; i++) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(i * (width + gap), 0, width, size.height),
+          const Radius.circular(2),
+        ),
+        Paint()..color = i < on ? color : empty,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_SlotPainter old) =>
+      old.filled != filled || old.total != total || old.full != full;
+}
+
+/// Isi satu baris tabel: null berarti tidak termasuk, [_yes] berarti
+/// termasuk, sisanya ditulis apa adanya.
+typedef _PlanRow = ({String label, String? free, String? plus});
+
+const _yes = 'ada';
+
+/// Tabel beda Gratis dan Plus, hanya yang memang berbeda. Lajur Plus satu
+/// warna dari atas ke bawah supaya isinya mudah diikuti.
+class _PlanTable extends StatelessWidget {
+  const _PlanTable(this.status);
+
   final PbPlusStatus status;
-  final DateTime now;
-  final bool busy;
-  final bool canBuy;
-  final bool demo;
-  final PbPlusPeriod? waiting;
-  final void Function(PbPlusPeriod) onPay;
-  final void Function(PbPlusPeriod) onCheck;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = status.config;
+    final rows = <_PlanRow>[
+      (label: 'Member aktif', free: '${c.memberLimit}', plus: 'Tanpa batas'),
+      (label: 'Pengurus', free: '${c.managersFree}', plus: '${c.managersPlus}'),
+      (label: 'Laporan kas bulanan', free: null, plus: _yes),
+      (label: 'Rekap kehadiran', free: null, plus: _yes),
+      (label: 'Salin laporan ke Excel', free: null, plus: _yes),
+      (label: 'Kabar iuran telat', free: null, plus: _yes),
+      (label: 'Label di kartu PB', free: null, plus: _yes),
+    ];
+    final onLane = YbColors.onNight.withValues(alpha: 0.18);
+    return YbCard(
+      look: YbCardLook.edged,
+      padding: EdgeInsets.zero,
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final free = box.maxWidth * 0.23;
+          final plus = box.maxWidth * 0.29;
+          return Stack(
+            children: [
+              Positioned(
+                right: 0,
+                top: 0,
+                bottom: 0,
+                width: plus,
+                child: ColoredBox(
+                  color: YbColors.isDark ? YbBrand.nightGlow : YbColors.night,
+                ),
+              ),
+              Column(
+                children: [
+                  Row(
+                    children: [
+                      const Spacer(),
+                      _planName('Gratis', free, current: !status.plus),
+                      _planName(
+                        'Plus',
+                        plus,
+                        current: status.plus,
+                        onNight: true,
+                      ),
+                    ],
+                  ),
+                  for (final r in rows) ...[
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Container(height: 1, color: YbColors.line),
+                        ),
+                        Container(width: plus, height: 1, color: onLane),
+                      ],
+                    ),
+                    Semantics(
+                      container: true,
+                      label:
+                          '${r.label}. Gratis: ${r.free ?? 'tidak ada'}. '
+                          'Plus: ${r.plus ?? 'tidak ada'}.',
+                      excludeSemantics: true,
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(14, 11, 4, 11),
+                              child: Text(
+                                r.label,
+                                style: YbText.body(size: 14),
+                              ),
+                            ),
+                          ),
+                          _planValue(r.free, free),
+                          _planValue(r.plus, plus, onNight: true),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _planName(
+    String name,
+    double width, {
+    required bool current,
+    bool onNight = false,
+  }) => SizedBox(
+    width: width,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(4, 12, 4, 10),
+      child: Column(
+        children: [
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              name,
+              softWrap: false,
+              style: YbText.display(
+                size: 18,
+                color: onNight ? YbColors.accent : YbColors.ink,
+              ),
+            ),
+          ),
+          // Baris kosong menjaga kedua nama tetap sejajar.
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              current ? 'Paketmu' : ' ',
+              style: YbText.body(
+                size: 13,
+                weight: FontWeight.w600,
+                color: onNight ? YbColors.onNight : YbColors.muted,
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Widget _planValue(String? value, double width, {bool onNight = false}) =>
+      SizedBox(
+        width: width,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          child: Center(
+            child: switch (value) {
+              null => Icon(
+                Icons.remove_rounded,
+                size: 18,
+                color: onNight ? YbColors.onNight : YbColors.control,
+              ),
+              _yes => Icon(
+                Icons.check_rounded,
+                size: 22,
+                color: onNight ? YbColors.accent : YbColors.ink,
+              ),
+              final text => Text(
+                text,
+                textAlign: TextAlign.center,
+                style: YbText.body(
+                  size: 14,
+                  weight: FontWeight.w700,
+                  color: onNight ? YbColors.onNight : YbColors.ink,
+                ),
+              ),
+            },
+          ),
+        ),
+      );
+}
+
+/// Yang didapat kedua paket, dan cara member aktif dihitung.
+class _PlanNotes extends StatelessWidget {
+  const _PlanNotes(this.status);
+
+  final PbPlusStatus status;
 
   @override
   Widget build(BuildContext context) {
@@ -194,116 +514,19 @@ class _Content extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _StatusCard(status: status, now: now),
-        const SizedBox(height: 20),
-        const YbSectionTitle('Gratis dan Plus'),
-        const SizedBox(height: 8),
-        YbCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _Compare(
-                'Member aktif',
-                'Sampai ${c.memberLimit}',
-                'Tanpa batas',
-              ),
-              _Compare(
-                'Pengurus',
-                '${c.managersFree} orang',
-                'Sampai ${c.managersPlus} orang',
-              ),
-              const _Compare(
-                'Kehadiran',
-                'Catat manual',
-                'Plus rekap per member',
-              ),
-              const _Compare(
-                'Iuran',
-                'Catat siapa sudah bayar',
-                'Pengingat otomatis, laporan kas, ekspor',
-              ),
-              const _Compare(
-                'Cari PB, jadwal, kuota',
-                'Ya',
-                'Ya, dengan label PB Plus',
-                last: true,
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 8),
         Text(
-          'Member aktif adalah member yang hadir minimal sekali dalam 30 hari '
-          'terakhir. Kalau PB Gratis mencapai batas, member baru masih '
-          'diterima selama ${c.graceDays} hari. Kehadiran member yang sudah '
-          'ada tidak pernah diblokir.',
-          style: YbText.body(size: 13, color: YbColors.muted),
+          'Dua-duanya bisa mencatat kehadiran dan iuran, mengirim pengingat '
+          'otomatis ke member, dan tampil di Cari PB.',
+          style: YbText.body(size: 14),
         ),
-        const SizedBox(height: 20),
-        if (canBuy) ...[
-          YbSectionTitle(status.plus ? 'Perpanjang' : 'Naik ke PB Plus'),
+        if (!status.plus) ...[
           const SizedBox(height: 8),
-          if (demo)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Text(
-                'Mode demo: pembayaran disimulasikan, tanpa uang sungguhan.',
-                style: YbText.body(size: 12, color: YbColors.muted),
-              ),
-            ),
-          if (waiting != null) ...[
-            Text(
-              'Selesaikan pembayaran di halaman Midtrans, lalu tekan Cek '
-              'status.',
-              style: YbText.body(size: 13, color: YbColors.muted),
-            ),
-            const SizedBox(height: 12),
-            FilledButton(
-              onPressed: busy ? null : () => onCheck(waiting!),
-              child: const Text('Cek status'),
-            ),
-            const SizedBox(height: 8),
-            OutlinedButton(
-              onPressed: busy ? null : () => onPay(waiting!),
-              child: const Text('Buka lagi halaman bayar'),
-            ),
-          ] else ...[
-            FilledButton(
-              onPressed: busy ? null : () => onPay(PbPlusPeriod.bulan),
-              child: Text(
-                '${status.plus ? 'Perpanjang' : 'Bayar'} '
-                '${formatRupiah(c.priceMonth)} untuk 1 bulan',
-              ),
-            ),
-            const SizedBox(height: 8),
-            OutlinedButton(
-              onPressed: busy ? null : () => onPay(PbPlusPeriod.tahun),
-              child: Text(
-                '${formatRupiah(c.priceYear)} untuk 1 tahun'
-                '${c.yearFreeMonths > 0 ? ' (gratis ${c.yearFreeMonths} bulan)' : ''}',
-              ),
-            ),
-          ],
-        ],
-        if (status.plus) ...[
-          const SizedBox(height: 20),
-          const YbSectionTitle('Fitur PB Plus'),
-          const SizedBox(height: 8),
-          YbGroup(
-            children: [
-              YbListRow(
-                icon: Icons.account_balance_wallet_outlined,
-                title: 'Laporan kas bulanan',
-                subtitle: 'Tagihan, lunas, dan belum lunas per bulan',
-                onTap: () => context.push('/kelola/laporan-kas'),
-              ),
-              YbListRow(
-                icon: Icons.fact_check_outlined,
-                title: 'Rekap kehadiran',
-                subtitle: 'Berapa kali tiap member hadir',
-                onTap: () => context.push('/kelola/rekap-kehadiran'),
-              ),
-            ],
+          Text(
+            'Member aktif adalah yang hadir minimal sekali dalam 30 hari '
+            'terakhir. Kalau sudah ${c.memberLimit}, member baru masih '
+            'diterima selama ${c.graceDays} hari. Member lama selalu bisa '
+            'dicatat hadir.',
+            style: YbText.body(size: 14, color: YbColors.muted),
           ),
         ],
       ],
@@ -311,115 +534,154 @@ class _Content extends StatelessWidget {
   }
 }
 
-class _StatusCard extends StatelessWidget {
-  const _StatusCard({required this.status, required this.now});
-
-  final PbPlusStatus status;
-  final DateTime now;
+/// Jalan pintas ke halaman yang hanya dimiliki PB Plus.
+class _PlusShortcuts extends StatelessWidget {
+  const _PlusShortcuts();
 
   @override
-  Widget build(BuildContext context) {
-    final left = status.daysLeft(now);
-    final progress = status.memberLimit == 0
-        ? 0.0
-        : (status.activeMembers / status.memberLimit).clamp(0.0, 1.0);
-    final until = status.graceUntil;
-    return YbCard(
-      highlight: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  status.plus ? 'PB Plus' : 'PB Gratis',
-                  style: YbText.display(size: 22),
-                ),
-              ),
-              if (status.plus) const PlusBadge(),
-            ],
+  Widget build(BuildContext context) => YbGroup(
+    look: YbCardLook.edged,
+    children: [
+      YbListRow(
+        icon: Icons.account_balance_wallet_outlined,
+        title: 'Laporan kas bulanan',
+        subtitle: 'Tagihan, lunas, dan belum lunas per bulan',
+        onTap: () => context.push('/kelola/laporan-kas'),
+      ),
+      YbListRow(
+        icon: Icons.fact_check_outlined,
+        title: 'Rekap kehadiran',
+        subtitle: 'Berapa kali tiap member hadir',
+        onTap: () => context.push('/kelola/rekap-kehadiran'),
+      ),
+    ],
+  );
+}
+
+/// Dua pilihan masa berlaku berdampingan. Tombol bayarnya ada di bilah bawah.
+class _PeriodPicker extends StatelessWidget {
+  const _PeriodPicker({
+    required this.config,
+    required this.selected,
+    required this.onChanged,
+  });
+
+  final PbPlusConfig config;
+  final PbPlusPeriod selected;
+  final ValueChanged<PbPlusPeriod>? onChanged;
+
+  @override
+  Widget build(BuildContext context) => IntrinsicHeight(
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 10,
+      children: [
+        for (final p in PbPlusPeriod.values) Expanded(child: _tile(p)),
+      ],
+    ),
+  );
+
+  Widget _tile(PbPlusPeriod p) {
+    final on = p == selected;
+    final name = p == PbPlusPeriod.bulan ? '1 bulan' : '1 tahun';
+    final price = formatRupiah(p.price(config));
+    final free = p == PbPlusPeriod.tahun ? config.yearFreeMonths : 0;
+    final extra = free > 0 ? 'Gratis $free bulan' : null;
+    final tap = onChanged == null ? null : () => onChanged!(p);
+    return Semantics(
+      container: true,
+      button: true,
+      inMutuallyExclusiveGroup: true,
+      checked: on,
+      label: [name, price, ?extra].join(', '),
+      excludeSemantics: true,
+      onTap: tap,
+      child: Material(
+        color: on ? YbColors.accentSoft : YbColors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(YbRadius.lg),
+          side: BorderSide(
+            color: on ? YbDepth.popEdge : YbColors.line,
+            width: on ? 2 : 1,
           ),
-          const SizedBox(height: 4),
-          if (status.plus && status.planUntil != null)
-            Text(
-              'Berlaku sampai ${shortDate(status.planUntil!)}'
-              '${left == null ? '' : ' · $left hari lagi'}',
-              style: YbText.body(size: 14, color: YbColors.muted),
-            )
-          else
-            Text(
-              'Member aktif ${status.activeMembers} dari ${status.memberLimit}',
-              style: YbText.body(size: 14, color: YbColors.muted),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: tap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 12, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        name,
+                        style: YbText.body(size: 15, weight: FontWeight.w600),
+                      ),
+                    ),
+                    Icon(
+                      on
+                          ? Icons.radio_button_checked_rounded
+                          : Icons.radio_button_off_rounded,
+                      size: 22,
+                      color: on ? YbColors.ink : YbColors.control,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    price,
+                    softWrap: false,
+                    style: YbText.display(size: 24),
+                  ),
+                ),
+                if (extra != null) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    extra,
+                    style: YbText.body(
+                      size: 14,
+                      weight: FontWeight.w600,
+                      color: YbColors.success,
+                    ),
+                  ),
+                ],
+              ],
             ),
-          if (!status.plus) ...[
-            const SizedBox(height: 12),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(YbRadius.pill),
-              child: LinearProgressIndicator(
-                value: progress,
-                minHeight: 8,
-                color: status.atLimit ? YbColors.warning : YbColors.primary,
-                backgroundColor: YbColors.line,
-              ),
-            ),
-          ],
-          if (status.blocked) ...[
-            const SizedBox(height: 12),
-            Text(
-              'Penerimaan member baru ditahan. Naik ke PB Plus untuk '
-              'menerimanya lagi.',
-              style: YbText.body(
-                size: 13,
-                color: YbColors.error,
-                weight: FontWeight.w600,
-              ),
-            ),
-          ] else if (status.atLimit && until != null) ...[
-            const SizedBox(height: 12),
-            Text(
-              'Batas tercapai. Member baru masih diterima sampai '
-              '${shortDate(until)}.',
-              style: YbText.body(
-                size: 13,
-                color: YbColors.warning,
-                weight: FontWeight.w600,
-              ),
-            ),
-          ],
-        ],
+          ),
+        ),
       ),
     );
   }
 }
 
-class _Compare extends StatelessWidget {
-  const _Compare(this.label, this.free, this.plus, {this.last = false});
+/// Halaman Midtrans sudah dibuka dan belum dipastikan lunas.
+class _WaitingPayment extends StatelessWidget {
+  const _WaitingPayment({required this.onReopen});
 
-  final String label;
-  final String free;
-  final String plus;
-  final bool last;
+  final VoidCallback? onReopen;
 
   @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(bottom: last ? 0 : 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: YbText.body(size: 14, weight: FontWeight.w600)),
-          const SizedBox(height: 2),
-          Text(
-            'Gratis: $free',
-            style: YbText.body(size: 13, color: YbColors.muted),
-          ),
-          Text(
-            'Plus: $plus',
-            style: YbText.body(size: 13, color: YbColors.muted),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => YbCard(
+    look: YbCardLook.edged,
+    padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Selesaikan pembayaran di halaman Midtrans, lalu tekan Cek status.',
+          style: YbText.body(size: 15),
+        ),
+        TextButton(
+          style: TextButton.styleFrom(padding: EdgeInsets.zero),
+          onPressed: onReopen,
+          child: const Text('Buka lagi halaman bayar'),
+        ),
+      ],
+    ),
+  );
 }

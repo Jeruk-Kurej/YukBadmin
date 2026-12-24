@@ -12,6 +12,7 @@ import 'package:intl/intl.dart';
 
 import '../../app/platform.dart';
 import '../../app/theme.dart';
+import 'fit_text.dart';
 import 'photo.dart';
 import 'yb_brand.dart' show ybTabReselected;
 
@@ -120,6 +121,33 @@ class YbTag extends StatelessWidget {
   }
 }
 
+/// Pilihan pendek yang sama lebar dalam satu baris, misalnya hari atau level.
+/// Kalau hurufnya terlalu besar untuk layarnya, turun ke baris berikutnya.
+class YbEqualChips extends StatelessWidget {
+  const YbEqualChips({super.key, required this.children, this.letters = 3});
+
+  final List<Widget> children;
+
+  /// Panjang tulisan terpanjang, untuk menghitung cukup tidaknya satu baris.
+  final int letters;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      const gap = 6.0;
+      final n = children.length;
+      final cell = (box.maxWidth - gap * (n - 1)) / n;
+      final text = MediaQuery.textScalerOf(context).scale(15) * 0.8 * letters;
+      return text + 6 < cell
+          ? Row(
+              spacing: gap,
+              children: [for (final c in children) Expanded(child: c)],
+            )
+          : Wrap(spacing: gap, runSpacing: gap, children: children);
+    },
+  );
+}
+
 /// Chip pilihan yang bisa dinyalakan dan dimatikan. Yang dipilih: latar
 /// selection, garis primary, dan tanda centang supaya tidak hanya
 /// mengandalkan warna.
@@ -157,7 +185,7 @@ class YbChoiceChip extends StatelessWidget {
         color: selected ? YbColors.accent : YbColors.surface,
         shape: StadiumBorder(
           side: BorderSide(
-            color: selected ? YbDepth.popEdge : YbColors.line,
+            color: selected ? YbDepth.popEdge : YbDepth.choiceEdge,
             width: selected ? 1.5 : 1,
           ),
         ),
@@ -214,7 +242,7 @@ class YbChoiceChip extends StatelessWidget {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(YbRadius.md),
           side: BorderSide(
-            color: selected ? YbDepth.popEdge : YbColors.line,
+            color: selected ? YbDepth.popEdge : YbDepth.choiceEdge,
             width: selected ? 1.5 : 1,
           ),
         ),
@@ -400,6 +428,7 @@ class YbListRow extends StatelessWidget {
     required this.title,
     this.subtitle,
     this.footer,
+    this.tag,
     this.icon,
     this.leading,
     this.trailing,
@@ -414,6 +443,9 @@ class YbListRow extends StatelessWidget {
 
   /// Baris ketiga di bawah [subtitle], misalnya status yang teksnya panjang.
   final Widget? footer;
+
+  /// Label status di kanan ([YbTag]). Di layar kecil turun ke bawah tulisan.
+  final Widget? tag;
   final IconData? icon;
 
   /// Warna lingkaran [icon]. Bawaan biru muda dengan ikon biru; ikon yang
@@ -433,7 +465,10 @@ class YbListRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final showChevron = chevron ?? (onTap != null && trailing == null);
+    final compact = ybCompact(context);
+    final titleStyle = YbText.body(size: 16, weight: FontWeight.w600);
+    final showChevron =
+        chevron ?? (onTap != null && trailing == null && tag == null);
     // Ikon bawaan memakai primary (bukan primaryDark seperti tag) supaya
     // lebih hidup di lingkaran biru muda, terang maupun gelap.
     final (iconBg, iconFg) = iconTone == YbTagTone.primarySoft
@@ -467,18 +502,31 @@ class YbListRow extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      title,
-                      style: YbText.body(size: 16, weight: FontWeight.w600),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                    // Layar kecil berhuruf besar: kata yang panjang (misalnya
+                    // nama orang) mengecil, tidak patah di tengah.
+                    if (compact)
+                      YbFitText(
+                        title,
+                        style: titleStyle,
+                        minSize: 16,
+                        maxLines: 3,
+                      )
+                    else
+                      Text(
+                        title,
+                        style: titleStyle,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     if (subtitle != null) ...[
                       const SizedBox(height: 2),
                       Text(
                         subtitle!,
                         style: YbText.body(size: 13, color: YbColors.muted),
-                        maxLines: subtitleMaxLines,
+                        maxLines: switch (subtitleMaxLines) {
+                          final max? when compact => max + 2,
+                          final max => max,
+                        },
                         // Elipsis tanpa batas baris justru memotong di baris
                         // pertama.
                         overflow: subtitleMaxLines == null
@@ -487,9 +535,14 @@ class YbListRow extends StatelessWidget {
                       ),
                     ],
                     if (footer != null) ...[const SizedBox(height: 2), footer!],
+                    if (tag != null && compact) ...[
+                      const SizedBox(height: 6),
+                      tag!,
+                    ],
                   ],
                 ),
               ),
+              if (tag != null && !compact) ...[const SizedBox(width: 10), tag!],
               if (trailing != null) ...[const SizedBox(width: 10), trailing!],
               if (showChevron) ...[
                 const SizedBox(width: 6),
@@ -592,7 +645,25 @@ class YbSegmented<T> extends StatelessWidget {
   final ValueChanged<T> onChanged;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(builder: _track);
+
+  Widget _track(BuildContext context, BoxConstraints box) {
+    // Di layar sempit berhuruf besar, tulisan yang utuh lebih penting daripada
+    // ikonnya.
+    final width = MediaQuery.sizeOf(context).width;
+    final roomy =
+        options.length < 3 ||
+        width / MediaQuery.textScalerOf(context).scale(1) >= 300;
+    final tick = !ybIos && options.length < 3;
+    final icons = tick || (roomy && options.any((o) => o.$3 != null));
+    // Semua pilihan sama besar hurufnya: jalur 9, isi 19, ikon 24.
+    final size = ybFitSize(
+      context,
+      [for (final o in options) o.$2],
+      YbText.body(size: 14, weight: FontWeight.w600),
+      (box.maxWidth - 9) / options.length - 19 - (icons ? 24 : 0),
+      min: 11,
+    );
     // Jalur bertepi tegas; pilihan aktif jadi stiker limau, sama seperti
     // chip pilihan ([YbChoiceChip]).
     return Container(
@@ -642,16 +713,14 @@ class YbSegmented<T> extends StatelessWidget {
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               // Centang Material di Android, kalau lebarnya cukup.
-                              if (value == selected &&
-                                  !ybIos &&
-                                  options.length < 3) ...[
+                              if (value == selected && tick) ...[
                                 const Icon(
                                   Icons.check_rounded,
                                   size: 18,
                                   color: YbColors.onAccent,
                                 ),
                                 const SizedBox(width: 6),
-                              ] else if (icon != null) ...[
+                              ] else if (icon != null && roomy) ...[
                                 Icon(
                                   icon,
                                   size: 18,
@@ -665,7 +734,7 @@ class YbSegmented<T> extends StatelessWidget {
                                 child: Text(
                                   label,
                                   style: YbText.body(
-                                    size: 14,
+                                    size: size,
                                     weight: value == selected
                                         ? FontWeight.w600
                                         : FontWeight.w500,
@@ -673,6 +742,7 @@ class YbSegmented<T> extends StatelessWidget {
                                         ? YbColors.onAccent
                                         : YbColors.ink,
                                   ),
+                                  textScaler: TextScaler.noScaling,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                 ),
@@ -695,21 +765,45 @@ class YbSegmented<T> extends StatelessWidget {
 /// Sakelar sesuai platform. iOS: `CupertinoSwitch`, jalur hijau saat menyala.
 /// Android: `Switch` Material dengan warna app.
 class YbSwitch extends StatelessWidget {
-  const YbSwitch({super.key, required this.value, required this.onChanged});
+  const YbSwitch({
+    super.key,
+    required this.value,
+    required this.onChanged,
+    this.onNight = false,
+  });
 
   final bool value;
   final ValueChanged<bool>? onChanged;
 
+  /// Di atas biru malam: jalurnya limau saat menyala, supaya tidak tenggelam.
+  final bool onNight;
+
   @override
-  Widget build(BuildContext context) => ybIos
-      ? CupertinoSwitch(
-          value: value,
-          activeTrackColor: YbColors.success,
-          inactiveTrackColor: YbColors.ink.withValues(alpha: 0.16),
-          thumbColor: Colors.white,
-          onChanged: onChanged,
-        )
-      : Switch(value: value, onChanged: onChanged);
+  Widget build(BuildContext context) {
+    if (ybIos) {
+      return CupertinoSwitch(
+        value: value,
+        activeTrackColor: onNight ? YbColors.accent : YbColors.success,
+        inactiveTrackColor: (onNight ? YbColors.onNight : YbColors.ink)
+            .withValues(alpha: onNight ? 0.3 : 0.16),
+        thumbColor: onNight && value ? YbColors.night : Colors.white,
+        onChanged: onChanged,
+      );
+    }
+    if (!onNight) return Switch(value: value, onChanged: onChanged);
+    final off = YbColors.onNight.withValues(alpha: 0.75);
+    WidgetStateProperty<Color> colors(Color on, Color off) =>
+        WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected) ? on : off,
+        );
+    return Switch(
+      value: value,
+      onChanged: onChanged,
+      thumbColor: colors(YbColors.night, off),
+      trackColor: colors(YbColors.accent, Colors.transparent),
+      trackOutlineColor: colors(Colors.transparent, off),
+    );
+  }
 }
 
 /// Baris dengan [YbSwitch]. Mengetuk seluruh baris juga mengubah nilainya.
@@ -721,6 +815,7 @@ class YbSwitchTile extends StatelessWidget {
     required this.value,
     required this.onChanged,
     this.contentPadding = EdgeInsets.zero,
+    this.onNight = false,
   });
 
   final Widget title;
@@ -729,9 +824,27 @@ class YbSwitchTile extends StatelessWidget {
   final ValueChanged<bool>? onChanged;
   final EdgeInsetsGeometry contentPadding;
 
+  /// Lihat [YbSwitch.onNight].
+  final bool onNight;
+
   @override
   Widget build(BuildContext context) {
     final enabled = onChanged != null;
+    // Di layar kecil keterangannya selebar baris, tidak dijepit sakelar.
+    final below = subtitle != null && ybCompact(context);
+    final row = Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [title, if (!below) ?subtitle],
+          ),
+        ),
+        const SizedBox(width: 12),
+        YbSwitch(value: value, onChanged: onChanged, onNight: onNight),
+      ],
+    );
     return MergeSemantics(
       child: InkWell(
         onTap: enabled ? () => onChanged!(!value) : null,
@@ -739,24 +852,107 @@ class YbSwitchTile extends StatelessWidget {
           padding: contentPadding,
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 52),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+            child: below
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     mainAxisSize: MainAxisSize.min,
-                    children: [title, ?subtitle],
-                  ),
-                ),
-                const SizedBox(width: 12),
-                YbSwitch(value: value, onChanged: onChanged),
-              ],
-            ),
+                    children: [row, subtitle!],
+                  )
+                : row,
           ),
         ),
       ),
     );
   }
+}
+
+/// Satu baris [YbFacts].
+typedef YbFact = ({String label, String value, Widget? action});
+
+/// Tabel keterangan: nama di kiri, isinya di kanan, garis tipis di antaranya.
+/// Untuk fakta yang hanya dibaca (aturan iuran, alamat). Baris yang membuka
+/// sesuatu memakai [YbListRow] dengan ikon.
+class YbFacts extends StatelessWidget {
+  const YbFacts(this.facts, {super.key, this.labelWidth = 92});
+
+  final List<YbFact> facts;
+
+  /// Lebar kolom nama pada ukuran huruf biasa.
+  final double labelWidth;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final label = math.min(
+        MediaQuery.textScalerOf(context).scale(labelWidth),
+        box.maxWidth * 0.38,
+      );
+      final muted = YbText.body(color: YbColors.muted);
+      // Kata terpanjang tetap utuh ("WhatsApp"), semua nama sama besar.
+      final size = ybFitSize(
+        context,
+        [for (final f in facts) ...f.label.split(' ')],
+        muted,
+        label,
+        min: 12,
+      );
+      // Di layar kecil tombolnya turun ke bawah isi, supaya nomor rekening
+      // tidak patah.
+      final compact = ybCompact(context);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (i, fact) in facts.indexed) ...[
+            if (i > 0) Divider(height: 1, color: YbColors.line),
+            MergeSemantics(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 11),
+                  child: Row(
+                    crossAxisAlignment: fact.action == null || compact
+                        ? CrossAxisAlignment.start
+                        : CrossAxisAlignment.center,
+                    children: [
+                      SizedBox(
+                        width: label,
+                        child: Text(
+                          fact.label,
+                          style: muted.copyWith(fontSize: size),
+                          textScaler: TextScaler.noScaling,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              fact.value,
+                              style: YbText.body(weight: FontWeight.w600),
+                            ),
+                            if (fact.action case final action?
+                                when compact) ...[
+                              const SizedBox(height: 8),
+                              action,
+                            ],
+                          ],
+                        ),
+                      ),
+                      if (fact.action case final action? when !compact) ...[
+                        const SizedBox(width: 8),
+                        action,
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
+      );
+    },
+  );
 }
 
 /// Indikator memuat: roda jari-jari di iOS, lingkaran di Android.
@@ -1026,7 +1222,7 @@ extension on YbTabBar {
         ),
         textDirection: Directionality.of(context),
       )..layout();
-      fit = math.min(fit, (width / tabs.length - 4) / painter.width);
+      fit = math.min(fit, (width / tabs.length - 8) / painter.width);
       painter.dispose();
     }
     return TextScaler.linear(fit);
@@ -1402,6 +1598,8 @@ class _YbPagerState extends State<YbPager> {
       icon: Icon(icon),
       style: IconButton.styleFrom(
         minimumSize: Size.square(ybMinTap),
+        // Tanpa bantalan tambahan, supaya lebarnya sama dengan yang dihitung.
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         shape: const CircleBorder(),
         side: BorderSide(
           color: target == null ? YbColors.line : YbColors.control,

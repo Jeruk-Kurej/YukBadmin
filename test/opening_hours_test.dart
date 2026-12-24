@@ -18,12 +18,14 @@ void main() {
       final s = _hours.statusAt(_mon(11));
       expect(s.isOpen, isTrue);
       expect(s.text, 'Buka · tutup 16.00');
+      expect(s.after, 'Sampai 16.00');
     });
 
     test('sebelum buka menyebut jam buka hari ini', () {
       final s = _hours.statusAt(_mon(8, 30));
       expect(s.isOpen, isFalse);
       expect(s.text, 'Tutup · buka 10.00');
+      expect(s.after, 'Buka 10.00');
     });
 
     test('tepat jam tutup sudah tutup, buka besok', () {
@@ -38,6 +40,7 @@ void main() {
     test('semua hari libur', () {
       final closed = OpeningHours(List.filled(7, null));
       expect(closed.statusAt(_mon(11)).text, 'Tutup');
+      expect(closed.statusAt(_mon(11)).after, isNull);
     });
   });
 

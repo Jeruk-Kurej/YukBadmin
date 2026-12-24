@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/widgets/motion.dart';
 import '../../../app/platform.dart';
 import '../../../app/theme.dart';
+import '../../../core/widgets/fit_text.dart' show YbFitText;
 import '../../../core/widgets/yb_brand.dart' show YbCollapsingTitle;
 import '../../../core/widgets/yb_widgets.dart';
 import '../data/pb_models.dart';
@@ -69,7 +70,7 @@ class _Placeholder extends StatelessWidget {
           children: [
             if (center != null) Center(child: center),
             SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -224,18 +225,7 @@ class _DetailState extends State<_Detail> {
                                 'Tanya pengurus kapan PB ini biasanya main.',
                           )
                         else
-                          YbGroup(
-                            look: YbCardLook.edged,
-                            children: [
-                              for (final session in pb.sessions)
-                                YbListRow(
-                                  icon: Icons.event_outlined,
-                                  title: session.dayName,
-                                  subtitle:
-                                      '${session.timeRange} · ${session.venue}',
-                                ),
-                            ],
-                          ),
+                          _WeekBoard(pb: pb),
                         const _Heading('Iuran'),
                         FeeCards(pb: pb),
                         const _Heading('Lokasi'),
@@ -309,7 +299,7 @@ class _DetailState extends State<_Detail> {
         child: SafeArea(
           top: false,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
             child: JoinBar(pb: pb),
           ),
         ),
@@ -427,11 +417,11 @@ class _Hero extends StatelessWidget {
                     const SizedBox(width: 10),
                   ],
                   Expanded(
-                    child: Text(
+                    child: YbFitText(
                       pb.name,
                       style: YbText.hero(size: 32, color: YbColors.onNight),
+                      minSize: 20,
                       maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                 ],
@@ -482,7 +472,7 @@ class _ScoreStrip extends StatelessWidget {
               label: 'per sesi',
             ),
             VerticalDivider(width: 1, color: YbColors.line),
-            _Stat(value: '${pb.sessions.length}×', label: 'sesi/minggu'),
+            _Stat(value: '${pb.sessions.length}×', label: 'per minggu'),
           ],
         ),
       ),
@@ -505,13 +495,18 @@ class _Stat extends StatelessWidget {
           children: [
             FittedBox(
               fit: BoxFit.scaleDown,
-              child: Text(value, style: YbText.score(size: 26)),
+              child: Text(
+                value,
+                style: YbText.score(size: 26),
+                softWrap: false,
+              ),
             ),
             const SizedBox(height: 2),
             Text(
               label,
               style: YbText.body(size: 13, color: YbColors.muted),
-              maxLines: 1,
+              textAlign: TextAlign.center,
+              maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),
           ],
@@ -519,6 +514,122 @@ class _Stat extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Hari main PB dalam satu minggu: tujuh kotak hari, yang ada sesinya terisi,
+/// lalu jamnya. Tempatnya hanya ditulis kalau beda dari lokasi PB, karena
+/// lokasi sudah punya bagian sendiri.
+class _WeekBoard extends StatelessWidget {
+  const _WeekBoard({required this.pb});
+
+  final Pb pb;
+
+  @override
+  Widget build(BuildContext context) {
+    final days = {for (final s in pb.sessions) s.weekday};
+    return YbCard(
+      look: YbCardLook.edged,
+      padding: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(10),
+            child: ExcludeSemantics(
+              child: Row(
+                children: [
+                  for (final MapEntry(key: day, value: name)
+                      in dayShort.entries)
+                    Expanded(child: _DayCell(name, on: days.contains(day))),
+                ],
+              ),
+            ),
+          ),
+          for (final session in pb.sessions) ...[
+            Divider(height: 1, color: YbColors.line),
+            MergeSemantics(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            session.dayName,
+                            style: YbText.body(weight: FontWeight.w600),
+                          ),
+                          if (session.venue != pb.venue)
+                            Text(
+                              session.venue,
+                              style: YbText.body(
+                                size: 13,
+                                color: YbColors.muted,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 150),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: Text(
+                          session.timeRange,
+                          style: YbText.score(size: 20),
+                          softWrap: false,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _DayCell extends StatelessWidget {
+  const _DayCell(this.name, {required this.on});
+
+  final String name;
+  final bool on;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    height: 40,
+    margin: const EdgeInsets.symmetric(horizontal: 1),
+    alignment: Alignment.center,
+    decoration: BoxDecoration(
+      color: on ? YbColors.primary : Colors.transparent,
+      borderRadius: BorderRadius.circular(YbRadius.sm),
+    ),
+    // Ketujuh hari harus sama besar, jadi pembesaran hurufnya dibatasi.
+    child: MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.1,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          name,
+          style: YbText.body(
+            size: 13,
+            weight: on ? FontWeight.w700 : FontWeight.w500,
+            color: on ? YbColors.onPrimary : YbColors.muted,
+          ),
+          softWrap: false,
+        ),
+      ),
+    ),
+  );
 }
 
 /// Kotak putih bertepi tegas, sama dengan [YbCardLook.edged], untuk isi yang

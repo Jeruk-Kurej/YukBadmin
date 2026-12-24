@@ -203,7 +203,9 @@ class _YbAutoCarouselState extends ConsumerState<YbAutoCarousel> {
     if (box is! RenderBox || !box.attached || !box.hasSize) return false;
     final top = box.localToGlobal(Offset.zero).dy;
     final padding = MediaQuery.paddingOf(context);
-    final bottom = MediaQuery.sizeOf(context).height - padding.bottom;
+    // Tinggi halaman, bukan tinggi layar: halaman berhenti di atas tombol HP.
+    final page = Overlay.maybeOf(context)?.context.size?.height;
+    final bottom = (page ?? MediaQuery.sizeOf(context).height) - padding.bottom;
     final seen =
         math.min(top + box.size.height, bottom) - math.max(top, padding.top);
     return seen >= box.size.height / 2;

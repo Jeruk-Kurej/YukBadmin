@@ -60,4 +60,7 @@ SystemUiOverlayStyle ybOverlay({
   systemNavigationBarIconBrightness: lightNav
       ? Brightness.light
       : Brightness.dark,
+  // Tanpa ini Android 10 ke atas menambah lapisan buram sendiri di balik tiga
+  // tombol, sehingga warnanya beda dengan halaman (lihat YbNavArea).
+  systemNavigationBarContrastEnforced: false,
 );

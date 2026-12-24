@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../app/platform.dart';
 import '../../../app/theme.dart';
+import '../../../core/widgets/fit_text.dart';
 import '../../../core/widgets/yb_widgets.dart';
 
 /// Membaca isian nominal. Null kalau kosong atau bukan angka.
@@ -31,6 +32,24 @@ class RupiahInputFormatter extends TextInputFormatter {
     );
   }
 }
+
+/// Hiasan kolom nominal. "Rp" selalu terlihat; `prefixText` bawaan Flutter
+/// baru muncul setelah kolomnya diisi dan sebelum itu meninggalkan ruang
+/// kosong.
+InputDecoration rupiahDecoration({String? hint, String? helper}) =>
+    InputDecoration(
+      hintText: hint,
+      helperText: helper,
+      helperMaxLines: 2,
+      prefixIcon: Padding(
+        padding: const EdgeInsets.only(left: 16, right: 8),
+        child: Text(
+          'Rp',
+          style: YbText.body(weight: FontWeight.w600, color: YbColors.muted),
+        ),
+      ),
+      prefixIconConstraints: const BoxConstraints(),
+    );
 
 /// 12000 jadi "12.000" (tanpa "Rp").
 String groupRupiah(int amount) {
@@ -275,6 +294,34 @@ class _RenderSizeReporter extends RenderProxyBox {
 }
 
 /// Label di atas kolom isian, dengan keterangan opsional di bawahnya.
+/// Nama kolom atau kelompok pilihan di formulir. Semua formulir memakai ini
+/// supaya bentuknya sama.
+class FieldLabel extends StatelessWidget {
+  const FieldLabel(this.text, {super.key, this.optional = false});
+
+  final String text;
+
+  /// Menampilkan "(opsional)" abu-abu di samping nama, supaya pengguna tahu
+  /// kolom ini boleh dilewati.
+  final bool optional;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Flexible(
+        child: Text(
+          text,
+          style: YbText.body(size: 14, weight: FontWeight.w600),
+        ),
+      ),
+      if (optional) ...[
+        const SizedBox(width: 5),
+        Text('(opsional)', style: YbText.label()),
+      ],
+    ],
+  );
+}
+
 class LabeledField extends StatelessWidget {
   const LabeledField({
     super.key,
@@ -288,8 +335,6 @@ class LabeledField extends StatelessWidget {
   final Widget child;
   final String? helper;
 
-  /// Menampilkan "(opsional)" abu-abu di samping label, supaya pengguna tahu
-  /// kolom ini boleh dilewati.
   final bool optional;
 
   @override
@@ -299,20 +344,7 @@ class LabeledField extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Flexible(
-                child: Text(
-                  label,
-                  style: YbText.body(size: 14, weight: FontWeight.w600),
-                ),
-              ),
-              if (optional) ...[
-                const SizedBox(width: 5),
-                Text('(opsional)', style: YbText.label()),
-              ],
-            ],
-          ),
+          FieldLabel(label, optional: optional),
           const SizedBox(height: 8),
           child,
           if (helper != null) ...[
@@ -323,6 +355,49 @@ class LabeledField extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Kolom yang isinya dipilih, bukan diketik (tanggal, jam). Bentuknya sama
+/// dengan kolom isian lain supaya satu formulir terlihat satu keluarga.
+class PickerField extends StatelessWidget {
+  const PickerField({
+    super.key,
+    required this.icon,
+    required this.text,
+    required this.onTap,
+    this.empty = false,
+  });
+
+  final IconData icon;
+  final String text;
+  final VoidCallback onTap;
+
+  /// Belum dipilih: [text] tampil abu-abu seperti contoh isian.
+  final bool empty;
+
+  @override
+  Widget build(BuildContext context) => OutlinedButton.icon(
+    onPressed: onTap,
+    style: OutlinedButton.styleFrom(
+      minimumSize: const Size.fromHeight(52),
+      alignment: Alignment.centerLeft,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+      backgroundColor: YbColors.surface,
+      foregroundColor: YbColors.ink,
+      side: BorderSide(color: YbColors.control),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(YbRadius.md),
+      ),
+    ),
+    icon: Icon(icon, size: 20, color: YbColors.muted),
+    label: Text(
+      text,
+      style: YbText.body(
+        size: 16,
+        color: empty ? YbColors.muted : YbColors.ink,
+      ),
+    ),
+  );
 }
 
 /// Pesan galat untuk pilihan yang bukan kolom teks (chip, jadwal).
@@ -433,12 +508,12 @@ class YbFormHeader extends StatelessWidget {
             leading: back ? YbBackButton(onPressed: onBack) : null,
             middle: Semantics(
               header: true,
-              child: Text(
+              child: YbFitText(
                 title,
                 style: YbText.body(size: 17, weight: FontWeight.w600),
+                minSize: 15,
                 maxLines: 2,
                 textAlign: TextAlign.center,
-                overflow: TextOverflow.ellipsis,
               ),
             ),
             trailing: trailing,

@@ -8,9 +8,8 @@ import '../../../app/theme.dart';
 import '../../../core/widgets/mascot.dart';
 import '../../../core/widgets/ticket.dart';
 import '../../../core/widgets/yb_brand.dart'
-    show YbCollapsingTitle, YbLogoMark, YbNightHeader, YbNightLayout;
+    show YbCollapsingTitle, YbNightHeader, YbNightLayout, YbNightTextButton;
 import '../../../core/widgets/yb_widgets.dart';
-import '../../manage/pages/manage_widgets.dart';
 import '../../manage/state/manage_providers.dart';
 import '../../pb/data/pb_models.dart';
 import '../../pb/state/providers.dart';
@@ -18,40 +17,39 @@ import '../data/club_models.dart';
 import '../state/club_providers.dart';
 import 'club_view.dart';
 import 'membership_empty.dart';
-import 'session_ticket.dart' show TicketDateStub;
+import 'session_ticket.dart' show TicketDateStub, TicketEmptyStub;
 
-/// Hal yang perlu dikerjakan member, paling penting dulu. Null kalau tidak
-/// ada: kartu tidak perlu berkata "beres" untuk sesuatu yang memang kosong.
-({String label, IconData icon, bool todo})? clubNextAction(
-  Membership m,
-  DateTime now,
-) {
+/// Satu hal yang perlu diketahui member di kartu PB-ku. `todo`: perlu
+/// dikerjakan.
+typedef ClubAction = ({String label, IconData icon, bool todo});
+
+/// Yang perlu dikerjakan member di satu PB, uang dulu. Kosong kalau tidak ada:
+/// kartu tidak perlu berkata "beres" untuk sesuatu yang memang kosong.
+List<ClubAction> clubActions(Membership m, DateTime now) {
   final unanswered = m.unansweredCount(now);
-  final dues = m.unpaidDues();
-  final unpaid = dues.where((d) => !d.$2.awaitingCheck).length;
-  final waiting = dues.length - unpaid;
-  if (unanswered > 0) {
-    return (
-      label: 'Jawab $unanswered sesi',
-      icon: Icons.how_to_reg_outlined,
-      todo: true,
-    );
-  }
-  if (unpaid > 0) {
-    return (
-      label: 'Bayar $unpaid iuran',
-      icon: Icons.payments_outlined,
-      todo: true,
-    );
-  }
-  if (waiting > 0) {
-    return (
-      label: '$waiting bukti menunggu dicek',
-      icon: Icons.hourglass_empty,
-      todo: false,
-    );
-  }
-  return null;
+  final dues = memberDues(m.events, m.memberId);
+  final owed = dues.unpaid.fold(0, (sum, d) => sum + d.$2.remaining);
+  final waiting = dues.open.where((d) => d.$2.awaitingCheck).length;
+  return [
+    if (owed > 0)
+      (
+        label: 'Bayar ${formatRupiahShort(owed)}',
+        icon: Icons.payments_outlined,
+        todo: true,
+      ),
+    if (unanswered > 0)
+      (
+        label: 'Jawab $unanswered sesi',
+        icon: Icons.how_to_reg_outlined,
+        todo: true,
+      ),
+    if (owed == 0 && waiting > 0)
+      (
+        label: '$waiting bukti menunggu dicek',
+        icon: Icons.hourglass_empty,
+        todo: false,
+      ),
+  ];
 }
 
 /// P18 PB-ku: daftar PB tempat pengguna tercatat sebagai member.
@@ -88,7 +86,7 @@ class _ClubListPageState extends ConsumerState<ClubListPage> {
         body: SafeArea(
           bottom: false,
           child: ListView(
-            padding: EdgeInsets.fromLTRB(16, 20, 16, ybScrollBottom(context)),
+            padding: EdgeInsets.fromLTRB(16, 0, 16, ybScrollBottom(context)),
             children: [
               ...pbs.orFailed.when(
                 loading: () => [const YbListSkeleton(itemHeight: 130)],
@@ -108,6 +106,17 @@ class _ClubListPageState extends ConsumerState<ClubListPage> {
                           case final pb?)
                         (m, pb),
                   ];
+                  // Yang mainnya paling dekat di atas; tanpa jadwal di bawah.
+                  DateTime? next((Membership, Pb) r) =>
+                      r.$1.upcoming(now).firstOrNull?.start;
+                  rows.sort(
+                    (a, b) => switch ((next(a), next(b))) {
+                      (final x?, final y?) => x.compareTo(y),
+                      (null, null) => 0,
+                      (null, _) => 1,
+                      (_, null) => -1,
+                    },
+                  );
                   if (rows.isEmpty) {
                     return [
                       MembershipEmpty(
@@ -168,7 +177,7 @@ class _ClubCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final next = membership.upcoming(now).firstOrNull;
-    final action = clubNextAction(membership, now);
+    final actions = clubActions(membership, now);
     final soft = YbColors.onNight.withValues(alpha: 0.78);
     final start = next?.start;
     String two(int v) => v.toString().padLeft(2, '0');
@@ -180,7 +189,7 @@ class _ClubCard extends StatelessWidget {
         onTap: () => context.push('/pb-ku/${pb.id}'),
         dashColor: next == null ? YbColors.accent.withValues(alpha: 0.6) : null,
         stub: next == null
-            ? const _EmptyStub()
+            ? const TicketEmptyStub()
             : TicketDateStub(date: next.start),
         body: Stack(
           children: [
@@ -206,7 +215,7 @@ class _ClubCard extends StatelessWidget {
                     Text(
                       pb.name,
                       style: YbText.display(size: 19, color: YbColors.onNight),
-                      maxLines: 2,
+                      maxLines: 3,
                       overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 4),
@@ -227,13 +236,17 @@ class _ClubCard extends StatelessWidget {
                       Text(
                         'di ${next!.venue}',
                         style: YbText.body(size: 14, color: soft),
-                        maxLines: 2,
+                        maxLines: 3,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ],
-                    if (action != null) ...[
+                    if (actions.isNotEmpty) ...[
                       const SizedBox(height: 10),
-                      _ActionPill(action),
+                      for (final (i, action) in actions.indexed)
+                        Padding(
+                          padding: EdgeInsets.only(top: i == 0 ? 0 : 8),
+                          child: _ActionLabel(action, first: i == 0),
+                        ),
                     ],
                   ],
                 ),
@@ -246,87 +259,47 @@ class _ClubCard extends StatelessWidget {
   }
 }
 
-/// Ajakan di kartu PB-ku: limau kalau ada yang perlu dikerjakan.
-class _ActionPill extends StatelessWidget {
-  const _ActionPill(this.action);
+/// Ajakan di kartu PB-ku. Hanya yang paling penting yang berupa pil limau;
+/// sisanya tulisan biasa.
+class _ActionLabel extends StatelessWidget {
+  const _ActionLabel(this.action, {required this.first});
 
-  final ({String label, IconData icon, bool todo}) action;
+  final ClubAction action;
+  final bool first;
 
   @override
   Widget build(BuildContext context) {
-    final fg = action.todo ? YbColors.onAccent : YbColors.accent;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+    final pill = first && action.todo;
+    final color = pill
+        ? YbColors.onAccent
+        : action.todo
+        ? YbColors.accent
+        : YbColors.onNight.withValues(alpha: 0.78);
+    final row = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(action.icon, size: 16, color: color),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(
+            action.label,
+            style: YbText.body(size: 13, weight: FontWeight.w700, color: color),
+          ),
+        ),
+      ],
+    );
+    if (!pill) return row;
+    return DecoratedBox(
       decoration: BoxDecoration(
-        color: action.todo
-            ? YbColors.accent
-            : YbColors.onNight.withValues(alpha: 0.14),
+        color: YbColors.accent,
         borderRadius: BorderRadius.circular(YbRadius.pill),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(action.icon, size: 16, color: fg),
-          const SizedBox(width: 6),
-          Flexible(
-            child: Text(
-              action.label,
-              style: YbText.body(size: 13, weight: FontWeight.w700, color: fg),
-            ),
-          ),
-        ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        child: row,
       ),
     );
   }
-}
-
-/// Potongan tanggal yang belum terisi: kotak putus-putus berisi kok.
-class _EmptyStub extends StatelessWidget {
-  const _EmptyStub();
-
-  @override
-  Widget build(BuildContext context) => ColoredBox(
-    color: YbBrand.nightRaised,
-    child: Center(
-      child: CustomPaint(
-        painter: _DashedBox(YbColors.accent),
-        child: const SizedBox(
-          width: 52,
-          height: 60,
-          child: Center(child: YbLogoMark(width: 36, onDark: true)),
-        ),
-      ),
-    ),
-  );
-}
-
-class _DashedBox extends CustomPainter {
-  const _DashedBox(this.color);
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2;
-    final outline = Path()
-      ..addRRect(
-        RRect.fromRectAndRadius(
-          Offset.zero & size,
-          const Radius.circular(YbRadius.sm),
-        ),
-      );
-    for (final m in outline.computeMetrics()) {
-      for (var d = 0.0; d < m.length; d += 11) {
-        canvas.drawPath(m.extractPath(d, d + 6), paint);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_DashedBox old) => old.color != color;
 }
 
 /// P19 Halaman PB untuk member: jadwal, konfirmasi ikut, dan Iuranku.
@@ -345,28 +318,32 @@ class ClubDetailPage extends ConsumerWidget {
     final now = ref.watch(nowProvider)();
     final notifier = ref.read(membershipProvider.notifier);
 
-    Widget body(String title, List<Widget> children) => Scaffold(
+    Widget body(String title, List<Widget> children, {Pb? of}) => Scaffold(
       body: YbCollapsingTitle(
         title: title,
         back: true,
-        child: SafeArea(
-          bottom: false,
-          child: ListView(
-            padding: EdgeInsets.fromLTRB(20, 12, 20, ybScrollBottom(context)),
-            children: [
-              PageHeader(
-                title: title,
-                trailing: pb.value == null
-                    ? null
-                    : OutlinedButton(
-                        onPressed: () => context.push('/pb/$pbId'),
-                        child: const Text('Profil PB'),
-                      ),
+        child: ListView(
+          padding: EdgeInsets.only(bottom: ybScrollBottom(context)),
+          children: [
+            YbNightHeader(
+              title: title,
+              large: of != null,
+              photo: of?.photoPaths.firstOrNull,
+              trailing: of == null
+                  ? null
+                  : YbNightTextButton(
+                      label: 'Profil PB',
+                      onPressed: () => context.push('/pb/$pbId'),
+                    ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: children,
               ),
-              const SizedBox(height: 14),
-              ...children,
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -394,7 +371,7 @@ class ClubDetailPage extends ConsumerWidget {
                 ),
               ),
             ])
-          : body(pb.name, [
+          : body(pb.name, of: pb, [
               ClubMemberView(
                 pb: pb,
                 memberId: membership.memberId,
@@ -403,10 +380,10 @@ class ClubDetailPage extends ConsumerWidget {
                 now: now,
                 onRsvp: (eventId, r) {
                   HapticFeedback.lightImpact();
-                  notifier.setRsvp(pbId, eventId, r);
+                  return notifier.setRsvp(pbId, eventId, r);
                 },
-                onProof: (eventId, path) =>
-                    notifier.submitProof(pbId, eventId, path),
+                onProof: (eventIds, path) =>
+                    notifier.submitProof(pbId, eventIds, path),
                 onRefundRequest: (eventId, reason) =>
                     notifier.requestRefund(pbId, eventId, reason),
                 system: membership.duesSystem,

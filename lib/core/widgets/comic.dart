@@ -64,6 +64,24 @@ class _YbLoopState extends ConsumerState<YbLoop>
   Widget build(BuildContext context) => widget.builder(context, _phase);
 }
 
+/// Titik cetak di panel limau, membesar ke bawah seperti gradasi koran.
+/// [from] adalah awalnya dari atas, bagian dari tinggi.
+void paintPrintDots(Canvas canvas, Size size, {required double from}) {
+  const gap = 12.0;
+  const row = gap * 0.82;
+  final start = size.height * from;
+  final rows = ((size.height - start) / row).floor();
+  if (rows < 1) return;
+  final paint = Paint()..color = YbBrand.limeDot;
+  for (var r = 0; r <= rows; r++) {
+    final radius = r / rows * gap * 0.42;
+    if (radius <= 0.6) continue;
+    for (var x = r.isOdd ? gap / 2 - 4 : -4.0; x < size.width + gap; x += gap) {
+      canvas.drawCircle(Offset(x, start + r * row), radius, paint);
+    }
+  }
+}
+
 /// Panel dua warna dengan sekat putih miring: limau bertitik cetak di kiri,
 /// biru malam di kanan.
 class YbPanelPainter extends CustomPainter {
@@ -116,7 +134,7 @@ class YbPanelPainter extends CustomPainter {
     canvas.drawPath(lime, Paint()..color = YbPalette.light.accent);
     canvas.save();
     canvas.clipPath(lime);
-    _dots(canvas, Size(math.max(cut.dx, foot.dx), h));
+    paintPrintDots(canvas, Size(math.max(cut.dx, foot.dx), h), from: dotsFrom);
     canvas.restore();
 
     final line = Paint()
@@ -131,27 +149,6 @@ class YbPanelPainter extends CustomPainter {
       );
     }
     canvas.restore();
-  }
-
-  /// Titik cetak yang membesar ke bawah, seperti gradasi koran.
-  void _dots(Canvas canvas, Size size) {
-    const gap = 12.0;
-    const row = gap * 0.82;
-    final start = size.height * dotsFrom;
-    final rows = ((size.height - start) / row).floor();
-    if (rows < 1) return;
-    final paint = Paint()..color = YbBrand.limeDot;
-    for (var r = 0; r <= rows; r++) {
-      final radius = r / rows * gap * 0.42;
-      if (radius <= 0.6) continue;
-      for (
-        var x = r.isOdd ? gap / 2 - 4 : -4.0;
-        x < size.width + gap;
-        x += gap
-      ) {
-        canvas.drawCircle(Offset(x, start + r * row), radius, paint);
-      }
-    }
   }
 
   @override

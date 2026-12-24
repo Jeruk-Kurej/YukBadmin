@@ -183,7 +183,6 @@ class ShopFieldsState extends ConsumerState<ShopFields> {
               builder: (field) => LocationField(
                 value: _location,
                 errorText: field.errorText,
-                hint: 'Nama toko, alamat, atau link Google Maps',
                 markerPath: _logoPath,
                 onChanged: (v) {
                   setState(() {
@@ -205,9 +204,8 @@ class ShopFieldsState extends ConsumerState<ShopFields> {
               minLines: 2,
               maxLines: 3,
               textCapitalization: TextCapitalization.words,
-              decoration: InputDecoration(
+              decoration: const InputDecoration(
                 hintText: 'Misal: Jl. Raya Nginden No. 12, Surabaya',
-                prefixIcon: Icon(Icons.place_outlined, color: YbColors.ink),
               ),
               validator: (v) => (v ?? '').trim().length < 10
                   ? 'Isi alamat lengkap, termasuk nama jalan dan nomor.'

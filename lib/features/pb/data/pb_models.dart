@@ -205,6 +205,10 @@ class Pb {
 
   PbSession get firstSession => sessions.first;
 
+  /// Tidak ada tempat untuk member baru: slotnya habis atau pengurus sedang
+  /// menutup pendaftaran.
+  bool get isFull => !openForNewMembers || memberCount >= quota;
+
   bool acceptsLevel(Level level) =>
       level.index >= minLevel.index && level.index <= maxLevel.index;
 }
