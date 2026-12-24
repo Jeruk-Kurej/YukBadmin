@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../app/theme.dart';
 import '../../../core/widgets/photo.dart';
 import '../../../core/widgets/ticket.dart';
+import '../../../core/widgets/yb_brand.dart' show YbLogoMark;
 import '../../manage/data/manage_models.dart';
 import '../../../core/widgets/yb_widgets.dart' show formatRupiahShort;
 import '../../manage/state/manage_providers.dart';
@@ -112,7 +113,6 @@ class SessionTicket extends ConsumerWidget {
     final going = event.goingCount;
     final screen = MediaQuery.sizeOf(context).width;
     final w = width == null ? screen - 32 : width!.clamp(0, screen - 56);
-    final shortPb = pb.name.replaceFirst(' Surabaya', '');
     final stub = large ? 92.0 : 72.0;
 
     // Belum menjawab: tanpa tombol. Seluruh tiket bisa ditekan untuk
@@ -123,7 +123,7 @@ class SessionTicket extends ConsumerWidget {
         icon: Icons.account_balance_wallet_outlined,
         text: due.awaitingCheck
             ? 'Bukti dicek'
-            : 'Bayar ${formatRupiahShort(due.amount)}',
+            : 'Bayar ${formatRupiahShort(due.remaining)}',
         warning: !due.awaitingCheck,
       ),
       Rsvp.ikut => const _StatusChip(
@@ -153,7 +153,7 @@ class SessionTicket extends ConsumerWidget {
           body: _TicketBody(
             large: large,
             pb: pb,
-            kicker: '${event.title} · $shortPb',
+            title: event.title,
             time: event.timeRange,
             venue: event.venue,
             going: going,
@@ -206,11 +206,60 @@ class TicketDateStub extends StatelessWidget {
   }
 }
 
+/// Potongan tanggal yang belum terisi: kotak putus-putus berisi kok.
+class TicketEmptyStub extends StatelessWidget {
+  const TicketEmptyStub({super.key});
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+    color: YbBrand.nightRaised,
+    child: Center(
+      child: CustomPaint(
+        painter: _DashedBox(YbColors.accent),
+        child: const SizedBox(
+          width: 52,
+          height: 60,
+          child: Center(child: YbLogoMark(width: 36, onDark: true)),
+        ),
+      ),
+    ),
+  );
+}
+
+class _DashedBox extends CustomPainter {
+  const _DashedBox(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2;
+    final outline = Path()
+      ..addRRect(
+        RRect.fromRectAndRadius(
+          Offset.zero & size,
+          const Radius.circular(YbRadius.sm),
+        ),
+      );
+    for (final m in outline.computeMetrics()) {
+      for (var d = 0.0; d < m.length; d += 11) {
+        canvas.drawPath(m.extractPath(d, d + 6), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedBox old) => old.color != color;
+}
+
 class _TicketBody extends StatelessWidget {
   const _TicketBody({
     this.large = false,
     required this.pb,
-    required this.kicker,
+    required this.title,
     required this.time,
     required this.venue,
     required this.going,
@@ -219,7 +268,7 @@ class _TicketBody extends StatelessWidget {
 
   final bool large;
   final Pb pb;
-  final String kicker;
+  final String title;
   final String time;
   final String venue;
   final int going;
@@ -265,8 +314,8 @@ class _TicketBody extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                kicker.toUpperCase(),
-                maxLines: 1,
+                title.toUpperCase(),
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: YbText.body(
                   size: 11,
@@ -286,9 +335,18 @@ class _TicketBody extends StatelessWidget {
                   ),
                 ),
               ),
+              // Nama PB di barisnya sendiri dan selalu utuh, sepanjang apa pun.
+              Text(
+                pb.name,
+                style: YbText.body(
+                  size: large ? 15 : 13,
+                  weight: FontWeight.w600,
+                  color: YbColors.onNight,
+                ),
+              ),
               Text(
                 venue,
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: YbText.body(size: large ? 15 : 13, color: soft),
               ),
