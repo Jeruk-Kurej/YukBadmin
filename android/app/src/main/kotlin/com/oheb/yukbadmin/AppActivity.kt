@@ -4,6 +4,7 @@ import android.content.Intent
 import android.content.IntentSender
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
+import android.os.Build
 import android.os.Bundle
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -26,6 +27,12 @@ class AppActivity : FlutterActivity() {
         // Dibuka lagi dari daftar aplikasi terakhir bukan ketukan baru.
         val fromRecents = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
         if (savedInstanceState == null && !fromRecents) noteOpened(intent)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            // Layar pembuka bawaan HP memudarkan koknya dulu sebelum pergi,
+            // padahal app melanjutkan kok yang sama. Dilepas langsung supaya
+            // koknya tidak berkedip dan awal animasinya tidak tertutup.
+            splashScreen.setOnExitAnimationListener { it.remove() }
+        }
         super.onCreate(savedInstanceState)
         lockPhoneToPortrait(resources.configuration)
     }
@@ -55,7 +62,7 @@ class AppActivity : FlutterActivity() {
         }
     }
 
-    /** Pasangannya di app_icon.dart dan phone_notifications.dart. */
+    /** Pasangannya di app_icon.dart, phone_notifications.dart, dan main.dart. */
     private fun handle(call: MethodCall, result: MethodChannel.Result) {
         val store = MoodStore(this)
         when (call.method) {
@@ -88,6 +95,7 @@ class AppActivity : FlutterActivity() {
                 result.success(openedFromNotification)
                 openedFromNotification = false
             }
+            "version" -> result.success(Build.VERSION.SDK_INT)
             else -> result.notImplemented()
         }
     }

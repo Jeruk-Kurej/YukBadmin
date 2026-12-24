@@ -357,7 +357,7 @@ class _AdminShopDetailPageState extends ConsumerState<AdminShopDetailPage> {
                       borderRadius: BorderRadius.circular(YbRadius.sm),
                       child: SizedBox.square(
                         dimension: 48,
-                        child: ProductImage(product: p),
+                        child: ProductImage(product: p, thumb: true),
                       ),
                     ),
                     title: p.name,
