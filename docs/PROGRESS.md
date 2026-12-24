@@ -2,6 +2,15 @@
 
 Terakhir diperbarui: 24 Desember 2026, oleh Hanzelius. Sebelumnya oleh Bryan.
 
+## Pembaruan 24 Desember 2026 (malam): catat iuran dari foto
+
+- **Catat dari foto** di Iuran sesi (`/sesi/:id/catat-iuran`): foto buku catatan atau teks dari grup dibaca, namanya dicocokkan dengan member, lalu pengurus memeriksa sebelum menyimpan. Nama yang belum dikenal bisa sekalian jadi member baru.
+- **Yang tidak disentuh:** iuran yang sudah lunas, buktinya menunggu dicek, atau membernya batal ikut. Kehadiran juga tidak berubah.
+- **Yang harus dicek dulu:** nama yang mirip lebih dari satu member, beda satu huruf, orang yang sama dua kali, dan nominal yang beda dengan tagihannya.
+- **Tunai atau transfer** dibaca dari catatannya ("TF", "tunai"). Kalau tidak tertulis, ikut pilihan pengurus. Lunas transfer tanpa foto bukti disimpan di kolom baru `dues.transferred`: jalankan migrasi `20261224090000_cara_bayar.sql`. Sebelum dijalankan, lunasnya tetap tersimpan tapi tercatat tunai.
+- Pembaca fotonya sama dengan Impor catatan (`baca-catatan`), jadi tidak perlu deploy ulang. Tulisan soal Google di bawah foto dipendekkan.
+- **Hasil:** 1.265 tes lolos, `flutter analyze` bersih. Membaca foto catatan iuran sungguhan lewat Gemini belum dicoba.
+
 ## Pembaruan 24 Desember 2026 (malam): ringan di HP lama, pengenalan baru
 
 Dari masukan Hanzelius dan temannya, yang HP lamanya tersendat. Aturannya ada di `docs/DESIGN.md` §6a.

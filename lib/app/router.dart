@@ -42,6 +42,7 @@ import '../features/home/home_page.dart';
 import '../features/home/home_shell.dart';
 import '../features/manage/pages/dues_page.dart';
 import '../features/manage/pages/dues_system_page.dart';
+import '../features/manage/pages/dues_note_page.dart';
 import '../features/manage/pages/import_page.dart';
 import '../features/manage/pages/manage_shell.dart';
 import '../features/manage/pages/managers_page.dart';
@@ -489,6 +490,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/sesi/:id/iuran',
         builder: (_, state) =>
             SessionDuesPage(eventId: state.pathParameters['id']!),
+      ),
+      _Route(
+        path: '/sesi/:id/catat-iuran',
+        builder: (_, state) =>
+            DuesNotePage(eventId: state.pathParameters['id']!),
       ),
       _Route(
         path: '/sesi/:id/pengingat',
