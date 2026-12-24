@@ -153,7 +153,7 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  _label('Waktu dan hari'),
+                  _label('Waktu main'),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,
@@ -169,6 +169,15 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                             ),
                           ),
                         ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  _label('Hari main'),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
                       YbChoiceChip(
                         label: 'Hari kerja',
                         selected: _draft.weekdaysOnly,

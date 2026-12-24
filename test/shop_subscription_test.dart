@@ -461,7 +461,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Bayar Rp147.000'));
       await tester.pumpAndSettle();
-      expect(find.text('Kerja sama aktif'), findsOneWidget);
+      expect(find.text('Paket Plus'), findsOneWidget);
       expect(find.textContaining('1 dari 10 produk'), findsOneWidget);
       final log = await c.read(paymentLogProvider.future);
       expect(log.first.kind, PaymentKind.penawaranToko);

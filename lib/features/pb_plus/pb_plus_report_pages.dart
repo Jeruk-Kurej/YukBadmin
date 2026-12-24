@@ -3,9 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme.dart';
-import '../../core/widgets/yb_brand.dart' show YbCollapsingTitle;
+import '../../core/widgets/yb_brand.dart' show YbNightHeader, YbNightLayout;
 import '../../core/widgets/yb_widgets.dart';
-import '../manage/pages/manage_widgets.dart' show PageHeader;
 import '../manage/state/manage_providers.dart';
 import 'pb_plus_paywall.dart';
 import 'pb_plus_providers.dart';
@@ -47,18 +46,12 @@ class _PlusFeatureScaffold extends ConsumerWidget {
       return PlusPaywall(scene: scene, status: async.value);
     }
     return Scaffold(
-      body: YbCollapsingTitle(
-        title: title,
-        back: true,
-        child: SafeArea(
-          bottom: false,
-          child: ListView(
-            padding: EdgeInsets.fromLTRB(20, 16, 20, ybScrollBottom(context)),
-            children: [
-              PageHeader(title: title),
-              const SizedBox(height: 16),
-              body,
-            ],
+      body: YbNightLayout(
+        header: YbNightHeader(title: title),
+        body: Builder(
+          builder: (context) => ListView(
+            padding: EdgeInsets.fromLTRB(16, 0, 16, ybScrollBottom(context)),
+            children: [body],
           ),
         ),
       ),

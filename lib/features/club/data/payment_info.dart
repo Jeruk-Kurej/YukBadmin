@@ -6,12 +6,19 @@ class PaymentWay {
     required this.detail,
     this.copy,
     this.cash = false,
+    this.number,
+    this.holder,
   });
 
   final String title;
   final String detail;
   final String? copy;
   final bool cash;
+
+  /// Nomor rekening seperti yang ditulis pengurus, dan nama pemiliknya. Null
+  /// kalau tulisannya tidak dikenali.
+  final String? number;
+  final String? holder;
 }
 
 final _account = RegExp(
@@ -46,6 +53,8 @@ List<PaymentWay> paymentWays(String? info) {
           title: _capital(m[1]!.trim()),
           detail: name == null ? m[2]! : '${m[2]} a.n. $name',
           copy: m[2]!.replaceAll(RegExp(r'[^\d]'), ''),
+          number: m[2],
+          holder: name,
         ),
       );
     } else if (_cash.firstMatch(part) case final m?) {

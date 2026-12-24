@@ -34,6 +34,10 @@ void main() {
 
     c.read(routerProvider).go('/pb-ku/pb-smash-surabaya');
     await tester.pumpAndSettle();
-    expect(icons(), Brightness.dark, reason: 'detail PB-ku berlatar terang');
+    expect(icons(), Brightness.light, reason: 'PB-ku berkepala gelap');
+
+    c.read(routerProvider).go('/cari/peta');
+    await tester.pumpAndSettle();
+    expect(icons(), Brightness.dark, reason: 'peta berlatar terang');
   });
 }

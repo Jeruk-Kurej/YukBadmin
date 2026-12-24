@@ -193,8 +193,15 @@ Future<void> _deliver(Ref ref, List<PhoneAlert> current) async {
   if (notifier == null) return;
   final byServer = ref.read(pushRegistrationProvider);
   for (final a in fresh) {
-    // Pengingat iuran sudah dikirim server, jangan muncul dua kali.
-    if (byServer && a.key.startsWith('${NoticeKind.reminder.name}|')) continue;
+    // Pengingat iuran dan kabar kurang bayar sudah dikirim server, jangan
+    // muncul dua kali.
+    if (byServer &&
+        const [
+          NoticeKind.reminder,
+          NoticeKind.short,
+        ].any((k) => a.key.startsWith('${k.name}|'))) {
+      continue;
+    }
     await notifier.show(
       id: a.key.hashCode & 0x7fffffff,
       title: a.title,

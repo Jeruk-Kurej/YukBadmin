@@ -152,6 +152,9 @@ Map<String, Object?> _dueColumns(Due d) => {
   'paid_at': d.paidAt?.toUtc().toIso8601String(),
   'cancelled_at': d.cancelledAt?.toUtc().toIso8601String(),
   'reminded_at': d.remindedAt?.toUtc().toIso8601String(),
+  'received': d.received,
+  'received_at': d.receivedAt?.toUtc().toIso8601String(),
+  'part_proofs': [for (final p in d.partProofs) _storagePath(p)],
   'proof_path': _storagePath(d.proof?.path),
   'proof_status': d.proof?.status.name,
   'proof_reason': d.proof?.reason,
@@ -169,6 +172,12 @@ Map<String, Object?> _dueColumns(Due d) => {
 /// Kolom pengingat otomatis. Dikirim terpisah dari kolom iuran lain, supaya
 /// server yang belum mengenalnya tidak ikut menolak status bayarnya.
 const _reminderColumns = {'remind_next_at', 'remind_every_days'};
+
+/// Kolom uang yang masuk sebagian. Di iuran baru tidak dikirim selama masih
+/// kosong, supaya server yang belum mengenalnya tidak menolak iurannya. Saat
+/// berubah justru harus satu kiriman dengan kolom buktinya: kalau ditolak,
+/// buktinya tetap menunggu dicek.
+const _partialColumns = {'received', 'received_at', 'part_proofs'};
 
 /// Tagihannya sudah beres, jadi server mengosongkan jadwalnya sendiri.
 bool _reminderEnded(Map<String, Object?> due) =>
@@ -297,6 +306,9 @@ List<SyncOp> diffManage(ManageState before, ManageState after) {
           if (!_reminderColumns.contains(c.key)) c.key: c.value,
       };
       if (prev == null) {
+        if (values['received'] == 0) {
+          values.removeWhere((c, _) => _partialColumns.contains(c));
+        }
         upserts.add(SyncOp(table, SyncKind.insert, key, values));
       } else {
         final changed = {
@@ -601,12 +613,20 @@ SessionEvent eventFromRow(Map<String, dynamic> r) {
           d.cast<String, dynamic>(),
         ),
     },
+    createdAt: _time(r['created_at']),
   );
 }
 
 Due dueFromRow(Map<String, dynamic> d) => Due(
   amount: d['amount'] as int,
   paid: d['paid'] as bool,
+  received: (d['received'] as int?) ?? 0,
+  receivedAt: _time(d['received_at']),
+  partProofs: [
+    for (final p in d['part_proofs'] as List? ?? const [])
+      '$storagePrefix'
+          'bukti-transfer/$p',
+  ],
   paidAt: _time(d['paid_at']),
   cancelledAt: _time(d['cancelled_at']),
   remindedAt: _time(d['reminded_at']),

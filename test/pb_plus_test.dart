@@ -375,16 +375,42 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('PB Gratis'), findsOneWidget);
       expect(find.text('Member aktif 0 dari 35'), findsOneWidget);
-      expect(find.textContaining('Rp49.000 untuk 1 bulan'), findsOneWidget);
-      expect(find.textContaining('Rp490.000 untuk 1 tahun'), findsOneWidget);
-      expect(find.textContaining('gratis 2 bulan'), findsOneWidget);
+      // Beda kedua paket dalam satu tabel, dan paket sendiri ditandai.
+      expect(find.text('Gratis'), findsOneWidget);
+      expect(find.text('Tanpa batas'), findsOneWidget);
+      expect(find.text('Paketmu'), findsOneWidget);
+      // Satu tombol bayar yang harganya mengikuti pilihan.
+      expect(find.text('Bayar Rp49.000'), findsOneWidget);
 
-      await tap(tester, find.textContaining('Rp49.000 untuk 1 bulan'));
+      await tap(tester, find.text('Bayar Rp49.000'));
       expect(find.text('PB Plus'), findsWidgets);
       expect(find.textContaining('Berlaku sampai'), findsOneWidget);
       expect(c.read(manageProvider).pb!.isPlus(_now), isTrue);
-      expect(find.textContaining('Perpanjang Rp49.000'), findsOneWidget);
-      expect(find.text('Laporan kas bulanan'), findsOneWidget);
+      expect(find.text('Perpanjang Rp49.000'), findsOneWidget);
+      // Fitur Plus bisa langsung dibuka dari sini.
+      await tap(tester, find.text('Rekap kehadiran').first);
+      expect(c.read(routerProvider).state.uri.path, '/kelola/rekap-kehadiran');
+    });
+
+    testWidgets('Paket PB: pilih 1 tahun, tombol dan masa berlaku mengikuti', (
+      tester,
+    ) async {
+      final c = await start(tester);
+      c.read(routerProvider).push('/kelola/paket');
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('1 tahun'),
+        150,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Gratis 2 bulan'), findsOneWidget);
+      await tap(tester, find.text('1 tahun'));
+      expect(find.text('Bayar Rp49.000'), findsNothing);
+      await tap(tester, find.text('Bayar Rp490.000'));
+      expect(
+        c.read(manageProvider).pb!.plusUntil,
+        DateTime(_now.year + 1, _now.month, _now.day, _now.hour, _now.minute),
+      );
     });
 
     testWidgets(

@@ -1,14 +1,17 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/data/load_state.dart';
 import '../../../app/theme.dart';
-import '../../../core/widgets/yb_brand.dart' show YbCollapsingTitle;
+import '../../../core/widgets/fit_text.dart';
+import '../../../core/widgets/yb_brand.dart' show YbNightHeader, YbNightLayout;
 import '../../../core/widgets/yb_widgets.dart';
 import '../../competition/data/competition_models.dart' show shortDate;
 import '../../gear/state/gear_providers.dart';
-import '../../manage/pages/manage_widgets.dart' show PageHeader;
+import '../../manage/state/manage_providers.dart' show nowProvider;
 import '../data/stats_models.dart';
 import '../state/stats_providers.dart';
 import 'shop_plan_page.dart' show ShopUnavailable;
@@ -22,14 +25,14 @@ class ShopStatsRow extends StatelessWidget {
     return YbListRow(
       icon: Icons.insights_outlined,
       title: 'Statistik Pengunjung',
-      subtitle: 'Tayangan, tekan, dan kontak WhatsApp 30 hari terakhir',
+      subtitle: 'Berapa kali produkmu dilihat, dibuka, dan ditanyakan',
       onTap: () => context.push('/toko-saya/statistik'),
     );
   }
 }
 
 /// Statistik Pengunjung toko: berapa kali produk terlihat, dibuka, dan
-/// berapa orang menghubungi lewat WhatsApp dalam 30 hari terakhir.
+/// berapa kali tombol WhatsApp ditekan dalam 30 hari terakhir.
 class ShopStatsPage extends ConsumerWidget {
   const ShopStatsPage({super.key});
 
@@ -37,17 +40,21 @@ class ShopStatsPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final shop = ref.watch(ownShopProvider.select((s) => s.shop));
     final repo = ref.watch(statsRepositoryProvider);
+    final stats = shop == null || repo == null
+        ? null
+        : ref.watch(shopStatsProvider(shop.id)).value;
     return Scaffold(
-      body: YbCollapsingTitle(
-        title: 'Statistik Pengunjung',
-        back: true,
-        child: SafeArea(
-          bottom: false,
-          child: ListView(
-            padding: EdgeInsets.fromLTRB(20, 16, 20, ybScrollBottom(context)),
+      body: YbNightLayout(
+        header: YbNightHeader(
+          title: 'Statistik Pengunjung',
+          bottom: stats == null || stats.isEmpty
+              ? const Text('30 hari terakhir')
+              : _Funnel(stats: stats),
+        ),
+        body: Builder(
+          builder: (context) => ListView(
+            padding: EdgeInsets.fromLTRB(16, 0, 16, ybScrollBottom(context)),
             children: [
-              const PageHeader(title: 'Statistik Pengunjung'),
-              const SizedBox(height: 16),
               if (shop == null)
                 const ShopUnavailable()
               else if (repo == null)
@@ -112,93 +119,23 @@ class _StatsContent extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final maxTaps = stats.weekly.fold<int>(
-      1,
-      (m, w) => w.taps > m ? w.taps : m,
-    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Tiga angka utama dalam satu papan skor, supaya lebarnya seragam dan
-        // bisa dibandingkan sekali lihat.
-        YbCard(
-          look: YbCardLook.board,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _Figure(
-                label: 'Tayangan',
-                value: stats.impressions,
-                hint: 'Produk muncul di layar pemain',
-              ),
-              const _FigureDivider(),
-              _Figure(
-                label: 'Tekan produk',
-                value: stats.taps,
-                hint: 'Pemain membuka halaman produk',
-              ),
-              const _FigureDivider(),
-              _Figure(
-                label: 'Kontak WhatsApp',
-                value: stats.contacts,
-                hint: 'Pemain menekan tombol WhatsApp',
-              ),
-            ],
-          ),
-        ),
         if (stats.topProducts.isNotEmpty) ...[
-          const SizedBox(height: 24),
-          YbSectionTitle('Produk teratas'),
+          const YbSectionTitle('Produk paling sering dibuka'),
           const SizedBox(height: 10),
-          YbGroup(
-            look: YbCardLook.edged,
-            children: [
-              for (final p in stats.topProducts)
-                YbListRow(
-                  title: p.name,
-                  subtitle: '${p.taps} tekan · ${p.contacts} kontak',
-                ),
-            ],
-          ),
+          _ProductTable(products: stats.topProducts),
+          const SizedBox(height: 28),
         ],
         if (stats.weekly.isNotEmpty) ...[
-          const SizedBox(height: 24),
-          YbSectionTitle('Tren mingguan'),
+          const YbSectionTitle('Per minggu'),
           const SizedBox(height: 10),
-          YbCard(
-            look: YbCardLook.edged,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final w in stats.weekly)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Minggu ${shortDate(w.weekStart)} · ${w.taps} tekan, '
-                          '${w.contacts} kontak',
-                          style: YbText.body(size: 13, color: YbColors.muted),
-                        ),
-                        const SizedBox(height: 4),
-                        LinearProgressIndicator(
-                          value: w.taps / maxTaps,
-                          minHeight: 8,
-                          color: YbColors.primary,
-                          backgroundColor: YbColors.line,
-                          borderRadius: BorderRadius.circular(YbRadius.sm),
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
-          ),
+          _WeekChart(weeks: stats.weekly, now: ref.watch(nowProvider)()),
+          const SizedBox(height: 28),
         ],
         if (stats.sources.isNotEmpty) ...[
-          const SizedBox(height: 24),
-          YbSectionTitle('Sumber kunjungan'),
+          const YbSectionTitle('Produk dibuka dari'),
           const SizedBox(height: 10),
           YbGroup(
             look: YbCardLook.edged,
@@ -207,68 +144,322 @@ class _StatsContent extends ConsumerWidget {
                 YbListRow(
                   title: e.key.label,
                   trailing: Text(
-                    '${e.value} tekan',
-                    style: YbText.body(size: 14, color: YbColors.muted),
+                    '${_count(e.value)} kali',
+                    style: YbText.body(weight: FontWeight.w600),
                   ),
                 ),
             ],
           ),
+          const SizedBox(height: 28),
         ],
-        const SizedBox(height: 24),
-        YbSectionTitle('Peminat'),
-        const SizedBox(height: 10),
+        const YbSectionTitle('Peminat'),
+        const SizedBox(height: 4),
         _Interested(shopId: shopId),
       ],
     );
   }
 }
 
-class _Figure extends StatelessWidget {
-  const _Figure({required this.label, required this.value, required this.hint});
+/// "1.280"
+String _count(int n) => formatRupiah(n).substring(2);
 
-  final String label;
-  final int value;
-  final String hint;
+/// Tiga angka utama sebagai corong: dari sekian kali tampil, sekian dibuka,
+/// lalu sekian yang menghubungi. Panjang batangnya sebanding dengan angkanya.
+class _Funnel extends StatelessWidget {
+  const _Funnel({required this.stats});
+
+  final ShopStats stats;
 
   @override
   Widget build(BuildContext context) {
-    final soft = YbColors.onNight.withValues(alpha: 0.75);
-    return MergeSemantics(
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  style: YbText.body(
-                    size: 15,
-                    weight: FontWeight.w600,
-                    color: YbColors.onNight,
+    final steps = [
+      (stats.impressions, 'kali produkmu tampil di layar'),
+      (stats.taps, 'kali halaman produk dibuka'),
+      (stats.contacts, 'kali tombol WhatsApp ditekan'),
+    ];
+    final top = steps.fold(1, (m, s) => s.$1 > m ? s.$1 : m);
+    final number = MediaQuery.textScalerOf(context)
+        .scale(76)
+        .clamp(76.0, 104.0);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text('30 hari terakhir', textAlign: TextAlign.center),
+        const SizedBox(height: 14),
+        for (final (value, label) in steps)
+          MergeSemantics(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: number,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        _count(value),
+                        style: YbText.score(size: 36, color: YbColors.onNight),
+                        softWrap: false,
+                      ),
+                    ),
                   ),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          label,
+                          textAlign: TextAlign.start,
+                          style: YbText.body(
+                            size: 14,
+                            color: YbColors.onNight.withValues(alpha: 0.85),
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        LinearProgressIndicator(
+                          value: value / top,
+                          minHeight: 8,
+                          color: YbColors.accent,
+                          backgroundColor: YbColors.onNight.withValues(
+                            alpha: 0.14,
+                          ),
+                          borderRadius: BorderRadius.circular(YbRadius.pill),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Produk teratas sebagai tabel kecil: nama, berapa kali dibuka, dan berapa
+/// kali berlanjut ke WhatsApp.
+class _ProductTable extends StatelessWidget {
+  const _ProductTable({required this.products});
+
+  final List<TopProduct> products;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final column = math.max(66.0, box.maxWidth * 0.21);
+      final headStyle = YbText.body(size: 13, color: YbColors.muted);
+      // Kepala kolom sama besar, walau "WhatsApp" lebih panjang.
+      final headSize = ybFitSize(
+        context,
+        const ['Dibuka', 'WhatsApp'],
+        headStyle,
+        column - 8,
+        min: 10,
+      );
+      Widget cell(Widget child) => Container(
+        width: column,
+        padding: const EdgeInsets.only(left: 8),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerRight,
+          child: child,
+        ),
+      );
+      Widget row(Widget name, Widget taps, Widget contacts, double pad) =>
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16, vertical: pad),
+            child: Row(
+              children: [
+                Expanded(child: name),
+                cell(taps),
+                cell(contacts),
+              ],
+            ),
+          );
+      Text head(String text) => Text(
+        text,
+        style: headStyle.copyWith(fontSize: headSize),
+        textScaler: TextScaler.noScaling,
+        softWrap: false,
+      );
+      return YbCard(
+        look: YbCardLook.edged,
+        padding: EdgeInsets.zero,
+        child: Column(
+          children: [
+            ExcludeSemantics(
+              child: row(head('Produk'), head('Dibuka'), head('WhatsApp'), 10),
+            ),
+            for (final p in products) ...[
+              Divider(height: 1, color: YbColors.line),
+              Semantics(
+                label:
+                    '${p.name}, dibuka ${p.taps} kali, '
+                    'WhatsApp ${p.contacts} kali',
+                excludeSemantics: true,
+                child: row(
+                  Text(p.name, style: YbText.body(weight: FontWeight.w600)),
+                  Text(
+                    _count(p.taps),
+                    style: YbText.score(size: 20),
+                    softWrap: false,
+                  ),
+                  Text(
+                    _count(p.contacts),
+                    style: YbText.score(size: 20),
+                    softWrap: false,
+                  ),
+                  12,
                 ),
-                Text(hint, style: YbText.body(size: 12, color: soft)),
+              ),
+            ],
+          ],
+        ),
+      );
+    },
+  );
+}
+
+/// Dua batang per minggu: dibuka dan WhatsApp. Angkanya ditulis di atas
+/// batang, jadi tidak bergantung pada warna saja.
+class _WeekChart extends StatelessWidget {
+  const _WeekChart({required this.weeks, required this.now});
+
+  final List<WeekStat> weeks;
+  final DateTime now;
+
+  static const _height = 96.0;
+
+  Color get _contact => YbColors.isDark ? YbColors.accent : YbBrand.limeDot;
+
+  String _range(WeekStat w) {
+    final start = w.weekStart;
+    final end = DateTime(start.year, start.month, start.day + 6);
+    final today = DateTime(now.year, now.month, now.day);
+    if (!today.isBefore(start) && !today.isAfter(end)) return 'Minggu ini';
+    return start.month == end.month
+        ? '${start.day}–${shortDate(end)}'
+        : '${shortDate(start)}–${shortDate(end)}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final top = weeks.fold(
+      1,
+      (m, w) => [m, w.taps, w.contacts].reduce((a, b) => a > b ? a : b),
+    );
+    Widget bar(int value, Color color) => Expanded(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              _count(value),
+              style: YbText.score(size: 16),
+              softWrap: false,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Container(
+            height: (_height * value / top).clamp(3.0, _height),
+            margin: const EdgeInsets.symmetric(horizontal: 2),
+            decoration: BoxDecoration(
+              color: color,
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(5),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    Widget key(Color color, String text) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 12,
+          height: 12,
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(3),
+          ),
+        ),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(
+            text,
+            style: YbText.body(size: 13, color: YbColors.muted),
+          ),
+        ),
+      ],
+    );
+    return YbCard(
+      look: YbCardLook.edged,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ExcludeSemantics(
+            child: Wrap(
+              spacing: 16,
+              runSpacing: 4,
+              children: [
+                key(YbColors.primary, 'Produk dibuka'),
+                key(_contact, 'WhatsApp ditekan'),
               ],
             ),
           ),
-          const SizedBox(width: 12),
-          Text(
-            '$value',
-            style: YbText.display(size: 32, color: YbColors.onNight),
+          const SizedBox(height: 14),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              for (final w in weeks)
+                Expanded(
+                  child: Semantics(
+                    label:
+                        '${_range(w)}, dibuka ${w.taps} kali, '
+                        'WhatsApp ${w.contacts} kali',
+                    excludeSemantics: true,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          bar(w.taps, YbColors.primary),
+                          bar(w.contacts, _contact),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          Divider(height: 1, thickness: 1, color: YbColors.control),
+          const SizedBox(height: 8),
+          ExcludeSemantics(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final w in weeks)
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 3),
+                      child: Text(
+                        _range(w),
+                        textAlign: TextAlign.center,
+                        style: YbText.body(size: 12, color: YbColors.muted),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ],
       ),
     );
   }
-}
-
-class _FigureDivider extends StatelessWidget {
-  const _FigureDivider();
-
-  @override
-  Widget build(BuildContext context) =>
-      Divider(height: 24, color: YbColors.onNight.withValues(alpha: 0.2));
 }
 
 class _Interested extends ConsumerWidget {
@@ -297,7 +488,7 @@ class _Interested extends ConsumerWidget {
         children: [
           Text(
             'Hanya pemain yang mengizinkan yang tampil di sini, jadi '
-            'jumlahnya bisa lebih kecil dari total tekan.',
+            'jumlahnya bisa lebih sedikit dari angka di atas.',
             style: YbText.body(size: 13, color: YbColors.muted),
           ),
           const SizedBox(height: 10),
@@ -312,8 +503,10 @@ class _Interested extends ConsumerWidget {
           else
             YbPagedGroup<Interested>(
               items: list,
-              itemBuilder: (i) =>
-                  YbListRow(title: i.name, subtitle: '${i.taps} tekan'),
+              itemBuilder: (i) => YbListRow(
+                title: i.name,
+                subtitle: 'Membuka produkmu ${_count(i.taps)} kali',
+              ),
             ),
         ],
       ),

@@ -89,6 +89,7 @@ Map<String, Object?> eventToJson(SessionEvent e) => {
   'quota': e.quota,
   'waitlist': e.waitlist,
   'promoted': e.promoted.toList(),
+  'createdAt': e.createdAt?.toIso8601String(),
 };
 
 SessionEvent eventFromJson(Object? json) {
@@ -131,6 +132,10 @@ SessionEvent eventFromJson(Object? json) {
     quota: m['quota'] as int?,
     waitlist: [for (final w in (m['waitlist'] as List?) ?? []) w as String],
     promoted: {for (final p in (m['promoted'] as List?) ?? []) p as String},
+    createdAt: switch (m['createdAt']) {
+      final String at => DateTime.parse(at),
+      _ => null,
+    },
   );
 }
 
@@ -173,6 +178,11 @@ Map<String, Object?> _dueToJson(Due d) => {
   'remindedAt': d.remindedAt?.toIso8601String(),
   'remindNextAt': ?d.remindNextAt?.toIso8601String(),
   'remindEveryDays': ?d.remindEveryDays,
+  if (d.received > 0) ...{
+    'received': d.received,
+    'partProofs': d.partProofs,
+    'receivedAt': d.receivedAt?.toIso8601String(),
+  },
   if (d.refund case final r?)
     'refund': {
       'status': r.status.name,
@@ -199,9 +209,13 @@ Due _dueFromJson(Object? json) {
   final cancelledAt = m['cancelledAt'] as String?;
   final remindedAt = m['remindedAt'] as String?;
   final remindNextAt = m['remindNextAt'] as String?;
+  final receivedAt = m['receivedAt'] as String?;
   return Due(
     amount: m['amount']! as int,
     paid: m['paid']! as bool,
+    received: (m['received'] as int?) ?? 0,
+    partProofs: [...(m['partProofs'] as List? ?? const []).cast<String>()],
+    receivedAt: receivedAt == null ? null : DateTime.parse(receivedAt),
     paidAt: paidAt == null ? null : DateTime.parse(paidAt),
     cancelledAt: cancelledAt == null ? null : DateTime.parse(cancelledAt),
     remindedAt: remindedAt == null ? null : DateTime.parse(remindedAt),

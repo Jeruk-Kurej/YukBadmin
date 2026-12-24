@@ -240,18 +240,40 @@ begin
 end $$;
 select public._oko('kalimat: ' || label, public._kalimat(selesai::interval, ke) = harap)
 from (values
-  ('belum main A', '-1 day', 0, 'Satu langkah lagi sebelum main 🏸 | PB Oto: bayar iuran Rp30.000 untuk {sesi}, ya.'),
-  ('belum main B', '-1 day', 1, 'Budi, tempatmu sudah siap 🙌 | PB Oto: tinggal iuran Rp30.000 untuk {sesi}.'),
-  ('sedang main A', '-1 hour', 2, 'Satu langkah lagi sebelum main 🏸 | PB Oto: bayar iuran Rp30.000 untuk {sesi}, ya.'),
-  ('0 hari A', '1 minute', 0, 'Halo Budi, iurannya belum masuk 🏸 | PB Oto: Rp30.000 untuk {sesi}. Bayar sekarang, nanti tinggal main.'),
-  ('2 hari B', '71 hours', 1, 'Ada yang ketinggalan, Budi 👀 | PB Oto: iuran Rp30.000 untuk {sesi}. Sebentar saja, kok.'),
-  ('3 hari A', '72 hours', 0, 'Budi, masih ingat iuran ini? 🤔 | PB Oto: Rp30.000 untuk {sesi}. Sudah 3 hari kami tunggu.'),
-  ('6 hari B', '6 days 23 hours', 3, 'Shuttlecock-nya sudah habis dipakai 😅 | Iurannya yang belum masuk. PB Oto: Rp30.000 untuk {sesi}.'),
-  ('7 hari A', '7 days', 2, 'SUDAH 7 HARI, Budi 😮 | PB Oto: Rp30.000 untuk {sesi} BELUM dibayar. Yuk, bereskan hari ini.'),
-  ('13 hari B', '13 days 23 hours', 1, 'Tolong jangan lupa lagi, ya 🙏 | Pengurus PB Oto masih menunggu Rp30.000 untuk {sesi}.'),
-  ('14 hari A', '14 days', 0, 'IURAN BELUM DIBAYAR ❗ | PB Oto: Rp30.000 untuk {sesi}, sudah 14 hari. Mohon dibayar hari ini.'),
-  ('40 hari B', '40 days', 1, 'Budi, kami masih menunggu 😔 | PB Oto: Rp30.000 untuk {sesi}, sudah 40 hari. Kalau ada kendala, kabari pengurus, ya.')
+  ('belum main A', '-1 day', 0, 'Mau main? Iurannya dulu, ya 🏸 | Dari PB Oto: Rp30.000 untuk {sesi}.'),
+  ('belum main B', '-1 day', 1, 'Budi, iurannya sudah belum? 🙌 | Dari PB Oto: Rp30.000 untuk {sesi}. Bayar sekarang, mainnya jadi tenang.'),
+  ('sedang main A', '-1 hour', 2, 'Mau main? Iurannya dulu, ya 🏸 | Dari PB Oto: Rp30.000 untuk {sesi}.'),
+  ('0 hari A', '1 minute', 0, 'Oh iya, iurannya belum! 👀 | Dari PB Oto: Rp30.000 untuk {sesi}. Sebentar saja, kok.'),
+  ('2 hari B', '71 hours', 1, 'Budi, ada yang lupa dibayar 🏸 | Dari PB Oto: iuran Rp30.000 untuk {sesi}.'),
+  ('3 hari A', '72 hours', 0, 'Sesinya sudah, bayarnya belum 😅 | Dari PB Oto: Rp30.000 untuk {sesi}. Yuk, dibereskan.'),
+  ('6 hari B', '6 days 23 hours', 3, 'Budi, ini sudah 6 hari, lho ⏰ | Dari PB Oto: Rp30.000 untuk {sesi} belum dibayar.'),
+  ('7 hari A', '7 days', 2, 'SUDAH 7 HARI, Budi 😮 | Dari PB Oto: Rp30.000 untuk {sesi} belum dibayar. Yuk, bereskan hari ini.'),
+  ('13 hari B', '13 days 23 hours', 1, 'Seminggu lewat, iurannya mana? 😟 | Dari PB Oto: Rp30.000 untuk {sesi} masih ditunggu pengurus.'),
+  ('14 hari A', '14 days', 0, 'IURAN BELUM DIBAYAR ❗ | Dari PB Oto: Rp30.000 untuk {sesi}, sudah 14 hari. Mohon dibayar hari ini.'),
+  ('29 hari B', '29 days 23 hours', 1, '29 hari, Budi. Kami masih menunggu 😔 | Dari PB Oto: Rp30.000 untuk {sesi}. Kalau ada kendala, kabari pengurus, ya.'),
+  ('30 hari A', '30 days', 0, 'Budi, iuranmu sampai beku 🧊 | Dari PB Oto: Rp30.000 untuk {sesi}, sudah 30 hari. Yuk, cairkan hari ini.'),
+  ('45 hari B', '45 days', 1, 'SUDAH 45 HARI. Kabari pengurus, ya 🙏 | Dari PB Oto: Rp30.000 untuk {sesi} belum dibayar.')
 ) v(label, selesai, ke, harap);
+
+-- ---------------- Lewat 30 hari: paling sering seminggu sekali ----------------
+-- Jarak ke pengingat berikutnya, dalam hari, untuk sesi yang selesai sekian lama.
+create function public._jarak(selesai interval, tiap integer, bukti text default null) returns integer language plpgsql as $$
+begin
+  perform public._awal();
+  update public.session_events set start_at = now() - selesai - interval '2 hours' where id = 'eo-1';
+  update public.dues set remind_next_at = now() - interval '1 minute', remind_every_days = tiap, proof_status = bukti
+   where event_id = 'eo-1' and member_id = 'mo-budi';
+  perform public.run_due_reminders();
+  return round(extract(epoch from public._jadwal() - now()) / 86400);
+end $$;
+select public._oko('29 hari, tiap hari: tetap tiap hari', public._jarak('29 days 23 hours', 1) = 1 and public._antre() = 1);
+select public._oko('30 hari, tiap hari: jadi seminggu', public._jarak('30 days', 1) = 7 and public._antre() = 1);
+select public._oko('30 hari, tiap 3 hari: jadi seminggu', public._jarak('30 days', 3) = 7 and public._antre() = 1);
+select public._oko('60 hari, tiap minggu: tetap seminggu', public._jarak('60 days', 7) = 7 and public._antre() = 1);
+select public._oko('60 hari: pilihan pengurus tidak diubah',
+  (select remind_every_days from public.dues where event_id = 'eo-1' and member_id = 'mo-budi') = 7);
+select public._oko('60 hari, sekali: terkirim, lalu jadwalnya kosong', public._jarak('60 days', null) is null and public._antre() = 1);
+select public._oko('60 hari, bukti sedang dicek: hanya digeser sehari', public._jarak('60 days', 1, 'menunggu') = 1 and public._antre() = 0);
 
 -- ---------------- HP dan isi pesan ----------------
 select public._awal();

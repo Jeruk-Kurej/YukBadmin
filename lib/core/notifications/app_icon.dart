@@ -5,7 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// Jalur ke bagian Android app (AppActivity.kt).
 const phoneChannel = MethodChannel('yukbadmin/hp');
 
-/// Ekspresi ikon app menurut lama iuran belum dibayar.
+/// Tahap ikon app menurut lama iuran belum dibayar: nota di samping logo yang
+/// tersulut, terbakar, lalu membeku.
 ///
 /// Yang memakainya adalah Android (Mood.kt), karena ikon harus tetap berubah
 /// walau app tertutup. Aturan yang sama ditulis di sini supaya bisa dites;
@@ -15,7 +16,8 @@ enum AppMood {
   mohon(1),
   curiga(3),
   marah(7),
-  retak(14);
+  retak(14),
+  beku(30);
 
   const AppMood(this.fromDay);
 

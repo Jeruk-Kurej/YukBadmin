@@ -62,6 +62,41 @@ extension MembershipSummary on Membership {
           .length;
 }
 
+/// Satu iuran beserta sesinya.
+typedef SessionDue = (SessionEvent, Due);
+
+/// Iuran milik satu member di satu PB, dipilah menurut keadaannya.
+///
+/// `unpaid`: yang harus dibayar, dari yang paling lama. `open`: yang masih
+/// diurus, yaitu bukti yang menunggu dicek dan uang yang sedang dikembalikan.
+/// `done`: yang sudah selesai, dari yang terbaru. Iuran Rp0 dan tagihan sesi
+/// yang sudah dibatalkan tidak termasuk.
+({List<SessionDue> unpaid, List<SessionDue> open, List<SessionDue> done})
+memberDues(List<SessionEvent> events, String memberId) {
+  final unpaid = <SessionDue>[];
+  final open = <SessionDue>[];
+  final done = <SessionDue>[];
+  for (final e in events) {
+    final due = e.dues[memberId];
+    if (due == null) continue;
+    if (due.refund case final refund?) {
+      final settled = refund.status == RefundStatus.selesai || refund.rejected;
+      (settled ? done : open).add((e, due));
+    } else if (due.paid) {
+      done.add((e, due));
+    } else if (due.awaitingCheck) {
+      open.add((e, due));
+    } else if (due.billable) {
+      unpaid.add((e, due));
+    }
+  }
+  int oldest(SessionDue a, SessionDue b) => a.$1.start.compareTo(b.$1.start);
+  unpaid.sort(oldest);
+  open.sort(oldest);
+  done.sort((a, b) => oldest(b, a));
+  return (unpaid: unpaid, open: open, done: done);
+}
+
 Map<String, Object?> membershipToJson(Membership m) => {
   'pbId': m.pbId,
   'memberId': m.memberId,
