@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../core/data/in_parallel.dart';
 import '../../manage/data/manage_models.dart';
 import '../../manage/data/manage_sync.dart';
 import '../../pb/data/pb_models.dart';
@@ -23,63 +24,74 @@ class SupabaseMembership {
         .select('id, pb_id, type, pbs(fee_per_session, dues_system)')
         .eq('user_id', uid)
         .isFilter('archived_at', null);
-    final result = <Membership>[];
-    for (final m in mine) {
-      final pbId = m['pb_id'] as String;
-      final memberId = m['id'] as String;
-      final pb = m['pbs'] as Map<String, dynamic>?;
-      final events = await client
-          .from('session_events')
-          .select(
-            '*, attendance(member_id), rsvps(member_id, status, queued_at, promoted_at), dues(*)',
-          )
-          .eq('pb_id', pbId)
-          .order('start_at');
-      final list = <SessionEvent>[];
-      for (final row in events) {
-        var e = eventFromRow(row);
-        if (e.start.isAfter(DateTime.now())) {
-          // Hanya jumlah yang ikut, tanpa nama.
-          final going = await client.rpc(
-            'event_going_count',
-            params: {'p_event': e.id},
-          );
-          final mineIkut = e.rsvps[memberId] == Rsvp.ikut ? 1 : 0;
-          final others = ((going as int?) ?? 0) - mineIkut;
-          // Urutan di daftar tunggu, juga tanpa nama yang di depannya.
-          var waitlist = const <String>[];
-          if (e.rsvps[memberId] == Rsvp.tunggu) {
-            final pos = await client.rpc(
-              'event_wait_position',
-              params: {'p_event': e.id},
-            );
-            final ahead = ((pos as int?) ?? 1) - 1;
-            waitlist = [for (var i = 1; i <= ahead; i++) 'antre-$i', memberId];
-          }
-          e = e.copyWith(
-            rsvps: {
-              ...e.rsvps,
-              for (var i = 1; i <= others; i++) 'lain-$i': Rsvp.ikut,
-              for (final w in waitlist)
-                if (w != memberId) w: Rsvp.tunggu,
-            },
-            waitlist: waitlist,
-          );
-        }
-        list.add(e);
-      }
-      result.add(
+    final events = await inParallel(mine, (m) => _events(m['pb_id'] as String));
+    // Jumlah yang ikut ditanyakan per sesi. Kalau berjejer satu per satu, PB
+    // dengan jadwal berulang membuat pengguna menunggu belasan permintaan.
+    final now = DateTime.now();
+    final upcoming = [
+      for (final (i, m) in mine.indexed)
+        for (final e in events[i])
+          if (e.start.isAfter(now)) (memberId: m['id'] as String, event: e),
+    ];
+    final counted = await inParallel(
+      upcoming,
+      (x) => _withCounts(x.event, x.memberId),
+    );
+    final latest = Map<SessionEvent, SessionEvent>.identity()
+      ..addEntries([
+        for (final (i, x) in upcoming.indexed) MapEntry(x.event, counted[i]),
+      ]);
+    return [
+      for (final (i, m) in mine.indexed)
         Membership(
-          pbId: pbId,
-          memberId: memberId,
+          pbId: m['pb_id'] as String,
+          memberId: m['id'] as String,
           type: MemberType.values.byName(m['type'] as String),
-          fee: (pb?['fee_per_session'] as int?) ?? 0,
-          duesSystem: duesSystemFromRow(pb?['dues_system']),
-          events: list,
+          fee: ((m['pbs'] as Map?)?['fee_per_session'] as int?) ?? 0,
+          duesSystem: duesSystemFromRow((m['pbs'] as Map?)?['dues_system']),
+          events: [for (final e in events[i]) latest[e] ?? e],
         ),
+    ];
+  }
+
+  Future<List<SessionEvent>> _events(String pbId) async {
+    final rows = await client
+        .from('session_events')
+        .select(
+          '*, attendance(member_id), rsvps(member_id, status, queued_at, promoted_at), dues(*)',
+        )
+        .eq('pb_id', pbId)
+        .order('start_at');
+    return [for (final row in rows) eventFromRow(row)];
+  }
+
+  /// [e] dengan jumlah yang ikut dan urutan di daftar tunggu, keduanya tanpa
+  /// nama.
+  Future<SessionEvent> _withCounts(SessionEvent e, String memberId) async {
+    final going = await client.rpc(
+      'event_going_count',
+      params: {'p_event': e.id},
+    );
+    final mineIkut = e.rsvps[memberId] == Rsvp.ikut ? 1 : 0;
+    final others = ((going as int?) ?? 0) - mineIkut;
+    var waitlist = const <String>[];
+    if (e.rsvps[memberId] == Rsvp.tunggu) {
+      final pos = await client.rpc(
+        'event_wait_position',
+        params: {'p_event': e.id},
       );
+      final ahead = ((pos as int?) ?? 1) - 1;
+      waitlist = [for (var i = 1; i <= ahead; i++) 'antre-$i', memberId];
     }
-    return result;
+    return e.copyWith(
+      rsvps: {
+        ...e.rsvps,
+        for (var i = 1; i <= others; i++) 'lain-$i': Rsvp.ikut,
+        for (final w in waitlist)
+          if (w != memberId) w: Rsvp.tunggu,
+      },
+      waitlist: waitlist,
+    );
   }
 
   Future<void> setRsvp(String eventId, Rsvp rsvp) => client.rpc(

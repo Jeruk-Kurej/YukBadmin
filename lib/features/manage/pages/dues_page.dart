@@ -121,37 +121,31 @@ class DuesTabPage extends ConsumerWidget {
                 const SizedBox(height: 24),
                 YbSectionTitle('Per sesi'),
                 const SizedBox(height: 10),
-                YbGroup(
-                  look: YbCardLook.edged,
-                  children: [
-                    for (final e in sessions)
-                      YbListRow(
-                        title: e.title,
-                        subtitle:
-                            '${formatSessionDate(e.start, now)} · ${e.timeRange}',
-                        onTap: () => context.push('/sesi/${e.id}/iuran'),
-                        chevron: true,
-                        trailing: e.proofsToCheck > 0
-                            ? YbStatusText(
-                                '${e.proofsToCheck} bukti baru',
-                                tone: YbTagTone.pending,
-                              )
-                            : e.dues.values.every((d) => d.free)
-                            ? const YbStatusText(
-                                'Tanpa iuran',
-                                tone: YbTagTone.neutral,
-                              )
-                            : e.unpaidCount == 0
-                            ? const YbStatusText(
-                                'Lunas',
-                                tone: YbTagTone.success,
-                              )
-                            : YbStatusText(
-                                '${e.unpaidCount} belum',
-                                tone: YbTagTone.warning,
-                              ),
-                      ),
-                  ],
+                YbPagedGroup(
+                  items: sessions,
+                  itemBuilder: (e) => YbListRow(
+                    title: e.title,
+                    subtitle:
+                        '${formatSessionDate(e.start, now)} · ${e.timeRange}',
+                    onTap: () => context.push('/sesi/${e.id}/iuran'),
+                    chevron: true,
+                    trailing: e.proofsToCheck > 0
+                        ? YbStatusText(
+                            '${e.proofsToCheck} bukti baru',
+                            tone: YbTagTone.pending,
+                          )
+                        : e.dues.values.every((d) => d.free)
+                        ? const YbStatusText(
+                            'Tanpa iuran',
+                            tone: YbTagTone.neutral,
+                          )
+                        : e.unpaidCount == 0
+                        ? const YbStatusText('Lunas', tone: YbTagTone.success)
+                        : YbStatusText(
+                            '${e.unpaidCount} belum',
+                            tone: YbTagTone.warning,
+                          ),
+                  ),
                 ),
               ],
             ],
@@ -192,8 +186,9 @@ class _DuesSummary extends StatelessWidget {
   Widget build(BuildContext context) {
     final total = collected + outstanding;
     final ratio = total == 0 ? 0.0 : collected / total;
-    Widget amount(String label, int value, Color valueColor, Color dot) =>
-        Expanded(
+    Widget amount(String label, int value, Color valueColor, double minWidth) =>
+        ConstrainedBox(
+          constraints: BoxConstraints(minWidth: minWidth),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -203,34 +198,25 @@ class _DuesSummary extends StatelessWidget {
                     width: 8,
                     height: 8,
                     decoration: BoxDecoration(
-                      color: dot,
+                      color: valueColor,
                       shape: BoxShape.circle,
                     ),
                   ),
                   const SizedBox(width: 6),
-                  Flexible(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        label,
-                        style: YbText.body(
-                          size: 13,
-                          color: YbColors.onNight.withValues(alpha: 0.75),
-                        ),
-                        softWrap: false,
-                      ),
+                  Text(
+                    label,
+                    style: YbText.body(
+                      size: 13,
+                      color: YbColors.onNight.withValues(alpha: 0.75),
                     ),
+                    softWrap: false,
                   ),
                 ],
               ),
               const SizedBox(height: 4),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: YbRollingText(
-                  formatRupiah(value),
-                  style: YbText.score(size: 30, color: valueColor),
-                ),
+              YbRollingText(
+                formatRupiah(value),
+                style: YbText.score(size: 30, color: valueColor),
               ),
             ],
           ),
@@ -242,17 +228,23 @@ class _DuesSummary extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              amount('Terkumpul', collected, YbColors.accent, YbColors.accent),
-              const SizedBox(width: 16),
-              amount(
-                'Belum masuk',
-                outstanding,
-                YbColors.onNight,
-                YbColors.onNight,
-              ),
-            ],
+          // Mengecil bersama kalau salah satunya panjang, supaya kedua angka
+          // selalu sama besar dan sejajar.
+          LayoutBuilder(
+            builder: (context, box) {
+              final half = (box.maxWidth - 16) / 2;
+              return FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Row(
+                  children: [
+                    amount('Terkumpul', collected, YbColors.accent, half),
+                    const SizedBox(width: 16),
+                    amount('Belum masuk', outstanding, YbColors.onNight, half),
+                  ],
+                ),
+              );
+            },
           ),
           const SizedBox(height: 14),
           Semantics(
