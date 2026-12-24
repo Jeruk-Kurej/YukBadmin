@@ -56,15 +56,21 @@ class _YbLoopState extends ConsumerState<YbLoop>
 }
 
 /// Titik cetak di panel limau, membesar ke bawah seperti gradasi koran.
-/// [from] adalah awalnya dari atas, bagian dari tinggi.
-void paintPrintDots(Canvas canvas, Size size, {required double from}) {
+/// [from] adalah awalnya dari atas, bagian dari tinggi. [color] untuk panel
+/// yang warnanya bukan limau.
+void paintPrintDots(
+  Canvas canvas,
+  Size size, {
+  required double from,
+  Color color = YbBrand.limeDot,
+}) {
   const gap = 12.0;
   const row = gap * 0.82;
   final start = size.height * from;
   final rows = ((size.height - start) / row).floor();
   if (rows < 1) return;
   final paint = Paint()
-    ..color = YbBrand.limeDot
+    ..color = color
     ..strokeCap = StrokeCap.round;
   for (var r = 0; r <= rows; r++) {
     final radius = r / rows * gap * 0.42;

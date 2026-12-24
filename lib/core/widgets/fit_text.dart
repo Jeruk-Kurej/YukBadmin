@@ -149,3 +149,37 @@ class YbFitText extends StatelessWidget {
     },
   );
 }
+
+/// Tulisan yang sebisanya satu baris: mengecil sedikit kalau hampir muat. Di
+/// layar sempit atau huruf besar, turun baris dengan ukuran semula. Tidak
+/// pernah terpotong, jadi cocok untuk tanggal dan jam.
+///
+/// Tidak bisa dipakai di dalam `IntrinsicHeight`, sama seperti [YbFitText].
+class YbOneLine extends StatelessWidget {
+  const YbOneLine(this.text, {super.key, required this.style});
+
+  final String text;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final full = MediaQuery.textScalerOf(context).scale(style.fontSize!);
+      final size = ybFitSize(context, [text], style, box.maxWidth, min: 0);
+      if (size < full * 0.88) {
+        // "19.00–21.00" tidak dipatahkan di tengah.
+        return Text(
+          text.replaceAll('–', '\u2060–\u2060'),
+          semanticsLabel: text,
+          style: style,
+        );
+      }
+      return Text(
+        text,
+        style: style.copyWith(fontSize: size),
+        textScaler: TextScaler.noScaling,
+        softWrap: false,
+      );
+    },
+  );
+}

@@ -149,7 +149,7 @@ class _ClubMemberViewState extends ConsumerState<ClubMemberView> {
               Text(
                 late
                     ? 'Sesi mulai dalam ${hoursLeft.ceil()} jam'
-                    : 'Batal ikut sesi ${_dateShort(e.start)}?',
+                    : 'Batal ikut sesi ${formatDate(e.start)}?',
                 style: YbText.display(size: 22),
               ),
               const SizedBox(height: 8),
@@ -284,7 +284,7 @@ class _ClubMemberViewState extends ConsumerState<ClubMemberView> {
             children: [
               for (final (e, due) in history.take(_historyRows))
                 YbListRow(
-                  title: _dateShort(e.start),
+                  title: formatFullDate(e.start),
                   subtitle: '${e.title} · ${formatRupiah(due.moneyIn)}',
                   trailing: switch (due.refund?.status) {
                     null => const YbStatusText(
@@ -412,11 +412,9 @@ class _ClubMemberViewState extends ConsumerState<ClubMemberView> {
                   '${formatRupiah(sys.shuttlePrice)} per shuttlecock'
             : '${formatRupiah(_pb.feePerSession)} per sesi',
       ),
-      fact('Dibayar', switch (sys.timing) {
-        DuesTiming.sebelum => 'Sebelum main',
-        DuesTiming.setelahTetap => 'Setelah main, kalau kamu hadir',
-        DuesTiming.perOrang => 'Setelah main',
-      }),
+      if (sys.timing == DuesTiming.setelahTetap)
+        fact('Dibayar', 'Setelah main, kalau kamu hadir'),
+      fact('Batas bayar', sys.deadlineRule),
       if (sys.timing == DuesTiming.sebelum)
         fact(
           'Batal ikut',
@@ -437,10 +435,6 @@ class _ClubMemberViewState extends ConsumerState<ClubMemberView> {
     ];
   }
 }
-
-/// "Jumat, 25 Des"
-String _dateShort(DateTime d) =>
-    '${dayNames[d.weekday]}, ${d.day} ${monthNames[d.month - 1].substring(0, 3)}';
 
 /// Keterangan di bawah sakelar ikut. `todo`: ada yang perlu dikerjakan member.
 ({String text, bool todo})? _answerNote(
@@ -832,7 +826,7 @@ class _OpenDue extends StatelessWidget {
             amount: refund == null ? due.remaining : due.moneyIn,
           ),
           Text(
-            formatDate(event.start),
+            '${formatFullDate(event.start)}, ${event.timeRange}',
             style: YbText.body(size: 14, color: YbColors.muted),
           ),
           const SizedBox(height: 8),
@@ -877,7 +871,7 @@ class _PaidSlip extends StatelessWidget {
                 ),
               ),
               Text(
-                '${event.title}, ${_dateShort(event.start)}',
+                '${event.title}, ${formatFullDate(event.start)}',
                 style: YbText.body(size: 14, color: YbColors.muted),
               ),
             ],

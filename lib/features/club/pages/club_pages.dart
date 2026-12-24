@@ -5,23 +5,27 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/data/load_state.dart';
 import '../../../app/theme.dart';
+import '../../../core/widgets/fit_text.dart' show ybCompact;
 import '../../../core/widgets/mascot.dart';
 import '../../../core/widgets/ticket.dart';
 import '../../../core/widgets/yb_brand.dart'
     show YbCollapsingTitle, YbNightHeader, YbNightLayout, YbNightTextButton;
 import '../../../core/widgets/yb_widgets.dart';
+import '../../manage/data/manage_models.dart'
+    show DueStage, lateText, longestLate;
 import '../../manage/state/manage_providers.dart';
 import '../../pb/data/pb_models.dart';
 import '../../pb/state/providers.dart';
 import '../data/club_models.dart';
 import '../state/club_providers.dart';
+import 'bill_slip.dart' show DueStageLook;
 import 'club_view.dart';
 import 'membership_empty.dart';
 import 'session_ticket.dart' show TicketDateStub, TicketEmptyStub;
 
 /// Satu hal yang perlu diketahui member di kartu PB-ku. `todo`: perlu
-/// dikerjakan.
-typedef ClubAction = ({String label, IconData icon, bool todo});
+/// dikerjakan. `stage`: seberapa lewat batas bayarnya, untuk warna pilnya.
+typedef ClubAction = ({String label, IconData icon, bool todo, DueStage stage});
 
 /// Yang perlu dikerjakan member di satu PB, uang dulu. Kosong kalau tidak ada:
 /// kartu tidak perlu berkata "beres" untuk sesuatu yang memang kosong.
@@ -29,25 +33,32 @@ List<ClubAction> clubActions(Membership m, DateTime now) {
   final unanswered = m.unansweredCount(now);
   final dues = memberDues(m.events, m.memberId);
   final owed = dues.unpaid.fold(0, (sum, d) => sum + d.$2.remaining);
+  final late = longestLate(m.deadlines(), now);
   final waiting = dues.open.where((d) => d.$2.awaitingCheck).length;
   return [
     if (owed > 0)
       (
-        label: 'Bayar ${formatRupiahShort(owed)}',
+        label: [
+          'Bayar ${formatRupiahShort(owed)}',
+          if (late != null) lateText(late),
+        ].join(', '),
         icon: Icons.payments_outlined,
         todo: true,
+        stage: DueStage.of(late),
       ),
     if (unanswered > 0)
       (
         label: 'Jawab $unanswered sesi',
         icon: Icons.how_to_reg_outlined,
         todo: true,
+        stage: DueStage.onTime,
       ),
     if (owed == 0 && waiting > 0)
       (
         label: '$waiting bukti menunggu dicek',
         icon: Icons.hourglass_empty,
         todo: false,
+        stage: DueStage.onTime,
       ),
   ];
 }
@@ -259,8 +270,8 @@ class _ClubCard extends StatelessWidget {
   }
 }
 
-/// Ajakan di kartu PB-ku. Hanya yang paling penting yang berupa pil limau;
-/// sisanya tulisan biasa.
+/// Ajakan di kartu PB-ku. Hanya yang paling penting yang berupa pil; sisanya
+/// tulisan biasa. Pil iuran yang telat sewarna dengan kartu tagihannya.
 class _ActionLabel extends StatelessWidget {
   const _ActionLabel(this.action, {required this.first});
 
@@ -271,27 +282,33 @@ class _ActionLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     final pill = first && action.todo;
     final color = pill
-        ? YbColors.onAccent
+        ? action.stage.ink
         : action.todo
         ? YbColors.accent
         : YbColors.onNight.withValues(alpha: 0.78);
+    // Mengecil sedikit supaya tetap satu baris. Dengan huruf besar, turun
+    // baris.
+    final wrap = ybCompact(context);
+    final label = Text(
+      action.label,
+      // Tanpa ini tinggi tiketnya tetap dihitung untuk dua baris.
+      softWrap: wrap,
+      style: YbText.body(size: 13, weight: FontWeight.w700, color: color),
+    );
     final row = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         Icon(action.icon, size: 16, color: color),
         const SizedBox(width: 6),
         Flexible(
-          child: Text(
-            action.label,
-            style: YbText.body(size: 13, weight: FontWeight.w700, color: color),
-          ),
+          child: wrap ? label : FittedBox(fit: BoxFit.scaleDown, child: label),
         ),
       ],
     );
     if (!pill) return row;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: YbColors.accent,
+        color: action.stage.fill,
         borderRadius: BorderRadius.circular(YbRadius.pill),
       ),
       child: Padding(
