@@ -79,7 +79,7 @@ Hal penting:
 
 ## Edge Function `baca-catatan` (impor catatan dari foto)
 
-Kode: `supabase/functions/baca-catatan/index.ts`. Fungsi menerima foto (base64) dari layar Impor catatan, membacanya dengan Gemini (`gemini-3.5-flash-lite`) dari Google AI Studio, lalu mengembalikan baris member yang diperiksa pengurus sebelum disimpan. Foto tidak disimpan di server. Hanya pengguna yang sudah masuk yang bisa memanggilnya: selain verify_jwt di gateway (yang juga meloloskan publishable key), fungsi memeriksa token pemanggil ke Supabase Auth dan menjawab 401 kalau belum masuk.
+Kode: `supabase/functions/baca-catatan/index.ts`. Fungsi menerima foto (base64) dari layar Impor catatan dan Catat dari foto di Iuran sesi, membacanya dengan Gemini (`gemini-3.5-flash-lite`) dari Google AI Studio, lalu mengembalikan baris member yang diperiksa pengurus sebelum disimpan. Foto tidak disimpan di server. Hanya pengguna yang sudah masuk yang bisa memanggilnya: selain verify_jwt di gateway (yang juga meloloskan publishable key), fungsi memeriksa token pemanggil ke Supabase Auth dan menjawab 401 kalau belum masuk.
 
 Memasang (sekali, oleh anggota tim yang punya akses project):
 
