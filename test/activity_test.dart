@@ -159,7 +159,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip(RegExp('^Notifikasi')));
       await tester.pumpAndSettle();
-      expect(find.text('Perlu tindakan'), findsWidgets);
+      expect(find.text('PB Smash Surabaya'), findsWidgets);
+      expect(find.text('Bayar'), findsWidgets);
       // Tidak ada catatan biru di bawah daftar.
       expect(find.textContaining('Notifikasi HP muncul'), findsNothing);
     });

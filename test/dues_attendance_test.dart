@@ -191,21 +191,22 @@ void main() {
       expect(find.text('Orang 26'), findsOneWidget);
     });
 
-    testWidgets('layar kecil dan teks besar: tidak meluber, tinggi baris sama', (
-      tester,
-    ) async {
-      await start(tester, size: const Size(320, 640), textScale: 1.3);
-      n.saveAttendance(e, ids.toSet());
-      await open(tester, 'iuran');
-      final heights = {
-        for (final b
-            in find.widgetWithText(OutlinedButton, 'Tandai lunas').evaluate())
-          b.size!.height,
-      };
-      expect(heights, hasLength(1));
-      await tap(tester, find.byTooltip('Halaman berikutnya'));
-      expect(tester.takeException(), isNull);
-    });
+    testWidgets(
+      'layar kecil dan teks besar: tidak meluber, tinggi baris sama',
+      (tester) async {
+        await start(tester, size: const Size(320, 640), textScale: 1.3);
+        n.saveAttendance(e, ids.toSet());
+        await open(tester, 'iuran');
+        final heights = {
+          for (final b
+              in find.widgetWithText(OutlinedButton, 'Tandai lunas').evaluate())
+            b.size!.height,
+        };
+        expect(heights, hasLength(1));
+        await tap(tester, find.byTooltip('Halaman berikutnya'));
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 
   group('kehadiran per halaman', () {
@@ -273,11 +274,12 @@ void main() {
     await start(tester, size: const Size(320, 640), textScale: 1.3);
     n.saveAttendance(e, ids.take(12).toSet());
     await open(tester, 'pengingat');
-    expect(find.text('12 orang'), findsOneWidget);
-    expect(find.text('Salin pesan'), findsNWidgets(10));
+    expect(find.text('12 penerima'), findsOneWidget);
+    final copy = find.byTooltip(RegExp('^Salin pesan untuk '));
+    expect(copy, findsNWidgets(10));
     await tap(tester, find.byTooltip('Halaman berikutnya'));
-    expect(find.text('Salin pesan'), findsNWidgets(2));
-    expect(tester.getTopLeft(find.text('Penerima')).dy, greaterThan(56));
+    expect(copy, findsNWidgets(2));
+    expect(tester.getTopLeft(find.text('12 penerima')).dy, greaterThan(56));
     expect(find.text('Orang 11').hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

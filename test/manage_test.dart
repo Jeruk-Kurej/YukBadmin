@@ -327,12 +327,12 @@ void main() {
       await tester.tap(find.text('B'));
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
-        field('Misal: 150000'),
+        field('Misal: 150.000'),
         120,
         scrollable: find.byType(Scrollable).first,
       );
       await tester.pumpAndSettle();
-      await tester.enterText(field('Misal: 150000'), '150000');
+      await tester.enterText(field('Misal: 150.000'), '150000');
       await tester.pumpAndSettle();
       await tester.tap(find.text('Lanjut'));
       await tester.pumpAndSettle();

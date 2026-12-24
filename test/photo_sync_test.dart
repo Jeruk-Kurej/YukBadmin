@@ -414,7 +414,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.ensureVisible(field('Misal: Raket Falcon 80'));
       await tester.enterText(field('Misal: Raket Falcon 80'), 'Grip Dua Foto');
-      await tester.enterText(field('Misal: 1250000'), '30000');
+      await tester.enterText(field('Misal: 1.250.000'), '30000');
       await tester.pumpAndSettle();
       await tester.tap(find.text('Simpan produk'));
       await tester.pumpAndSettle();

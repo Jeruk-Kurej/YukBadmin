@@ -221,7 +221,7 @@ void main() {
 
     testWidgets('menyimpan tidak bertanya', (tester) async {
       final c = await start(tester, open: '/kelola/sistem-iuran');
-      // Tanpa menggulir: tombol Simpan ada di kepala halaman.
+      // Tanpa menggulir: tombol Simpan selalu terlihat di bar bawah.
       await tester.tap(find.text(DuesTiming.perOrang.label));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Simpan'));

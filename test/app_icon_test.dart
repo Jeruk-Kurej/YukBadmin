@@ -71,7 +71,9 @@ void main() {
         (168, AppMood.marah),
         (335, AppMood.marah),
         (336, AppMood.retak),
-        (5000, AppMood.retak),
+        (719, AppMood.retak),
+        (720, AppMood.beku),
+        (5000, AppMood.beku),
       ]) {
         expect(after(Duration(hours: hours)), mood, reason: '$hours jam');
       }

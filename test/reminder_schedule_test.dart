@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,6 +12,7 @@ import 'package:yukbadmin/app/realtime_sync.dart';
 import 'package:yukbadmin/app/router.dart';
 import 'package:yukbadmin/core/data/local_store.dart';
 import 'package:yukbadmin/core/data/supabase_config.dart';
+import 'package:yukbadmin/core/notifications/app_icon.dart';
 import 'package:yukbadmin/core/widgets/yb_widgets.dart';
 import 'package:yukbadmin/features/manage/data/manage_codec.dart';
 import 'package:yukbadmin/features/manage/data/manage_models.dart';
@@ -242,6 +244,28 @@ void main() {
       );
       expect(label(at, 3), endsWith('tiap 3 hari'));
       expect(label(now, 1), 'Otomatis sebentar lagi');
+    });
+
+    test('lewat 30 hari: yang berulang tertulis tiap minggu', () {
+      String? label(int daysAgo, int? every) => autoReminderLabel(
+        unpaid.withReminder(at, every),
+        now,
+        ended: now.subtract(Duration(days: daysAgo)),
+      );
+      expect(label(29, 1), endsWith('tiap hari'));
+      expect(label(30, 1), endsWith('tiap minggu'));
+      expect(label(30, 3), endsWith('tiap minggu'));
+      expect(label(30, 7), endsWith('tiap minggu'));
+      expect(label(30, null), endsWith('sekali'));
+    });
+
+    test('batas 30 hari sama dengan server dan ikon beku', () {
+      final sql = File(
+        'supabase/migrations/20261223120000_kalimat_pengingat.sql',
+      ).readAsStringSync();
+      expect(sql, contains("interval '$weeklyReminderAfterDays days'"));
+      expect(sql, contains('v_n < $weeklyReminderAfterDays then'));
+      expect(AppMood.beku.fromDay, weeklyReminderAfterDays);
     });
 
     test('bawaan: besok di jam yang sama, kelipatan 5 menit', () {
