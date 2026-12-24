@@ -67,6 +67,7 @@ abstract final class CacheKeys {
   static const themeMode = 'v1.themeMode';
   static const look = 'v1.look';
   static const membership = 'v1.membership';
+  static const pbList = 'v1.pbList';
   static const playerTourSeen = 'v1.playerTourSeen';
   static const profilePublic = 'v1.profilePublic';
   static const shareInterest = 'v1.shareInterest';
@@ -106,13 +107,15 @@ T readCached<T>(
   }
 }
 
-/// Menulis nilai ke cache sebagai JSON. Null berarti hapus.
+/// Menulis nilai ke cache sebagai JSON. Null berarti hapus. Isi yang sama
+/// tidak ditulis ulang: menulis ke penyimpanan HP lama itu lambat.
 void writeCached(LocalStore store, String key, Object? json) {
   if (json == null) {
     store.remove(key);
-  } else {
-    store.write(key, jsonEncode(json));
+    return;
   }
+  final text = jsonEncode(json);
+  if (text != store.read(key)) store.write(key, text);
 }
 
 /// Angka terbesar di akhir id seperti "m-12", supaya id baru tidak bentrok

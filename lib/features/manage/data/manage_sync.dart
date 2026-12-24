@@ -285,11 +285,42 @@ bool _same(Object? a, Object? b) {
   return a == b;
 }
 
+/// [a] dan [b] tanpa isi yang objeknya persis sama di keduanya.
+(List<T>, List<T>) _withoutShared<T extends Object>(List<T> a, List<T> b) {
+  if (identical(a, b)) return (<T>[], <T>[]);
+  final shared = (Set<T>.identity()..addAll(a)).intersection(
+    Set<T>.identity()..addAll(b),
+  );
+  return (
+    [
+      for (final x in a)
+        if (!shared.contains(x)) x,
+    ],
+    [
+      for (final x in b)
+        if (!shared.contains(x)) x,
+    ],
+  );
+}
+
 /// Perubahan yang perlu dikirim supaya server sama dengan [after]. Update
 /// hanya berisi kolom yang berubah, supaya kolom yang diisi member dari HP
 /// lain (bukti transfer, pengajuan pengembalian) tidak tertimpa salinan
 /// lama pengurus.
+///
+/// Dipanggil tiap pengurus mengubah sesuatu, sedangkan PB lama punya ratusan
+/// sesi. Sesi dan member yang tidak disentuh masih objek yang sama, jadi
+/// barisnya tidak perlu dihitung dan dibandingkan.
 List<SyncOp> diffManage(ManageState before, ManageState after) {
+  if (before.pb?.id == after.pb?.id) {
+    final (oldEvents, newEvents) = _withoutShared(before.events, after.events);
+    final (oldMembers, newMembers) = _withoutShared(
+      before.members,
+      after.members,
+    );
+    before = before.copyWith(events: oldEvents, members: oldMembers);
+    after = after.copyWith(events: newEvents, members: newMembers);
+  }
   final a = manageRows(before);
   final b = manageRows(after);
   final upserts = <SyncOp>[];
@@ -463,11 +494,37 @@ Future<List<ManagedPb>> loadManagedPbs(SupabaseClient client) async {
 
 /// Data PB [pbId] dari Supabase.
 Future<ManageState> loadManage(SupabaseClient client, String pbId) async {
-  final pbRow = await client
-      .from('pbs')
-      .select('*, pb_sessions(*), pb_private(payment_info)')
-      .eq('id', pbId)
-      .single();
+  // Diambil bersamaan: berjejer berarti menunggu empat kali perjalanan ke
+  // server.
+  final loaded = await Future.wait<Object>([
+    client
+        .from('pbs')
+        .select('*, pb_sessions(*), pb_private(payment_info)')
+        .eq('id', pbId)
+        .single(),
+    client
+        .from('members')
+        .select()
+        .eq('pb_id', pbId)
+        .isFilter('archived_at', null)
+        .order('created_at'),
+    client
+        .from('session_events')
+        .select(
+          '*, attendance(member_id), rsvps(member_id, status, queued_at, promoted_at), dues(*)',
+        )
+        .eq('pb_id', pbId)
+        .order('start_at'),
+    client
+        .from('pb_managers')
+        .select()
+        .eq('pb_id', pbId)
+        .eq('role', 'pengurus'),
+  ]);
+  final pbRow = loaded[0] as PostgrestMap;
+  final members = loaded[1] as PostgrestList;
+  final events = loaded[2] as PostgrestList;
+  final managers = loaded[3] as PostgrestList;
   final private = pbRow['pb_private'];
   final paymentInfo = private is Map
       ? private['payment_info'] as String?
@@ -475,24 +532,6 @@ Future<ManageState> loadManage(SupabaseClient client, String pbId) async {
             ? (private.first as Map)['payment_info'] as String?
             : null);
   final pb = pbFromRow(pbRow);
-  final members = await client
-      .from('members')
-      .select()
-      .eq('pb_id', pbId)
-      .isFilter('archived_at', null)
-      .order('created_at');
-  final events = await client
-      .from('session_events')
-      .select(
-        '*, attendance(member_id), rsvps(member_id, status, queued_at, promoted_at), dues(*)',
-      )
-      .eq('pb_id', pbId)
-      .order('start_at');
-  final managers = await client
-      .from('pb_managers')
-      .select()
-      .eq('pb_id', pbId)
-      .eq('role', 'pengurus');
   return ManageState(
     pb: Pb(
       id: pb.id,
