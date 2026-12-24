@@ -182,7 +182,7 @@ class AccountPage extends ConsumerWidget {
                 ],
               ),
             ),
-            Padding(
+            _PageBody(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -342,25 +342,41 @@ class AccountPage extends ConsumerWidget {
                   if (mode != AccountMode.admin &&
                       (!manage.hasPb || !shop.hasShop)) ...[
                     const SizedBox(height: 24),
-                    _RoleCourt([
-                      if (!manage.hasPb)
-                        (
-                          key: roleKey,
-                          title: 'Punya PB sendiri?',
-                          subtitle: 'Atur member, jadwal, dan iuran',
-                          semanticLabel: 'Punya PB sendiri? Daftarkan PB',
-                          onTap: () => context.push('/daftar-pb'),
-                        ),
-                      if (!shop.hasShop)
-                        (
-                          key: null,
-                          title: 'Punya toko perlengkapan?',
-                          subtitle: 'Tampilkan produkmu di YukBadmin',
-                          semanticLabel:
-                              'Punya toko perlengkapan? Ajukan kerja sama',
-                          onTap: () => context.push('/daftar-toko'),
-                        ),
-                    ]),
+                    if (!manage.hasPb) ...[
+                      _RoleInvite(
+                        key: roleKey,
+                        icon: Icons.groups_outlined,
+                        title: 'Punya PB sendiri?',
+                        subtitle: 'Atur member, jadwal, iuran',
+                        semanticLabel: 'Punya PB sendiri? Daftarkan PB',
+                        background: YbColors.night,
+                        foreground: YbColors.onNight,
+                        accent: YbColors.accent,
+                        onAccent: YbColors.onAccent,
+                        // Aksen limau di bayangan, tepi ikon, dan net supaya
+                        // setema dengan kartu toko di atas latar biru malam.
+                        shadow: YbColors.accent,
+                        iconEdge: YbColors.accent,
+                        net: true,
+                        netColor: YbColors.accent.withValues(alpha: 0.35),
+                        onTap: () => context.push('/daftar-pb'),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+                    if (!shop.hasShop)
+                      _RoleInvite(
+                        icon: Icons.storefront_outlined,
+                        title: 'Punya toko perlengkapan?',
+                        subtitle: 'Tampilkan produkmu di YukBadmin',
+                        semanticLabel:
+                            'Punya toko perlengkapan? Ajukan kerja sama',
+                        background: YbColors.accent,
+                        foreground: YbColors.onAccent,
+                        accent: YbColors.onAccent,
+                        onAccent: YbColors.accent,
+                        net: true,
+                        onTap: () => context.push('/daftar-toko'),
+                      ),
                   ],
                   if (mode == AccountMode.player) ...[
                     const SizedBox(height: 24),
@@ -492,6 +508,20 @@ class AccountPage extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Isi halaman di bawah kepala, di lapisannya sendiri: saat digulir cukup
+/// digeser, tidak digambar ulang.
+class _PageBody extends StatelessWidget {
+  const _PageBody({required this.padding, required this.child});
+
+  final EdgeInsets padding;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => RepaintBoundary(
+    child: Padding(padding: padding, child: child),
+  );
 }
 
 /// Satu pilihan mode di daftar Ganti mode.
@@ -682,9 +712,12 @@ class _LevelPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scaler = MediaQuery.textScalerOf(context);
+    final soft = YbText.body(
+      size: 12,
+      color: YbColors.onNight.withValues(alpha: 0.75),
+    );
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
       decoration: BoxDecoration(
         color: YbBrand.nightGlow.withValues(alpha: 0.7),
         borderRadius: BorderRadius.circular(YbRadius.lg),
@@ -724,41 +757,36 @@ class _LevelPanel extends StatelessWidget {
             ],
           ),
           Text(
-            levelDescriptions[level]!,
+            levelDescription(level),
             style: YbText.body(
               size: 14,
               color: YbColors.onNight.withValues(alpha: 0.85),
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           Semantics(
-            label: 'Urutan level: F, E, D, C, B, A, lalu S',
+            label:
+                'Urutan level dari F untuk pemula sampai S untuk atlet. '
+                'Levelmu ${level.label}.',
             excludeSemantics: true,
-            child: Row(
-              spacing: 4,
+            child: Column(
               children: [
-                for (final l in Level.values)
-                  Expanded(
-                    child: Container(
-                      height: scaler.scale(34),
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: l == level
-                            ? YbColors.accent
-                            : YbColors.onNight.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(YbRadius.sm),
-                      ),
+                LevelScale(from: level),
+                const SizedBox(height: 5),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Flexible(child: Text('Pemula', style: soft)),
+                    const SizedBox(width: 12),
+                    Flexible(
                       child: Text(
-                        l.label,
-                        style: YbText.score(
-                          size: 20,
-                          color: l == level
-                              ? YbColors.onAccent
-                              : YbColors.onNight.withValues(alpha: 0.8),
-                        ),
+                        'Atlet',
+                        textAlign: TextAlign.end,
+                        style: soft,
                       ),
                     ),
-                  ),
+                  ],
+                ),
               ],
             ),
           ),
@@ -1008,7 +1036,11 @@ class _AvatarButton extends ConsumerWidget {
                 child: ClipOval(
                   child: avatar == null
                       ? initialsView
-                      : YbPhoto(path: avatar, fallback: initialsView),
+                      : YbPhoto(
+                          path: avatar,
+                          fallback: initialsView,
+                          thumb: true,
+                        ),
                 ),
               ),
               Positioned(
@@ -1037,178 +1069,12 @@ class _AvatarButton extends ConsumerWidget {
   }
 }
 
-/// Satu sisi [_RoleCourt].
-typedef _CourtSide = ({
-  Key? key,
-  String title,
-  String subtitle,
-  String semanticLabel,
-  VoidCallback onTap,
-});
-
-/// Ajakan membuka peran baru, digambar sebagai satu lapangan dilihat dari
-/// atas: satu sisi untuk PB, satu sisi untuk toko, dan net di tengahnya. Di
-/// layar sempit lapangannya diputar, jadi netnya mendatar. Kalau salah satunya
-/// sudah ada, yang tersisa tampil sendiri di depan net.
-class _RoleCourt extends StatelessWidget {
-  const _RoleCourt(this.sides);
-
-  final List<_CourtSide> sides;
-
-  @override
-  Widget build(BuildContext context) {
-    final roomy =
-        MediaQuery.sizeOf(context).width /
-            MediaQuery.textScalerOf(context).scale(1) >=
-        350;
-    final split = sides.length > 1 && roomy;
-
-    Widget side(_CourtSide s) {
-      final arrow = Icon(
-        Icons.arrow_forward_rounded,
-        size: 24,
-        color: YbColors.accent,
-      );
-      final text = Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            s.title,
-            style: YbText.display(size: 17, color: YbColors.onNight),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            s.subtitle,
-            style: YbText.body(
-              size: 14,
-              color: YbColors.onNight.withValues(alpha: 0.78),
-            ),
-          ),
-        ],
-      );
-      return Semantics(
-        key: s.key,
-        button: true,
-        label: s.semanticLabel,
-        excludeSemantics: true,
-        onTap: s.onTap,
-        child: InkWell(
-          onTap: s.onTap,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 16, 18),
-            child: split
-                ? Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [text, const SizedBox(height: 14), arrow],
-                  )
-                : Row(
-                    children: [
-                      Expanded(child: text),
-                      const SizedBox(width: 12),
-                      arrow,
-                      if (sides.length > 1) const SizedBox(width: 4),
-                    ],
-                  ),
-          ),
-        ),
-      );
-    }
-
-    return Container(
-      decoration: BoxDecoration(
-        color: YbColors.night,
-        borderRadius: BorderRadius.circular(YbRadius.lg),
-        border: Border.all(color: YbDepth.popEdge, width: 1.5),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Material(
-        type: MaterialType.transparency,
-        child: CustomPaint(
-          painter: _CourtLines(YbColors.onNight.withValues(alpha: 0.22)),
-          child: sides.length > 1 && !split
-              ? Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    side(sides.first),
-                    const _CourtNet(axis: Axis.horizontal),
-                    side(sides.last),
-                  ],
-                )
-              : IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(child: side(sides.first)),
-                      const _CourtNet(axis: Axis.vertical),
-                      if (split)
-                        Expanded(child: side(sides.last))
-                      else
-                        const SizedBox(width: 26),
-                    ],
-                  ),
-                ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Net di [_RoleCourt], dilihat dari atas.
-class _CourtNet extends StatelessWidget {
-  const _CourtNet({required this.axis});
-
-  /// Arah bentangannya.
-  final Axis axis;
-
-  @override
-  Widget build(BuildContext context) {
-    final side = BorderSide(color: YbColors.accent, width: 1.5);
-    final upright = axis == Axis.vertical;
-    return Container(
-      width: upright ? 14 : null,
-      height: upright ? null : 14,
-      decoration: BoxDecoration(
-        color: YbColors.night,
-        border: upright
-            ? Border.symmetric(vertical: side)
-            : Border.symmetric(horizontal: side),
-      ),
-      child: ClipRect(
-        child: YbNetPattern(
-          color: YbColors.accent.withValues(alpha: 0.7),
-          cell: 7,
-        ),
-      ),
-    );
-  }
-}
-
-/// Garis batas lapangan di [_RoleCourt].
-class _CourtLines extends CustomPainter {
-  const _CourtLines(this.color);
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final line = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5;
-    canvas.drawRect((Offset.zero & size).deflate(8), line);
-  }
-
-  @override
-  bool shouldRepaint(_CourtLines old) => old.color != color;
-}
-
 /// Ajakan mendaftar peran baru (PB atau toko). Bentuknya sama supaya terbaca
 /// sebagai satu kelompok dengan pola net; warnanya berbeda supaya gampang
 /// dibedakan: toko limau, PB biru malam beraksen limau.
 class _RoleInvite extends StatelessWidget {
   const _RoleInvite({
+    super.key,
     required this.icon,
     required this.title,
     required this.subtitle,
@@ -1267,14 +1133,7 @@ class _RoleInvite extends StatelessWidget {
                     ? YbNetPattern(color: foreground.withValues(alpha: 0.07))
                     // Net berwarna hanya di sisi kanan dan memudar ke kiri,
                     // supaya tidak menabrak tulisan.
-                    : ShaderMask(
-                        blendMode: BlendMode.dstIn,
-                        shaderCallback: (rect) => const LinearGradient(
-                          colors: [Colors.transparent, Colors.black],
-                          stops: [0.45, 1],
-                        ).createShader(rect),
-                        child: YbNetPattern(color: netColor!),
-                      ),
+                    : YbNetPattern(color: netColor!, fadeInFrom: 0.45),
               ),
             Material(
               type: MaterialType.transparency,
