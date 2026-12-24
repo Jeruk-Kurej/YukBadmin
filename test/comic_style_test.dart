@@ -116,10 +116,10 @@ void main() {
 
   group('PB-ku', () {
     test('tanpa urusan, tidak ada ajakan', () {
-      expect(clubNextAction(_member('x'), _now), isNull);
+      expect(clubActions(_member('x'), _now), isEmpty);
       expect(
-        clubNextAction(_member('x', [_past(paid: false)]), _now)?.label,
-        'Bayar 1 iuran',
+        clubActions(_member('x', [_past(paid: false)]), _now).single.label,
+        'Bayar Rp150rb',
       );
     });
 

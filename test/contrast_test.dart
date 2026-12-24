@@ -288,7 +288,7 @@ void main() {
         await tester.pumpAndSettle();
         final style = tester.widget<FilledButton>(button).style!;
         final fill = style.backgroundColor!.resolve({})!;
-        expect(contrast(fill, YbColors.surface), greaterThanOrEqualTo(3));
+        expect(contrast(fill, YbColors.night), greaterThanOrEqualTo(3));
         expect(
           contrast(style.foregroundColor!.resolve({})!, fill),
           greaterThanOrEqualTo(4.5),
