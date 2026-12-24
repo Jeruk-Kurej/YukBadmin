@@ -284,6 +284,7 @@ Hero berbusur dengan nama PB dan panel angka; sorotan yang perlu ditindak (bukti
 
 Keputusan produk: **iuran dicatat per sesi per orang**, nominal diisi pengurus. App hanya mencatat status dan membantu menagih; uang tetap ditransfer di luar app.
 - **Sistem iuran** (`/kelola/sistem-iuran`): bayar sebelum main, setelah main dengan harga tetap, atau dihitung per orang (match + kok); batas jam pembatalan.
+- **Catat dari foto** (`/sesi/:id/catat-iuran`): foto buku catatan (dibaca Gemini) atau teks dari grup dicocokkan dengan member, diperiksa pengurus, lalu dicatat lunas tunai, lunas transfer, atau belum bayar. Yang sudah lunas tidak diubah.
 - **Iuran sesi**: tandai lunas (bisa dibatalkan lewat pesan "Batalkan"), "Bayar di muka" sebelum kehadiran dicatat, **Cek bukti** (Setujui jadi lunas, atau Tolak dengan alasan dan member bisa kirim ulang).
 - **Kirim pengingat**: per penerima lewat WhatsApp atau "Salin pesan". Yang sudah mengirim bukti tidak ikut diingatkan.
 - **Pembatalan** (`/kelola/pembatalan`): permintaan pengembalian dari member.

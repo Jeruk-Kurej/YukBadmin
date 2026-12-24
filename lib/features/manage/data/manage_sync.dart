@@ -149,6 +149,7 @@ String? _remote(String? path) =>
 Map<String, Object?> _dueColumns(Due d) => {
   'amount': d.amount,
   'paid': d.paid,
+  'transferred': d.transferred,
   'paid_at': d.paidAt?.toUtc().toIso8601String(),
   'cancelled_at': d.cancelledAt?.toUtc().toIso8601String(),
   'reminded_at': d.remindedAt?.toUtc().toIso8601String(),
@@ -178,6 +179,10 @@ const _reminderColumns = {'remind_next_at', 'remind_every_days'};
 /// berubah justru harus satu kiriman dengan kolom buktinya: kalau ditolak,
 /// buktinya tetap menunggu dicek.
 const _partialColumns = {'received', 'received_at', 'part_proofs'};
+
+/// Cara bayar tanpa bukti. Dikirim terpisah, supaya server yang belum
+/// mengenalnya tetap menerima status lunasnya.
+const _methodColumn = 'transferred';
 
 /// Tagihannya sudah beres, jadi server mengosongkan jadwalnya sendiri.
 bool _reminderEnded(Map<String, Object?> due) =>
@@ -334,7 +339,8 @@ List<SyncOp> diffManage(ManageState before, ManageState after) {
       final key = {for (final k in keyCols) k: entry.value[k]};
       final values = {
         for (final c in entry.value.entries)
-          if (!_reminderColumns.contains(c.key)) c.key: c.value,
+          if (!_reminderColumns.contains(c.key) && c.key != _methodColumn)
+            c.key: c.value,
       };
       if (prev == null) {
         if (values['received'] == 0) {
@@ -354,6 +360,12 @@ List<SyncOp> diffManage(ManageState before, ManageState after) {
       // Sesudah status bayarnya: jadwal yang dipasang selagi masih lunas akan
       // langsung dikosongkan server.
       if (table == 'dues') {
+        final transferred = entry.value[_methodColumn];
+        if (transferred != (prev?[_methodColumn] ?? false)) {
+          upserts.add(
+            SyncOp(table, SyncKind.update, key, {_methodColumn: transferred}),
+          );
+        }
         final reminder = _reminderOp(key, prev, entry.value);
         if (reminder != null) upserts.add(reminder);
       }
@@ -659,6 +671,7 @@ SessionEvent eventFromRow(Map<String, dynamic> r) {
 Due dueFromRow(Map<String, dynamic> d) => Due(
   amount: d['amount'] as int,
   paid: d['paid'] as bool,
+  transferred: (d['transferred'] as bool?) ?? false,
   received: (d['received'] as int?) ?? 0,
   receivedAt: _time(d['received_at']),
   partProofs: [

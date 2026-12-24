@@ -22,7 +22,7 @@ class RuleBasedNoteParser implements NoteParser {
     caseSensitive: false,
   );
   static final _paidWords = RegExp(
-    r'\b(lunas|sudah bayar|sdh bayar|udah bayar|paid|done|tf|transfer)\b|✅|✔|☑',
+    r'\b(lunas|sudah bayar|sdh bayar|udah bayar|paid|done|tf|trf|transfer|qris|tunai|cash)\b|✅|✔|☑',
     caseSensitive: false,
   );
   static final _unpaidWords = RegExp(
