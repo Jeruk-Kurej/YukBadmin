@@ -247,20 +247,33 @@ Future<bool> ensureCanAddMembers(BuildContext context, WidgetRef ref) async {
   return false;
 }
 
-/// Ujung kanan baris menuju fitur Plus. Untuk PB Gratis tampil label "PB Plus"
-/// supaya jelas sebelum ditekan; untuk PB Plus hanya panah seperti biasa.
-class PlusRowTrailing extends ConsumerWidget {
-  const PlusRowTrailing({super.key});
+/// Baris menuju fitur Plus. Untuk PB Gratis tampil label "PB Plus" supaya
+/// jelas sebelum ditekan; untuk PB Plus hanya panah seperti biasa.
+class PlusListRow extends ConsumerWidget {
+  const PlusListRow({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final free = ref.watch(pbPlusStatusProvider).value?.plus == false;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (free) ...[const PlusBadge(), const SizedBox(width: 6)],
-        Icon(Icons.chevron_right, color: YbColors.muted, size: 22),
-      ],
+    return YbListRow(
+      icon: icon,
+      title: title,
+      subtitle: subtitle,
+      subtitleMaxLines: null,
+      onTap: onTap,
+      chevron: true,
+      tag: free ? const PlusBadge() : null,
     );
   }
 }

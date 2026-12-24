@@ -191,7 +191,7 @@ PB yang diberi bintang, plus bagian "Sudah kamu hubungi" untuk PB yang dibuka le
 
 Masalah: member perlu tahu jadwal, menjawab ikut, dan membayar iuran tanpa bertanya di grup.
 
-- **Jadwal**: sesi mendatang dengan jawaban Ikut / Tidak ikut (`YbSegmented`).
+- **Jadwal**: sesi mendatang berupa tiket dengan sakelar "Ikut sesi ini".
 - **Kuota dan daftar tunggu**: pengurus boleh mengisi kuota pemain per sesi. Kalau penuh, member yang menjawab ikut masuk daftar tunggu (tanpa tagihan). Begitu ada yang batal atau kuota ditambah, antrean terdepan otomatis jadi ikut, ditagih, dan mendapat pemberitahuan "Kamu masuk dari daftar tunggu".
 - **Iuranku**: status per sesi: belum bayar, menunggu dicek, ditolak (dengan alasan), lunas. Cara bayar diisi pengurus di Profil PB.
 - **Kirim bukti transfer**: foto bukti dikirim, pengurus mengecek.
@@ -283,7 +283,7 @@ Hero berbusur dengan nama PB dan panel angka; sorotan yang perlu ditindak (bukti
 ### 7.5 Iuran (`/kelola/iuran`, `/sesi/:id/iuran`, `/sesi/:id/pengingat`)
 
 Keputusan produk: **iuran dicatat per sesi per orang**, nominal diisi pengurus. App hanya mencatat status dan membantu menagih; uang tetap ditransfer di luar app.
-- **Sistem iuran** (`/kelola/sistem-iuran`): bayar sebelum main, setelah main dengan harga tetap, atau dihitung per orang (match + kok); batas jam pembatalan; pengingat.
+- **Sistem iuran** (`/kelola/sistem-iuran`): bayar sebelum main, setelah main dengan harga tetap, atau dihitung per orang (match + kok); batas jam pembatalan.
 - **Iuran sesi**: tandai lunas (bisa dibatalkan lewat pesan "Batalkan"), "Bayar di muka" sebelum kehadiran dicatat, **Cek bukti** (Setujui jadi lunas, atau Tolak dengan alasan dan member bisa kirim ulang).
 - **Kirim pengingat**: per penerima lewat WhatsApp atau "Salin pesan". Yang sudah mengirim bukti tidak ikut diingatkan.
 - **Pembatalan** (`/kelola/pembatalan`): permintaan pengembalian dari member.
@@ -389,7 +389,7 @@ Kartu "Ringkasan <bulan>": pemasukan bulan ini (promosi lomba dan paket toko), r
 
 ## 10. Notifikasi
 
-- **Di app**: halaman Notifikasi dan lonceng di Beranda (status gabung, iuran, bukti, pengembalian, masuk dari daftar tunggu, dan lainnya).
+- **Di app**: halaman Notifikasi dan lonceng di Beranda (status gabung, iuran, bukti, pengembalian, masuk dari daftar tunggu, dan lainnya). Nama PB jadi kepala kartunya, dan notifikasi beruntun dari PB yang sama digabung dalam satu kartu yang bisa dibuka.
 - **Notifikasi HP** (`flutter_local_notifications`): dibuat di HP dari data yang tersinkron. Setiap notifikasi punya kunci supaya tidak dikirim dua kali; saat pertama dicek, yang sudah ada tidak dikirim sekaligus. Menekan notifikasi membuka halaman Notifikasi. Iuran sesi mendatang yang belum dibayar hanya tampil di halaman Notifikasi; HP baru diberi tahu setelah sesinya mulai.
 - **Untuk admin**: notifikasi permintaan ganti paket toko.
 - **Pengingat iuran dari server** (Android, Firebase Cloud Messaging): masuk ke HP walau app tertutup. HP didaftarkan setelah masuk dan diputus saat keluar; izin diminta begitu akun punya PB. Cara memasang dan mengecek ada di `docs/SUPABASE.md`.
@@ -463,11 +463,11 @@ Acuan lengkap di `docs/DESIGN.md` dan Figma file `tHtwD5zOj78nGucjBPecnc`, halam
   - layar tab: hero berbusur (`YbArcHero`) atau kepala biru malam dengan lembar terang (`YbSheetHeader`);
   - layar tujuan: `YbNightLayout` + `YbNightHeader`;
   - formulir: terang dengan `YbFormHeader` (judul di tengah, sejajar tombol kembali);
-  - layar baca (artikel, produk, detail lomba): `PageHeader`;
+  - layar baca (artikel, toko, detail lomba): kepala biru malam; detail PB dan produk: foto besar;
   - menu dan pengaturan: daftar berkelompok `YbGroup` + `YbListRow`.
-- **Komponen bersama** di `lib/core/widgets/yb_widgets.dart`, `yb_brand.dart`, dan `lib/features/manage/pages/manage_widgets.dart` (`PageHeader`, `LabeledField`, `BottomActionBar`, `confirmDestructive`, `openWhatsApp`, dan lainnya). Pakai yang ada sebelum membuat baru.
+- **Komponen bersama** di `lib/core/widgets/yb_widgets.dart`, `yb_brand.dart`, dan `lib/features/manage/pages/manage_widgets.dart` (`LabeledField`, `FieldLabel`, `BottomActionBar`, `confirmDestructive`, `openWhatsApp`, dan lainnya). Nilai dulu apakah cocok dengan isi halamannya; kalau tidak, buat bentuk baru (`docs/DESIGN.md` §5c).
 - **Teks**: Bahasa Indonesia yang wajar, sapaan "kamu", kata "tekan" untuk interaksi, tombol kata kerja + benda, pesan galat menyebut cara memperbaiki. Tidak mengarang nomor, ulasan, atau jumlah.
-- **Aksesibilitas**: tombol ikon punya tooltip, judul seksi ditandai header, hormati "kurangi gerak", lolos layar 320 × 640 dengan skala teks 1,3.
+- **Aksesibilitas**: tombol ikon punya tooltip, judul seksi ditandai header, hormati "kurangi gerak", lolos layar 320 × 640 dengan skala teks 1,3 (`test/small_screen_test.dart`), dan tidak ada isi di balik tombol HP (`test/nav_area_test.dart`).
 
 ## 15. Aturan kerja untuk pengembang
 

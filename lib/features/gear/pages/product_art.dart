@@ -99,7 +99,8 @@ class _ArtPainter extends CustomPainter {
           ..quadraticBezierTo(left + w * 0.9, base - s * 0.14, left + w, base)
           ..close();
         canvas.drawPath(shoe, Paint()..color = Colors.white);
-        canvas.drawPath(shoe, ink);
+        // Garis dan talinya di atas putih, jadi tetap gelap di mode gelap.
+        canvas.drawPath(shoe, ink..color = YbColors.night);
         canvas.drawRect(
           Rect.fromLTWH(left, base - s * 0.02, w, s * 0.06),
           fill,
