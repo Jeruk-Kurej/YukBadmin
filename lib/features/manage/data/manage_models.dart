@@ -19,6 +19,17 @@ const monthNames = [
 String formatDate(DateTime d) =>
     '${dayNames[d.weekday]}, ${d.day} ${monthNames[d.month - 1]}';
 
+/// "Rabu, 18 November 2026", untuk tagihan dan riwayatnya.
+String formatFullDate(DateTime d) => '${formatDate(d)} ${d.year}';
+
+/// Selisih tanggal, tanpa melihat jamnya: dari Senin malam ke Selasa pagi
+/// sudah 1 hari.
+int calendarDays(DateTime from, DateTime to) => DateTime.utc(
+  to.year,
+  to.month,
+  to.day,
+).difference(DateTime.utc(from.year, from.month, from.day)).inDays;
+
 /// Inisial dua huruf dari nama orang.
 String initialsOf(String name) {
   final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty);
@@ -216,6 +227,7 @@ class Due {
     this.remindedAt,
     this.remindNextAt,
     this.remindEveryDays,
+    this.billedAt,
   });
 
   final int amount;
@@ -259,6 +271,10 @@ class Due {
 
   /// Diulang tiap berapa hari. Null berarti sekali saja.
   final int? remindEveryDays;
+
+  /// Kapan tagihannya dibuat. Null untuk tagihan lama yang waktunya belum
+  /// dicatat.
+  final DateTime? billedAt;
 
   /// Pengingat otomatis masih berguna: tagihannya berlaku dan belum lunas.
   /// Selama bukti transfer menunggu dicek jadwalnya tetap disimpan.
@@ -325,7 +341,11 @@ class Due {
   /// Mengubah nominal. Kalau uang yang sudah masuk ternyata cukup, iurannya
   /// langsung lunas.
   Due withAmount(int amount, DateTime now) {
-    final next = copyWith(amount: amount);
+    // Yang tadinya Rp0 baru ditagih sekarang.
+    final next = copyWith(
+      amount: amount,
+      billedAt: this.amount == 0 && amount > 0 ? now : null,
+    );
     return !paid && refund == null && received > 0 && received >= amount
         ? next.copyWith(paid: true, paidAt: now)
         : next;
@@ -347,6 +367,7 @@ class Due {
     DateTime? cancelledAt,
     bool clearCancelledAt = false,
     DateTime? remindedAt,
+    DateTime? billedAt,
   }) => Due(
     amount: amount ?? this.amount,
     paid: paid ?? this.paid,
@@ -359,6 +380,7 @@ class Due {
     paidAt: clearPaidAt ? null : (paidAt ?? this.paidAt),
     cancelledAt: clearCancelledAt ? null : (cancelledAt ?? this.cancelledAt),
     remindedAt: remindedAt ?? this.remindedAt,
+    billedAt: billedAt ?? this.billedAt,
   ).withReminder(remindNextAt, remindEveryDays);
 
   /// Mengatur pengingat otomatis mulai [at], diulang tiap [everyDays] hari
@@ -380,6 +402,7 @@ class Due {
       remindedAt: remindedAt,
       remindNextAt: next,
       remindEveryDays: next == null ? null : everyDays,
+      billedAt: billedAt,
     );
   }
 }
@@ -466,6 +489,7 @@ class DuesSystem {
   const DuesSystem({
     this.timing = DuesTiming.sebelum,
     this.cancelHours = 24,
+    this.payDays = 3,
     this.remindUnpaid = true,
     this.autoBill = true,
     this.usageMode = UsageMode.perOrang,
@@ -481,6 +505,12 @@ class DuesSystem {
 
   /// Batal paling lambat sekian jam sebelum sesi supaya uang kembali.
   final int cancelHours;
+
+  /// Setelah main: batas bayarnya sekian hari setelah sesi.
+  final int payDays;
+
+  /// Pilihan [payDays] di Sistem iuran.
+  static const payDayChoices = [1, 3, 7];
 
   /// Pengingat otomatis H-1 (sebelum main) atau H+1 (setelah main).
   final bool remindUnpaid;
@@ -510,9 +540,26 @@ class DuesSystem {
     return (low, high);
   }
 
+  /// Batas bayar iuran [due] untuk [event]. Yang dibayar sebelum main
+  /// batasnya saat sesi mulai; setelah main, [payDays] hari setelah sesi.
+  ///
+  /// Tagihan yang baru dibuat setelah sesinya mulai dihitung sejak dibuat,
+  /// supaya orang tidak langsung telat saat pertama melihatnya.
+  ///
+  /// Server menghitungnya sendiri untuk notifikasi (`due_deadline` di
+  /// 20261224100000_batas_bayar.sql), jadi ubah bersamaan.
+  PayDeadline deadlineOf(SessionEvent event, Due due) {
+    final billed = due.billedAt;
+    final billedLate = billed != null && billed.isAfter(event.start);
+    if (!afterPlay && !billedLate) return PayDeadline.at(event.start);
+    final from = billedLate ? billed : event.start;
+    return PayDeadline(DateTime(from.year, from.month, from.day + payDays));
+  }
+
   DuesSystem copyWith({
     DuesTiming? timing,
     int? cancelHours,
+    int? payDays,
     bool? remindUnpaid,
     bool? autoBill,
     UsageMode? usageMode,
@@ -525,6 +572,7 @@ class DuesSystem {
   }) => DuesSystem(
     timing: timing ?? this.timing,
     cancelHours: cancelHours ?? this.cancelHours,
+    payDays: payDays ?? this.payDays,
     remindUnpaid: remindUnpaid ?? this.remindUnpaid,
     autoBill: autoBill ?? this.autoBill,
     usageMode: usageMode ?? this.usageMode,
@@ -535,6 +583,75 @@ class DuesSystem {
     minCourts: minCourts ?? this.minCourts,
     maxCourts: maxCourts ?? this.maxCourts,
   );
+}
+
+/// Batas bayar satu iuran.
+class PayDeadline {
+  /// Boleh dibayar sampai [day] habis.
+  const PayDeadline(this.day) : start = null;
+
+  /// Harus dibayar sebelum sesinya mulai.
+  PayDeadline.at(DateTime this.start)
+    : day = DateTime(start.year, start.month, start.day);
+
+  /// Tanggalnya, pukul 00.00.
+  final DateTime day;
+  final DateTime? start;
+
+  /// Mulai saat ini dihitung telat.
+  DateTime get lateFrom => start ?? DateTime(day.year, day.month, day.day + 1);
+
+  /// Sudah telat berapa hari. Null kalau belum lewat, 0 kalau baru lewat hari
+  /// ini.
+  int? lateDays(DateTime now) =>
+      lateFrom.isAfter(now) ? null : calendarDays(day, now);
+
+  /// "Jumat, 11 Desember 2026", dengan jam mulainya kalau dibayar sebelum
+  /// main.
+  String get label => switch (start) {
+    final start? => '${formatFullDate(day)}, ${SessionEvent.hmOf(start)}',
+    null => formatFullDate(day),
+  };
+}
+
+/// Telat paling lama di antara [deadlines], lihat [PayDeadline.lateDays].
+int? longestLate(Iterable<PayDeadline> deadlines, DateTime now) {
+  int? longest;
+  for (final d in deadlines) {
+    final days = d.lateDays(now);
+    if (days != null && days > (longest ?? -1)) longest = days;
+  }
+  return longest;
+}
+
+/// Seberapa lewat batas bayarnya. Menentukan warna kartu tagihan.
+enum DueStage {
+  onTime,
+  late,
+
+  /// Telat seminggu atau lebih.
+  veryLate;
+
+  static DueStage of(int? lateDays) => switch (lateDays) {
+    null => onTime,
+    < 7 => late,
+    _ => veryLate,
+  };
+}
+
+/// "Telat 3 hari", dengan spasi yang tidak terpisah baris. [several]: yang
+/// paling lama di antara beberapa iuran.
+String lateTitle(int days, {bool several = false}) => switch (days) {
+  0 => 'Lewat batas bayar',
+  _ => '${several ? 'Paling lama telat' : 'Telat'}\u00A0$days\u00A0hari',
+};
+
+/// Seperti [lateTitle], untuk menyambung kalimat: "belum dibayar, telat 3
+/// hari".
+String lateText(int days, {bool several = false}) {
+  if (days == 0) return 'sudah lewat batasnya';
+  final title = lateTitle(days, several: several);
+  return title[0].toLowerCase() + title.substring(1);
 }
 
 extension DuesSystemLabel on DuesSystem {
@@ -555,6 +672,10 @@ extension DuesSystemLabel on DuesSystem {
     DuesTiming.perOrang =>
       '${_rp(matchPrice)} per match dan ${_rp(shuttlePrice)} per shuttlecock, ditagih setelah main.',
   };
+
+  /// Batas bayar sebagai aturan, bukan untuk satu tagihan.
+  String get deadlineRule =>
+      afterPlay ? '$payDays hari setelah main' : 'Sebelum sesi mulai';
 
   String get timingShort => switch (timing) {
     DuesTiming.sebelum => 'Sebelum main',

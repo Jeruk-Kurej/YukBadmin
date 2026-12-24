@@ -142,6 +142,7 @@ SessionEvent eventFromJson(Object? json) {
 Map<String, Object?> duesSystemToJson(DuesSystem d) => {
   'timing': d.timing.name,
   'cancelHours': d.cancelHours,
+  'payDays': d.payDays,
   'remindUnpaid': d.remindUnpaid,
   'autoBill': d.autoBill,
   'usageMode': d.usageMode.name,
@@ -158,6 +159,7 @@ DuesSystem duesSystemFromJson(Object? json) {
   return DuesSystem(
     timing: DuesTiming.values.byName(m['timing']! as String),
     cancelHours: m['cancelHours']! as int,
+    payDays: (m['payDays'] as int?) ?? const DuesSystem().payDays,
     remindUnpaid: m['remindUnpaid']! as bool,
     autoBill: m['autoBill']! as bool,
     usageMode: UsageMode.values.byName(m['usageMode']! as String),
@@ -179,6 +181,7 @@ Map<String, Object?> _dueToJson(Due d) => {
   'remindedAt': d.remindedAt?.toIso8601String(),
   'remindNextAt': ?d.remindNextAt?.toIso8601String(),
   'remindEveryDays': ?d.remindEveryDays,
+  'billedAt': ?d.billedAt?.toIso8601String(),
   if (d.received > 0) ...{
     'received': d.received,
     'partProofs': d.partProofs,
@@ -211,6 +214,7 @@ Due _dueFromJson(Object? json) {
   final remindedAt = m['remindedAt'] as String?;
   final remindNextAt = m['remindNextAt'] as String?;
   final receivedAt = m['receivedAt'] as String?;
+  final billedAt = m['billedAt'] as String?;
   return Due(
     amount: m['amount']! as int,
     paid: m['paid']! as bool,
@@ -223,6 +227,7 @@ Due _dueFromJson(Object? json) {
     remindedAt: remindedAt == null ? null : DateTime.parse(remindedAt),
     remindNextAt: remindNextAt == null ? null : DateTime.parse(remindNextAt),
     remindEveryDays: m['remindEveryDays'] as int?,
+    billedAt: billedAt == null ? null : DateTime.parse(billedAt),
     refund: r == null
         ? null
         : Refund(

@@ -79,9 +79,9 @@ select public._okn('pengingat tersimpan', (select count(*) from public.dues wher
 reset role;
 select public._okn('satu notifikasi, hanya untuk member yang punya akun',
   (select array_agg(user_id::text) from public.push_queue) = array['66666666-0000-0000-0000-00000000000b']);
--- Kalimatnya bergantung umur sesi dan diuji di pengingat_otomatis_test.sql.
+-- Kalimatnya bergantung telatnya dan diuji di pengingat_otomatis_test.sql.
 select public._okn('isi menyebut PB, nominal, sesi, dan tanggalnya', (select body from public.push_queue)
-  like '%PB Notif: Rp150.000 untuk Latihan rutin Sabtu, 19 Desember%');
+  like '%PB Notif: Rp150.000 untuk Latihan rutin Sabtu, 19 Desember 2026%');
 select public._okn('fungsi pengirim dipanggil dengan id antreannya saja',
   (select body from net._panggilan) = (select jsonb_build_object('id', id) from public.push_queue));
 
@@ -94,7 +94,7 @@ update public.dues set reminded_at = now() where event_id = 'en-2' and member_id
 reset role;
 select public._okn('sesi lain tetap dikirim, tanggal ikut waktu Indonesia',
   (select body from public.push_queue where topic like 'iuran|en-2|%')
-  like '%PB Notif: Rp50.000 untuk Latihan malam Minggu, 20 Desember%');
+  like '%PB Notif: Rp50.000 untuk Latihan malam Minggu, 20 Desember 2026%');
 
 create function public._ingatkan(ubah text) returns bigint language plpgsql as $$
 begin

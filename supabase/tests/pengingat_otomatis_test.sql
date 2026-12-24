@@ -44,12 +44,16 @@ insert into public.session_events (id, pb_id, title, start_at, duration_minutes,
 insert into public.dues (event_id, member_id, amount) values
   ('eo-1', 'mo-budi', 30000), ('eo-1', 'mo-tanpa', 30000);
 
--- Mengembalikan iuran uji ke keadaan awal, tanpa antrean.
+-- Mengembalikan iuran uji ke keadaan awal, tanpa antrean. Tagihannya dianggap
+-- dibuat sebelum sesinya, jadi telatnya dihitung sejak sesi mulai. Triggernya
+-- dilewati, karena billed_at tidak bisa diubah dengan cara biasa.
 create function public._awal() returns void language plpgsql as $$
 begin
+  perform set_config('session_replication_role', 'replica', true);
   update public.dues set reminded_at = null, remind_next_at = null, remind_every_days = null,
     paid = false, paid_at = null, cancelled_at = null, proof_status = null, refund_status = null,
-    refund_cancelled_at = null, amount = 30000;
+    refund_cancelled_at = null, amount = 30000, billed_at = null;
+  perform set_config('session_replication_role', 'origin', true);
   delete from public.push_queue;
 end $$;
 create function public._jadwal(e text default 'eo-1', m text default 'mo-budi') returns timestamptz
@@ -72,6 +76,7 @@ select public._oko('member tidak bisa memanggil fungsi pembantu',
   and public._ditolako('select public.dispatch_push(gen_random_uuid())')
   and public._ditolako($q$select public.reminders_sent(auth.uid(), 'x')$q$)
   and public._ditolako($q$select public.due_needs_payment(d) from public.dues d$q$)
+  and public._ditolako($q$select public.due_deadline(now(), now(), '{}')$q$)
   and public._ditolako('select public.next_reminder_at(now(), 1)'));
 set request.jwt.claim.sub = '77777777-0000-0000-0000-00000000000c';
 update public.dues set remind_next_at = now() + interval '1 day' where event_id = 'eo-1';
@@ -222,12 +227,13 @@ update public.dues set reminded_at = now() where event_id = 'eo-1' and member_id
 select public._oko('batas 3 berlaku juga untuk manual', public._antre() = 3);
 
 -- ---------------- Kalimat ----------------
--- Judul dan isi untuk sesi yang selesai sekian lama, dengan jumlah pengingat
--- sebelumnya. Tanggal sesinya diganti {sesi}.
-create function public._kalimat(selesai interval, sebelumnya integer) returns text language plpgsql as $$
+-- Judul dan isi untuk iuran yang telat sekian hari, dengan jumlah pengingat
+-- sebelumnya. Sesinya dibayar sebelum main, jadi telatnya sejak hari sesi.
+-- Tanggal sesinya diganti {sesi}.
+create function public._kalimat(telat interval, sebelumnya integer) returns text language plpgsql as $$
 begin
   perform public._awal();
-  update public.session_events set start_at = now() - selesai - interval '2 hours' where id = 'eo-1';
+  update public.session_events set start_at = now() - telat where id = 'eo-1';
   insert into public.push_queue (user_id, topic, title, body, created_at, sent)
     select '77777777-0000-0000-0000-00000000000b', 'iuran|eo-1|mo-budi', 'x', 'x', now() - interval '3 days', 1
     from generate_series(1, sebelumnya);
@@ -235,25 +241,26 @@ begin
   insert into public.push_queue (user_id, topic, title, body, created_at, sent)
     values ('77777777-0000-0000-0000-00000000000b', 'iuran|eo-1|mo-budi', 'x', 'x', now() - interval '3 days', 0);
   update public.dues set reminded_at = now() where event_id = 'eo-1' and member_id = 'mo-budi';
-  return (select title || ' | ' || regexp_replace(body, 'Latihan rutin [A-Z][a-z]+, \d+ [A-Z][a-z]+', '{sesi}')
+  return (select title || ' | ' || regexp_replace(body, 'Latihan rutin [A-Z][a-z]+, \d+ [A-Z][a-z]+ \d{4}', '{sesi}')
             from public.push_queue where title <> 'x');
 end $$;
-select public._oko('kalimat: ' || label, public._kalimat(selesai::interval, ke) = harap)
+select public._oko('kalimat: ' || label, public._kalimat(telat::interval, ke) = harap)
 from (values
-  ('belum main A', '-1 day', 0, 'Mau main? Iurannya dulu, ya 🏸 | Dari PB Oto: Rp30.000 untuk {sesi}.'),
-  ('belum main B', '-1 day', 1, 'Budi, iurannya sudah belum? 🙌 | Dari PB Oto: Rp30.000 untuk {sesi}. Bayar sekarang, mainnya jadi tenang.'),
-  ('sedang main A', '-1 hour', 2, 'Mau main? Iurannya dulu, ya 🏸 | Dari PB Oto: Rp30.000 untuk {sesi}.'),
-  ('0 hari A', '1 minute', 0, 'Oh iya, iurannya belum! 👀 | Dari PB Oto: Rp30.000 untuk {sesi}. Sebentar saja, kok.'),
-  ('2 hari B', '71 hours', 1, 'Budi, ada yang lupa dibayar 🏸 | Dari PB Oto: iuran Rp30.000 untuk {sesi}.'),
-  ('3 hari A', '72 hours', 0, 'Sesinya sudah, bayarnya belum 😅 | Dari PB Oto: Rp30.000 untuk {sesi}. Yuk, dibereskan.'),
-  ('6 hari B', '6 days 23 hours', 3, 'Budi, ini sudah 6 hari, lho ⏰ | Dari PB Oto: Rp30.000 untuk {sesi} belum dibayar.'),
-  ('7 hari A', '7 days', 2, 'SUDAH 7 HARI, Budi 😮 | Dari PB Oto: Rp30.000 untuk {sesi} belum dibayar. Yuk, bereskan hari ini.'),
-  ('13 hari B', '13 days 23 hours', 1, 'Seminggu lewat, iurannya mana? 😟 | Dari PB Oto: Rp30.000 untuk {sesi} masih ditunggu pengurus.'),
-  ('14 hari A', '14 days', 0, 'IURAN BELUM DIBAYAR ❗ | Dari PB Oto: Rp30.000 untuk {sesi}, sudah 14 hari. Mohon dibayar hari ini.'),
-  ('29 hari B', '29 days 23 hours', 1, '29 hari, Budi. Kami masih menunggu 😔 | Dari PB Oto: Rp30.000 untuk {sesi}. Kalau ada kendala, kabari pengurus, ya.'),
-  ('30 hari A', '30 days', 0, 'Budi, iuranmu sampai beku 🧊 | Dari PB Oto: Rp30.000 untuk {sesi}, sudah 30 hari. Yuk, cairkan hari ini.'),
-  ('45 hari B', '45 days', 1, 'SUDAH 45 HARI. Kabari pengurus, ya 🙏 | Dari PB Oto: Rp30.000 untuk {sesi} belum dibayar.')
-) v(label, selesai, ke, harap);
+  ('belum main A', '-1 day', 0, 'Mau main? Iurannya dulu, ya 🏸 | Dari PB Oto: Rp30.000 untuk {sesi}. Batas bayarnya sebelum main.'),
+  ('belum main B', '-1 minute', 1, 'Budi, iurannya sudah belum? 🙌 | Dari PB Oto: Rp30.000 untuk {sesi}. Bayar sekarang, mainnya jadi tenang.'),
+  ('baru mulai A', '0', 2, 'Oh iya, iurannya belum! 👀 | Dari PB Oto: Rp30.000 untuk {sesi}. Sebentar saja, kok.'),
+  ('baru mulai B', '0', 1, 'Budi, ada yang lupa dibayar 🏸 | Dari PB Oto: iuran Rp30.000 untuk {sesi}.'),
+  ('telat 1 hari A', '1 day', 0, 'Oh iya, iurannya belum! 👀 | Dari PB Oto: Rp30.000 untuk {sesi}, telat 1 hari. Sebentar saja, kok.'),
+  ('telat 2 hari B', '2 days', 1, 'Budi, ada yang lupa dibayar 🏸 | Dari PB Oto: iuran Rp30.000 untuk {sesi}, telat 2 hari.'),
+  ('telat 3 hari A', '3 days', 0, 'Sesinya sudah, bayarnya belum 😅 | Dari PB Oto: Rp30.000 untuk {sesi}, telat 3 hari. Yuk, dibereskan.'),
+  ('telat 6 hari B', '6 days', 3, 'Budi, sudah telat 6 hari, lho ⏰ | Dari PB Oto: Rp30.000 untuk {sesi} belum dibayar.'),
+  ('telat 7 hari A', '7 days', 2, 'TELAT 7 HARI, Budi 😮 | Dari PB Oto: Rp30.000 untuk {sesi} belum dibayar. Yuk, bereskan hari ini.'),
+  ('telat 13 hari B', '13 days', 1, 'Seminggu lewat, iurannya mana? 😟 | Dari PB Oto: Rp30.000 untuk {sesi}, telat 13 hari. Masih ditunggu pengurus.'),
+  ('telat 14 hari A', '14 days', 0, 'IURAN BELUM DIBAYAR ❗ | Dari PB Oto: Rp30.000 untuk {sesi}, telat 14 hari. Mohon dibayar hari ini.'),
+  ('telat 29 hari B', '29 days', 1, 'Telat 29 hari, Budi. Kami menunggu 😔 | Dari PB Oto: Rp30.000 untuk {sesi}. Kalau ada kendala, kabari pengurus, ya.'),
+  ('telat 30 hari A', '30 days', 0, 'Budi, iuranmu sampai beku 🧊 | Dari PB Oto: Rp30.000 untuk {sesi}, telat 30 hari. Yuk, cairkan hari ini.'),
+  ('telat 45 hari B', '45 days', 1, 'TELAT 45 HARI. Kabari pengurus, ya 🙏 | Dari PB Oto: Rp30.000 untuk {sesi} belum dibayar.')
+) v(label, telat, ke, harap);
 
 -- ---------------- Lewat 30 hari: paling sering seminggu sekali ----------------
 -- Jarak ke pengingat berikutnya, dalam hari, untuk sesi yang selesai sekian lama.
@@ -293,16 +300,18 @@ select public._oko('hanya ada satu register_push_device',
 
 insert into public.dues (event_id, member_id, amount) values
   ('eo-2', 'mo-budi', 30000), ('ed-1', 'md-budi', 30000), ('ed-besok', 'md-budi', 30000);
+select public._awal();
 create function public._ambil(k text) returns jsonb language sql as $$
   select public.claim_push(id) from public.push_queue where kind = k and claimed_at is null order by created_at desc limit 1
 $$;
+-- Tanggal sesinya, pukul 00.00 WIB.
 create function public._sejak(e text) returns text language sql as $$
-  select floor(extract(epoch from start_at + make_interval(mins => duration_minutes)) * 1000)::bigint::text
+  select floor(extract(epoch from date_trunc('day', start_at, 'Asia/Jakarta')) * 1000)::bigint::text
     from public.session_events where id = e
 $$;
 update public.dues set reminded_at = now() where event_id = 'eo-1' and member_id = 'mo-budi';
 select public._ambil('iuran') as isi \gset
-select public._oko('pengingat: unpaid_since dari sesi tertua di semua PB',
+select public._oko('pengingat: unpaid_since dari batas bayar terlama di semua PB',
   (:'isi')::jsonb ->> 'unpaid_since' = public._sejak('ed-1') and (:'isi')::jsonb ->> 'kind' = 'iuran');
 select public._oko('pengingat: versi lama mengirim ke semua HP', jsonb_array_length((:'isi')::jsonb -> 'fids') = 3);
 select public._oko('pengingat: versi baru tahu HP mana yang mascot',
@@ -313,11 +322,11 @@ select public._oko('unpaid_since ikut tersimpan',
 
 -- ---------------- Pesan diam ----------------
 update public.dues set paid = true where event_id = 'eo-1' and member_id = 'mo-budi';
-select public._oko('lunas tapi bukan sesi tertua: ikon tidak berubah, tidak ada pesan', public._antre('iuran_ubah') = 0);
+select public._oko('lunas tapi bukan yang telat paling lama: ikon tidak berubah, tidak ada pesan', public._antre('iuran_ubah') = 0);
 update public.dues set paid = true where event_id = 'ed-besok';
 select public._oko('sesi yang belum main lunas: tidak ada pesan', public._antre('iuran_ubah') = 0);
 update public.dues set proof_status = 'menunggu' where event_id = 'ed-1';
-select public._oko('bukti sesi tertua dikirim: satu pesan diam', public._antre('iuran_ubah') = 1);
+select public._oko('bukti yang telat paling lama dikirim: satu pesan diam', public._antre('iuran_ubah') = 1);
 update public.dues set paid = true, proof_status = 'disetujui' where event_id = 'ed-1';
 select public._oko('bukti disetujui: tidak ada pesan lagi', public._antre('iuran_ubah') = 1);
 update public.dues set amount = 0 where event_id = 'eo-2';
@@ -343,8 +352,8 @@ update public.dues set paid = true where member_id in ('mo-budi', 'md-budi');
 select public._oko('satu simpan untuk banyak iuran: satu pesan', public._antre('iuran_ubah') = 1);
 select public._siap();
 delete from public.dues where event_id = 'ed-1';
-select public._oko('iuran tertua dihapus: satu pesan', public._antre('iuran_ubah') = 1);
-select public._oko('dan ikonnya pindah ke sesi tertua berikutnya', public._ambil('iuran_ubah') ->> 'unpaid_since' = public._sejak('eo-2'));
+select public._oko('iuran yang telat paling lama dihapus: satu pesan', public._antre('iuran_ubah') = 1);
+select public._oko('dan ikonnya pindah ke yang telat berikutnya', public._ambil('iuran_ubah') ->> 'unpaid_since' = public._sejak('eo-2'));
 
 select public._awal();
 update public.dues set paid = true where event_id = 'eo-2';

@@ -3,22 +3,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/notifications/app_icon.dart';
 import '../../club/data/club_models.dart';
 import '../../club/state/club_providers.dart';
+import '../../manage/data/manage_models.dart' show longestLate;
 import '../../manage/state/manage_providers.dart' show nowProvider;
 import '../../pb/state/providers.dart';
 
-/// Akhir sesi tertua yang iurannya masih perlu dibayar sendiri, di semua PB.
-/// Sesi yang belum selesai belum dihitung menunggak, dan iuran yang buktinya
-/// sedang dicek tinggal menunggu pengurus.
-DateTime? oldestUnpaidEnd(List<Membership> memberships, DateTime now) {
-  DateTime? oldest;
-  for (final m in memberships) {
-    for (final e in m.events) {
-      final due = e.dues[m.memberId];
-      if (due == null || !due.remindable || e.end.isAfter(now)) continue;
-      if (oldest == null || e.end.isBefore(oldest)) oldest = e.end;
-    }
-  }
-  return oldest;
+/// Batas bayar terlama yang sudah lewat, di semua PB: tanggalnya, pukul 00.00.
+/// Hari penuh sejak itu sama dengan angka "Telat 3 hari" di app.
+DateTime? oldestMissedDeadline(List<Membership> memberships, DateTime now) {
+  final late = longestLate([
+    for (final m in memberships) ...m.deadlines(),
+  ], now);
+  return late == null ? null : DateTime(now.year, now.month, now.day - late);
 }
 
 /// Mengabarkan tagihan akun yang masuk ke HP, untuk ekspresi ikon app.
@@ -45,6 +40,6 @@ final appIconSyncProvider = Provider<void>((ref) {
   ref.listen(membershipProvider, (_, next) {
     // Akun baru saja berganti dan bagian ini belum dibangun ulang.
     if (!identical(container.read(sessionProvider), user)) return;
-    icon.setUnpaidSince(oldestUnpaidEnd(next, now()));
+    icon.setUnpaidSince(oldestMissedDeadline(next, now()));
   });
 });
