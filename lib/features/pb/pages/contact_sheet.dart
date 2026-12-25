@@ -11,14 +11,31 @@ import '../data/pb_models.dart';
 import '../state/providers.dart';
 import '../../auth/guest_gate.dart';
 
+/// PB yang baru berganti pemilik belum punya nomor sampai pemilik barunya
+/// mengisi. Mengembalikan false setelah menjelaskannya.
+bool hasManagerContact(BuildContext context, Pb pb) {
+  if (pb.manager.whatsapp.isNotEmpty) return true;
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Pengurus baru PB ini belum mengisi nomor WhatsApp. Coba lagi nanti.',
+        ),
+      ),
+    );
+  return false;
+}
+
 /// P10 Hubungi pengurus.
 Future<void> showContactSheet(BuildContext context, Pb pb) async {
   if (!await requireLogin(context, 'menghubungi pengurus PB')) return;
-  if (!context.mounted) return;
+  if (!context.mounted || !hasManagerContact(context, pb)) return;
   await showModalBottomSheet<void>(
     context: context,
     useRootNavigator: true,
     isScrollControlled: true,
+    useSafeArea: true,
     // Menarik lembar turun menutupnya tanpa bertanya (lihat DiscardGuard).
     enableDrag: false,
     showDragHandle: false,
@@ -148,7 +165,11 @@ class _ContactSheetState extends ConsumerState<_ContactSheet> {
                   IconButton(
                     tooltip: 'Salin nomor',
                     onPressed: _copyNumber,
-                    icon: Icon(Icons.copy, size: 20, color: YbColors.ink),
+                    icon: Icon(
+                      Icons.copy_rounded,
+                      size: 20,
+                      color: YbColors.ink,
+                    ),
                   ),
                 ],
               ),
@@ -166,20 +187,26 @@ class _ContactSheetState extends ConsumerState<_ContactSheet> {
               ],
             ),
             const SizedBox(height: 8),
-            TextField(
-              controller: _message,
-              minLines: 3,
-              maxLines: 6,
-              style: YbText.body(height: 1.5),
-              onChanged: (_) {
-                if (_error != null) setState(() => _error = null);
-              },
-              decoration: InputDecoration(errorText: _error, errorMaxLines: 3),
+            Semantics(
+              label: 'Pesan pembuka',
+              child: TextField(
+                controller: _message,
+                minLines: 3,
+                maxLines: 6,
+                style: YbText.body(height: 1.5),
+                onChanged: (_) {
+                  if (_error != null) setState(() => _error = null);
+                },
+                decoration: InputDecoration(
+                  errorText: _error,
+                  errorMaxLines: 3,
+                ),
+              ),
             ),
             const SizedBox(height: 16),
             FilledButton.icon(
               onPressed: _openWhatsApp,
-              icon: const Icon(Icons.chat_bubble_outline, size: 20),
+              icon: const Icon(Icons.chat_bubble_outline_rounded, size: 20),
               label: const Text('Buka WhatsApp'),
             ),
             const SizedBox(height: 10),

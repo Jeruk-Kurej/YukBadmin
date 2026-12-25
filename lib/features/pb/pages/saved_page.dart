@@ -120,7 +120,7 @@ class SavedPage extends ConsumerWidget {
                       const SizedBox(height: 10),
                     ],
                     for (final pb in list) ...[
-                      PbListCard(pb: pb, heroTag: 'simpan-${pb.id}'),
+                      PbListCard(pb: pb),
                       const SizedBox(height: 10),
                     ],
                     const SizedBox(height: 14),
@@ -179,6 +179,7 @@ Future<void> showJoinStatusSheet(BuildContext context, Pb pb, DateTime at) =>
       context: context,
       useRootNavigator: true,
       isScrollControlled: true,
+      useSafeArea: true,
       showDragHandle: true,
       builder: (_) => _JoinStatusSheet(pb: pb, contactedAt: at),
     );
@@ -252,7 +253,7 @@ class _JoinStatusSheet extends ConsumerWidget {
                   Navigator.of(context).pop();
                   showContactSheet(context, pb);
                 },
-                icon: const Icon(Icons.chat_outlined, size: 20),
+                icon: const Icon(Icons.chat_bubble_outline_rounded, size: 20),
                 label: const Text('Hubungi lagi lewat WhatsApp'),
               ),
             ],

@@ -48,6 +48,12 @@ class LocalCompetitionRepository implements CompetitionRepository {
     [for (final c in list) competitionToJson(c)],
   );
 
+  /// Membuang lomba milik [account] saat akunnya dihapus.
+  void forget(String account) => _write([
+    for (final c in _read())
+      if (c.createdBy != account) c,
+  ]);
+
   @override
   Future<List<Competition>> fetchAll() async => _read();
 

@@ -6,14 +6,15 @@ import 'package:yukbadmin/core/data/local_store.dart';
 import 'package:yukbadmin/core/widgets/mascot.dart';
 import 'package:yukbadmin/core/widgets/yb_widgets.dart';
 import 'package:yukbadmin/features/content/data/content_models.dart';
+import 'package:yukbadmin/features/content/data/fact_gallery.dart';
 import 'package:yukbadmin/features/content/data/content_repository.dart'
     show seedArticles;
 import 'package:yukbadmin/features/content/state/content_providers.dart';
-import 'package:yukbadmin/features/content/widgets/article_body.dart';
 import 'package:yukbadmin/features/content/widgets/article_card.dart';
 import 'package:yukbadmin/features/content/widgets/fact_card.dart';
-import 'package:yukbadmin/features/content/widgets/fact_detail.dart';
 import 'package:yukbadmin/features/content/widgets/legend_card.dart';
+import 'package:yukbadmin/features/content/data/article_text.dart';
+import 'package:yukbadmin/features/content/widgets/fact_items.dart';
 import 'package:yukbadmin/features/pb/state/providers.dart';
 import 'package:yukbadmin/main.dart';
 
@@ -74,6 +75,9 @@ void main() {
       expect(fromRow.items.first.description, 'Berat di kepala.');
       expect(fromRow.items.first.imagePath, 'https://contoh.id/hh.png');
       expect(fromRow.hasCover, isTrue);
+      // Yang sengaja tanpa gambar dicatat kosong, bukan "belum dipilih".
+      expect((row['items']! as List).last, containsPair('image_url', ''));
+      expect(fromRow.items.last.imagePath, isNull);
     });
 
     test('artikel lama tanpa items terbaca kosong', () {
@@ -138,10 +142,67 @@ void main() {
       expect(ArticleKind.edukasi.phrase, 'artikel Tahukah Kamu?');
     });
 
-    test('nama jenis wajib', () {
-      expect(articleItemError('  '), startsWith('Isi nama jenisnya'));
-      expect(articleItemError('Head heavy'), isNull);
+    test('judul poin dan nama jenis wajib', () {
+      expect(
+        articleItemError(ArticleKind.tips, '  '),
+        startsWith('Isi judul poinnya'),
+      );
+      expect(
+        articleItemError(ArticleKind.edukasi, '  '),
+        startsWith('Isi nama jenisnya'),
+      );
+      expect(articleItemError(ArticleKind.edukasi, 'Head heavy'), isNull);
       expect(maxArticleItems, 8);
+    });
+
+    test('gambar galeri hanya untuk Tahukah Kamu?, di tips dikosongkan', () {
+      Article read(String topic) => articleFromRow({
+        'id': 'x',
+        'topic': topic,
+        'title': 'Judul',
+        'summary': 'Ringkas',
+        'body': 'Isi',
+        'published_at': '2026-12-10T00:00:00Z',
+        'items': [
+          {'name': 'A', 'image_url': 'gambar:3u'},
+          {'name': 'B', 'image_url': 'https://contoh.id/b.jpg'},
+        ],
+      });
+      List<String?> images(Article a) => [for (final i in a.items) i.imagePath];
+      expect(images(read('mental')), [null, 'https://contoh.id/b.jpg']);
+      expect(images(read('raket')), ['gambar:3u', 'https://contoh.id/b.jpg']);
+      // Juga yang tersimpan di HP dari versi app sebelumnya.
+      final json = articleToJson(read('raket'));
+      expect(images(articleFromJson({...json, 'topic': 'mental'})), [
+        null,
+        'https://contoh.id/b.jpg',
+      ]);
+    });
+
+    test('isi folder galeri jadi pilihan gambar', () {
+      const files = [
+        'kendur.webp',
+        '.emptyFolderPlaceholder',
+        'Net.PNG',
+        '3u.webp',
+        'catatan.txt',
+      ];
+      expect(galleryNames(files), ['3u', 'Net.PNG', 'kendur']);
+      expect(galleryNames(files).map(galleryFile), [
+        '3u.webp',
+        'Net.PNG',
+        'kendur.webp',
+      ]);
+      expect(galleryLabel('kepala-berat'), 'Kepala berat');
+      expect(galleryLabel('Net.PNG'), 'Net');
+    });
+
+    test('gambar galeri dibedakan dari foto', () {
+      expect(articleArt('amati'), 'gambar:amati');
+      expect(articleArtName('gambar:amati'), 'amati');
+      expect(articleArtName('https://contoh.id/gambar:amati.jpg'), isNull);
+      expect(articleArtName('/hp/foto.jpg'), isNull);
+      expect(articleArtName(null), isNull);
     });
   });
 
@@ -174,23 +235,6 @@ void main() {
       });
       expect(fromRow.isLegend, isTrue);
       expect(fromRow.photoCredit, 'Foto: PBSI');
-    });
-
-    testWidgets('baris legenda berfoto tampil di daftar Tips Legenda', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: ListView(children: [LegendTipRow(article: legend)]),
-          ),
-        ),
-      );
-      expect(tester.takeException(), isNull);
-      expect(find.text('Susy Susanti: baca lawan sendiri'), findsOneWidget);
-      final size = tester.getSize(find.byType(LegendTipRow));
-      expect(size.height, greaterThanOrEqualTo(124));
-      expect(size.height, lessThan(400));
     });
 
     for (final scale in [1.0, 1.3]) {
@@ -448,7 +492,8 @@ void main() {
       await tester.pumpAndSettle();
       final firstPara =
           (parseArticleBody(tips.first.body).first as ArticleParagraph).text;
-      expect(find.text(firstPara), findsOneWidget);
+      // Tanda sorotnya jadi warna, bukan bintang yang ikut terbaca.
+      expect(find.text(firstPara.replaceAll('**', '')), findsOneWidget);
       expect(find.byTooltip('Kembali'), findsOneWidget);
     });
 
@@ -500,7 +545,7 @@ void main() {
           ),
         );
 
-    testWidgets('Tahukah Kamu? tampil sebagai kartu tanya di Beranda', (
+    testWidgets('Tahukah Kamu? tampil sebagai kartu di Beranda', (
       tester,
     ) async {
       await start(tester);
@@ -509,14 +554,14 @@ void main() {
         300,
         scrollable: find.byType(Scrollable).first,
       );
-      expect(find.byType(FactQuizCard), findsWidgets);
+      expect(find.byType(FactCard), findsWidgets);
     });
 
     for (final (size, scale) in [
       (const Size(390, 3000), 1.0),
       (const Size(320, 6000), 1.3),
     ]) {
-      testWidgets('daftar Tahukah Kamu? sebahasa dengan kartu tanya '
+      testWidgets('daftar Tahukah Kamu? satu bentuk kartu '
           '(teks $scale)', (tester) async {
         tester.platformDispatcher.textScaleFactorTestValue = scale;
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
@@ -541,25 +586,18 @@ void main() {
         expect(tester.takeException(), isNull);
 
         final all = c.read(visibleArticlesProvider(ArticleKind.edukasi)).value!;
-        // Satu pembuka bermaskot, sisanya berfoto atau berikon topik.
-        expect(find.byType(FactQuizCard), findsOneWidget);
-        expect(find.byType(Mascot), findsOneWidget);
-        expect(find.byType(FactListCard), findsNWidgets(all.length - 1));
+        // Semua kartu satu bentuk: foto atau ikon topik, tanpa maskot.
+        expect(find.byType(Mascot), findsNothing);
+        expect(find.byType(FactCard), findsNWidgets(all.length));
+        expect(find.text('Lihat jawaban'), findsNWidgets(all.length));
         for (final a in all) {
           final card = find.ancestor(
             of: find.text(a.title),
-            matching: find.byWidgetPredicate(
-              (w) => w is FactListCard || w is FactQuizCard,
-            ),
+            matching: find.byType(FactCard),
           );
           expect(card, findsOneWidget, reason: a.title);
           expect(
-            find.descendant(
-              of: card,
-              matching: find.textContaining(
-                RegExp('^${a.topic.label}( · |\$)'),
-              ),
-            ),
+            find.descendant(of: card, matching: find.text(a.topic.label)),
             findsOneWidget,
             reason: a.title,
           );
@@ -567,17 +605,36 @@ void main() {
       });
     }
 
+    test('foto kartu: sampul, lalu gambar jenis pertama yang ada', () {
+      Article fact({String? cover, List<String?> images = const []}) => Article(
+        id: 'x',
+        topic: ArticleTopic.raket,
+        title: 'Uji?',
+        summary: '',
+        body: '',
+        publishedAt: DateTime(2026),
+        coverPath: cover,
+        items: [for (final i in images) ArticleItem(name: 'a', imagePath: i)],
+      );
+      expect(fact(cover: 'c', images: ['i']).cardPhoto, 'c');
+      expect(fact(cover: '', images: [null, '', 'i']).cardPhoto, 'i');
+      expect(fact(images: [null]).cardPhoto, isNull);
+      // Kartunya memakai foto asli, bukan gambar galeri.
+      expect(fact(images: [articleArt('3u')]).cardPhoto, isNull);
+      expect(fact(images: [articleArt('3u'), 'i']).cardPhoto, 'i');
+    });
+
     testWidgets('kartu di daftar Tahukah Kamu? membuka artikelnya', (
       tester,
     ) async {
       final c = await start(tester);
       c.read(routerProvider).push('/artikel?jenis=edukasi');
       await tester.pumpAndSettle();
-      final card = find.byType(FactListCard).first;
-      final a = tester.widget<FactListCard>(card).article;
+      final card = find.byType(FactCard).first;
+      final a = tester.widget<FactCard>(card).article;
       await tester.tap(card);
       await tester.pumpAndSettle();
-      expect(find.byType(FactListCard), findsNothing);
+      expect(find.byType(FactCard), findsNothing);
       expect(find.text(a.title), findsOneWidget);
     });
 

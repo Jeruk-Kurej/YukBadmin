@@ -1,6 +1,81 @@
 # YukBadmin: status dan konteks project
 
-Terakhir diperbarui: 24 Desember 2026, oleh Hanzelius. Sebelumnya oleh Bryan.
+Terakhir diperbarui: 25 Desember 2026, oleh Hanzelius. Sebelumnya oleh Bryan.
+
+## Pembaruan 25 Desember 2026 (siang): gambar artikel pindah ke server
+
+Dari masukan Hanzelius: gambar artikel jangan ditaruh di folder app.
+
+- **Tips Legenda** tidak punya gambar bawaan lagi. Poinnya kosong sampai admin mengunggah gambarnya sendiri.
+- **Tahukah Kamu?** wajib bergambar di tiap jenisnya. Admin memilih dari galeri seperti memilih wallpaper, atau memakai foto sendiri.
+- **Galerinya di server**, folder `galeri` di bucket `artikel-media`. Gambar baru cukup diunggah ke folder itu, tanpa versi app baru. Folder `assets/artikel` dihapus.
+- **Server:** unggah 18 gambarnya ke folder itu, lalu jalankan `supabase/isi_artikel.sql` lagi untuk melepas gambar bawaan di Tips Legenda.
+- **Hasil:** 1.477 tes lolos, `dart analyze` bersih, dan semua tes SQL lolos di Postgres sementara.
+
+## Pembaruan 25 Desember 2026 (pagi): undangan pengurus lewat app, dan semua halaman setema
+
+Dari masukan Hanzelius: undangan pengurus lewat notifikasi app saja, tanpa WhatsApp, kalimatnya dipendekkan, dan semua halaman sesuai tema kecuali formulir. Aturannya ada di `docs/DESIGN.md` §5c "Undangan pengurus" dan "Hapus akun dan pemilik baru".
+
+- **Undangan pengurus** ada di Pengurus PB → "Undang pengurus". Pemilik memilih member yang punya akun, orangnya mendapat notifikasi di HP dan menjawab Terima atau Tolak di Notifikasi, lalu pemilik mendapat kabar jawabannya. Pengurus undangan bisa berhenti sendiri. PB Gratis tetap satu pengurus, dan PB Plus sampai lima.
+- **Undangan lama** yang hanya berisi nama dan nomor tampil sebagai "Belum punya akun" dan bisa dihapus dari daftar.
+- **Hapus akun dirancang ulang.** Tiap PB punya satu papan strategi: pemilik lama, kok yang sedang melintas, dan pemilik barunya. Kalimatnya jauh lebih pendek. PB yang tidak punya member berakun tetap boleh ikut terhapus, dengan peringatan yang jelas.
+- **Semua kartu dan daftar bertepi tegas**, kecuali di formulir. Peta PB dan hasil saran perlengkapan kini berkepala biru malam, dan angka di Kehadiran memakai papan skor.
+- **Sumber artikel** menempel di bawah isinya, lebih besar, dan tautannya bergaris bawah.
+- **Pesan "Kamu ikut …" di Notifikasi** kini hilang sendiri. Dulu menetap di layar sampai "Ubah" ditekan.
+- **Server:** jalankan `supabase/migrations/20261225100000_undangan_pengurus.sql` setelah `20261225090000_hapus_akun.sql`. Penjelasannya di `docs/SUPABASE.md`.
+- **Hasil:** 1.470 tes lolos, `dart analyze` bersih, dan semua tes SQL lolos di Postgres sementara. Belum dicoba di HP dan server sungguhan.
+
+## Pembaruan 25 Desember 2026: hapus akun, dan PB yang berpindah pemilik
+
+Dari permintaan Hanzelius: akun bisa dihapus dari dalam app beserta semua datanya, PB-nya diteruskan seperti klan di Clash of Clans, dan app tidak boleh ikut kacau.
+
+- **Hapus akun** (`/hapus-akun`) ada di Akun, di bawah Keluar. Sebelum tombolnya, tertulis siapa yang meneruskan setiap PB, PB lain yang ditinggalkan beserta yang perlu dibereskan dulu, apa yang ikut terhapus, dan apa yang tetap tercatat.
+- **Urutan pemilik berikutnya:** pengurus lain, lalu member tetap terlama, lalu member insidental terlama. Pemilik lama boleh memilih sendiri. Hanya yang punya akun yang bisa menerima; kalau tidak ada, PB-nya ikut terhapus setelah disetujui.
+- **PB, member, jadwal, iuran, kas, dan PB Plus tidak berubah.** Yang dikosongkan hanya nama, nomor, foto, dan rekening pemilik lama. Pemilik baru mendapat kabar di HP, di Notifikasi, dan paling atas di beranda pengurus. "Isi sekarang" langsung membuka bagian kontak di Profil PB, tempat ia mengisi miliknya sendiri.
+- **Serahkan PB** di Pengurus PB: menyerahkan PB tanpa menghapus akun.
+- **Uang yang sudah masuk tetap di kas** atas nama "Akun dihapus". Iuran yang belum dibayar, jawaban ikut, dan kehadirannya hilang, dan daftar tunggu maju.
+- **Data di HP ikut dibuang.** Email yang sama boleh didaftarkan lagi dan mulai dari kosong. Data baru yang disimpan per akun harus masuk `CacheKeys.perAccount`, kalau tidak tesnya gagal.
+- **PB yang dilepas dari HP lain** kini juga hilang dari HP ini. Dulu PB yang sudah bukan miliknya tetap terbuka.
+- **Server:** jalankan `supabase/migrations/20261225090000_hapus_akun.sql`. Aturannya dipasang di tabel akun, jadi berlaku juga kalau akunnya dihapus dari dashboard Supabase. Penjelasannya di `docs/SUPABASE.md`.
+- **Belum ada:** alamat web untuk meminta akunnya dihapus, ditunda atas permintaan Hanzelius. [Google Play](https://support.google.com/googleplay/android-developer/answer/13327111) memintanya kalau app dirilis.
+- **Hasil:** 1.407 tes lolos, `dart analyze` bersih, dan semua tes SQL lolos di Postgres sementara. Belum dicoba di HP dan server sungguhan.
+
+## Pembaruan 24 Desember 2026 (malam): dicek dengan panduan iPhone dan Android
+
+Dari masukan Hanzelius: tulisan merah "Hapus gambar" tidak seperti app lain, dan semua bagian diminta dicek dengan panduannya. Semua halaman kelima peran dan lembar serta kotak tanyanya dilihat di kedua gaya HP. Aturannya ada di `docs/DESIGN.md` §1a, §5c "Menghapus", dan §9.
+
+- **Menghapus memakai tong sampah** di semua formulir, dengan "Batalkan" untuk yang belum disimpan. Sebelumnya ada yang tulisan merah dan ada yang tanda X.
+- **Kotak ucapan legenda** kini kartu biasa tanpa ekor balon, dan di dalamnya hanya ada ucapan dan namanya. Tidak ada lagi bagian seperti profil di bawahnya. Media dan tanggalnya tidak tampil; tautan sumbernya tetap di bawah artikel.
+- **Pesan singkat tidak menutupi tombol bawah lagi.** Dulu pesan "Gambar dihapus" menutupi tombol "Simpan".
+- **Kotak hari dan level lebih mudah ditekan** di layar sempit, karena celah di antaranya ikut bisa ditekan.
+- **Nama kolom selalu di atas kolomnya**, dan dibacakan pembaca layar. Dulu beberapa kolom hanya menulis namanya di dalam kotak, jadi hilang begitu diisi.
+- **Lembar pilihan mengikuti HP-nya:** di iPhone pilihan yang menghapus paling atas dan merah, di Android berikon.
+- **Huruf HP yang dibesarkan sampai dua kali** tetap terbaca di semua halaman: tidak ada kata yang patah, dan judul, tombol, serta nama tab tidak terpotong. Dulu beberapa tulisan keluar dari kotaknya. Alatnya ada di `DESIGN.md` §5c "Layar kecil dan huruf besar".
+- **Dirapikan juga:** satu gaya ikon di seluruh app, satu bentuk tanda pilihan, satu bentuk nomor bagian formulir, titik tiga yang sesuai HP, menu produk yang tidak lagi menempel di tepi layar, dan formulir yang tidak melompat setelah fotonya dihapus.
+- **Belum sesuai panduan, perlu keputusan tim.** Baru wajib kalau app dirilis:
+  - Halaman Kebijakan Privasi di dalam app (App Store 5.1.1). Layar Masuk juga menyebut Syarat dan Ketentuan, tetapi belum ada halamannya.
+  - Pilihan masuk yang setara di samping Google, misalnya Masuk dengan Apple (App Store 4.8).
+- **Tes baru:** `test/tap_target_test.dart` memeriksa ukuran tombol, nama untuk pembaca layar, dan letak pesan di setiap halaman, dan `test/small_screen_test.dart` kini juga membuka semuanya dengan huruf dua kali lebih besar. Halaman baru yang tidak sesuai langsung gagal.
+- **Hasil:** 1.372 tes lolos, `dart analyze` bersih. Belum dicoba di HP sungguhan.
+
+## Pembaruan 24 Desember 2026 (malam): isi Tips Legenda dan Tahukah Kamu?
+
+- **Tips Legenda** memakai nomor, dan setiap kotak biru berjudul. Di akhir ada ucapan asli atletnya di kartu limau (`LegendQuote`), dengan namanya. Kotak "Ingat ini" dihapus.
+- **Tulisannya ditulis ulang dari sumbernya.** Poinnya diringkas dari yang dikatakan atletnya. Yang berasal dari tim hanya tiga langkah di "komunikasi nomor satu" dan contoh cara melatih di "kuasai yang sederhana dulu". Sumber tiga tips Viktor Axelsen diganti ke video YouTube-nya, dan ucapannya diterjemahkan.
+- **Tahukah Kamu?** langsung menampilkan jawaban, gambar perbandingan, lalu kotak Keliru dan Benar. Penjelasannya dipendekkan dan kata pentingnya disorot.
+- **Gambar tiap poin dan jenis dipilih admin** di Ubah artikel. Aturannya diperbarui 25 Desember 2026, lihat di atas.
+- **Poin Tips Legenda** kini diisi satu per satu di halaman admin (judul, penjelasan, gambar) dan disimpan di kolom `items`, sama seperti jenis di Tahukah Kamu?. Kolom Isi tinggal pembuka dan ucapannya, dengan contoh susunan selama masih kosong. Gambar galeri ditulis `gambar:nama`, dan yang sengaja dikosongkan ditulis `''`.
+- **Server:** jalankan `supabase/isi_artikel.sql` di SQL Editor. Aman dijalankan lagi: artikel yang tulisannya pernah diubah lewat halaman admin dilewati, dan gambar yang diganti atau dihapus di sana tetap begitu. Hasil tiap artikel tampil di tabel.
+- **Hasil:** 1.338 tes lolos, `dart analyze` bersih. SQL-nya diuji di Postgres sementara, juga untuk server yang sudah menjalankan versi sebelumnya. Semua artikel sudah dilihat dari app di lebar 360, 320 dengan huruf besar dan mode gelap, serta tablet. Belum dicoba di HP sungguhan.
+
+## Pembaruan 24 Desember 2026 (malam): kartu Tahukah Kamu? dan gerakan perpindahan
+
+- **Kartu Tahukah Kamu? satu bentuk di semua tempat:** foto asli, tombol "Lihat jawaban" di setiap kartu, tepi tegas dengan bayangan padat, dan tinggi yang sama. Maskotnya tidak dipakai lagi di sini.
+- **Kartu membesar menjadi halamannya** di Profil PB, PB-ku, Tahukah Kamu?, Tips Legenda, produk, saran raket, toko, info lomba, dan penampil foto. Tiap bentuk punya geraknya sendiri. Tabelnya ada di `DESIGN.md` §6.
+- **Ganti kategori, filter, dan hari** kini memudar halus. Formulir dan layar pengurus sengaja tidak diberi gerakan.
+- Semuanya berhenti kalau HP memakai "kurangi gerakan".
+- **Notifikasi di layar sempit:** waktunya pindah ke bawah nama PB, supaya nama yang panjang tidak terpotong.
+- **Hasil:** 1.316 tes lolos, `dart analyze` bersih. Geraknya sudah dilihat gambar per gambar dari app, tetapi belum dicoba di HP sungguhan.
 
 ## Pembaruan 24 Desember 2026 (malam): batas bayar iuran
 
@@ -95,7 +170,7 @@ Aturannya ada di `docs/DESIGN.md` §1a.
 - **Pengingat iuran yang terlewat.** Sambungan realtime putus begitu app diminimalkan dan perubahan selama itu tidak dikirim ulang. Sekarang semua data dimuat ulang saat app dibuka lagi (`realtime_sync.dart`), jadi pengingat tetap muncul. Kolom `dues.reminded_at` sudah ada di server. Saat app tertutup, lihat bagian di atas.
 - **Galat langsung tampil:** pakai `.orFailed` (`core/data/load_state.dart`) sebelum `when` atau `whenData`. Tanpa itu, percobaan ulang otomatis Riverpod menahan pesan galat sekitar 39 detik.
 - **Hasil:** 869 tes lolos, `flutter analyze` bersih. Android dicoba di emulator (Android 16); iPhone baru dibangun dan dilihat lewat gambar dari kode, **belum dicoba di simulator atau HP asli**.
-- **Belum dikerjakan:** hapus akun dan atur ulang kata sandi (butuh server), tata letak khusus tablet, dan Figma.
+- **Belum dikerjakan:** atur ulang kata sandi (butuh server), tata letak khusus tablet, dan Figma. Hapus akun sudah ada sejak 25 Desember.
 
 ## Pembaruan 20 Desember 2026: pengingat iuran dari pengurus dan foto member (belum di-commit)
 
@@ -109,7 +184,7 @@ Aturannya ada di `docs/DESIGN.md` §1a.
 
 - Pengurus bisa mengelola lebih dari satu PB: `myPbsProvider`, `ManageNotifier.switchPb`, lembar `pb_picker.dart`. Data PB yang tidak dibuka disimpan di `v1.manageStash`. Pindah PB ditolak selama masih ada perubahan yang belum terkirim.
 - Menu "Kelola PB" di beranda pengurus dibongkar ke tab Member, tab Iuran, dan Akun. Bagian "Peran lain" di Akun dihapus.
-- Lembar "Minta ganti paket" jadi kartu perbandingan; Statistik Pengunjung jadi satu papan angka; ubah nama lewat lembar bawah; produk toko punya tombol ⋮.
+- Lembar "Minta ganti paket" jadi kartu perbandingan; Statistik pengunjung jadi satu papan angka; ubah nama lewat lembar bawah; produk toko punya tombol ⋮.
 - Server tidak diubah. **Belum diuji dengan Supabase asli:** daftar PB kedua, undangan pengurus di PB lain, dan pindah PB.
 
 ## Pembaruan 5 Desember 2026 (malam): ditinjau dulu, bayar belakangan (belum di-commit)

@@ -7,11 +7,11 @@ import 'package:go_router/go_router.dart';
 import '../../../app/theme.dart';
 import '../../../core/widgets/discard_guard.dart';
 import '../../../core/widgets/yb_brand.dart';
+import '../../../core/widgets/select_mark.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../data/manage_codec.dart' show duesSystemToJson;
 import '../data/manage_models.dart';
 import '../state/manage_providers.dart';
-import 'manage_controls.dart';
 import 'manage_widgets.dart';
 
 /// K22 Sistem iuran: cara bayar (sebelum main, setelah main harga tetap,
@@ -125,6 +125,7 @@ class _DuesSystemPageState extends ConsumerState<DuesSystemPage> {
                 YbSectionTitle('Cara bayar'),
                 const SizedBox(height: 10),
                 YbGroup(
+                  look: YbCardLook.soft,
                   children: [
                     for (final t in DuesTiming.values)
                       _RadioRow(
@@ -176,6 +177,7 @@ class _DuesSystemPageState extends ConsumerState<DuesSystemPage> {
                   YbSectionTitle('Daftar harga'),
                   const SizedBox(height: 10),
                   YbGroup(
+                    look: YbCardLook.soft,
                     children: [
                       valueRow(
                         'Match',
@@ -211,6 +213,7 @@ class _DuesSystemPageState extends ConsumerState<DuesSystemPage> {
                   YbSectionTitle('Lapangan (untuk kisaran harga)'),
                   const SizedBox(height: 10),
                   YbGroup(
+                    look: YbCardLook.soft,
                     children: [
                       valueRow(
                         'Sewa per lapangan',
@@ -279,6 +282,7 @@ class _DuesSystemPageState extends ConsumerState<DuesSystemPage> {
                   YbSectionTitle('Harga'),
                   const SizedBox(height: 10),
                   YbGroup(
+                    look: YbCardLook.soft,
                     children: [
                       valueRow(
                         'Harga per sesi',
@@ -420,24 +424,27 @@ class _NumberDialogState extends State<_NumberDialog> {
   Widget build(BuildContext context) {
     return YbAlertCard(
       title: Text(widget.title),
-      content: TextField(
-        controller: _c,
-        autofocus: true,
-        keyboardType: TextInputType.number,
-        inputFormatters: widget.rupiah
-            ? [RupiahInputFormatter()]
-            : [FilteringTextInputFormatter.digitsOnly],
-        onSubmitted: (_) => _submit(),
-        decoration: InputDecoration(
-          prefixText: widget.rupiah ? 'Rp ' : null,
-          suffixText: widget.suffix,
-          errorText: _error,
-          errorMaxLines: 3,
+      content: Semantics(
+        label: widget.title,
+        child: TextField(
+          controller: _c,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          inputFormatters: widget.rupiah
+              ? [RupiahInputFormatter()]
+              : [FilteringTextInputFormatter.digitsOnly],
+          onSubmitted: (_) => _submit(),
+          decoration:
+              (widget.rupiah ? rupiahDecoration() : const InputDecoration())
+                  .copyWith(
+                    suffixText: widget.suffix,
+                    errorText: _error,
+                    errorMaxLines: 3,
+                  ),
         ),
       ),
       actions: [
         TextButton(
-          style: TextButton.styleFrom(foregroundColor: YbColors.ink),
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('Batal'),
         ),

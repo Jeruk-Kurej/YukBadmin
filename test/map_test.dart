@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
+import 'package:yukbadmin/core/widgets/yb_brand.dart' show YbSheetHeader;
 import 'package:yukbadmin/features/manage/state/manage_providers.dart';
 import 'package:yukbadmin/features/pb/data/pb_models.dart';
 import 'package:yukbadmin/features/pb/data/pb_repository.dart';
@@ -106,6 +107,21 @@ void main() {
       await tester.tap(find.text('PB Rajawali').last);
       await tester.pumpAndSettle();
       expect(find.text('Gabung'), findsOneWidget);
+    });
+
+    testWidgets('kepalanya biru malam dan petanya langsung menempel', (
+      tester,
+    ) async {
+      await openMap(tester);
+      final header = find.byType(YbSheetHeader);
+      expect(
+        find.descendant(of: header, matching: find.byType(TextField)),
+        findsOneWidget,
+      );
+      expect(
+        tester.getRect(find.byType(FlutterMap)).top,
+        moreOrLessEquals(tester.getRect(header).bottom, epsilon: 0.5),
+      );
     });
 
     testWidgets('peta adalah subhalaman: kembali lewat tombol kiri atas', (

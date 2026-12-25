@@ -1,8 +1,12 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../../app/theme.dart';
-import '../../../core/widgets/photo.dart' show YbPhoto, showPhotoViewer;
+import '../../../core/widgets/photo.dart'
+    show PhotoPlace, YbPhoto, showPhotoViewer;
 import '../../../core/widgets/fit_text.dart';
+import '../../../core/widgets/shared.dart';
 import '../../../core/widgets/yb_brand.dart' show YbNightBar, YbSheetHeader;
 import '../../../core/widgets/yb_widgets.dart';
 import '../../manage/data/manage_models.dart' show monthNames;
@@ -18,6 +22,7 @@ class CompetitionHeader extends StatelessWidget {
     required this.competition,
     required this.now,
     required this.title,
+    this.tag,
   });
 
   final Competition competition;
@@ -25,6 +30,10 @@ class CompetitionHeader extends StatelessWidget {
 
   /// Judul bilah teratas.
   final String title;
+
+  /// Penanda kartu yang dibuka. Yang berpindah dari kartunya: posternya, atau
+  /// lembar tanggalnya kalau tidak ada poster.
+  final String? tag;
 
   @override
   Widget build(BuildContext context) {
@@ -85,13 +94,17 @@ class CompetitionHeader extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _Poster(poster),
+                _Poster(poster, tag: tag),
                 const SizedBox(width: 16),
                 Expanded(child: name),
               ],
             ),
           const SizedBox(height: 22),
-          CompetitionScoreboard(competition: c, now: now),
+          CompetitionScoreboard(
+            competition: c,
+            now: now,
+            tag: poster == null ? tag : null,
+          ),
         ],
       ),
     );
@@ -99,62 +112,87 @@ class CompetitionHeader extends StatelessWidget {
 }
 
 class _Poster extends StatelessWidget {
-  const _Poster(this.path);
+  const _Poster(this.path, {this.tag});
 
   final String path;
+  final String? tag;
+
+  static final _radius = BorderRadius.circular(YbRadius.md);
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    // Berdiri sendiri, supaya judul lomba tidak terbaca sebagai nama tombolnya.
-    container: true,
-    button: true,
-    label: 'Perbesar poster',
-    excludeSemantics: true,
-    onTap: () => showPhotoViewer(context, [path]),
-    child: Container(
-      width: 126,
-      height: 168,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(YbRadius.md),
-        border: Border.all(color: YbColors.onNight.withValues(alpha: 0.4)),
+  Widget build(BuildContext context) {
+    final edge = BorderSide(color: YbColors.onNight.withValues(alpha: 0.4));
+    final picture = YbPhoto(
+      path: path,
+      fit: BoxFit.cover,
+      alignment: Alignment.topCenter,
+      fallback: ColoredBox(color: YbBrand.nightRaised),
+    );
+    void open(BuildContext context) => showPhotoViewer(
+      context,
+      [path],
+      place: const PhotoPlace(
+        alignment: Alignment.topCenter,
+        corner: YbRadius.md,
       ),
-      clipBehavior: Clip.antiAlias,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          YbPhoto(
-            path: path,
-            fit: BoxFit.cover,
-            alignment: Alignment.topCenter,
-            fallback: ColoredBox(color: YbBrand.nightRaised),
-          ),
-          Positioned(
-            right: 6,
-            bottom: 6,
-            child: Container(
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                color: YbColors.night.withValues(alpha: 0.75),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                Icons.zoom_out_map_rounded,
-                size: 18,
-                color: YbColors.onNight,
-              ),
+    );
+    return Semantics(
+      // Berdiri sendiri, supaya judul lomba tidak terbaca sebagai nama tombolnya.
+      container: true,
+      button: true,
+      label: 'Perbesar poster',
+      excludeSemantics: true,
+      onTap: () => open(context),
+      child: SizedBox(
+        width: 126,
+        height: 168,
+        child: YbShared(
+          tag: tag,
+          radius: _radius,
+          edge: edge,
+          picture: picture,
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: _radius,
+              border: Border.fromBorderSide(edge),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                picture,
+                Positioned(
+                  right: 6,
+                  bottom: 6,
+                  child: Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: YbColors.night.withValues(alpha: 0.75),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.zoom_out_map_rounded,
+                      size: 18,
+                      color: YbColors.onNight,
+                    ),
+                  ),
+                ),
+                Material(
+                  type: MaterialType.transparency,
+                  child: Builder(
+                    builder: (context) => InkWell(
+                      key: const Key('poster-lomba'),
+                      onTap: () => open(context),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
-          Material(
-            type: MaterialType.transparency,
-            child: InkWell(
-              key: const Key('poster-lomba'),
-              onTap: () => showPhotoViewer(context, [path]),
-            ),
-          ),
-        ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// Tanggal lomba di papan skor balik: satu angka untuk lomba sehari, dua
@@ -164,10 +202,14 @@ class CompetitionScoreboard extends StatelessWidget {
     super.key,
     required this.competition,
     required this.now,
+    this.tag,
   });
 
   final Competition competition;
   final DateTime now;
+
+  /// Penanda lembar tanggal di kartunya.
+  final String? tag;
 
   @override
   Widget build(BuildContext context) {
@@ -189,7 +231,20 @@ class CompetitionScoreboard extends StatelessWidget {
       excludeSemantics: true,
       child: Row(
         children: [
-          FlipDigits('${start.day}'),
+          YbShared.custom(
+            tag: tag,
+            flight: (flight) => _SheetFlight(
+              flight.progress,
+              front: (shade) => FlipDigits(
+                '${start.day}',
+                width: 54,
+                caption: monthAbbr(start),
+                shade: shade,
+              ),
+              next: FlipDigits('${start.day}'),
+            ),
+            child: FlipDigits('${start.day}'),
+          ),
           if (!oneDay) ...[
             Container(
               width: 10,
@@ -237,16 +292,63 @@ class CompetitionScoreboard extends StatelessWidget {
   }
 }
 
+/// Lembar tanggal di kartu lomba yang berpindah ke papan skor. Di jalan,
+/// lembarnya dibalik ke atas seperti papan skor sungguhan, dan lembar
+/// berikutnya sudah ada di bawahnya.
+class _SheetFlight extends StatelessWidget {
+  const _SheetFlight(this.progress, {required this.front, required this.next});
+
+  final Animation<double> progress;
+
+  /// Lembar yang dibalik. Makin terangkat, makin gelap, supaya tepinya
+  /// terlihat di atas lembar berikutnya.
+  final Widget Function(double shade) front;
+  final Widget next;
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: progress,
+    child: FittedBox(fit: BoxFit.fill, child: next),
+    builder: (context, next) {
+      final lift = ((progress.value - 0.15) / 0.6).clamp(0.0, 1.0);
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          if (lift > 0) next!,
+          if (lift < 1)
+            Transform(
+              // Berputar di cincin penggantungnya.
+              alignment: const Alignment(0, -0.88),
+              transform: Matrix4.identity()
+                ..setEntry(3, 2, 0.004)
+                ..rotateX(lift * math.pi / 2),
+              child: FittedBox(fit: BoxFit.fill, child: front(lift * 0.4)),
+            ),
+        ],
+      );
+    },
+  );
+}
+
 /// Satu lembar angka papan skor: kartu limau dengan lipatan di tengah dan
 /// dua cincin penggantung di atasnya.
 class FlipDigits extends StatelessWidget {
-  const FlipDigits(this.text, {super.key, this.width = 64, this.caption});
+  const FlipDigits(
+    this.text, {
+    super.key,
+    this.width = 64,
+    this.caption,
+    this.shade = 0,
+  });
 
   final String text;
   final double width;
 
   /// Tulisan kecil di atas angka, misalnya "JAN".
   final String? caption;
+
+  /// Seberapa gelap lembarnya, dari 0 sampai 1.
+  final double shade;
 
   @override
   Widget build(BuildContext context) {
@@ -261,7 +363,7 @@ class FlipDigits extends StatelessWidget {
             top: ring,
             child: Container(
               decoration: BoxDecoration(
-                color: YbColors.accent,
+                color: Color.lerp(YbColors.accent, YbColors.night, shade),
                 borderRadius: BorderRadius.circular(width * 0.18),
               ),
               padding: EdgeInsets.fromLTRB(

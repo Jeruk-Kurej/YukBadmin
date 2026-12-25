@@ -8,6 +8,7 @@ import '../club/state/club_providers.dart' show membershipProvider;
 import '../manage/data/manage_models.dart' show displayWhatsapp;
 import '../manage/pages/manage_widgets.dart' show openWhatsApp;
 import '../pb/data/pb_models.dart' show Pb;
+import '../pb/pages/contact_sheet.dart' show hasManagerContact;
 import '../pb/state/providers.dart' show pbListProvider;
 
 /// P26 Bantuan: jawaban singkat, lalu pengurus yang bisa ditanya. Hanya satu
@@ -55,6 +56,10 @@ class _HelpPageState extends State<HelpPage> {
     (
       'Bagaimana kalau batal ikut?',
       'Matikan "Ikut sesi ini" di halaman PB-ku. Uang yang sudah dibayar kembali atau tidak tergantung aturan PB-nya, tertulis di Aturan iuran di halaman yang sama.',
+    ),
+    (
+      'Bagaimana cara menghapus akun?',
+      'Buka Akun, gulir ke paling bawah, lalu tekan Hapus akun. Kalau kamu pemilik PB, PB-nya diteruskan ke pengurus atau member lain yang punya akun, jadi tetap jalan.',
     ),
   ];
 
@@ -148,7 +153,7 @@ class _AskManagers extends ConsumerWidget {
                   title: pb.manager.name,
                   subtitle: pb.name,
                   trailing: Icon(
-                    Icons.chat_outlined,
+                    Icons.chat_bubble_outline_rounded,
                     size: 20,
                     color: YbColors.primaryDark,
                   ),
@@ -167,6 +172,7 @@ class _AskManagers extends ConsumerWidget {
   }
 
   Future<void> _ask(BuildContext context, Pb pb) async {
+    if (!hasManagerContact(context, pb)) return;
     final manager = pb.manager;
     final messenger = ScaffoldMessenger.of(context);
     final ok = await openWhatsApp(

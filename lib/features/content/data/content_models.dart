@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../manage/data/manage_models.dart' show formatLongDate;
+
 /// Jenis konten komunitas di Beranda.
 enum ArticleKind {
   tips('Tips Legenda', 'tips legenda'),
@@ -16,11 +18,11 @@ enum ArticleKind {
 enum ArticleTopic {
   teknik(ArticleKind.tips, 'Teknik', Icons.sports_handball_outlined),
   fisik(ArticleKind.tips, 'Fisik', Icons.fitness_center_outlined),
-  strategi(ArticleKind.tips, 'Strategi', Icons.lightbulb_outline),
+  strategi(ArticleKind.tips, 'Strategi', Icons.lightbulb_outline_rounded),
   mental(ArticleKind.tips, 'Mental', Icons.self_improvement_outlined),
-  raket(ArticleKind.edukasi, 'Raket', Icons.sports_tennis),
-  sepatu(ArticleKind.edukasi, 'Sepatu', Icons.directions_run),
-  senar(ArticleKind.edukasi, 'Senar', Icons.blur_circular),
+  raket(ArticleKind.edukasi, 'Raket', Icons.sports_tennis_rounded),
+  sepatu(ArticleKind.edukasi, 'Sepatu', Icons.directions_run_rounded),
+  senar(ArticleKind.edukasi, 'Senar', Icons.blur_circular_rounded),
   grip(ArticleKind.edukasi, 'Grip', Icons.back_hand_outlined),
   // Kode 'kok' tersimpan di server; yang tampil hanya labelnya.
   kok(ArticleKind.edukasi, 'Shuttlecock', Icons.air_rounded),
@@ -46,23 +48,60 @@ const gearArticleTopics = {
   ArticleTopic.kok,
 };
 
-/// Batas jenis dalam satu artikel Tahukah Kamu?.
+/// Batas poin atau jenis dalam satu artikel.
 const maxArticleItems = 8;
 
-/// Satu jenis dalam daftar artikel Tahukah Kamu?, misalnya "Head heavy".
+/// Satu poin Tips Legenda ("Amati lawanmu") atau satu jenis di Tahukah Kamu?
+/// ("Head heavy").
 class ArticleItem {
   const ArticleItem({required this.name, this.description, this.imagePath});
 
   final String name;
   final String? description;
 
-  /// Gambar jenis ini, diunggah admin.
+  /// Gambar pilihan admin: unggahannya sendiri, atau di Tahukah Kamu? gambar
+  /// dari galeri ([articleArt]). Null: tampil tanpa gambar.
   final String? imagePath;
 }
 
-/// Nama jenis wajib diisi.
-String? articleItemError(String name) =>
-    name.trim().isEmpty ? 'Isi nama jenisnya, misalnya "Head heavy".' : null;
+/// Gambar dari galeri Tahukah Kamu? (fact_gallery.dart) ditulis "gambar:nama"
+/// di tempat alamat fotonya.
+const _artPrefix = 'gambar:';
+
+String articleArt(String name) => '$_artPrefix$name';
+
+/// Nama gambar galeri di [path], atau null kalau isinya foto.
+String? articleArtName(String? path) =>
+    path != null && path.startsWith(_artPrefix)
+    ? path.substring(_artPrefix.length)
+    : null;
+
+/// Tips Legenda tidak memakai galeri: poinnya kosong sampai admin mengunggah
+/// gambarnya sendiri.
+List<ArticleItem> _itemsFor(ArticleTopic topic, List<ArticleItem> items) =>
+    topic.kind == ArticleKind.edukasi
+    ? items
+    : [
+        for (final i in items)
+          articleArtName(i.imagePath) == null
+              ? i
+              : ArticleItem(name: i.name, description: i.description),
+      ];
+
+/// Judul poin dan nama jenis wajib diisi.
+String? articleItemError(ArticleKind kind, String name) =>
+    name.trim().isNotEmpty
+    ? null
+    : switch (kind) {
+        ArticleKind.tips => 'Isi judul poinnya, misalnya "Amati lawanmu".',
+        ArticleKind.edukasi => 'Isi nama jenisnya, misalnya "Head heavy".',
+      };
+
+/// Jenis di Tahukah Kamu? wajib bergambar, poin Tips Legenda boleh kosong.
+String? articlePictureError(ArticleKind kind, String? path) =>
+    kind == ArticleKind.tips || (path != null && path.isNotEmpty)
+    ? null
+    : 'Pilih gambarnya dari galeri, atau pakai foto sendiri.';
 
 Map<String, Object?> _itemToJson(ArticleItem i) => {
   'name': i.name,
@@ -79,10 +118,12 @@ ArticleItem _itemFromJson(Object? json) {
   );
 }
 
+/// Tanpa gambar ditulis '' di server: admin memang mengosongkannya, jadi
+/// supabase/isi_artikel.sql tidak memasang gambarnya lagi.
 Map<String, Object?> _itemToRow(ArticleItem i) => {
   'name': i.name,
   'description': i.description,
-  'image_url': i.imagePath,
+  'image_url': i.imagePath ?? '',
 };
 
 /// Null kalau isinya rusak (bukan objek atau tanpa nama), supaya satu
@@ -96,7 +137,7 @@ ArticleItem? _itemFromRow(Object? json) {
   return ArticleItem(
     name: name,
     description: description is String ? description : null,
-    imagePath: image is String ? image : null,
+    imagePath: image is String && image.isNotEmpty ? image : null,
   );
 }
 
@@ -155,14 +196,24 @@ class Article {
   /// Gambar sampul artikel Tahukah Kamu?.
   final String? coverPath;
 
-  /// Judul daftar jenis, misalnya "Macam-macam raket".
+  /// Judul daftar poin atau jenis, misalnya "Macam-macam raket".
   final String? itemsTitle;
   final List<ArticleItem> items;
 
   ArticleKind get kind => topic.kind;
   bool get hasCover => coverPath != null && coverPath!.isNotEmpty;
 
-  /// Judulnya pertanyaan, jadi bisa tampil sebagai kartu tanya.
+  /// Foto di kartunya: sampulnya, atau foto jenis pertama yang ada. Gambar
+  /// galeri tidak dipakai, karena kartunya selalu berisi foto asli.
+  String? get cardPhoto => hasCover
+      ? coverPath
+      : items
+            .map((i) => i.imagePath)
+            .where((p) => p != null && p.isNotEmpty)
+            .where((p) => articleArtName(p) == null)
+            .firstOrNull;
+
+  /// Judulnya pertanyaan, jadi tombol kartunya "Lihat jawaban".
   bool get isQuestion => title.trimRight().endsWith('?');
 
   /// Tips dari seorang legenda: tampil sebagai kartu berfoto.
@@ -271,9 +322,10 @@ Map<String, Object?> articleToJson(Article a) => {
 
 Article articleFromJson(Object? json) {
   final m = json! as Map<String, Object?>;
+  final topic = ArticleTopic.values.byName(m['topic']! as String);
   return Article(
     id: m['id']! as String,
-    topic: ArticleTopic.values.byName(m['topic']! as String),
+    topic: topic,
     title: m['title']! as String,
     summary: m['summary']! as String,
     body: m['body']! as String,
@@ -288,9 +340,9 @@ Article articleFromJson(Object? json) {
     photoCredit: m['photoCredit'] as String?,
     coverPath: m['coverPath'] as String?,
     itemsTitle: m['itemsTitle'] as String?,
-    items: [
+    items: _itemsFor(topic, [
       for (final i in (m['items'] as List?) ?? const []) _itemFromJson(i),
-    ],
+    ]),
   );
 }
 
@@ -312,7 +364,9 @@ Article articleFromRow(Map<String, dynamic> r) => Article(
   photoCredit: r['photo_credit'] as String?,
   coverPath: r['cover_url'] as String?,
   itemsTitle: r['items_title'] as String?,
-  items: [for (final i in (r['items'] as List?) ?? const []) ?_itemFromRow(i)],
+  items: _itemsFor(ArticleTopic.values.byName(r['topic'] as String), [
+    for (final i in (r['items'] as List?) ?? const []) ?_itemFromRow(i),
+  ]),
 );
 
 /// Baris `articles` dari server. Baris yang tidak bisa dibaca (misalnya
@@ -350,21 +404,5 @@ Map<String, Object?> articleToRow(Article a) => {
   'items': [for (final i in a.items) _itemToRow(i)],
 };
 
-const _monthShort = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'Mei',
-  'Jun',
-  'Jul',
-  'Agu',
-  'Sep',
-  'Okt',
-  'Nov',
-  'Des',
-];
-
-/// "28 Nov 2026"
-String articleDate(DateTime d) =>
-    '${d.day} ${_monthShort[d.month - 1]} ${d.year}';
+/// "28 November 2026", tidak disingkat.
+String articleDate(DateTime d) => formatLongDate(d);

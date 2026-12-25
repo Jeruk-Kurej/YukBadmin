@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/widgets/fit_text.dart';
 import '../../core/widgets/motion.dart';
+import '../../core/widgets/tab_back.dart' show YbFresh, YbFreshRow;
 import '../../app/theme.dart';
 import '../../app/tours.dart';
 import '../../core/widgets/tour.dart' show TourBanner;
@@ -259,7 +260,7 @@ class _HomeHero extends ConsumerWidget {
                 textStyle: YbText.body(size: 16, weight: FontWeight.w700),
               ),
               onPressed: () => context.go('/cari'),
-              icon: const Icon(Icons.search, size: 20),
+              icon: const Icon(Icons.search_rounded, size: 20),
               label: const Text('Cari PB'),
             ),
           ],
@@ -342,25 +343,52 @@ class _Scoreboard extends StatelessWidget {
       color: YbBrand.nightRaised,
       borderRadius: BorderRadius.circular(YbRadius.md),
       clipBehavior: Clip.antiAlias,
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (final (i, c) in cells.indexed) ...[
-              if (i > 0) divider,
-              Expanded(child: _ScoreCellView(cell: c)),
-            ],
-          ],
-        ),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          // Semua keterangan sama besar, dan mengecil sedikit kalau huruf HP
+          // yang besar membuat salah satu katanya tidak muat.
+          final label = ybFitSize(
+            context,
+            [for (final c in cells) ...c.label.split(' ')],
+            _ScoreCellView.labelStyle,
+            (box.maxWidth - cells.length + 1) / cells.length -
+                _ScoreCellView.padding.horizontal,
+            min: 12,
+          );
+          return IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (i, c) in cells.indexed) ...[
+                  if (i > 0) divider,
+                  Expanded(
+                    child: _ScoreCellView(cell: c, labelSize: label),
+                  ),
+                ],
+              ],
+            ),
+          );
+        },
       ),
     );
   }
 }
 
 class _ScoreCellView extends StatelessWidget {
-  const _ScoreCellView({required this.cell});
+  const _ScoreCellView({required this.cell, required this.labelSize});
 
   final _ScoreCell cell;
+
+  /// Dalam piksel layar, sudah mengikuti ukuran huruf HP.
+  final double labelSize;
+
+  static const padding = EdgeInsets.fromLTRB(12, 12, 8, 12);
+
+  static TextStyle get labelStyle => YbText.body(
+    size: 12,
+    weight: FontWeight.w600,
+    color: YbColors.onNight.withValues(alpha: 0.72),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -372,7 +400,7 @@ class _ScoreCellView extends StatelessWidget {
       child: InkWell(
         onTap: cell.onTap,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
+          padding: padding,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
@@ -398,11 +426,8 @@ class _ScoreCellView extends StatelessWidget {
                 cell.label,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: YbText.body(
-                  size: 12,
-                  weight: FontWeight.w600,
-                  color: YbColors.onNight.withValues(alpha: 0.72),
-                ),
+                textScaler: TextScaler.noScaling,
+                style: labelStyle.copyWith(fontSize: labelSize),
               ),
             ],
           ),
@@ -470,35 +495,42 @@ class _WeekScheduleState extends ConsumerState<_WeekSchedule> {
 
     // Deretan hari di atas: pilih hari dulu, isinya muncul di bawahnya. Posisi
     // harinya tetap walau tinggi tiket dan kartu kosong berbeda.
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        strip,
-        const SizedBox(height: 10),
-        if (shown.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: EmptyDayCard(
-              date: selected,
-              onTap: () {
-                // Saringan lama dibuang supaya hasilnya tidak kosong tanpa
-                // sebab yang jelas.
-                ref
-                    .read(filterProvider.notifier)
-                    .set(PbFilter(weekday: selected.weekday));
-                context.go('/cari');
-              },
-            ),
-          )
-        else
-          for (final (i, t) in shown.indexed) ...[
-            if (i > 0) const SizedBox(height: 12),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: SessionTicket(entry: t, large: true),
-            ),
-          ],
-      ],
+    return YbFresh(
+      on: selected,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          strip,
+          const SizedBox(height: 10),
+          if (shown.isEmpty)
+            YbFreshRow(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: EmptyDayCard(
+                  date: selected,
+                  onTap: () {
+                    // Saringan lama dibuang supaya hasilnya tidak kosong tanpa
+                    // sebab yang jelas.
+                    ref
+                        .read(filterProvider.notifier)
+                        .set(PbFilter(weekday: selected.weekday));
+                    context.go('/cari');
+                  },
+                ),
+              ),
+            )
+          else
+            for (final (i, t) in shown.indexed) ...[
+              if (i > 0) const SizedBox(height: 12),
+              YbFreshRow(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: SessionTicket(entry: t, large: true),
+                ),
+              ),
+            ],
+        ],
+      ),
     );
   }
 }
@@ -918,7 +950,7 @@ class _GuestStart extends StatelessWidget {
         YbGroup(
           children: [
             YbListRow(
-              icon: Icons.search,
+              icon: Icons.search_rounded,
               title: 'Cari PB',
               subtitle: 'Saring menurut level, hari, dan area.',
               onTap: () => context.go('/cari'),
@@ -971,7 +1003,12 @@ class _StepMark extends StatelessWidget {
                 size: 20,
                 color: YbColors.onAccent,
               )
-            : Text('$number', style: YbText.score(size: 20)),
+            : Text(
+                '$number',
+                // Lingkarannya tidak ikut membesar.
+                textScaler: TextScaler.noScaling,
+                style: YbText.score(size: 20),
+              ),
       ),
     );
   }
@@ -1002,7 +1039,7 @@ class _JoinRequestsSection extends ConsumerWidget {
                 YbListRow(
                   icon: j.source == JoinSource.app
                       ? Icons.group_add_outlined
-                      : Icons.chat_bubble_outline,
+                      : Icons.chat_bubble_outline_rounded,
                   title: j.pb.name,
                   subtitle: j.source == JoinSource.app
                       ? 'Permintaan di app'
@@ -1050,7 +1087,7 @@ class _SavedSection extends ConsumerWidget {
                 children: [
                   for (final (i, pb) in saved.indexed) ...[
                     if (i > 0) const SizedBox(width: 12),
-                    PbTallCard(pb: pb, heroTag: 'beranda-${pb.id}'),
+                    PbTallCard(pb: pb),
                   ],
                 ],
               ),

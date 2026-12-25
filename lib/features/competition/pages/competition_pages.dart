@@ -143,9 +143,16 @@ class CompetitionListPage extends ConsumerWidget {
 /// Detail lomba. Pembuatnya juga melihat status dan kartu bayar; pemain lain
 /// hanya bisa membuka lomba yang tayang.
 class CompetitionDetailPage extends ConsumerWidget {
-  const CompetitionDetailPage({super.key, required this.competitionId});
+  const CompetitionDetailPage({
+    super.key,
+    required this.competitionId,
+    this.heroTag,
+  });
 
   final String competitionId;
+
+  /// Penanda kartu yang dibuka (lihat [YbShared]).
+  final String? heroTag;
 
   Future<void> _openRegistration(BuildContext context, String url) async {
     if (!await requireLogin(context, 'mendaftar lomba')) return;
@@ -220,13 +227,13 @@ class CompetitionDetailPage extends ConsumerWidget {
           child: c.status == CompetitionStatus.tayang
               ? FilledButton.icon(
                   onPressed: () => _contact(context, c),
-                  icon: const Icon(Icons.chat_outlined),
+                  icon: const Icon(Icons.chat_bubble_outline_rounded),
                   label: const _BarLabel('Hubungi penyelenggara'),
                 )
               // Belum tayang: yang utama tinjauannya, bukan tombol ini.
               : OutlinedButton.icon(
                   onPressed: () => _contact(context, c),
-                  icon: const Icon(Icons.chat_outlined),
+                  icon: const Icon(Icons.chat_bubble_outline_rounded),
                   label: const _BarLabel('Hubungi penyelenggara'),
                 ),
         ),
@@ -271,7 +278,12 @@ class CompetitionDetailPage extends ConsumerWidget {
             'Mungkin sudah diturunkan atau belum tayang. Lihat lomba lain.',
       );
     } else {
-      header = CompetitionHeader(competition: c, now: now, title: title);
+      header = CompetitionHeader(
+        competition: c,
+        now: now,
+        title: title,
+        tag: heroTag,
+      );
       if (!c.isFinished(now) && !mine) bar = _actions(context, c, now);
       body = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

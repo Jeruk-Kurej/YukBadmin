@@ -33,7 +33,7 @@ class LoginPage extends ConsumerWidget {
               ),
               onPressed: () => context.push('/masuk/email'),
               icon: const Icon(Icons.mail_outline_rounded),
-              label: const Text('Masuk dengan email'),
+              label: const YbFitLabel('Masuk dengan email'),
             ),
             const SizedBox(height: 10),
             // Tombol Google mengikuti pedoman merek Google: latar
