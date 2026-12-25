@@ -4,39 +4,27 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
 import '../../../core/widgets/auto_carousel.dart';
-import '../../../core/widgets/mascot.dart' show MascotPose;
 import '../../../core/widgets/yb_widgets.dart';
 import '../data/content_models.dart';
 import '../state/content_providers.dart';
 import 'fact_card.dart';
 import 'legend_card.dart';
 
-/// Kartu artikel: topik, judul, ringkasan, lalu sumber atau penulis.
-/// Seluruh kartu ditekan untuk membuka artikel. Tips dari legenda memakai
-/// kartu berfoto ([LegendTipCard] atau [LegendTipRow]).
+/// Kartu artikel. Tips Legenda memakai kartu pemain ([LegendTipCard]),
+/// Tahukah Kamu? memakai [FactCard]. Tips tanpa nama legenda memakai kartu
+/// biasa: topik, judul, ringkasan, lalu penulisnya.
 class ArticleCard extends StatelessWidget {
-  const ArticleCard({super.key, required this.article, this.width});
+  const ArticleCard({super.key, required this.article, required this.width});
 
   final Article article;
-
-  /// Lebar tetap untuk baris yang digeser. Null berarti selebar induknya.
-  final double? width;
+  final double width;
 
   @override
   Widget build(BuildContext context) {
     final a = article;
-    if (a.isLegend) {
-      return width == null
-          ? LegendTipRow(article: a)
-          : LegendTipCard(article: a, width: width!);
-    }
+    if (a.isLegend) return LegendTipCard(article: a, width: width);
     if (a.kind == ArticleKind.edukasi) {
-      return width == null
-          ? LayoutBuilder(
-              builder: (_, box) =>
-                  FactListCard(article: a, width: box.maxWidth),
-            )
-          : FactListCard(article: a, width: width!);
+      return FactCard(article: a, width: width);
     }
     final card = YbCard(
       onTap: () => context.push('/artikel/${a.id}'),
@@ -75,8 +63,8 @@ class ArticleCard extends StatelessWidget {
             maxLines: 3,
             overflow: TextOverflow.ellipsis,
           ),
-          // Di baris yang digeser, kartu sama tinggi dan penulis rata bawah.
-          if (width != null) const Spacer(),
+          // Kartu sebaris sama tinggi, jadi penulisnya rata bawah.
+          const Spacer(),
           const SizedBox(height: 12),
           Text(
             a.hasSource ? 'Sumber: ${a.sourceName}' : a.author,
@@ -87,14 +75,13 @@ class ArticleCard extends StatelessWidget {
         ],
       ),
     );
-    return width == null ? card : SizedBox(width: width, child: card);
+    return SizedBox(width: width, child: card);
   }
 }
 
 /// Seksi Beranda untuk satu jenis artikel: judul dengan "Lihat semua", lalu
-/// kartu pemain (Tips Legenda) atau kartu tanya dan dua fakta pendek (Tahukah
-/// Kamu?). Kartunya bisa digeser dan bergeser sendiri. Tidak tampil kalau
-/// belum ada isinya.
+/// kartunya, yang bisa digeser dan bergeser sendiri. Tidak tampil kalau belum
+/// ada isinya.
 class ArticleCarouselSection extends ConsumerWidget {
   const ArticleCarouselSection({super.key, required this.kind, this.topics});
 
@@ -124,7 +111,7 @@ class ArticleCarouselSection extends ConsumerWidget {
         ),
         const SizedBox(height: 10),
         if (kind == ArticleKind.edukasi)
-          _FactGroup(list)
+          _FactCarousel(list.take(_max).toList())
         else
           _TipCarousel(list.take(_max).toList()),
       ],
@@ -132,7 +119,7 @@ class ArticleCarouselSection extends ConsumerWidget {
   }
 }
 
-/// Kartu pemain yang digeser. Lebih ramping dan tinggi dari kartu tanya.
+/// Kartu pemain yang digeser. Lebih ramping dan tinggi dari [FactCard].
 class _TipCarousel extends StatelessWidget {
   const _TipCarousel(this.articles);
 
@@ -152,60 +139,24 @@ class _TipCarousel extends StatelessWidget {
   }
 }
 
-/// Kartu tanya yang digeser, lalu dua fakta lain sebagai kartu pendek.
-class _FactGroup extends StatelessWidget {
-  const _FactGroup(this.articles);
+/// Kartu Tahukah Kamu? yang digeser. Sisanya ada di "Lihat semua".
+class _FactCarousel extends StatelessWidget {
+  const _FactCarousel(this.articles);
 
   final List<Article> articles;
-
-  static const _maxQuiz = 5;
-
-  /// Pose berganti tiap kartu supaya tidak terasa mengulang. Melambai hanya
-  /// untuk ajakan tur, yang bisa tampil di layar yang sama.
-  static const _poses = [
-    MascotPose.jelasin,
-    MascotPose.tunjuk,
-    MascotPose.ajak,
-    MascotPose.tunjukBawah,
-    MascotPose.tunjuk,
-  ];
 
   /// Bagian kartu berikutnya yang mengintip.
   static const _peek = 26.0;
 
   @override
-  Widget build(BuildContext context) {
-    // Yang judulnya pertanyaan lebih cocok jadi kartu tanya.
-    final sorted = [
-      ...articles.where((a) => a.isQuestion),
-      ...articles.where((a) => !a.isQuestion),
-    ];
-    final short = sorted.length >= 4 ? 2 : 0;
-    final quiz = sorted.take((sorted.length - short).clamp(1, _maxQuiz));
-    final rest = sorted.skip(quiz.length).take(short);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        YbAutoCarousel(
-          itemCount: quiz.length,
-          // Ruang untuk bayangan padat kartu.
-          bottomRoom: 6,
-          itemWidth: (viewport) => quiz.length == 1
-              ? viewport - YbAutoCarousel.inset * 2 - 3
-              : viewport - YbAutoCarousel.inset - 12 - _peek,
-          itemBuilder: (_, i, width, active) => FactQuizCard(
-            article: quiz.elementAt(i),
-            width: width,
-            pose: _poses[i % _poses.length],
-            active: active,
-          ),
-        ),
-        for (final a in rest)
-          Padding(
-            padding: EdgeInsets.fromLTRB(16, a == rest.first ? 14 : 10, 16, 0),
-            child: FactMiniCard(article: a),
-          ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => YbAutoCarousel(
+    itemCount: articles.length,
+    // Tempat untuk bayangan padat kartunya.
+    bottomRoom: 6,
+    itemWidth: (viewport) => articles.length == 1
+        ? viewport - YbAutoCarousel.inset * 2 - 3
+        : viewport - YbAutoCarousel.inset - 12 - _peek,
+    itemBuilder: (_, i, width, _) =>
+        FactCard(article: articles[i], width: width),
+  );
 }
