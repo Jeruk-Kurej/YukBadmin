@@ -7,7 +7,7 @@ import '../../../core/widgets/discard_guard.dart';
 import '../../club/state/club_providers.dart' show membershipProvider;
 import '../../manage/data/manage_models.dart' show normalizeWhatsapp;
 import '../../manage/pages/manage_widgets.dart'
-    show LabeledField, confirmDestructive;
+    show FieldError, LabeledField, confirmDestructive;
 import '../../manage/state/manage_providers.dart' show manageProvider;
 import '../data/join_request.dart';
 import '../data/pb_models.dart';
@@ -34,7 +34,7 @@ class JoinBar extends ConsumerWidget {
     // terlalu mendesak untuk orang yang baru mau bertanya.
     final ask = FilledButton.icon(
       onPressed: () => showContactSheet(context, pb),
-      icon: const Icon(Icons.chat_bubble_outline, size: 20),
+      icon: const Icon(Icons.chat_bubble_outline_rounded, size: 20),
       label: const Text('Tanya pengurus'),
     );
     if (!signedIn) return ask;
@@ -54,7 +54,7 @@ class JoinBar extends ConsumerWidget {
     );
     final openClub = FilledButton.icon(
       onPressed: () => context.push('/pb-ku'),
-      icon: const Icon(Icons.check_circle_outline, size: 20),
+      icon: const Icon(Icons.check_circle_outline_rounded, size: 20),
       label: const Text('Buka di PB-ku'),
     );
     if (member) return openClub;
@@ -101,7 +101,10 @@ class JoinBar extends ConsumerWidget {
                     shape: const CircleBorder(),
                   ),
                   onPressed: () => showContactSheet(context, pb),
-                  child: const Icon(Icons.chat_bubble_outline, size: 22),
+                  child: const Icon(
+                    Icons.chat_bubble_outline_rounded,
+                    size: 22,
+                  ),
                 ),
               ),
               const SizedBox(width: 10),
@@ -291,13 +294,7 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
                       : null,
                 ),
               ),
-              if (_error != null) ...[
-                const SizedBox(height: 10),
-                Text(
-                  _error!,
-                  style: YbText.body(size: 14, color: YbColors.error),
-                ),
-              ],
+              if (_error != null) FieldError(_error!),
               const SizedBox(height: 16),
               FilledButton(
                 onPressed: _sending ? null : _send,
@@ -323,7 +320,7 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
                   Navigator.of(context).pop();
                   showContactSheet(context, pb);
                 },
-                icon: const Icon(Icons.chat_bubble_outline, size: 20),
+                icon: const Icon(Icons.chat_bubble_outline_rounded, size: 20),
                 label: const Text('Tanya pengurus dulu'),
               ),
             ],

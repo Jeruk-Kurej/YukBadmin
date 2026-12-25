@@ -1,76 +1,79 @@
+import 'dart:async' show unawaited;
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
+import '../../../core/widgets/delete_button.dart' show YbDeleteButton;
 import '../../../core/widgets/fit_text.dart';
 import '../../../core/widgets/yb_brand.dart';
 import '../../../core/widgets/yb_widgets.dart';
+import '../../account/state/account_deletion.dart' show accountDeletionProvider;
+import '../../account/state/avatar.dart' show avatarProvider;
+import '../../account/successor_sheet.dart';
 import '../../club/pages/club_view.dart';
+import '../../competition/state/competition_providers.dart'
+    show myUserKeyProvider;
+import '../../pb/data/pb_models.dart' show Pb;
 import '../../pb/state/providers.dart';
 import '../../pb_plus/pb_plus_models.dart';
 import '../../pb_plus/pb_plus_providers.dart';
+import '../data/ask_server.dart' show RequestFailure;
 import '../data/manage_models.dart';
 import '../state/manage_providers.dart';
+import '../state/manager_invites.dart' show managerNewsProvider;
 import 'manage_widgets.dart';
-
-/// Pesan undangan pengurus yang dikirim lewat WhatsApp.
-String coManagerInviteMessage(String name, String pbName) =>
-    'Halo ${name.split(' ').first}, kamu diundang jadi pengurus $pbName di YukBadmin. '
-    'Buka YukBadmin dan masuk dengan nomor WhatsApp ini untuk menerima undangan.';
 
 /// K17 Pengurus PB: pemilik dan pengurus lain yang ikut mengelola.
 class ManagersPage extends ConsumerWidget {
   const ManagersPage({super.key});
-
-  Future<void> _resend(
-    BuildContext context,
-    String pbName,
-    CoManager manager,
-  ) async {
-    final ok = await openWhatsApp(
-      manager.whatsapp,
-      coManagerInviteMessage(manager.name, pbName),
-    );
-    if (!ok && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'WhatsApp tidak bisa dibuka. Pastikan WhatsApp terpasang, lalu coba lagi.',
-          ),
-        ),
-      );
-    }
-  }
 
   Future<void> _remove(
     BuildContext context,
     WidgetRef ref,
     CoManager manager,
   ) async {
+    final (message, confirm, cancel) = switch (manager) {
+      CoManager(active: true, :final account) => (
+        ref.read(manageProvider).members.any((m) => m.account == account)
+            ? 'Dia tetap jadi member, tapi tidak bisa mengubah data PB lagi.'
+            : 'Dia tidak bisa mengubah data PB lagi.',
+        'Keluarkan pengurus',
+        'Batal',
+      ),
+      CoManager(declined: true) => (
+        'Kamu masih bisa mengundangnya lagi.',
+        'Hapus',
+        'Batal',
+      ),
+      CoManager(account: null) => (
+        'Undangan lewat nomor sudah tidak berlaku.',
+        'Hapus',
+        'Batal',
+      ),
+      _ => (
+        'Undangan ini hilang dari notifikasinya.',
+        'Batalkan undangan',
+        'Biarkan undangan',
+      ),
+    };
     final ok = await confirmDestructive(
       context,
-      title: manager.status == CoManagerStatus.diundang
-          ? 'Batalkan undangan ${manager.name}?'
-          : 'Keluarkan ${manager.name}?',
-      message: manager.status == CoManagerStatus.diundang
-          ? 'Tautan undangan yang sudah terkirim tidak bisa dipakai lagi.'
-          : '${manager.name} tidak bisa lagi mengubah data PB. Data yang sudah dicatatnya tetap tersimpan.',
-      confirmLabel: manager.status == CoManagerStatus.diundang
-          ? 'Batalkan undangan'
-          : 'Keluarkan pengurus',
-      cancelLabel: manager.status == CoManagerStatus.diundang
-          ? 'Biarkan undangan'
-          : 'Batal',
+      title: '${_removal(manager)}?',
+      message: message,
+      confirmLabel: confirm,
+      cancelLabel: cancel,
     );
-    if (ok) ref.read(manageProvider.notifier).removeCoManager(manager.id);
+    if (!ok || !context.mounted) return;
+    ref.read(manageProvider.notifier).removeCoManager(manager.id);
+    // Kabar jawabannya ikut hilang.
+    unawaited(ref.read(managerNewsProvider.notifier).refresh());
   }
 
-  /// Membuka undangan pengurus, atau menjelaskan batas pengurus paket PB
-  /// kalau sudah penuh. Pemilik dihitung sebagai satu pengurus.
+  /// Membuka lembar undangan, atau menjelaskan batas pengurus paket PB kalau
+  /// sudah penuh.
   Future<void> _openInvite(BuildContext context, WidgetRef ref) async {
     // Status tidak terbaca (misalnya tanpa koneksi): undangan tetap boleh,
     // server yang menjadi penjaga terakhir.
@@ -78,9 +81,8 @@ class ManagersPage extends ConsumerWidget {
         .read(pbPlusStatusProvider.future)
         .then<PbPlusStatus?>((v) => v, onError: (_) => null);
     if (!context.mounted) return;
-    final total = 1 + ref.read(manageProvider).coManagers.length;
-    if (status != null && total >= status.maxManagers) {
-      final plus = status.plus;
+    if (_full(ref.read(manageProvider), status)) {
+      final plus = status!.plus;
       final open = await showDialog<bool>(
         context: context,
         barrierColor: Colors.black.withValues(alpha: 0.4),
@@ -88,11 +90,10 @@ class ManagersPage extends ConsumerWidget {
           title: Text(plus ? 'Pengurus sudah penuh' : 'Pengurus tambahan'),
           content: Text(
             plus
-                ? 'PB Plus bisa punya sampai ${status.maxManagers} pengurus. '
-                      'Keluarkan satu pengurus kalau mau mengundang yang lain.'
-                : 'PB Gratis punya ${status.maxManagers} pengurus. Naik ke '
-                      'PB Plus untuk mengundang sampai '
-                      '${status.config.managersPlus} pengurus.',
+                ? _fullText(status)
+                : 'PB Gratis hanya untuk ${status.maxManagers} pengurus. '
+                      'Dengan PB Plus bisa sampai '
+                      '${status.config.managersPlus}.',
           ),
           actions: [
             TextButton(
@@ -113,11 +114,11 @@ class ManagersPage extends ConsumerWidget {
       if (open == true && context.mounted) context.push('/kelola/paket');
       return;
     }
-    if (!context.mounted) return;
     await showModalBottomSheet<void>(
       context: context,
       useRootNavigator: true,
       isScrollControlled: true,
+      useSafeArea: true,
       showDragHandle: true,
       builder: (_) => const _InviteSheet(),
     );
@@ -129,8 +130,35 @@ class ManagersPage extends ConsumerWidget {
     final user = ref.watch(sessionProvider);
     final pb = state.pb;
     if (pb == null) return const SizedBox.shrink();
+    final myKey = ref.watch(myUserKeyProvider);
+    final owner =
+        ref
+            .watch(myPbsProvider)
+            .where((p) => p.id == pb.id)
+            .firstOrNull
+            ?.owner ??
+        true;
     // Dijaga hidup supaya status paket sudah ada saat tombol Undang ditekan.
     ref.watch(pbPlusStatusProvider);
+    String? photoOf(String? account) => account == null
+        ? null
+        : state.members
+              .where((m) => m.account == account)
+              .firstOrNull
+              ?.photoPath;
+
+    /// Baris untuk akun ini sendiri.
+    Widget me(String role, String whatsapp) => _Person(
+      initials: user?.initials ?? '?',
+      photo: ref.watch(avatarProvider) ?? photoOf(myKey),
+      name: user?.name ?? pb.manager.name,
+      whatsapp: whatsapp,
+      you: true,
+      status: Text(
+        'Kamu · $role',
+        style: YbText.body(size: 14, weight: FontWeight.w600),
+      ),
+    );
 
     return Scaffold(
       // Bar bawah kaca: isi lewat di baliknya.
@@ -147,61 +175,43 @@ class ManagersPage extends ConsumerWidget {
                 YbGroup(
                   look: YbCardLook.edged,
                   children: [
-                    _Person(
-                      initials: user?.initials ?? '?',
-                      name: user?.name ?? pb.manager.name,
-                      whatsapp: pb.manager.whatsapp,
-                      you: true,
-                      status: Text(
-                        'Kamu · ${ref.watch(myPbsProvider).where((p) => p.id == pb.id).firstOrNull?.roleLabel ?? 'Pemilik'}',
-                        style: YbText.body(size: 14, weight: FontWeight.w600),
-                      ),
-                    ),
-                    for (final c in state.coManagers)
+                    if (owner)
+                      me('Pemilik', pb.manager.whatsapp)
+                    else
                       _Person(
-                        initials: c.initials,
-                        name: c.name,
-                        whatsapp: c.whatsapp,
-                        status: c.status == CoManagerStatus.aktif
-                            ? const YbStatusText(
-                                'Aktif',
-                                tone: YbTagTone.success,
-                              )
-                            : const YbStatusText(
-                                'Menunggu diterima',
-                                tone: YbTagTone.neutral,
-                              ),
-                        actions: [
-                          if (c.status == CoManagerStatus.diundang)
-                            IconButton(
-                              tooltip: 'Kirim ulang undangan ke ${c.name}',
-                              onPressed: () => _resend(context, pb.name, c),
-                              icon: Icon(
-                                Icons.send_outlined,
-                                size: 20,
-                                color: YbColors.ink,
-                              ),
-                            ),
-                          IconButton(
-                            tooltip: c.status == CoManagerStatus.diundang
-                                ? 'Batalkan undangan ${c.name}'
-                                : 'Keluarkan ${c.name}',
-                            onPressed: () => _remove(context, ref, c),
-                            icon: Icon(
-                              Icons.person_remove_outlined,
-                              size: 20,
-                              color: YbColors.muted,
-                            ),
-                          ),
-                        ],
+                        initials: initialsOf(pb.manager.name),
+                        name: pb.manager.name,
+                        whatsapp: pb.manager.whatsapp,
+                        status: Text(
+                          'Pemilik',
+                          style: YbText.body(size: 14, weight: FontWeight.w600),
+                        ),
                       ),
+                    for (final c in state.coManagers)
+                      if (!owner && c.account == myKey)
+                        me('Pengurus', c.whatsapp)
+                      else
+                        _Person(
+                          initials: c.initials,
+                          photo: photoOf(c.account),
+                          name: c.name,
+                          whatsapp: c.whatsapp,
+                          status: _status(c),
+                          action: owner
+                              ? YbDeleteButton(
+                                  quiet: true,
+                                  tooltip: _removal(c),
+                                  onPressed: () => _remove(context, ref, c),
+                                )
+                              : null,
+                        ),
                   ],
                 ),
                 if (state.coManagers.isEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 12),
                     child: Text(
-                      'Belum ada pengurus lain. Undang rekanmu supaya pencatatan tidak bergantung pada satu orang.',
+                      'Baru kamu sendiri. Ajak rekan supaya lebih ringan.',
                       style: YbText.body(size: 14, color: YbColors.muted),
                     ),
                   ),
@@ -209,65 +219,257 @@ class ManagersPage extends ConsumerWidget {
                 const YbSectionTitle('Siapa bisa apa'),
                 const SizedBox(height: 10),
                 const _AccessTable(),
+                const SizedBox(height: 28),
+                owner ? _HandOver(pb) : _Leave(pb),
               ],
             ),
           ),
         ),
       ),
-      bottomNavigationBar: BottomActionBar(
-        children: [
-          Expanded(
-            child: FilledButton.icon(
-              onPressed: () => _openInvite(context, ref),
-              icon: const Icon(Icons.person_add_alt_1_outlined, size: 20),
-              label: const Text('Undang pengurus'),
-            ),
-          ),
-        ],
-      ),
+      bottomNavigationBar: owner
+          ? BottomActionBar(
+              children: [
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: () => _openInvite(context, ref),
+                    icon: const Icon(Icons.person_add_alt_1_outlined, size: 20),
+                    label: const Text('Undang pengurus'),
+                  ),
+                ),
+              ],
+            )
+          : null,
     );
   }
+
+  static Widget _status(CoManager c) => c.active
+      ? const YbStatusText('Aktif', tone: YbTagTone.success)
+      : c.declined
+      ? const YbStatusText('Menolak ajakan', tone: YbTagTone.warning)
+      : c.account == null
+      ? const YbStatusText('Belum punya akun', tone: YbTagTone.neutral)
+      : const YbStatusText('Menunggu jawaban', tone: YbTagTone.neutral);
 }
+
+/// Arti tong sampah di baris [c].
+String _removal(CoManager c) => c.active
+    ? 'Keluarkan ${c.name}'
+    : c.pending && c.account != null
+    ? 'Batalkan undangan ${c.name}'
+    : 'Hapus ${c.name} dari daftar';
+
+/// Pemilik dihitung sebagai satu pengurus. Yang menolak tidak memakan tempat.
+bool _full(ManageState state, PbPlusStatus? status) =>
+    status != null &&
+    1 + state.coManagers.where((c) => !c.declined).length >= status.maxManagers;
+
+String _fullText(PbPlusStatus status) =>
+    'PB Plus bisa punya sampai ${status.maxManagers} pengurus. '
+    'Keluarkan satu dulu kalau mau mengundang yang lain.';
 
 /// Satu orang di daftar pengurus.
 class _Person extends StatelessWidget {
   const _Person({
     required this.initials,
+    this.photo,
     required this.name,
     required this.whatsapp,
     required this.status,
     this.you = false,
-    this.actions = const [],
+    this.action,
   });
 
   final String initials;
+  final String? photo;
   final String name;
   final String whatsapp;
   final Widget status;
   final bool you;
-  final List<Widget> actions;
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.fromLTRB(16, 12, actions.isEmpty ? 16 : 4, 12),
+    padding: EdgeInsets.fromLTRB(16, 12, action == null ? 16 : 4, 12),
     child: Row(
       children: [
-        YbAvatar(initials, accent: you),
+        YbAvatar(initials, accent: you, photoPath: photo),
         const SizedBox(width: 12),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(name, style: YbText.body(size: 16, weight: FontWeight.w600)),
-              Text(displayWhatsapp(whatsapp), style: YbText.label()),
+              Text(
+                whatsapp.isEmpty
+                    ? 'Nomor WhatsApp belum diisi'
+                    : displayWhatsapp(whatsapp),
+                style: YbText.label(),
+              ),
               const SizedBox(height: 4),
               status,
             ],
           ),
         ),
-        ...actions,
+        ?action,
       ],
     ),
+  );
+}
+
+/// Menyerahkan PB tanpa menghapus akun. Hanya tampil untuk pemilik.
+class _HandOver extends ConsumerStatefulWidget {
+  const _HandOver(this.pb);
+
+  final Pb pb;
+
+  @override
+  ConsumerState<_HandOver> createState() => _HandOverState();
+}
+
+class _HandOverState extends ConsumerState<_HandOver> {
+  bool _busy = false;
+  String? _error;
+
+  Future<void> _start() async {
+    final Pb(:id, :name) = widget.pb;
+    final service = ref.read(accountDeletionProvider);
+    // Halaman ini tertutup begitu PB-nya berpindah.
+    final router = GoRouter.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final people = await service.successors(id);
+      if (!mounted) return;
+      if (people.isEmpty) {
+        _error = 'Belum ada member yang punya akun.';
+        return;
+      }
+      setState(() => _busy = false);
+      final heir = await showSuccessorSheet(
+        context,
+        pbName: name,
+        successors: people,
+      );
+      if (heir == null || !mounted) return;
+      final me = ref.read(myUserKeyProvider);
+      final member = ref
+          .read(manageProvider)
+          .members
+          .any((m) => me != null && m.account == me);
+      final ok = await confirmDestructive(
+        context,
+        title: 'Serahkan $name ke ${heir.name}?',
+        message: _goodbye(member: member),
+        confirmLabel: 'Serahkan',
+      );
+      if (!ok || !mounted) return;
+      setState(() => _busy = true);
+      await service.transfer(id, heir.id);
+      router.go('/beranda');
+      messenger.showSnackBar(
+        SnackBar(content: Text('$name sekarang milik ${heir.name}.')),
+      );
+    } on RequestFailure catch (error) {
+      _error = error.message;
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      YbGroup(
+        look: YbCardLook.edged,
+        children: [
+          YbListRow(
+            icon: Icons.swap_horiz_rounded,
+            title: 'Serahkan PB',
+            subtitle: 'Jadikan orang lain pemiliknya.',
+            subtitleMaxLines: null,
+            onTap: _busy ? null : _start,
+            trailing: _busy ? const YbLoading(radius: 10) : null,
+          ),
+        ],
+      ),
+      if (_error case final error?) FieldError(error),
+    ],
+  );
+}
+
+/// Yang tidak bisa lagi dilakukan setelah melepas sebuah PB.
+String _goodbye({required bool member}) => member
+    ? 'Kamu tetap jadi member, tapi tidak bisa mengubah data PB ini lagi.'
+    : 'Kamu tidak bisa mengubah data PB ini lagi.';
+
+/// Berhenti jadi pengurus undangan.
+class _Leave extends ConsumerStatefulWidget {
+  const _Leave(this.pb);
+
+  final Pb pb;
+
+  @override
+  ConsumerState<_Leave> createState() => _LeaveState();
+}
+
+class _LeaveState extends ConsumerState<_Leave> {
+  bool _busy = false;
+  String? _error;
+
+  Future<void> _start() async {
+    final Pb(:id, :name) = widget.pb;
+    final desk = ref.read(managerNewsProvider.notifier);
+    // Halaman ini tertutup begitu PB-nya dilepas.
+    final router = GoRouter.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final me = ref.read(myUserKeyProvider);
+    final ok = await confirmDestructive(
+      context,
+      title: 'Berhenti jadi pengurus $name?',
+      message: _goodbye(
+        member: ref.read(manageProvider).members.any((m) => m.account == me),
+      ),
+      confirmLabel: 'Berhenti',
+    );
+    if (!ok || !mounted) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await desk.leave(id);
+      router.go('/beranda');
+      messenger.showSnackBar(
+        SnackBar(content: Text('Kamu tidak lagi mengurus $name.')),
+      );
+    } on RequestFailure catch (error) {
+      _error = error.message;
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      YbGroup(
+        look: YbCardLook.edged,
+        children: [
+          YbListRow(
+            icon: Icons.logout_rounded,
+            title: 'Berhenti jadi pengurus',
+            onTap: _busy ? null : _start,
+            trailing: _busy ? const YbLoading(radius: 10) : null,
+          ),
+        ],
+      ),
+      if (_error case final error?) FieldError(error),
+    ],
   );
 }
 
@@ -299,8 +501,7 @@ class _AccessTable extends StatelessWidget {
       );
       // Layar kecil: tulisannya di atas, centangnya di bawah kolomnya.
       final stacked =
-          box.maxWidth - 20 - column * _roles.length <
-          MediaQuery.textScalerOf(context).scale(96);
+          box.maxWidth - 20 - column * _roles.length < ybWithText(context, 96);
       return YbCard(
         look: YbCardLook.edged,
         padding: EdgeInsets.zero,
@@ -373,7 +574,8 @@ class _AccessTable extends StatelessWidget {
   );
 }
 
-/// K18 Undang pengurus.
+/// K18 Undang pengurus: member yang punya akun, masing-masing dengan tombolnya
+/// sendiri. Undangannya masuk ke halaman Notifikasi orang itu.
 class _InviteSheet extends ConsumerStatefulWidget {
   const _InviteSheet();
 
@@ -382,112 +584,161 @@ class _InviteSheet extends ConsumerStatefulWidget {
 }
 
 class _InviteSheetState extends ConsumerState<_InviteSheet> {
-  final _form = GlobalKey<FormState>();
-  final _name = TextEditingController();
-  final _whatsapp = TextEditingController();
+  static const _pageSize = 10;
+  int _page = 0;
+
+  /// Diambil sekali, supaya barisnya tidak bergeser selagi mengundang.
+  late final List<Member> _people;
+  final _sent = <String>{};
+  String? _sending;
+  String? _error;
 
   @override
-  void dispose() {
-    _name.dispose();
-    _whatsapp.dispose();
-    super.dispose();
-  }
-
-  String? _whatsappError(String? input) {
-    final number = normalizeWhatsapp(input ?? '');
-    if (number == null) {
-      return 'Isi nomor ponsel yang benar, misalnya 0812 3456 7890.';
-    }
+  void initState() {
+    super.initState();
     final state = ref.read(manageProvider);
-    if (number == state.pb?.manager.whatsapp ||
-        state.coManagers.any((c) => c.whatsapp == number)) {
-      return 'Nomor ini sudah terdaftar sebagai pengurus.';
-    }
-    return null;
+    final me = ref.read(myUserKeyProvider);
+    final asked = {
+      for (final c in state.coManagers)
+        if (!c.declined) c.account,
+    };
+    _people = [
+      for (final m in state.members)
+        if (m.account != null && m.account != me && !asked.contains(m.account))
+          m,
+    ]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
   }
 
-  Future<void> _invite() async {
-    if (!_form.currentState!.validate()) return;
-    final pbName = ref.read(manageProvider).pb?.name ?? 'PB';
-    final manager = ref
-        .read(manageProvider.notifier)
-        .inviteCoManager(
-          name: _name.text,
-          whatsapp: normalizeWhatsapp(_whatsapp.text)!,
-        );
-    final messenger = ScaffoldMessenger.of(context);
-    Navigator.of(context).pop();
-    final ok = await openWhatsApp(
-      manager.whatsapp,
-      coManagerInviteMessage(manager.name, pbName),
-    );
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          ok ? 'Undangan untuk ${manager.name} dicatat' : 'Undangan dicatat, tapi WhatsApp tidak bisa dibuka. Kirim ulang dari daftar pengurus.',
-        ),
-      ),
-    );
+  Future<void> _invite(Member member) async {
+    final status = ref.read(pbPlusStatusProvider).value;
+    if (_full(ref.read(manageProvider), status)) {
+      setState(() => _error = _fullText(status!));
+      return;
+    }
+    setState(() {
+      _sending = member.id;
+      _error = null;
+    });
+    try {
+      await ref.read(managerNewsProvider.notifier).invite(member);
+      _sent.add(member.id);
+    } on RequestFailure catch (error) {
+      _error = error.message;
+    } finally {
+      if (mounted) setState(() => _sending = null);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final declined = {
+      for (final c in ref.watch(manageProvider).coManagers)
+        if (c.declined) c.account,
+    };
+    final pageCount = ybPageCount(_people.length, _pageSize);
     return SafeArea(
+      top: false,
       child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(
-          16,
-          0,
-          16,
-          12 + MediaQuery.viewInsetsOf(context).bottom,
-        ),
-        child: Form(
-          key: _form,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text('Undang pengurus', style: YbText.display(size: 22)),
-              const SizedBox(height: 6),
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Undang pengurus', style: YbText.display(size: 20)),
+            if (_people.isEmpty) ...[
+              const SizedBox(height: 12),
+              const YbEmptyState(
+                look: YbCardLook.edged,
+                icon: Icons.person_search_outlined,
+                title: 'Belum ada member yang punya akun',
+                message: 'Minta rekanmu gabung PB ini lewat app dulu.',
+              ),
+            ] else ...[
+              const SizedBox(height: 4),
               Text(
-                'Undangan dikirim lewat WhatsApp. Setelah diterima, dia bisa ikut mencatat member, kehadiran, dan iuran.',
-                style: YbText.label(),
+                'Hanya member yang sudah punya akun.',
+                style: YbText.body(size: 14, color: YbColors.muted),
               ),
-              const SizedBox(height: 16),
-              LabeledField(
-                label: 'Nama',
-                child: TextFormField(
-                  controller: _name,
-                  textCapitalization: TextCapitalization.words,
-                  validator: (v) => (v ?? '').trim().length < 2
-                      ? 'Isi nama pengurus, minimal 2 huruf.'
-                      : null,
-                ),
+              if (_error case final error?) FieldError(error),
+              const SizedBox(height: 12),
+              YbGroup(
+                look: YbCardLook.edged,
+                children: [
+                  for (final m in ybPageSlice(_people, _page, _pageSize))
+                    YbListRow(
+                      key: ValueKey('undang-${m.name}'),
+                      leading: YbAvatar(
+                        m.initials,
+                        size: 40,
+                        photoPath: m.photoPath,
+                      ),
+                      title: m.name,
+                      subtitle: declined.contains(m.account)
+                          ? 'Menolak ajakan'
+                          : m.typeShort,
+                      tag: _InviteButton(
+                        sent: _sent.contains(m.id),
+                        sending: _sending == m.id,
+                        onPressed: _sending == null ? () => _invite(m) : null,
+                      ),
+                    ),
+                ],
               ),
-              LabeledField(
-                label: 'Nomor WhatsApp',
-                child: TextFormField(
-                  controller: _whatsapp,
-                  keyboardType: TextInputType.phone,
-                  inputFormatters: [
-                    FilteringTextInputFormatter.allow(RegExp(r'[0-9+ -]')),
-                  ],
-                  decoration: const InputDecoration(
-                    hintText: 'Misal: 0812 3456 7890',
+              if (pageCount > 1) ...[
+                const SizedBox(height: 14),
+                Center(
+                  child: YbPager(
+                    page: _page,
+                    pageCount: pageCount,
+                    onChanged: (p) => setState(() => _page = p),
                   ),
-                  validator: _whatsappError,
                 ),
-              ),
-              FilledButton.icon(
-                onPressed: _invite,
-                icon: const Icon(Icons.chat_bubble_outline, size: 18),
-                label: const Text('Kirim undangan'),
-              ),
+              ],
             ],
-          ),
+          ],
         ),
       ),
     );
   }
+}
+
+/// Tombol undang satu member. Tempatnya tetap sama besar selama dan setelah
+/// dikirim, supaya baris lain tidak bergeser.
+class _InviteButton extends StatelessWidget {
+  const _InviteButton({
+    required this.sent,
+    required this.sending,
+    required this.onPressed,
+  });
+
+  final bool sent;
+  final bool sending;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    // Di layar kecil tombolnya ada di bawah nama, jadi rata kiri dengannya.
+    alignment: ybCompact(context) ? Alignment.centerLeft : Alignment.center,
+    children: [
+      Visibility(
+        visible: !sent && !sending,
+        maintainSize: true,
+        maintainAnimation: true,
+        maintainState: true,
+        child: FilledButton(
+          style: FilledButton.styleFrom(
+            minimumSize: const Size(0, 44),
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+          ),
+          onPressed: onPressed,
+          child: const Text('Undang'),
+        ),
+      ),
+      if (sent)
+        const YbStatusText('Diundang', tone: YbTagTone.success)
+      else if (sending)
+        const YbLoading(radius: 10),
+    ],
+  );
 }
 
 /// K20 Lihat sebagai member: pilih member untuk dipratinjau.
@@ -525,7 +776,7 @@ class _MemberPreviewPickPageState extends ConsumerState<MemberPreviewPickPage> {
               if (members.isEmpty)
                 YbEmptyState(
                   look: YbCardLook.edged,
-                  icon: Icons.people_outline,
+                  icon: Icons.people_outline_rounded,
                   title: 'Belum ada member',
                   message: 'Tambah member dulu, lalu lihat halaman PB dari sisi mereka.',
                   actionLabel: 'Tambah member',

@@ -1,36 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../app/platform.dart';
 import '../../../app/theme.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../state/manage_providers.dart';
-
-/// Tanda terpilih di baris daftar. iOS: lingkaran bercentang. Android: kotak
-/// centang Material, atau tombol radio kalau hanya satu yang bisa dipilih
-/// ([single]). Barisnya yang menerima ketukan dan menjelaskan keadaannya ke
-/// pembaca layar.
-class SelectMark extends StatelessWidget {
-  const SelectMark({super.key, required this.selected, this.single = false});
-
-  final bool selected;
-  final bool single;
-
-  @override
-  Widget build(BuildContext context) => Icon(
-    selected
-        ? ybIos
-              ? Icons.check_circle
-              : single
-              ? Icons.radio_button_checked
-              : Icons.check_box
-        : ybIos || single
-        ? Icons.radio_button_unchecked
-        : Icons.check_box_outline_blank,
-    size: 26,
-    color: selected ? YbColors.primary : YbColors.control,
-  );
-}
 
 /// Kolom cari nama member, dipakai di daftar member dan kehadiran.
 class MemberSearchField extends StatelessWidget {

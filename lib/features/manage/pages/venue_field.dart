@@ -109,19 +109,22 @@ class _VenueFieldState extends State<VenueField> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (_naming) ...[
-          TextFormField(
-            controller: widget.name,
-            textCapitalization: TextCapitalization.words,
-            textInputAction: TextInputAction.done,
-            onChanged: (_) => widget.onNameChanged?.call(),
-            decoration: InputDecoration(
-              labelText: 'Nama tempat',
-              hintText: 'Misal: GOR Kertajaya',
-              prefixIcon: Icon(Icons.place_outlined, color: YbColors.ink),
+          Semantics(
+            label: 'Nama tempat',
+            child: TextFormField(
+              key: const ValueKey('nama-tempat'),
+              controller: widget.name,
+              textCapitalization: TextCapitalization.words,
+              textInputAction: TextInputAction.done,
+              onChanged: (_) => widget.onNameChanged?.call(),
+              decoration: InputDecoration(
+                hintText: 'Misal: GOR Kertajaya',
+                prefixIcon: Icon(Icons.place_outlined, color: YbColors.ink),
+              ),
+              validator: (v) => (v ?? '').trim().isEmpty
+                  ? 'Isi nama tempatnya, misalnya GOR Kertajaya.'
+                  : null,
             ),
-            validator: (v) => (v ?? '').trim().isEmpty
-                ? 'Isi nama tempatnya, misalnya GOR Kertajaya.'
-                : null,
           ),
           const SizedBox(height: 10),
         ],

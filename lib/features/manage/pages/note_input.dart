@@ -132,8 +132,8 @@ class _NoteInputState extends ConsumerState<NoteInput> {
 
   List<Widget> _photoStep() => [
     if (_photoError != null) ...[
-      Text(_photoError!, style: YbText.body(size: 14, color: YbColors.error)),
-      const SizedBox(height: 12),
+      FieldError(_photoError!),
+      const SizedBox(height: 8),
     ],
     Container(
       padding: const EdgeInsets.all(16),
@@ -200,7 +200,11 @@ class _NoteInputState extends ConsumerState<NoteInput> {
           children: [
             YbSegmented<NoteSource>(
               options: [
-                (NoteSource.chat, 'Chat atau teks', Icons.chat_bubble_outline),
+                (
+                  NoteSource.chat,
+                  'Chat atau teks',
+                  Icons.chat_bubble_outline_rounded,
+                ),
                 (
                   NoteSource.foto,
                   _photoReady ? 'Foto' : 'Foto (segera)',
@@ -233,40 +237,42 @@ class _NoteInputState extends ConsumerState<NoteInput> {
                 onAction: () => widget.onSource(NoteSource.chat),
               )
             else ...[
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              // Kalau tidak muat sebaris, tombolnya turun ke bawah label.
+              OverflowBar(
+                alignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  // Dua-duanya Flexible: di layar kecil dengan teks besar,
-                  // tombol ini sempat mendesak label sampai tidak terlihat.
-                  Flexible(child: FieldLabel(widget.label)),
-                  Flexible(
-                    child: TextButton(
-                      // Tulisannya lurus dengan tepi kanan kolom di bawahnya.
-                      style: TextButton.styleFrom(
-                        padding: const EdgeInsets.only(left: 12),
-                      ),
-                      onPressed: _useExample,
-                      child: const YbFitLabel('Isi dengan contoh'),
+                  FieldLabel(widget.label),
+                  TextButton(
+                    // Tulisannya lurus dengan tepi kolom di bawahnya.
+                    style: TextButton.styleFrom(
+                      padding: ybStacked(context)
+                          ? EdgeInsets.zero
+                          : const EdgeInsets.only(left: 12),
                     ),
+                    onPressed: _useExample,
+                    child: const Text('Isi dengan contoh'),
                   ),
                 ],
               ),
-              TextField(
-                controller: widget.controller,
-                minLines: 7,
-                maxLines: 12,
-                style: YbText.body(height: 1.5),
-                onChanged: (_) {
-                  setState(() => _inputError = null);
-                  widget.onTextChanged();
-                },
-                decoration: InputDecoration(
-                  hintText: widget.hint,
-                  hintMaxLines: 3,
-                  errorText: _inputError,
-                  errorMaxLines: 3,
-                  filled: true,
-                  fillColor: YbColors.surface,
+              Semantics(
+                label: widget.label,
+                child: TextField(
+                  controller: widget.controller,
+                  minLines: 7,
+                  maxLines: 12,
+                  style: YbText.body(height: 1.5),
+                  onChanged: (_) {
+                    setState(() => _inputError = null);
+                    widget.onTextChanged();
+                  },
+                  decoration: InputDecoration(
+                    hintText: widget.hint,
+                    hintMaxLines: 3,
+                    errorText: _inputError,
+                    errorMaxLines: 3,
+                    filled: true,
+                    fillColor: YbColors.surface,
+                  ),
                 ),
               ),
               const SizedBox(height: 16),

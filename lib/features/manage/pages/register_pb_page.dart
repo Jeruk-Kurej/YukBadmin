@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
+import '../../../core/widgets/delete_button.dart';
 import '../../../core/widgets/fit_text.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../../pb/data/pb_models.dart';
@@ -318,6 +319,12 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
 
   Widget _basicStep(double bottom) {
     final user = ref.watch(sessionProvider);
+    final stacked = ybStacked(context);
+    const linked = YbTag(
+      'Terhubung',
+      tone: YbTagTone.success,
+      icon: Icons.check_rounded,
+    );
     return Form(
       key: _basicForm,
       onChanged: () => _edit(() {}),
@@ -369,6 +376,7 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
             ),
             const SizedBox(height: 16),
             YbCard(
+              look: YbCardLook.soft,
               child: Row(
                 children: [
                   YbAvatar(user?.initials ?? '?'),
@@ -382,14 +390,11 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
                           style: YbText.body(size: 15, weight: FontWeight.w700),
                         ),
                         Text('Masuk sebagai pengurus', style: YbText.label()),
+                        if (stacked) ...[const SizedBox(height: 8), linked],
                       ],
                     ),
                   ),
-                  const YbTag(
-                    'Terhubung',
-                    tone: YbTagTone.success,
-                    icon: Icons.check,
-                  ),
+                  if (!stacked) linked,
                 ],
               ),
             ),
@@ -479,6 +484,7 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
                   YbChoiceChip(
                     round: true,
                     label: level.label,
+                    semanticLabel: 'Level ${level.label}',
                     selected: _levels.contains(level),
                     onTap: () => _edit(() {
                       if (!_levels.add(level)) _levels.remove(level);
@@ -514,7 +520,7 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
               onPressed: _schedules.length >= 7
                   ? null
                   : () => _edit(() => _schedules.add(_ScheduleDraft())),
-              icon: const Icon(Icons.add, size: 20),
+              icon: const Icon(Icons.add_rounded, size: 20),
               label: const Text('Tambah jadwal lain'),
             ),
             const SizedBox(height: 18),
@@ -646,6 +652,7 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
         YbSectionTitle('Ringkasan'),
         const SizedBox(height: 10),
         YbGroup(
+          look: YbCardLook.soft,
           children: [
             _ReviewRow(
               label: 'Lokasi',
@@ -759,6 +766,7 @@ class _ScheduleRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return YbCard(
+      look: YbCardLook.soft,
       padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
       child: Row(
         children: [
@@ -796,10 +804,10 @@ class _ScheduleRow extends StatelessWidget {
             ),
           ),
           if (onRemove != null)
-            IconButton(
+            YbDeleteButton(
               tooltip: 'Hapus jadwal ini',
+              quiet: true,
               onPressed: onRemove,
-              icon: Icon(Icons.close, size: 20, color: YbColors.muted),
             ),
         ],
       ),

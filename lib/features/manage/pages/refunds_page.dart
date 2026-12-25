@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme.dart';
+import '../../../core/widgets/delete_button.dart';
 import '../../../core/widgets/yb_brand.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../../pb/data/pb_models.dart' show dayNames;
@@ -66,18 +67,8 @@ class _RefundsPageState extends ConsumerState<RefundsPage> {
       return days >= 1 ? '$base ($days hari sebelum sesi)' : base;
     }
 
-    void undo(String message, VoidCallback revert) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(message),
-            // Tanpa ini, pesan bertombol tidak pernah hilang sendiri.
-            persist: false,
-            action: SnackBarAction(label: 'Batalkan', onPressed: revert),
-          ),
-        );
-    }
+    void undo(String message, VoidCallback revert) =>
+        showYbUndo(ScaffoldMessenger.of(context), message, revert);
 
     Widget section(
       String heading,

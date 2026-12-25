@@ -5,7 +5,10 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
 import '../../../app/tours.dart';
+import '../../competition/state/competition_providers.dart'
+    show myUserKeyProvider;
 import '../../pb/data/pb_models.dart';
+import '../../pb/state/providers.dart' show sessionProvider;
 import '../data/manage_models.dart';
 import '../state/manage_providers.dart';
 import 'location_field.dart';
@@ -37,6 +40,9 @@ class _PbProfilePageState extends ConsumerState<PbProfilePage> {
 
   final _form = GlobalKey<FormState>();
   late final Pb _pb = ref.read(manageProvider).pb!;
+
+  /// PB ini baru diteruskan ke akun ini, dan kontaknya belum diisi.
+  bool get _newOwner => _pb.manager.whatsapp.isEmpty;
   late final _name = TextEditingController(text: _pb.name);
   late final _venue = TextEditingController(text: _pb.venue);
   late final _district = TextEditingController(text: _pb.district);
@@ -55,8 +61,22 @@ class _PbProfilePageState extends ConsumerState<PbProfilePage> {
   late final _rules = TextEditingController(text: _pb.rules.join('\n'));
   late final _fee = TextEditingController(text: groupRupiah(_pb.feePerSession));
   late final _whatsapp = TextEditingController(
-    text: displayWhatsapp(_pb.manager.whatsapp),
+    text: displayWhatsapp(_newOwner ? _ownNumber : _pb.manager.whatsapp),
   );
+
+  /// Nomor pemilik baru di daftar member PB ini. Baru dipakai sebagai kontak
+  /// PB setelah disimpan sendiri di sini.
+  String get _ownNumber {
+    final me = ref.read(myUserKeyProvider);
+    return ref
+            .read(manageProvider)
+            .members
+            .where((m) => me != null && m.account == me)
+            .firstOrNull
+            ?.whatsapp ??
+        '';
+  }
+
   late bool _open = _pb.openForNewMembers;
   late bool _levelTest = _pb.levelTest;
   late String? _logoPath = _pb.logoPath;
@@ -65,6 +85,18 @@ class _PbProfilePageState extends ConsumerState<PbProfilePage> {
     text: _pb.foundedYear?.toString() ?? '',
   );
   late final _paymentInfo = TextEditingController(text: _pb.paymentInfo ?? '');
+
+  final _contact = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    if (!_newOwner) return;
+    // Yang perlu diisi pemilik baru ada di bagian bawah.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_contact.currentContext case final part?) _show(part);
+    });
+  }
 
   @override
   void dispose() {
@@ -84,8 +116,20 @@ class _PbProfilePageState extends ConsumerState<PbProfilePage> {
     super.dispose();
   }
 
+  /// Menggulir ke bagian yang bisa berada di luar layar. Hanya isinya yang
+  /// digulir: `Scrollable.ensureVisible` ikut menggeser kepala halaman, dan
+  /// itu mengembalikan isinya ke atas. Gulir beranimasi juga tidak jalan selama
+  /// kepalanya terbuka.
+  void _show(BuildContext part) =>
+      Scrollable.of(part).position
+          .ensureVisible(part.findRenderObject()!, alignment: 0.3);
+
   void _save() {
-    if (!_form.currentState!.validate()) return;
+    final wrong = _form.currentState!.validateGranularly();
+    if (wrong.isNotEmpty) {
+      _show(wrong.first.context);
+      return;
+    }
     final current = ref.read(manageProvider).pb!;
     final venue = _venue.text.trim();
     ref
@@ -105,7 +149,10 @@ class _PbProfilePageState extends ConsumerState<PbProfilePage> {
                 .toList(),
             feePerSession: parseRupiah(_fee.text) ?? current.feePerSession,
             manager: PbManager(
-              name: current.manager.name,
+              // Nama pemilik baru tampil bersama nomornya.
+              name: current.manager.whatsapp.isEmpty
+                  ? ref.read(sessionProvider)?.name ?? current.manager.name
+                  : current.manager.name,
               whatsapp: normalizeWhatsapp(_whatsapp.text)!,
               photoPath: current.manager.photoPath,
             ),
@@ -144,22 +191,23 @@ class _PbProfilePageState extends ConsumerState<PbProfilePage> {
     );
   }
 
-  /// Sampul = foto pertama. Ganti menimpa foto pertama, hapus membuangnya
-  /// sehingga sampul kembali ke ilustrasi lapangan (atau foto berikutnya).
+  /// Sampul = foto pertama, jadi ganti menimpa foto pertama.
   Future<void> _changeCover() async {
-    final change = await changePhoto(
+    final change = await changePhoto(context, ref, title: 'Foto sampul PB');
+    final path = change?.path;
+    if (path == null || !mounted) return;
+    _edit(() => _photos = [path, ..._photos.skip(1)]);
+  }
+
+  /// Sampulnya kembali ke foto berikutnya, atau ke ilustrasi lapangan.
+  void _removeCover() {
+    final before = _photos;
+    removePhoto(
       context,
-      ref,
-      title: 'Foto sampul PB',
-      current: _photos.firstOrNull,
+      noun: 'sampul',
+      remove: () => _edit(() => _photos = before.skip(1).toList()),
+      restore: () => _edit(() => _photos = before),
     );
-    if (change == null) return;
-    final path = change.path;
-    _edit(() {
-      _photos = path == null
-          ? _photos.skip(1).toList()
-          : [path, ..._photos.skip(1)];
-    });
   }
 
   /// Pindah mode menutup layar ini tanpa lewat tombol kembali, jadi isian yang
@@ -225,31 +273,21 @@ class _PbProfilePageState extends ConsumerState<PbProfilePage> {
                         child: Stack(
                           fit: StackFit.expand,
                           children: [
-                            PbCover(pb: copyPb(pb, photoPaths: _photos)),
+                            ZoomablePhoto(
+                              paths: [_photos.firstOrNull],
+                              label: 'Lihat sampul',
+                              place: const PhotoPlace(corner: YbRadius.md),
+                              child: PbCover(
+                                pb: copyPb(pb, photoPaths: _photos),
+                              ),
+                            ),
                             Positioned(
                               right: 10,
                               bottom: 10,
-                              child: FilledButton.icon(
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: YbColors.night.withValues(
-                                    alpha: 0.7,
-                                  ),
-                                  foregroundColor: YbColors.onNight,
-                                  minimumSize: const Size(0, 40),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 14,
-                                  ),
-                                ),
-                                onPressed: _changeCover,
-                                icon: const Icon(
-                                  Icons.photo_camera_outlined,
-                                  size: 18,
-                                ),
-                                label: Text(
-                                  _photos.isEmpty
-                                      ? 'Pasang sampul'
-                                      : 'Ganti sampul',
-                                ),
+                              child: CoverButtons(
+                                hasCover: _photos.isNotEmpty,
+                                onChange: _changeCover,
+                                onRemove: _removeCover,
                               ),
                             ),
                           ],
@@ -360,7 +398,7 @@ class _PbProfilePageState extends ConsumerState<PbProfilePage> {
                             foundedYearError(v ?? '', DateTime.now().year),
                       ),
                     ),
-                    const FormSection(3, 'Iuran dan kontak'),
+                    FormSection(3, 'Iuran dan kontak', key: _contact),
                     LabeledField(
                       label: 'Iuran per sesi',
                       child: TextFormField(
@@ -395,6 +433,9 @@ class _PbProfilePageState extends ConsumerState<PbProfilePage> {
                     ),
                     LabeledField(
                       label: 'Nomor WhatsApp pengurus',
+                      helper: pb.manager.whatsapp.isEmpty
+                          ? 'Baru tampil di halaman PB setelah kamu simpan.'
+                          : null,
                       child: TextFormField(
                         controller: _whatsapp,
                         keyboardType: TextInputType.phone,
@@ -439,9 +480,10 @@ class _PbProfilePageState extends ConsumerState<PbProfilePage> {
                     Consumer(
                       builder: (context, ref, _) {
                         final count = ref.watch(
-                          manageProvider.select((s) => s.coManagers.length),
+                          manageProvider.select((s) => s.helpers),
                         );
                         return YbCard(
+                          look: YbCardLook.soft,
                           key: TourKeys.profileManagers,
                           onTap: () => context.push('/kelola/pengurus'),
                           child: Row(
@@ -471,7 +513,10 @@ class _PbProfilePageState extends ConsumerState<PbProfilePage> {
                                   ],
                                 ),
                               ),
-                              Icon(Icons.chevron_right, color: YbColors.muted),
+                              Icon(
+                                Icons.chevron_right_rounded,
+                                color: YbColors.muted,
+                              ),
                             ],
                           ),
                         );
@@ -483,7 +528,7 @@ class _PbProfilePageState extends ConsumerState<PbProfilePage> {
                         minimumSize: const Size.fromHeight(52),
                       ),
                       onPressed: _leave,
-                      icon: const Icon(Icons.swap_horiz, size: 20),
+                      icon: const Icon(Icons.swap_horiz_rounded, size: 20),
                       label: const YbFitLabel('Kembali ke mode pemain'),
                     ),
                   ],

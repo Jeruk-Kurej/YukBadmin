@@ -1,12 +1,14 @@
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/widgets/tab_back.dart';
 import '../../../core/widgets/yb_widgets.dart';
+import '../../account/state/account_deletion.dart' show leftoverFilesProvider;
 
 /// Mode Admin. Tab Ringkasan ditambahkan saat fiturnya selesai.
-class AdminShell extends StatelessWidget {
+class AdminShell extends ConsumerWidget {
   const AdminShell({super.key, required this.shell});
 
   final StatefulNavigationShell shell;
@@ -17,34 +19,35 @@ class AdminShell extends StatelessWidget {
       cupertino: CupertinoIcons.doc_text,
       cupertinoActive: CupertinoIcons.doc_text_fill,
       material: Icons.article_outlined,
-      materialActive: Icons.article,
+      materialActive: Icons.article_rounded,
       label: 'Konten',
     ),
     YbTab(
       cupertino: CupertinoIcons.flag,
       cupertinoActive: CupertinoIcons.flag_fill,
       material: Icons.flag_outlined,
-      materialActive: Icons.flag,
+      materialActive: Icons.flag_rounded,
       label: 'Lomba',
     ),
     YbTab(
       cupertino: CupertinoIcons.bag,
       cupertinoActive: CupertinoIcons.bag_fill,
       material: Icons.storefront_outlined,
-      materialActive: Icons.storefront,
+      materialActive: Icons.storefront_rounded,
       label: 'Toko',
     ),
     YbTab(
       cupertino: CupertinoIcons.person_crop_circle,
       cupertinoActive: CupertinoIcons.person_crop_circle_fill,
       material: Icons.account_circle_outlined,
-      materialActive: Icons.account_circle,
+      materialActive: Icons.account_circle_rounded,
       label: 'Akun',
     ),
   ];
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(leftoverFilesProvider);
     return YbTabBack(
       shell: shell,
       child: Scaffold(

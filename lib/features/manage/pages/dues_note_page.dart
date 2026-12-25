@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme.dart';
+import '../../../core/widgets/delete_button.dart';
 import '../../../core/widgets/discard_guard.dart';
 import '../../../core/widgets/yb_brand.dart';
 import '../../../core/widgets/yb_widgets.dart';
@@ -94,6 +95,7 @@ class _DuesNotePageState extends ConsumerState<DuesNotePage> {
       context: context,
       useRootNavigator: true,
       isScrollControlled: true,
+      useSafeArea: true,
       showDragHandle: true,
       builder: (_) => _EntrySheet(
         entry: _entries![index],
@@ -249,6 +251,7 @@ class _DuesNotePageState extends ConsumerState<DuesNotePage> {
               )
             else
               YbGroup(
+                look: YbCardLook.soft,
                 children: [
                   for (final i in ybPageSlice(shown, _page, _pageSize))
                     _EntryRow(
@@ -373,10 +376,10 @@ class _EntryRow extends StatelessWidget {
               onPressed: onEdit,
               icon: const Icon(Icons.edit_outlined, size: 20),
             ),
-          IconButton(
+          YbDeleteButton(
             tooltip: 'Buang $name',
+            quiet: true,
             onPressed: onRemove,
-            icon: Icon(Icons.close_rounded, size: 20, color: YbColors.muted),
           ),
         ],
       ),
@@ -520,17 +523,18 @@ class _EntrySheetState extends ConsumerState<_EntrySheet> {
             ),
             if (_whoError != null) FieldError(_whoError!),
             if (_isNew) ...[
-              const SizedBox(height: 12),
-              TextField(
-                controller: _name,
-                textCapitalization: TextCapitalization.words,
-                decoration: InputDecoration(
-                  labelText: 'Nama member baru',
-                  errorText: _nameError,
-                  errorMaxLines: 3,
+              const SizedBox(height: 16),
+              LabeledField(
+                label: 'Nama member baru',
+                child: TextField(
+                  controller: _name,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: InputDecoration(
+                    errorText: _nameError,
+                    errorMaxLines: 3,
+                  ),
                 ),
               ),
-              const SizedBox(height: 12),
               _chips(
                 const [
                   (MemberType.tetap, 'Tetap'),
@@ -556,18 +560,18 @@ class _EntrySheetState extends ConsumerState<_EntrySheet> {
               },
             ),
             const SizedBox(height: 16),
-            const FieldLabel('Nominal'),
-            const SizedBox(height: 8),
-            TextField(
-              controller: _amount,
-              keyboardType: TextInputType.number,
-              inputFormatters: [RupiahInputFormatter()],
-              decoration: rupiahDecoration().copyWith(
-                errorText: _amountError,
-                errorMaxLines: 2,
+            LabeledField(
+              label: 'Nominal',
+              child: TextField(
+                controller: _amount,
+                keyboardType: TextInputType.number,
+                inputFormatters: [RupiahInputFormatter()],
+                decoration: rupiahDecoration().copyWith(
+                  errorText: _amountError,
+                  errorMaxLines: 2,
+                ),
               ),
             ),
-            const SizedBox(height: 16),
             FilledButton(onPressed: _done, child: const Text('Pakai')),
           ],
         ),

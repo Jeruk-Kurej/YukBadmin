@@ -7,12 +7,14 @@ import '../../../app/theme.dart';
 import '../../../core/widgets/fit_text.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../state/manage_providers.dart';
+import 'manage_widgets.dart' show FieldError;
 
 /// Lembar pilih PB: semua PB yang diurus akun ini beserta perannya, dan jalan
 /// untuk mendaftarkan PB baru.
 Future<void> showPbPicker(BuildContext context) => showModalBottomSheet<void>(
   context: context,
   isScrollControlled: true,
+  useSafeArea: true,
   useRootNavigator: true,
   showDragHandle: true,
   builder: (_) => const _PbPickerSheet(),
@@ -82,10 +84,7 @@ class _PbPickerSheetState extends ConsumerState<_PbPickerSheet> {
                   ),
               ],
             ),
-            if (_error case final error?) ...[
-              const SizedBox(height: 8),
-              Text(error, style: YbText.body(size: 13, color: YbColors.error)),
-            ],
+            if (_error case final error?) FieldError(error),
             const SizedBox(height: 12),
             OutlinedButton.icon(
               onPressed: () {

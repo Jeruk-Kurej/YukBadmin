@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
+import '../../../core/widgets/fit_text.dart' show YbFitText;
 import '../../../core/widgets/yb_brand.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../data/manage_models.dart';
@@ -145,7 +146,7 @@ class _ReminderPageState extends ConsumerState<ReminderPage>
                 if (unpaid.isEmpty)
                   YbEmptyState(
                     look: YbCardLook.edged,
-                    icon: Icons.check_circle_outline,
+                    icon: Icons.check_circle_outline_rounded,
                     title: 'Tidak ada yang perlu lewat WhatsApp',
                     message: 'Member yang punya akun diingatkan lewat app. Yang tanpa akun dan belum bayar akan muncul di sini.',
                     actionLabel: 'Kembali',
@@ -161,12 +162,15 @@ class _ReminderPageState extends ConsumerState<ReminderPage>
                   ),
                   const SizedBox(height: 4),
                   if (_editing) ...[
-                    TextField(
-                      controller: _message,
-                      autofocus: true,
-                      minLines: 3,
-                      maxLines: 8,
-                      style: YbText.body(height: 1.5),
+                    Semantics(
+                      label: 'Isi pesan',
+                      child: TextField(
+                        controller: _message,
+                        autofocus: true,
+                        minLines: 3,
+                        maxLines: 8,
+                        style: YbText.body(height: 1.5),
+                      ),
                     ),
                     const SizedBox(height: 8),
                     Text(
@@ -248,9 +252,10 @@ class _MessageHeading extends StatelessWidget {
   final VoidCallback onAction;
 
   @override
-  Widget build(BuildContext context) => Row(
+  Widget build(BuildContext context) => OverflowBar(
+    alignment: MainAxisAlignment.spaceBetween,
     children: [
-      Expanded(child: YbSectionTitle(title)),
+      YbSectionTitle(title),
       TextButton(
         style: TextButton.styleFrom(
           padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -287,7 +292,7 @@ class _MessageBubble extends StatelessWidget {
         spans.add(
           TextSpan(
             text: _value(m[0]!, member, due, deadline),
-            style: const TextStyle(fontWeight: FontWeight.w700),
+            style: YbText.body(weight: FontWeight.w700, height: 1.5),
           ),
         );
         return '';
@@ -381,9 +386,11 @@ class _RecipientRow extends StatelessWidget {
     final text = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
+        YbFitText(
           member.name,
           style: YbText.body(size: 16, weight: FontWeight.w600),
+          minSize: 16,
+          maxLines: 5,
         ),
         Text(formatRupiah(due.remaining), style: YbText.body(size: 14)),
         Text(

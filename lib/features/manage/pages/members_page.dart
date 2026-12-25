@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
 import '../../../app/tours.dart';
+import '../../../core/widgets/delete_button.dart';
 import '../../../core/widgets/discard_guard.dart';
 import '../../../core/widgets/photo.dart';
 import '../../../core/widgets/yb_brand.dart';
@@ -86,7 +87,7 @@ class _MembersPageState extends ConsumerState<MembersPage> {
             else if (all.isEmpty)
               YbEmptyState(
                 look: YbCardLook.edged,
-                icon: Icons.people_outline,
+                icon: Icons.people_outline_rounded,
                 title: 'Belum ada member',
                 message: 'Tambah satu per satu, atau tempel daftar lama dari chat supaya langsung terisi.',
                 actionLabel: 'Impor dari catatan',
@@ -446,6 +447,7 @@ class _MemberFormPageState extends ConsumerState<MemberFormPage> {
                         YbChoiceChip(
                           round: true,
                           label: level.label,
+                          semanticLabel: 'Level ${level.label}',
                           selected: _level == level,
                           onTap: () => _edit(
                             () => _level = _level == level ? null : level,
@@ -497,7 +499,7 @@ class _MemberFormPageState extends ConsumerState<MemberFormPage> {
                 header: YbNightHeader(
                   title: 'Detail member',
                   trailing: YbNightIconButton(
-                    icon: Icons.delete_outline,
+                    icon: YbDeleteButton.icon,
                     tooltip: 'Hapus member',
                     onPressed: _delete,
                   ),

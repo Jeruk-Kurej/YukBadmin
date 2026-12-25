@@ -306,7 +306,7 @@ class _ReminderSheetState extends ConsumerState<_ReminderSheet>
         child: event == null || unpaid.isEmpty
             ? const YbEmptyState(
                 look: YbCardLook.edged,
-                icon: Icons.check_circle_outline,
+                icon: Icons.check_circle_outline_rounded,
                 title: 'Tidak perlu diingatkan',
                 message:
                     'Iurannya sudah lunas, dibatalkan, atau bukti transfernya '

@@ -4,17 +4,70 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
 import '../../../core/data/photo_upload.dart';
+import '../../../core/widgets/delete_button.dart';
 import '../../../core/widgets/discard_guard.dart';
 import '../../../core/widgets/motion.dart';
 import '../../../core/widgets/photo.dart';
 import '../../../core/widgets/pull_down.dart';
 import '../../../core/widgets/yb_brand.dart';
 import '../../../core/widgets/yb_widgets.dart';
+import '../../content/data/article_text.dart' show capitalized;
 import '../../content/data/content_models.dart';
 import '../../content/state/content_providers.dart';
 import '../../../core/data/load_state.dart';
 import '../../manage/pages/manage_widgets.dart';
 import '../../manage/state/manage_providers.dart' show nowProvider;
+import 'article_picture_field.dart';
+
+/// Contoh susunan isi yang tampil selama kolomnya kosong. Tiap bagiannya punya
+/// bentuk sendiri di halaman artikel (lihat article_text.dart).
+const _bodyExamples = {
+  ArticleKind.tips:
+      'Pembuka singkat dengan **bagian penting**.\n\n'
+      '“Ucapan aslinya.”\n'
+      'Nama media, 4 Desember 2026',
+  ArticleKind.edukasi:
+      'Penjelasan singkat dengan **bagian penting**.\n\n'
+      'Judul daftar:\n'
+      '- Istilah: penjelasannya.\n\n'
+      'Keliru: anggapan yang salah.\n'
+      'Benar: yang sebenarnya.',
+};
+
+const _bodyHelpers = {
+  ArticleKind.tips:
+      'Pembuka dan ucapan aslinya saja, poinnya diisi di bawah. Tulis dengan '
+      'kata sendiri. Tanda kutip hanya untuk kata yang benar-benar diucapkan '
+      'orangnya. Baris di bawah ucapannya catatan sumber, tidak tampil di '
+      'artikel.',
+  ArticleKind.edukasi:
+      'Tulis dengan kata sendiri, jangan menyalin berita. Tanda kutip hanya '
+      'untuk kata yang benar-benar diucapkan orangnya.',
+};
+
+/// Kata-kata di isian daftar tiap jenis artikel.
+const _listWords = {
+  ArticleKind.tips: (
+    one: 'poin',
+    title: 'Judul daftar poin',
+    titleHint: 'Misal: 3 pesan Susy buat kamu',
+    name: 'Judul poin',
+    nameHint: 'Misal: Amati lawanmu',
+    text: 'Penjelasan',
+    textHint: 'Misal: Cari kelebihan dan kelemahannya.',
+    removed: 'Judul, penjelasan, dan gambarnya ikut terhapus dari artikel.',
+  ),
+  ArticleKind.edukasi: (
+    one: 'jenis',
+    title: 'Judul daftar',
+    titleHint: 'Misal: Macam-macam raket',
+    name: 'Nama jenis',
+    nameHint: 'Misal: Head heavy',
+    text: 'Keterangan',
+    textHint: 'Misal: Berat di kepala, smash lebih bertenaga.',
+    removed: 'Nama, keterangan, dan gambarnya ikut terhapus dari artikel.',
+  ),
+};
 
 /// Menulis atau mengubah Tips/Edukasi. Tanpa [articleId] berarti artikel
 /// baru dengan jenis [kind].
@@ -70,12 +123,14 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
   );
   late String? _photo = _original?.photoPath;
   late String? _cover = _original?.coverPath;
-  late final _itemsTitle = TextEditingController(
-    text: _original?.itemsTitle ?? '',
-  );
-  late final List<_ItemDraft> _items = [
-    for (final i in _original?.items ?? const <ArticleItem>[]) _ItemDraft(i),
-  ];
+
+  /// Tips Legenda dan Tahukah Kamu? punya daftarnya sendiri-sendiri, jadi
+  /// berganti jenis artikel tidak mencampur isinya.
+  late final _lists = {
+    for (final k in ArticleKind.values)
+      k: _ListDraft(_original?.kind == k ? _original : null),
+  };
+  _ListDraft get _list => _lists[_kind]!;
   bool _topicMissing = false;
   bool _busy = false;
 
@@ -95,12 +150,11 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
         _personName,
         _personRole,
         _photoCredit,
-        _itemsTitle,
       ]) {
         c.dispose();
       }
-      for (final i in _items) {
-        i.dispose();
+      for (final l in _lists.values) {
+        l.dispose();
       }
     }
     super.dispose();
@@ -152,184 +206,152 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
     // Tanpa pesan mengambang: pesan itu menutupi tombol Simpan.
   }
 
-  Widget _imageButton({
-    required String? path,
-    required String addLabel,
-    required String changeLabel,
-    required VoidCallback onTap,
-  }) => OutlinedButton.icon(
-    onPressed: _busy ? null : onTap,
-    icon: const Icon(Icons.add_photo_alternate_outlined),
-    label: Text(path == null ? addLabel : changeLabel),
-  );
-
-  /// Isian khusus Tahukah Kamu?: sampul, judul daftar, dan daftar jenis.
-  List<Widget> _factFields() => [
+  /// Isian khusus Tahukah Kamu?.
+  List<Widget> _coverField() => [
     LabeledField(
       label: 'Gambar sampul',
       optional: true,
       helper: 'Ilustrasi utuh, latar polos lebih bagus.',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (_cover != null) ...[
-            ClipRRect(
-              borderRadius: BorderRadius.circular(YbRadius.md),
-              child: SizedBox(
-                height: 160,
-                child: ColoredBox(
-                  color: YbColors.primarySoft,
-                  child: YbPhoto(
-                    path: _cover,
-                    fit: BoxFit.contain,
-                    fallback: const SizedBox.shrink(),
-                  ),
-                ),
-              ),
+      child: PhotoField(
+        path: _cover,
+        title: 'Gambar sampul',
+        noun: 'sampul',
+        addLabel: 'Tambah sampul',
+        place: const PhotoPlace(whole: true, corner: YbRadius.md),
+        enabled: !_busy,
+        onChanged: (path) => _edit(() => _cover = path),
+        preview: SizedBox(
+          height: 160,
+          child: ColoredBox(
+            color: YbColors.primarySoft,
+            child: YbPhoto(
+              path: _cover,
+              fit: BoxFit.contain,
+              fallback: const SizedBox.shrink(),
             ),
-            const SizedBox(height: 8),
-          ],
-          _imageButton(
-            path: _cover,
-            addLabel: 'Tambah sampul',
-            changeLabel: 'Ganti sampul',
-            onTap: () async {
-              final change = await changePhoto(
-                context,
-                ref,
-                title: 'Gambar sampul',
-                current: _cover,
-              );
-              // path null berarti admin memilih "Hapus foto".
-              if (change != null && mounted) {
-                _edit(() => _cover = change.path);
-              }
-            },
           ),
-        ],
-      ),
-    ),
-    LabeledField(
-      label: 'Judul daftar',
-      optional: true,
-      child: TextFormField(
-        controller: _itemsTitle,
-        maxLength: 80,
-        textCapitalization: TextCapitalization.sentences,
-        decoration: const InputDecoration(hintText: 'Misal: Macam-macam raket'),
-      ),
-    ),
-    for (final (index, item) in _items.indexed)
-      Padding(
-        key: ObjectKey(item),
-        padding: const EdgeInsets.only(bottom: 16),
-        child: YbCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Jenis ${index + 1}',
-                      style: YbText.display(size: 16),
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Hapus jenis',
-                    icon: const Icon(Icons.delete_outline),
-                    onPressed: _busy ? null : () => _removeItem(item),
-                  ),
-                ],
-              ),
-              LabeledField(
-                label: 'Nama jenis',
-                child: TextFormField(
-                  controller: item.name,
-                  maxLength: 60,
-                  textCapitalization: TextCapitalization.sentences,
-                  decoration: const InputDecoration(
-                    hintText: 'Misal: Head heavy',
-                  ),
-                  validator: (v) => articleItemError(v ?? ''),
-                ),
-              ),
-              LabeledField(
-                label: 'Keterangan',
-                optional: true,
-                child: TextFormField(
-                  controller: item.description,
-                  maxLength: 160,
-                  minLines: 1,
-                  maxLines: 3,
-                  textCapitalization: TextCapitalization.sentences,
-                  decoration: const InputDecoration(
-                    hintText: 'Misal: Berat di kepala, smash lebih bertenaga.',
-                  ),
-                ),
-              ),
-              if (item.image != null) ...[
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(YbRadius.md),
-                  child: SizedBox(
-                    height: 120,
-                    child: ColoredBox(
-                      color: YbColors.primarySoft,
-                      child: YbPhoto(
-                        path: item.image,
-                        fit: BoxFit.contain,
-                        fallback: const SizedBox.shrink(),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-              ],
-              _imageButton(
-                path: item.image,
-                addLabel: 'Tambah gambar',
-                changeLabel: 'Ganti gambar',
-                onTap: () async {
-                  final change = await changePhoto(
-                    context,
-                    ref,
-                    title: 'Gambar jenis',
-                    current: item.image,
-                  );
-                  if (change != null && mounted) {
-                    _edit(() => item.image = change.path);
-                  }
-                },
-              ),
-            ],
-          ),
-        ),
-      ),
-    Padding(
-      padding: const EdgeInsets.only(bottom: 20),
-      child: OutlinedButton.icon(
-        onPressed: _busy || _items.length >= maxArticleItems
-            ? null
-            : () => _edit(() => _items.add(_ItemDraft(null))),
-        icon: const Icon(Icons.add_rounded),
-        label: Text(
-          _items.length >= maxArticleItems
-              ? 'Maksimal $maxArticleItems jenis'
-              : 'Tambah jenis',
         ),
       ),
     ),
   ];
 
+  /// Daftarnya: poin Tips Legenda, atau jenis di Tahukah Kamu?.
+  List<Widget> _listFields() {
+    final list = _list;
+    final words = _listWords[_kind]!;
+    final full = list.items.length >= maxArticleItems;
+    return [
+      LabeledField(
+        key: ValueKey(_kind),
+        label: words.title,
+        optional: true,
+        child: TextFormField(
+          controller: list.title,
+          maxLength: 80,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: InputDecoration(hintText: words.titleHint),
+        ),
+      ),
+      for (final (index, item) in list.items.indexed)
+        Padding(
+          key: ObjectKey(item),
+          padding: const EdgeInsets.only(bottom: 16),
+          child: YbCard(
+            look: YbCardLook.soft,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '${capitalized(words.one)} ${index + 1}',
+                        style: YbText.display(size: 16),
+                      ),
+                    ),
+                    YbDeleteButton(
+                      tooltip: 'Hapus ${words.one}',
+                      quiet: true,
+                      onPressed: _busy ? null : () => _removeItem(item),
+                    ),
+                  ],
+                ),
+                LabeledField(
+                  label: words.name,
+                  child: TextFormField(
+                    controller: item.name,
+                    maxLength: 60,
+                    textCapitalization: TextCapitalization.sentences,
+                    decoration: InputDecoration(hintText: words.nameHint),
+                    validator: (v) => articleItemError(_kind, v ?? ''),
+                  ),
+                ),
+                LabeledField(
+                  label: words.text,
+                  optional: true,
+                  child: TextFormField(
+                    controller: item.description,
+                    maxLength: 160,
+                    minLines: 1,
+                    maxLines: 6,
+                    textCapitalization: TextCapitalization.sentences,
+                    decoration: InputDecoration(hintText: words.textHint),
+                  ),
+                ),
+                FieldLabel('Gambar', optional: _kind == ArticleKind.tips),
+                const SizedBox(height: 8),
+                FormField<String>(
+                  validator: (_) => articlePictureError(_kind, item.image),
+                  builder: (field) => Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      ArticlePictureField(
+                        path: item.image,
+                        original: item.original,
+                        kind: _kind,
+                        topic: _topic,
+                        name: item.name.text.trim(),
+                        enabled: !_busy,
+                        onChanged: (path) {
+                          _edit(() => item.image = path);
+                          field.didChange(path);
+                        },
+                      ),
+                      if (field.errorText case final error?) FieldError(error),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      Padding(
+        padding: const EdgeInsets.only(bottom: 20),
+        child: OutlinedButton.icon(
+          onPressed: _busy || full
+              ? null
+              : () => _edit(() => list.items.add(_ItemDraft(null))),
+          icon: const Icon(Icons.add_rounded),
+          label: Text(
+            full
+                ? 'Maksimal $maxArticleItems ${words.one}'
+                : 'Tambah ${words.one}',
+          ),
+        ),
+      ),
+    ];
+  }
+
   Future<void> _removeItem(_ItemDraft item) async {
+    final words = _listWords[_kind]!;
     final ok = await confirmDestructive(
       context,
-      title: 'Hapus jenis ini?',
-      message: 'Nama, keterangan, dan gambarnya ikut terhapus dari artikel.',
+      title: 'Hapus ${words.one} ini?',
+      message: words.removed,
       confirmLabel: 'Hapus',
     );
     if (!ok || !mounted) return;
-    _edit(() => _items.remove(item));
+    _edit(() => _list.items.remove(item));
     item.dispose();
   }
 
@@ -403,24 +425,27 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
       photoPath: legend ? _photo : null,
       photoCredit: legend && _photo != null ? opt(_photoCredit) : null,
       coverPath: legend ? null : _cover,
-      itemsTitle: legend || _items.isEmpty ? null : opt(_itemsTitle),
-      items: legend
-          ? const []
-          : [
-              for (final i in _items)
-                ArticleItem(
-                  name: i.name.text.trim(),
-                  description: opt(i.description),
-                  imagePath: i.image,
-                ),
-            ],
+      itemsTitle: _list.items.isEmpty ? null : opt(_list.title),
+      items: [
+        for (final i in _list.items)
+          ArticleItem(
+            name: i.name.text.trim(),
+            description: opt(i.description),
+            imagePath: i.image,
+          ),
+      ],
     );
     await _run(() async {
       // Gambar yang masih di perangkat diunggah dulu (mode Supabase)
       // supaya terlihat di HP lain.
       final uploader = ref.read(photoUploaderProvider);
       Future<String?> upload(String? path, String folder) async {
-        if (uploader == null || !isLocalPhoto(path)) return path;
+        // Gambar galeri sudah ada di server, jadi tidak diunggah.
+        if (uploader == null ||
+            !isLocalPhoto(path) ||
+            articleArtName(path) != null) {
+          return path;
+        }
         try {
           return await uploader.upload(
             bucket: 'artikel-media',
@@ -441,7 +466,10 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
             ArticleItem(
               name: item.name,
               description: item.description,
-              imagePath: await upload(item.imagePath, 'fakta'),
+              imagePath: await upload(
+                item.imagePath,
+                legend ? 'legenda' : 'fakta',
+              ),
             ),
         ],
       );
@@ -565,6 +593,7 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
               ],
               if (current != null && current.hidden) ...[
                 YbCard(
+                  look: YbCardLook.soft,
                   child: Row(
                     children: [
                       Icon(
@@ -603,14 +632,7 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
                         });
                       },
                     ),
-                    if (_topicMissing)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 6, left: 12),
-                        child: Text(
-                          'Pilih topiknya.',
-                          style: YbText.body(size: 12, color: YbColors.error),
-                        ),
-                      ),
+                    if (_topicMissing) const FieldError('Pilih topiknya.'),
                   ],
                 ),
               ),
@@ -647,43 +669,25 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
                   label: 'Foto legenda',
                   optional: true,
                   helper: 'Foto wajah, tegak lebih bagus. Pakai foto yang boleh dipakai ulang.',
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (_photo != null) ...[
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(YbRadius.md),
-                          child: SizedBox(
-                            height: 200,
-                            child: YbPhoto(
-                              path: _photo,
-                              alignment: Alignment.topCenter,
-                              fallback: ColoredBox(color: YbColors.line),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                      ],
-                      OutlinedButton.icon(
-                        onPressed: _busy
-                            ? null
-                            : () async {
-                                final change = await changePhoto(
-                                  context,
-                                  ref,
-                                  title: 'Foto legenda',
-                                  current: _photo,
-                                );
-                                if (change != null && mounted) {
-                                  _edit(() => _photo = change.path);
-                                }
-                              },
-                        icon: const Icon(Icons.add_a_photo_outlined),
-                        label: Text(
-                          _photo == null ? 'Tambah foto' : 'Ganti foto',
-                        ),
+                  child: PhotoField(
+                    path: _photo,
+                    title: 'Foto legenda',
+                    noun: 'foto',
+                    addLabel: 'Tambah foto',
+                    place: const PhotoPlace(
+                      alignment: Alignment.topCenter,
+                      corner: YbRadius.md,
+                    ),
+                    enabled: !_busy,
+                    onChanged: (path) => _edit(() => _photo = path),
+                    preview: SizedBox(
+                      height: 200,
+                      child: YbPhoto(
+                        path: _photo,
+                        alignment: Alignment.topCenter,
+                        fallback: ColoredBox(color: YbColors.line),
                       ),
-                    ],
+                    ),
                   ),
                 ),
                 if (_photo != null)
@@ -727,9 +731,13 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
               ),
               LabeledField(
                 label: 'Isi',
-                helper: 'Tulis dengan kata sendiri. Jangan menyalin artikel berita.',
+                helper: _bodyHelpers[_kind],
                 child: TextFormField(
                   controller: _body,
+                  decoration: InputDecoration(
+                    hintText: _bodyExamples[_kind],
+                    hintMaxLines: 12,
+                  ),
                   maxLength: 4000,
                   minLines: 6,
                   maxLines: 14,
@@ -738,7 +746,8 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
                   validator: (v) => _required(v, 'Isi artikelnya.'),
                 ),
               ),
-              if (_kind == ArticleKind.edukasi) ..._factFields(),
+              if (_kind == ArticleKind.edukasi) ..._coverField(),
+              ..._listFields(),
               LabeledField(
                 label: 'Nama sumber',
                 optional: true,
@@ -802,7 +811,7 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
                 trailing: current == null
                     ? null
                     : YbNightIconButton(
-                        icon: Icons.delete_outline,
+                        icon: YbDeleteButton.icon,
                         tooltip: 'Hapus artikel',
                         onPressed: () => _delete(current),
                       ),
@@ -823,15 +832,38 @@ class _PhotoUploadFailed implements Exception {
   const _PhotoUploadFailed();
 }
 
-/// Isian satu jenis di form.
+/// Isian daftar poin atau jenis di form, beserta judulnya.
+class _ListDraft {
+  _ListDraft(Article? article)
+    : title = TextEditingController(text: article?.itemsTitle ?? ''),
+      items = [
+        for (final i in article?.items ?? const <ArticleItem>[]) _ItemDraft(i),
+      ];
+
+  final TextEditingController title;
+  final List<_ItemDraft> items;
+
+  void dispose() {
+    title.dispose();
+    for (final i in items) {
+      i.dispose();
+    }
+  }
+}
+
+/// Isian satu poin atau jenis di form.
 class _ItemDraft {
   _ItemDraft(ArticleItem? item)
     : name = TextEditingController(text: item?.name ?? ''),
       description = TextEditingController(text: item?.description ?? ''),
+      original = item?.imagePath,
       image = item?.imagePath;
 
   final TextEditingController name;
   final TextEditingController description;
+
+  /// Gambar saat formulirnya dibuka.
+  final String? original;
   String? image;
 
   void dispose() {

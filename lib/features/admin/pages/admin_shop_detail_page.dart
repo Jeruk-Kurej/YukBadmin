@@ -15,7 +15,15 @@ import '../../gear/data/gear_models.dart';
 import '../../gear/pages/product_detail_page.dart' show gearLoadState;
 import '../../gear/state/gear_providers.dart';
 import '../../manage/data/manage_models.dart' show displayWhatsapp;
-import '../../manage/pages/manage_widgets.dart' show openWhatsApp;
+import '../../manage/pages/manage_widgets.dart'
+    show
+        FieldLabel,
+        LabeledField,
+        RupiahInputFormatter,
+        groupRupiah,
+        openWhatsApp,
+        parseRupiah,
+        rupiahDecoration;
 import '../../manage/state/manage_providers.dart' show nowProvider;
 import '../../shop/data/shop_backend.dart';
 import '../../shop/data/shop_offer.dart';
@@ -306,7 +314,7 @@ class _AdminShopDetailPageState extends ConsumerState<AdminShopDetailPage> {
                 const SizedBox(height: 14),
                 OutlinedButton.icon(
                   onPressed: () => _chat(shop),
-                  icon: const Icon(Icons.chat_outlined, size: 20),
+                  icon: const Icon(Icons.chat_bubble_outline_rounded, size: 20),
                   label: const Text('Chat via WhatsApp'),
                 ),
                 const SizedBox(height: 8),
@@ -493,8 +501,7 @@ class _OfferSheetState extends State<_OfferSheet> {
     super.dispose();
   }
 
-  int _num(TextEditingController c) =>
-      int.tryParse(c.text.replaceAll('.', '').trim()) ?? 0;
+  int _num(TextEditingController c) => parseRupiah(c.text) ?? 0;
 
   int get _monthly =>
       _plan == ShopPlan.khusus ? _num(_price) : _plan.monthlyPrice;
@@ -506,7 +513,7 @@ class _OfferSheetState extends State<_OfferSheet> {
   void _fillTrial() => _edit(() {
     _plan = ShopPlan.plus;
     _months = 1;
-    _discount.text = '${ShopPlan.plus.monthlyPrice}';
+    _discount.text = groupRupiah(ShopPlan.plus.monthlyPrice);
     _discountError = null;
     if (_note.text.trim().isEmpty) _note.text = 'Masa coba 30 hari.';
   });
@@ -585,7 +592,7 @@ class _OfferSheetState extends State<_OfferSheet> {
                 ),
               ),
               const SizedBox(height: 8),
-              Text('Paket', style: YbText.body(size: 14)),
+              const FieldLabel('Paket'),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
@@ -605,31 +612,36 @@ class _OfferSheetState extends State<_OfferSheet> {
                 ],
               ),
               if (_plan == ShopPlan.khusus) ...[
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _price,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: digits,
-                  onChanged: (_) => _edit(() {}),
-                  decoration: InputDecoration(
-                    labelText: 'Harga per bulan (Rp)',
-                    errorText: _priceError,
+                const SizedBox(height: 16),
+                LabeledField(
+                  label: 'Harga per bulan',
+                  child: TextField(
+                    controller: _price,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [RupiahInputFormatter()],
+                    onChanged: (_) => _edit(() {}),
+                    decoration: rupiahDecoration().copyWith(
+                      errorText: _priceError,
+                      errorMaxLines: 3,
+                    ),
                   ),
                 ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _limit,
-                  onChanged: (_) => _edit(() {}),
-                  keyboardType: TextInputType.number,
-                  inputFormatters: digits,
-                  decoration: InputDecoration(
-                    labelText: 'Batas produk tampil',
-                    errorText: _limitError,
+                LabeledField(
+                  label: 'Batas produk tampil',
+                  child: TextField(
+                    controller: _limit,
+                    onChanged: (_) => _edit(() {}),
+                    keyboardType: TextInputType.number,
+                    inputFormatters: digits,
+                    decoration: InputDecoration(
+                      hintText: 'Misal: 40',
+                      errorText: _limitError,
+                    ),
                   ),
                 ),
-              ],
-              const SizedBox(height: 16),
-              Text('Lama', style: YbText.body(size: 14)),
+              ] else
+                const SizedBox(height: 16),
+              const FieldLabel('Lama'),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
@@ -645,28 +657,33 @@ class _OfferSheetState extends State<_OfferSheet> {
                 ],
               ),
               const SizedBox(height: 16),
-              TextField(
-                controller: _discount,
-                keyboardType: TextInputType.number,
-                inputFormatters: digits,
-                onChanged: (_) => _edit(() {}),
-                decoration: InputDecoration(
-                  labelText: 'Potongan total (Rp, opsional)',
-                  errorText: _discountError,
+              LabeledField(
+                label: 'Potongan total',
+                optional: true,
+                child: TextField(
+                  controller: _discount,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [RupiahInputFormatter()],
+                  onChanged: (_) => _edit(() {}),
+                  decoration: rupiahDecoration().copyWith(
+                    errorText: _discountError,
+                    errorMaxLines: 3,
+                  ),
                 ),
               ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _note,
-                onChanged: (_) => _edit(() {}),
-                maxLines: 2,
-                maxLength: 300,
-                decoration: const InputDecoration(
-                  labelText: 'Catatan untuk toko (opsional)',
-                  hintText: 'Misal: bulan pertama gratis sesuai obrolan.',
+              LabeledField(
+                label: 'Catatan untuk toko',
+                optional: true,
+                child: TextField(
+                  controller: _note,
+                  onChanged: (_) => _edit(() {}),
+                  maxLines: 2,
+                  maxLength: 300,
+                  decoration: const InputDecoration(
+                    hintText: 'Misal: bulan pertama gratis sesuai obrolan.',
+                  ),
                 ),
               ),
-              const SizedBox(height: 8),
               Row(
                 children: [
                   Expanded(child: Text('Total', style: YbText.body(size: 15))),
