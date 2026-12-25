@@ -10,7 +10,8 @@ import 'manage_models.dart';
 /// baris yang diperiksa pengurus sebelum disimpan. Layar impor hanya mengenal
 /// antarmuka ini.
 abstract interface class PhotoNoteReader {
-  Future<List<ImportRow>> read(String photoPath);
+  /// [pbId] menentukan jatah foto PB mana yang dipakai.
+  Future<List<ImportRow>> read(String photoPath, {String? pbId});
 }
 
 /// Galat yang pesannya aman ditampilkan ke pengurus.
@@ -33,7 +34,7 @@ class EdgePhotoNoteReader implements PhotoNoteReader {
   static const _maxBytes = 5 * 1024 * 1024;
 
   @override
-  Future<List<ImportRow>> read(String photoPath) async {
+  Future<List<ImportRow>> read(String photoPath, {String? pbId}) async {
     final bytes = await File(photoPath).readAsBytes();
     if (bytes.length > _maxBytes) {
       throw const PhotoNoteException(
@@ -47,6 +48,7 @@ class EdgePhotoNoteReader implements PhotoNoteReader {
         body: {
           'image': base64Encode(bytes),
           'mediaType': mediaTypeFor(photoPath),
+          'pbId': ?pbId,
         },
       );
     } on FunctionException catch (e) {
