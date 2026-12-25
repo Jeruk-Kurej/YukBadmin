@@ -162,6 +162,12 @@ class LocalJoinRequestRepository implements JoinRequestRepository {
   void _set(String id, JoinRequest Function(JoinRequest r) change) =>
       _save([for (final r in _all()) r.id == id ? change(r) : r]);
 
+  /// Membuang permintaan gabung milik akun ini saat akunnya dihapus.
+  void forget() => _save([
+    for (final r in _all())
+      if (r.account != account) r,
+  ]);
+
   @override
   Future<List<JoinRequest>> fetch() async => _all();
 

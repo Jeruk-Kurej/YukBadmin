@@ -9,6 +9,7 @@ import '../../../app/platform.dart';
 import '../../../app/theme.dart';
 import '../../../core/widgets/fit_text.dart';
 import '../../../core/widgets/motion.dart' show YbRollingText;
+import '../../../core/widgets/nav_area.dart' show YbNavArea;
 import '../../../core/widgets/yb_widgets.dart';
 
 /// Membaca isian nominal. Null kalau kosong atau bukan angka.
@@ -156,7 +157,7 @@ class BottomActionBar extends StatelessWidget {
           return DecoratedBox(
             decoration: YbDepth.pop(
               disabled ? YbColors.line : YbColors.accent,
-              radius: YbRadius.pill,
+              radius: YbRadius.button,
               offset: offset,
             ),
             child: child,
@@ -181,47 +182,20 @@ class PbNumbers extends StatelessWidget {
       border: Border.all(color: YbColors.onNight.withValues(alpha: 0.12)),
     ),
     padding: const EdgeInsets.symmetric(vertical: 12),
-    child: IntrinsicHeight(
-      child: Row(
-        children: [
-          for (final (i, (value, label)) in numbers.indexed) ...[
-            if (i > 0)
-              VerticalDivider(
-                width: 1,
-                color: YbColors.onNight.withValues(alpha: 0.16),
-              ),
-            Expanded(child: _number(value, label)),
-          ],
-        ],
-      ),
-    ),
-  );
-
-  Widget _number(String value, String label) => Column(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      FittedBox(
-        fit: BoxFit.scaleDown,
-        child: YbRollingText(
-          value,
-          style: YbText.score(size: 26, color: YbColors.onNight),
-        ),
-      ),
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            label,
-            style: YbText.body(
-              size: 13,
-              color: YbColors.onNight.withValues(alpha: 0.75),
+    child: YbStatRow(
+      [
+        for (final (value, label) in numbers)
+          (
+            YbRollingText(
+              value,
+              style: YbText.score(size: 26, color: YbColors.onNight),
             ),
-            softWrap: false,
+            label,
           ),
-        ),
-      ),
-    ],
+      ],
+      labelColor: YbColors.onNight.withValues(alpha: 0.75),
+      line: YbColors.onNight.withValues(alpha: 0.16),
+    ),
   );
 }
 
@@ -244,20 +218,7 @@ class FormSection extends StatelessWidget {
         header: true,
         child: Row(
           children: [
-            Container(
-              width: 30,
-              height: 30,
-              alignment: Alignment.center,
-              decoration: YbDepth.pop(
-                YbColors.accent,
-                circle: true,
-                offset: Offset.zero,
-              ),
-              child: Text(
-                '$number',
-                style: YbText.score(size: 16, color: YbColors.onAccent),
-              ),
-            ),
+            YbStepNumber(number),
             const SizedBox(width: 10),
             Expanded(child: Text(title, style: YbText.display(size: 18))),
           ],
@@ -265,6 +226,27 @@ class FormSection extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Nomor bagian formulir di lingkaran limau.
+class YbStepNumber extends StatelessWidget {
+  const YbStepNumber(this.number, {super.key});
+
+  final int number;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 30,
+    height: 30,
+    alignment: Alignment.center,
+    decoration: YbDepth.pop(YbColors.accent, circle: true, offset: Offset.zero),
+    child: Text(
+      '$number',
+      // Lingkarannya tidak ikut membesar.
+      textScaler: TextScaler.noScaling,
+      style: YbText.score(size: 16, color: YbColors.onAccent),
+    ),
+  );
 }
 
 /// Isi halaman dengan bar bawah kaca ([bar]) yang mengambang di atasnya.
@@ -288,9 +270,9 @@ class _YbGlassBottomLayoutState extends State<YbGlassBottomLayout> {
   double _barHeight = 0;
 
   void _onBarSize(Size size) {
-    if (mounted && size.height != _barHeight) {
-      setState(() => _barHeight = size.height);
-    }
+    if (!mounted || size.height == _barHeight) return;
+    setState(() => _barHeight = size.height);
+    YbNavArea.liftMessages(context, size.height);
   }
 
   @override
@@ -354,7 +336,6 @@ class _RenderSizeReporter extends RenderProxyBox {
   }
 }
 
-/// Label di atas kolom isian, dengan keterangan opsional di bawahnya.
 /// Nama kolom atau kelompok pilihan di formulir. Semua formulir memakai ini
 /// supaya bentuknya sama.
 class FieldLabel extends StatelessWidget {
@@ -367,22 +348,20 @@ class FieldLabel extends StatelessWidget {
   final bool optional;
 
   @override
-  Widget build(BuildContext context) => Row(
+  Widget build(BuildContext context) => Wrap(
+    spacing: 5,
+    crossAxisAlignment: WrapCrossAlignment.center,
     children: [
-      Flexible(
-        child: Text(
-          text,
-          style: YbText.body(size: 14, weight: FontWeight.w600),
-        ),
-      ),
-      if (optional) ...[
-        const SizedBox(width: 5),
-        Text('(opsional)', style: YbText.label()),
-      ],
+      Text(text, style: YbText.body(size: 14, weight: FontWeight.w600)),
+      if (optional) Text('(opsional)', style: YbText.label()),
     ],
   );
 }
 
+/// Label di atas kolom isian, dengan keterangan di bawahnya kalau perlu.
+///
+/// Pembaca layar membacakan [label] bersama kolom teksnya, jadi yang terdengar
+/// "Nama legenda", bukan hanya contoh isiannya.
 class LabeledField extends StatelessWidget {
   const LabeledField({
     super.key,
@@ -400,14 +379,24 @@ class LabeledField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final typed = child is TextField || child is TextFormField;
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          FieldLabel(label, optional: optional),
+          ExcludeSemantics(
+            excluding: typed,
+            child: FieldLabel(label, optional: optional),
+          ),
           const SizedBox(height: 8),
-          child,
+          if (typed)
+            Semantics(
+              label: optional ? '$label, opsional' : label,
+              child: child,
+            )
+          else
+            child,
           if (helper != null) ...[
             const SizedBox(height: 4),
             Text(helper!, style: YbText.label()),
@@ -476,7 +465,7 @@ class FieldError extends StatelessWidget {
         liveRegion: true,
         child: Row(
           children: [
-            Icon(Icons.error_outline, size: 16, color: YbColors.error),
+            Icon(Icons.error_outline_rounded, size: 16, color: YbColors.error),
             const SizedBox(width: 6),
             Expanded(
               child: Text(
@@ -486,45 +475,6 @@ class FieldError extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// Bar atas halaman (Final Design v4): tombol kembali bulat di kiri, judul
-/// kecil di tengah, aksi opsional di kanan. Tanpa tombol kembali, judul
-/// tampil besar di kiri.
-class PageHeader extends StatelessWidget {
-  const PageHeader({
-    super.key,
-    required this.title,
-    this.trailing,
-    this.back = true,
-  });
-
-  final String title;
-  final Widget? trailing;
-  final bool back;
-
-  @override
-  Widget build(BuildContext context) {
-    if (!back) return YbPageTitle(title, trailing: trailing);
-    // Kembali di kiri, judul di tengah, tombol aksi rapat ke kanan.
-    return SizedBox(
-      height: _headerHeight(context),
-      child: NavigationToolbar(
-        leading: const YbBackButton(),
-        middle: Semantics(
-          header: true,
-          child: Text(
-            title,
-            style: YbText.body(size: 17, weight: FontWeight.w600),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
-        trailing: trailing,
-        middleSpacing: 8,
       ),
     );
   }

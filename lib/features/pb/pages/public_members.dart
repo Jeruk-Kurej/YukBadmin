@@ -175,6 +175,7 @@ Future<void> showPublicMemberSheet(BuildContext context, PublicMember m) =>
       useRootNavigator: true,
       showDragHandle: true,
       isScrollControlled: true,
+      useSafeArea: true,
       builder: (context) => SafeArea(
         // Bisa digulir supaya tidak meluber di layar kecil atau teks besar.
         child: SingleChildScrollView(

@@ -39,28 +39,28 @@ class ManageShell extends StatelessWidget {
       cupertino: CupertinoIcons.person_2,
       cupertinoActive: CupertinoIcons.person_2_fill,
       material: Icons.group_outlined,
-      materialActive: Icons.group,
+      materialActive: Icons.group_rounded,
       label: 'Member',
     ),
     YbTab(
       cupertino: CupertinoIcons.calendar,
       cupertinoActive: CupertinoIcons.calendar,
       material: Icons.calendar_month_outlined,
-      materialActive: Icons.calendar_month,
+      materialActive: Icons.calendar_month_rounded,
       label: 'Jadwal',
     ),
     YbTab(
       cupertino: CupertinoIcons.creditcard,
       cupertinoActive: CupertinoIcons.creditcard_fill,
       material: Icons.payments_outlined,
-      materialActive: Icons.payments,
+      materialActive: Icons.payments_rounded,
       label: 'Iuran',
     ),
     YbTab(
       cupertino: CupertinoIcons.person_crop_circle,
       cupertinoActive: CupertinoIcons.person_crop_circle_fill,
       material: Icons.account_circle_outlined,
-      materialActive: Icons.account_circle,
+      materialActive: Icons.account_circle_rounded,
       label: 'Akun',
     ),
   ];
@@ -138,7 +138,7 @@ class DashboardPage extends ConsumerWidget {
                     ),
                     const SizedBox(width: 12),
                     YbNightIconButton(
-                      icon: Icons.help_outline,
+                      icon: Icons.help_outline_rounded,
                       tooltip: 'Mulai tur pengurus',
                       onPressed: () => startManagerTour(context, ref),
                     ),
@@ -165,7 +165,22 @@ class DashboardPage extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (!ref.watch(managerGuideSeenProvider)) ...[
+                  // Didahulukan dari tur: sebelum diisi, member tidak tahu harus
+                  // menghubungi siapa dan membayar ke mana.
+                  if (ref
+                      .watch(myPbsProvider)
+                      .any((p) => p.id == pb.id && p.newOwner)) ...[
+                    _Alert(
+                      icon: Icons.badge_outlined,
+                      title: 'Kamu pemilik baru PB ini',
+                      message:
+                          'Isi nomor WhatsApp dan cara bayar supaya member '
+                          'bisa menghubungimu dan tahu harus transfer ke mana.',
+                      action: 'Isi sekarang',
+                      onTap: () => context.push('/kelola/profil'),
+                    ),
+                    const SizedBox(height: 14),
+                  ] else if (!ref.watch(managerGuideSeenProvider)) ...[
                     TourBanner(
                       title: 'Baru jadi pengurus?',
                       message: 'Tur singkat: tambah member, catat kehadiran, dan tandai iuran.',
@@ -431,7 +446,7 @@ class _Alert extends StatelessWidget {
                 ),
               ),
               if (action == null)
-                Icon(Icons.chevron_right, color: YbColors.ink),
+                Icon(Icons.chevron_right_rounded, color: YbColors.ink),
             ],
           ),
         ),

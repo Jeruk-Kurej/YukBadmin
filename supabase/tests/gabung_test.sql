@@ -86,8 +86,8 @@ select public._ok('tidak bisa menerima dua kali', public._gagal($q$select public
 select public.accept_join_request('jr-rina-2', null, 'tetap') as rina_member \gset
 select public._ok('terima sebagai member baru membuat catatan',
   (select type from public.members where id = :'rina_member') = 'tetap');
-select public._ok('jumlah member PB 2 (Andi lama dan Rina)',
-  (select count(*) from public.members where pb_id = 'pb-uji') = 2);
+select public._ok('jumlah member PB 3 (pemilik, Andi lama, dan Rina)',
+  (select count(*) from public.members where pb_id = 'pb-uji') = 3);
 
 -- Q kini member: tidak bisa minta gabung lagi, dan melihat statusnya diterima.
 set request.jwt.claim.sub = '11111111-0000-0000-0000-000000000002';

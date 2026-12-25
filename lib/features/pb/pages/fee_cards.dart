@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../app/theme.dart';
-import '../../../core/widgets/fit_text.dart' show ybFitLines;
+import '../../../core/widgets/fit_text.dart' show ybFitLines, ybStacked;
 import '../../../core/widgets/yb_widgets.dart' show formatRupiah;
 import '../data/pb_models.dart';
 
@@ -21,8 +21,10 @@ class FeeCards extends StatelessWidget {
       'Termasuk sewa lapangan. Bayarnya di luar app.',
       style: YbText.body(size: 13, color: YbColors.muted),
     );
-    // Sampai tepi halaman; dua kartu berbagi lebarnya.
+    // Sampai tepi halaman; dua kartu berbagi lebarnya, kecuali huruf HP
+    // terlalu besar untuk itu.
     final full = MediaQuery.sizeOf(context).width - 32;
+    final stacked = ybStacked(context);
     final cards = [
       // Hanya member tetap: dua cara bayarnya jadi satu kartu, bukan dua
       // kartu kembar.
@@ -39,7 +41,7 @@ class FeeCards extends StatelessWidget {
         if (monthly != null)
           _LanyardCard(
             pbName: pb.name,
-            width: (full - _gap) / 2,
+            width: stacked ? full : (full - _gap) / 2,
             prices: [(monthly, 'per bulan')],
           ),
         _FeeTicket(
@@ -51,7 +53,7 @@ class FeeCards extends StatelessWidget {
       ],
     ];
     // Satu kartu kecil: catatannya di samping, jadi tidak ada ruang kosong.
-    if (cards.length == 1 && monthly == null) {
+    if (cards.length == 1 && monthly == null && !stacked) {
       return IntrinsicHeight(
         child: Row(
           children: [
@@ -65,8 +67,8 @@ class FeeCards extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (cards.length == 1)
-          cards.single
+        if (cards.length == 1 || stacked)
+          ...cards
         else
           IntrinsicHeight(
             child: Row(
