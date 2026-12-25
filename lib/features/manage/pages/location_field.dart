@@ -224,6 +224,7 @@ class _LocationFieldState extends ConsumerState<LocationField> {
           Text('Pilih lokasi yang benar', style: YbText.label()),
           const SizedBox(height: 6),
           YbGroup(
+            look: YbCardLook.soft,
             children: [
               for (final p in _results)
                 YbListRow(

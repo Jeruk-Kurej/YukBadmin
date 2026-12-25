@@ -39,14 +39,11 @@ class JoinRecord {
       now.difference(updatedAt) >= followUpAfter;
 }
 
-/// Kunci cache status gabung, per akun.
-const joinStatusCacheKey = 'v1.joinStatus';
-
 class JoinStatusNotifier extends Notifier<Map<String, JoinRecord>> {
   @override
   Map<String, JoinRecord> build() {
     final store = ref.watch(localStoreProvider);
-    final key = accountCacheKey(ref, joinStatusCacheKey);
+    final key = accountCacheKey(ref, CacheKeys.joinStatus);
     listenSelf(
       (_, next) => writeCached(store, key, {
         for (final e in next.entries)

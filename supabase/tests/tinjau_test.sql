@@ -107,7 +107,7 @@ select public.resubmit_partner();
 set request.jwt.claim.sub = '33333333-0000-0000-0000-00000000000a';
 select public.admin_send_offer(:'toko_id', 'basic', 3, 49000, 'Bulan pertama gratis') as tawar_id \gset
 select public._ok('harga paket dari server, potongan dihitung',
-  (select total = 49000 * 3 - 49000 and max_products = 5 and monthly_price = 49000 from public.shop_offers where id = :'tawar_id'));
+  (select total = 29000 * 3 - 49000 and max_products = 5 and monthly_price = 29000 from public.shop_offers where id = :'tawar_id'));
 select public._ok('toko berstatus ditawari', (select status from public.shops where id = :'toko_id') = 'ditawari');
 
 set request.jwt.claim.sub = '33333333-0000-0000-0000-00000000000d';

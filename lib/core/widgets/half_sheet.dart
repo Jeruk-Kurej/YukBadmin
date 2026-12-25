@@ -21,6 +21,7 @@ Future<T?> showYbHalfSheet<T>(
 }) => showModalBottomSheet<T>(
   context: context,
   isScrollControlled: true,
+  useSafeArea: true,
   useRootNavigator: true,
   showDragHandle: true,
   builder: (context) => DraggableScrollableSheet(
