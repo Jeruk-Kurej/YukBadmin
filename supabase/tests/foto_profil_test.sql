@@ -104,8 +104,8 @@ select public._okf('member diarsipkan: foto manual tetap', public._foto('mf-polo
   and (select archived_at is not null from public.members where id = 'mf-polos'));
 
 delete from auth.users where id = '77777777-0000-0000-0000-00000000000b';
-select public._okf('akun dihapus: catatan member tetap, foto akunnya tidak tertinggal',
-  exists (select 1 from public.members where id = 'mf-brian' and user_id is null and photo_url is null));
+select public._okf('akun dihapus: catatan member tanpa uang ikut terhapus',
+  not exists (select 1 from public.members where id = 'mf-brian'));
 
 insert into auth.users (id, email) values ('77777777-0000-0000-0000-00000000000e', 'eka.foto@contoh.id');
 update public.profiles set avatar_url = 'https://contoh.id/eka.jpg' where id = '77777777-0000-0000-0000-00000000000e';

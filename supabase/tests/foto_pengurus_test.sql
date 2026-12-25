@@ -74,9 +74,9 @@ select public._okp('PB contoh tanpa pemilik: kosong',
   not exists (select 1 from public.pbs where owner_id is null and manager_photo_url is not null));
 
 -- ---------------- Pemilik kosong ----------------
-delete from auth.users where id = '88888888-0000-0000-0000-00000000000a';
-select public._okp('akun pemilik dihapus: PB tetap, fotonya tidak tertinggal',
-  exists (select 1 from public.pbs where id = 'pb-hana' and owner_id is null and manager_photo_url is null));
+-- Akun pemilik yang dihapus diuji di hapus_akun_test.sql.
+update public.pbs set owner_id = null where id = 'pb-hana';
+select public._okp('PB tanpa pemilik: fotonya tidak tertinggal', public._foto_pb('pb-hana') is null);
 
 select format('%s %s', case when ok then 'LOLOS' else 'GAGAL' end, label) from public._hasil_pengurus order by no;
 select count(*) filter (where ok) as lolos, count(*) filter (where not ok) as gagal from public._hasil_pengurus;
