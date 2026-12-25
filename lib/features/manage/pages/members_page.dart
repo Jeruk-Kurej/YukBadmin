@@ -411,6 +411,8 @@ class _MemberFormPageState extends ConsumerState<MemberFormPage> {
                       autofocus: !editing,
                       textCapitalization: TextCapitalization.words,
                       textInputAction: TextInputAction.next,
+                      autovalidateMode:
+                          AutovalidateMode.onUserInteractionIfError,
                       validator: (v) {
                         final name = (v ?? '').trim();
                         if (name.length < 2) return 'Isi nama member.';
@@ -441,6 +443,8 @@ class _MemberFormPageState extends ConsumerState<MemberFormPage> {
                       decoration: const InputDecoration(
                         hintText: 'Misal: 0813 1111 2222',
                       ),
+                      autovalidateMode:
+                          AutovalidateMode.onUserInteractionIfError,
                       validator: (v) =>
                           (v ?? '').trim().isNotEmpty &&
                               normalizeWhatsapp(v!) == null

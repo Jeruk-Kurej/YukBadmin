@@ -375,6 +375,7 @@ class _QuotaLink extends ConsumerWidget {
                       'tunggu otomatis masuk. Yang sudah ikut tidak dikeluarkan.',
                   helperMaxLines: 6,
                 ),
+                autovalidateMode: AutovalidateMode.onUserInteractionIfError,
                 validator: quotaError,
               ),
             ),
@@ -642,6 +643,7 @@ class _CreateSessionSheetState extends ConsumerState<_CreateSessionSheet> {
                   keyboardType: TextInputType.number,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                   onChanged: (_) => setState(() {}),
+                  autovalidateMode: AutovalidateMode.onUserInteractionIfError,
                   validator: (v) {
                     final n = int.tryParse(v ?? '') ?? 0;
                     return n >= 1 && n <= 30 ? null : 'Isi 1–30';
@@ -874,6 +876,7 @@ class _CreateSessionSheetState extends ConsumerState<_CreateSessionSheet> {
                   ),
                   textCapitalization: TextCapitalization.sentences,
                   onChanged: (_) => setState(() {}),
+                  autovalidateMode: AutovalidateMode.onUserInteractionIfError,
                   validator: (v) =>
                       (v ?? '').trim().isEmpty ? 'Isi nama sesi.' : null,
                 ),
@@ -918,6 +921,7 @@ class _CreateSessionSheetState extends ConsumerState<_CreateSessionSheet> {
                 child: TextFormField(
                   controller: _venue,
                   textCapitalization: TextCapitalization.words,
+                  autovalidateMode: AutovalidateMode.onUserInteractionIfError,
                   validator: (v) =>
                       (v ?? '').trim().isEmpty ? 'Isi tempat sesi.' : null,
                 ),
@@ -936,6 +940,7 @@ class _CreateSessionSheetState extends ConsumerState<_CreateSessionSheet> {
                         'otomatis masuk saat ada yang batal.',
                     helperMaxLines: 3,
                   ),
+                  autovalidateMode: AutovalidateMode.onUserInteractionIfError,
                   validator: quotaError,
                 ),
               ),
