@@ -46,17 +46,17 @@ Keputusan 27 November 2026 untuk mematikan RLS diganti pada 28 November 2026. Se
 | Peran | Boleh membaca | Boleh mengubah |
 | --- | --- | --- |
 | Pengunjung tanpa akun | PB, jadwal PB, toko, produk | Tidak ada |
-| Pemain (akun yang masuk) | Yang di atas, profilnya sendiri, profil sesama member yang dibuka (`profile_public`) | Profil sendiri, PB tersimpan, riwayat dihubungi, mendaftarkan PB baru |
+| Pemain (akun yang masuk) | Yang di atas, profilnya sendiri, profil sesama member yang dibuka (`profile_public`) | Profil sendiri, PB tersimpan, riwayat dihubungi, mendaftarkan PB baru, menghapus akunnya sendiri |
 | Member PB | Sesi PB itu, info rekening PB itu, catatan member, kehadiran, konfirmasi, dan iuran **miliknya sendiri**, daftar pengurus | Hanya lewat fungsi: `member_set_rsvp`, `member_submit_proof`, `member_request_refund`, dan unggah bukti ke folder miliknya |
-| Pengurus aktif | Semua data PB yang ia urus, termasuk bukti transfer | PB, rekening, jadwal, member, sesi, kehadiran, iuran (termasuk lunas), undangan pengurus |
-| Pemilik PB | Sama dengan pengurus | Ditambah menghapus PB dan mengeluarkan pengurus |
+| Pengurus aktif | Semua data PB yang ia urus, termasuk bukti transfer | PB, rekening, jadwal, member, sesi, kehadiran, iuran (termasuk lunas) |
+| Pemilik PB | Sama dengan pengurus | Ditambah menghapus PB, mengundang dan mengeluarkan pengurus, dan menyerahkan PB ke orang lain di PB itu |
 | Pemilik toko | Tokonya | Toko dan produknya sendiri. Toko baru hanya lewat `redeem_partner_invite` |
 
 Hal penting:
 
 - Toko partner baru hanya lewat `apply_partner` (kode undangan `partner_invites` dihapus 5 Desember 2026).
 - Member tidak bisa melihat nama dan WhatsApp member lain. Daftar member opt-in (P8c, P8d) nanti dibuat lewat fungsi khusus.
-- Pengurus tidak bisa menghubungkan member ke akun orang lain. Menghubungkan member dengan akun pemain dan menerima undangan pengurus nanti lewat fungsi server (tahap 2).
+- Pengurus tidak bisa menghubungkan member ke akun orang lain. Member terhubung ke akunnya lewat permintaan gabung, dan pengurus baru hanya lewat undangan yang dijawab orangnya sendiri (`invite_manager`, `answer_manager_invite`).
 - Batasan kolom, trigger integritas, dan fungsi member tetap berlaku seperti sebelumnya.
 
 **Letak berkas di Storage** (wajib dipakai app saat foto dipindah ke Storage):
@@ -166,6 +166,58 @@ Uji di Postgres sementara: `pengingat_otomatis_test.sql`, `kurang_bayar_test.sql
 iPhone menyusul: butuh akun Apple Developer berbayar, kunci APNs di Firebase, dan `GoogleService-Info.plist`. Server sudah siap; di app, `FirebasePushService.create` baru dinyalakan untuk Android.
 
 `android/app/google-services.json` boleh masuk repo: isinya pengenal app, bukan kunci rahasia.
+
+## Hapus akun dan PB yang berpindah pemilik (25 Desember 2026)
+
+Migrasi `20261225090000_hapus_akun.sql`. Memasang: SQL Editor → jalankan file itu sekali. Tidak perlu deploy ulang Edge Function. Aman dijalankan ulang. Kalau `20261206100000`, `20261206130000`, atau `20261223100000` dijalankan ulang, jalankan file ini lagi sesudahnya, karena memakai fungsi yang sama. Sebelum dijalankan, halaman Hapus akun dan "Serahkan PB" hanya menampilkan "Fitur ini belum aktif di server"; bagian lain app tidak terpengaruh.
+
+Pemilik berikutnya dipilih `pb_successors`: pengurus lain, lalu member tetap yang paling lama, lalu member insidental yang paling lama. Hanya yang punya akun. Yang masih menunggu menjawab undangan pengurus juga didahulukan; yang menolak tidak.
+
+| Milik akun yang dihapus | Yang terjadi |
+| --- | --- |
+| PB yang ia miliki | Pindah ke pemilik berikutnya. Member, jadwal, iuran, kas, dan PB Plus tidak berubah. Nama, nomor, foto, dan rekening pemilik lama dikosongkan |
+| PB yang tidak punya orang lain berakun | Terhapus, setelah disetujui di halaman Hapus akun |
+| Keanggotaan di PB lain | Sama dengan member yang dihapus pengurus: jawaban ikut, kehadiran, dan iuran yang belum dibayar hilang, dan daftar tunggu maju |
+| Uang yang sudah masuk | Tetap di kas atas nama "Akun dihapus", tanpa nomor dan bukti transfer. Pengembalian yang belum selesai ditutup dan uangnya tetap di kas |
+| Toko, produk, lomba, profil | Terhapus. Lomba yang dipasang admin tetap tampil |
+| Pembayaran PB Plus, toko, dan lomba | Tetap ada tanpa nama pembayarnya |
+
+Hal penting:
+
+- **Aturannya ada di trigger `on_auth_user_deleted`**, jadi menghapus akun dari Authentication → Users di dashboard juga melewatinya, dan tidak pernah ada PB tanpa pemilik. Semuanya satu transaksi: kalau satu gagal, tidak ada yang berubah.
+- **Pemilik baru belum menampilkan nomornya.** `pbs.manager_whatsapp` kosong sampai ia mengisinya di Profil PB, dan app memakainya sebagai tanda untuk mengingatkannya. Sampai saat itu tombol WhatsApp di PB itu menampilkan pesan.
+- **Satu-satunya admin tidak bisa menghapus akunnya dari app.** Tambahkan admin lain di tabel `admins` dulu.
+- **Fotonya dibuang app, bukan SQL.** Supabase hanya mengizinkan berkas dihapus lewat API Storage, jadi server mencatatnya di `deleted_files`, dan app menghapusnya sesaat setelah akunnya hilang. Yang tertinggal dihapus saat admin membuka mode Admin.
+- **Dipanggil app:** `account_deletion_plan()`, `delete_my_account(p_successors, p_closing)`, `pb_successor_list(p_pb)`, `transfer_pb(p_pb, p_to)`, dan `deleted_files_left()`.
+
+Memeriksa apakah ada PB tanpa pemilik. Yang boleh muncul hanya PB contoh dari `seed.sql`, yang memang tidak punya pemilik:
+
+```sql
+select p.id, p.name from public.pbs p
+where not exists (
+  select 1 from public.pb_managers m
+  where m.pb_id = p.id and m.user_id = p.owner_id and m.role = 'pemilik' and m.status = 'aktif'
+);
+```
+
+Uji di Postgres sementara: `supabase/tests/hapus_akun_test.sql` (85 pemeriksaan).
+
+## Undangan pengurus lewat app (25 Desember 2026)
+
+Migrasi `20261225100000_undangan_pengurus.sql`, dijalankan **setelah** `20261225090000_hapus_akun.sql`. Memasang: SQL Editor → jalankan file itu sekali. Tidak perlu deploy ulang Edge Function. Aman dijalankan ulang. Kalau `20261225090000` dijalankan ulang, jalankan file ini lagi sesudahnya, karena `pb_successors` ada di keduanya. Sebelum dijalankan, tombol "Undang" hanya menampilkan "Fitur ini belum aktif di server"; bagian lain app tidak terpengaruh.
+
+- **Undangan disimpan di `pb_managers`** dengan akun orangnya (`user_id`) dan status `diundang`. Kolom baru `answered_at` diisi saat dijawab. Diterima: statusnya `aktif`. Ditolak: statusnya tetap `diundang` dengan `answered_at` terisi, supaya app versi lama tidak menemui status yang tidak dikenalnya.
+- **`invite_manager(p_pb, p_member)`** hanya untuk pemilik, dan hanya untuk member yang punya akun. Batas pengurus paket PB tetap dijaga triggernya. Diundang dua kali tetap satu undangan, dan notifikasi HP-nya tidak dikirim ulang dalam 20 jam.
+- **`answer_manager_invite(p_pb, p_accept)`** hanya untuk yang diundang. Pemilik mendapat notifikasi jawabannya. Undangan yang sudah dibatalkan ditolak dengan "Undangan ini sudah tidak berlaku."
+- **Tidak ada lagi yang bisa menulis `pb_managers` langsung dari app**, kecuali menghapus: pemilik mengeluarkan atau membatalkan, dan pengurus berhenti sendiri. Dulu siapa pun yang mengurus PB bisa menambah baris undangan.
+- **Yang masih diundang** hanya bisa membaca undangannya sendiri. Haknya di PB baru berlaku setelah ia menerima.
+- **Member yang dihapus atau menghapus akunnya** ikut hilang undangannya (`members_drop_invite`).
+
+Uji di Postgres sementara: `supabase/tests/undangan_pengurus_test.sql` (55 pemeriksaan).
+
+## Galeri gambar Tahukah Kamu? (25 Desember 2026)
+
+Berkasnya di Storage: bucket `artikel-media`, folder `galeri`. Bucket itu publik, jadi gambarnya terbaca semua orang, tetapi daftarnya hanya bisa dilihat admin. Menambah gambar: buka Storage, pilih `artikel-media`, masuk ke `galeri`, lalu unggah berkasnya (webp, png, atau jpg). Nama berkas jadi sebutannya di app. Jangan mengganti nama atau menghapus gambar yang sudah dipakai artikel.
 
 ## Masuk dengan Google
 
