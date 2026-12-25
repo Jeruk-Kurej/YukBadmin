@@ -29,7 +29,9 @@ Diputuskan Hanzelius: **iPhone mengikuti Apple HIG, Android mengikuti Material 3
 | Efek tekan | Redup sebentar | Riak |
 | `YbSwitch`, `YbLoading`, slider | Cupertino, kapsul | Material dengan warna app |
 | Dialog (`YbAlertCard`) | Kartu membulat, tombol pil, hanya ditutup lewat tombol | Dialog Material, tombol teks, boleh ditutup dengan menekan di luar |
-| `showYbActionSheet` | Action sheet dengan "Batal" | Lembar bawah berisi daftar |
+| `showYbActionSheet` | Action sheet tanpa ikon, pilihan yang menghapus merah dan paling atas, "Batal" terpisah di bawah | Lembar bawah berisi daftar berikon, pilihan yang menghapus merah |
+| Menu lainnya (`ybMoreIcon`) | Tiga titik mendatar | Tiga titik tegak |
+| Tanda pilihan (`SelectMark`) | Lingkaran bercentang | Tombol radio, atau kotak centang kalau boleh lebih dari satu |
 | Jam (`showYbTimeWheel`), tanggal (`pickYbDate`) | Roda per 5 menit, kalender asli iOS | Jam Material 24 jam, kalender Material |
 | Chip dan segmen aktif | Isi limau dan garis tepi | Ditambah centang |
 | Area sentuh (`ybMinTap`) | 44 | 48 |
@@ -40,11 +42,12 @@ Diputuskan Hanzelius: **iPhone mengikuti Apple HIG, Android mengikuti Material 3
 Cara memakainya:
 
 - Layar memakai komponen `Yb…`, bukan kontrol Material atau Cupertino mentah (`AlertDialog`, `Switch`, `CupertinoSwitch`, `DropdownButton`, `PopupMenuButton`, `ChoiceChip`, `CircularProgressIndicator`).
-- Percabangan platform hanya lewat `lib/app/platform.dart` (`ybIos`, `ybMinTap`, `ybBackIcon`, `ybOverlay`), dan sebaiknya hanya di komponen bersama.
+- Percabangan platform hanya lewat `lib/app/platform.dart` (`ybIos`, `ybMinTap`, `ybBackIcon`, `ybMoreIcon`, `ybOverlay`), dan sebaiknya hanya di komponen bersama.
 - Tombol kembali Android di layar tab: ke tab pertama dulu (`YbTabBack`), lalu keluar app. Menekan tab yang aktif menggulir halaman ke atas.
 - Formulir dibungkus `DiscardGuard(dirty:)` supaya isian tidak hilang tanpa ditanya.
 - HP dikunci tegak, tablet bebas diputar.
 - Tes gaya iOS berjalan sebagai iOS lewat `TargetPlatformVariant`; bawaan tes adalah Android.
+- Setiap halaman diperiksa dengan panduan resmi kedua HP di `test/tap_target_test.dart` (§9).
 
 ## 2. Warna
 
@@ -78,9 +81,9 @@ Tiga keluarga huruf yang dibundel di `assets/fonts` (`YbFonts`), sama di iPhone 
 ## 4. Bentuk dan jarak
 
 - Tepi layar 16 px. Jarak antarseksi 24–28 px, judul seksi ke isinya 10 px.
-- Radius: `sm` 8, `md` 14 (kolom isian, kotak tanggal), `lg` 22 (kartu, daftar berkelompok, sheet), `pill` (tombol, kolom cari, tab bar).
+- Radius: `sm` 8, `md` 14 (kolom isian, kotak tanggal), `lg` 22 (kartu, daftar berkelompok, sheet), `button` 28 (tombol: bulat penuh saat satu baris, tetap rapi saat tulisannya dua baris), `pill` (kolom cari, tab bar).
 - Slider (`ybSliderTheme` di `lib/app/slider_shapes.dart`, 6 Desember 2026): di iPhone gaya iOS 26, di Android bentuk Material 3. Pegangan iOS kapsul putih 38×24 dengan bayangan lembut `night`, sedikit membesar saat digeser. Jalur 6 pt membulat (`primary` terisi, `control` 25 % sisanya). Tanpa titik langkah, tanpa riak, dan tanpa label melayang (nilainya sudah tertulis di samping judul). Area sentuh tetap 44 pt. Berlaku untuk `Slider` dan `RangeSlider` lewat tema, jadi layar tidak perlu mengatur warna sendiri.
-- Kedalaman kartu (`YbDepth`, 6 Desember 2026): semua kartu dan daftar berkelompok bergaris rambut 1 px warna `line`, karena putih di atas krem terlalu mirip sehingga kartu melebur ke latar. Kartu konten (`YbCard`) juga diberi bayangan lembut dua lapis berwarna `night` (bukan hitam): 1 px blur 2 opasitas 4 %, dan 6 px blur 16 opasitas 6 %. `YbGroup` tetap datar tanpa bayangan seperti Settings iOS. Di mode gelap bayangan ditiadakan. `Container` kartu buatan sendiri memakai `YbDepth.surface()`. Selain itu, bayangan tetap untuk hero berbusur dan chip pintasan di tepinya.
+- Kedalaman kartu (`YbDepth`, 25 Desember 2026): **semua kartu, daftar berkelompok, dan keadaan kosong bertepi tegas** 1,5 px warna `popEdge`, tanpa bayangan. Itu sudah bawaan `YbCard`, `YbGroup`, dan `YbEmptyState`, jadi halaman baru otomatis setema. **Hanya formulir yang memakai `YbCardLook.soft`**: garis rambut 1 px warna `line` dan bayangan lembut dua lapis berwarna `night` (tanpa bayangan di mode gelap), supaya isiannya yang menonjol. Bayangan padat hanya untuk sorotan utama (lihat Arah "Lapangan" di bawah). Hero berbusur dan chip pintasan di tepinya tetap berbayangan lembut.
 - Hero berbusur: selisih tinggi sisi dan tengah busur 26–34 px. Lembar terang: sudut atas 28 px.
 - Area tekan minimal 44 di iPhone dan 48 di Android (`ybMinTap`).
 
@@ -93,12 +96,10 @@ Tiga keluarga huruf yang dibundel di `assets/fonts` (`YbFonts`), sama di iPhone 
 - **`YbFormHeader`** (`manage_widgets.dart`): kepala formulir terang. Judul 17 di tengah, sejajar `YbBackButton` (kalau `back`), dengan `trailing` di kanan ("Lewati", hapus produk); subjudul opsional di tengah di bawahnya. Tanpa ikon di atas judul (diputuskan 12 Desember 2026). `YbNightHeader(back: true)` juga menaruh judul di tengah.
 - **Detail PB**: hero berfoto 380 dengan label sorotan (`PbHighlightTag`), level `YbText.hero` 40, nama 32, lalu lembar terang melengkung 28 dan strip angka papan skor (tempat terisi, per sesi, per minggu). Di bawahnya: *Siapa yang diterima* (jenis member dan tes level, masing-masing dengan arti singkat), kartu *Cocok buat kamu* yang menyebut alasannya, *Aturan main* sebagai papan bernomor, dan papan jumlah member di atas daftarnya. Tidak ada deretan pil di halaman ini. Tombol simpan bulat di atas foto (`SaveStar(onNight: true)`); bar bawah hanya "Tanya pengurus". Setelah hero tergulir, nama PB tampil di bilah atas.
 - **Beranda pengurus**: `YbArcHero`, panel angka `YbBrand.nightRaised` dengan `YbText.score`.
-- **`YbPageTitle`**: judul besar 32 di layar tanpa hero, dengan subjudul dan satu tombol bulat 44 di kanan.
-- **`PageHeader`**: bilah terang berisi tombol kembali dan judul 17. Sejak 24 Desember 2026 hanya dipakai Peta PB, karena petanya memenuhi layar. Layar lain memakai kepala biru malam (§5c).
 - **`YbGroup` + `YbListRow`**: daftar berkelompok. Baris: ikon dalam lingkaran atau avatar, judul, subjudul, lalu tag atau panah. Lingkaran ikon bawaan `primarySoft` dengan ikon `primary`; ikon yang menyatakan status diberi `iconTone` (misalnya `success` untuk "Semua iuran lunas", `warning` untuk "belum lunas") dengan pasangan warna yang sama dengan `YbTag`.
 - **`YbSectionTitle`**: judul seksi 20 dengan tautan opsional di kanan, polos tanpa hiasan (dua garis miring limau dibuang 23 Desember 2026).
 - **`YbSegmented`**: pilihan 2–3 opsi tetap (Ikut/Tidak ikut, Mendatang/Riwayat, Masuk/Daftar, Sistem/Terang/Gelap).
-- **`YbChoiceChip`**: chip pil; terpilih = isi limau dan garis `popEdge`. Di Android ditambah centang. `round: true` untuk kotak level F–S.
+- **`YbChoiceChip`**: chip pil; terpilih = isi limau dan garis `popEdge`. Di Android ditambah centang. `round: true` untuk kotak level F–S dan hari, disusun dengan `YbEqualChips`: tujuh kotak sama lebar dalam satu baris, dan celah di antaranya ikut bisa ditekan. Kalau hurufnya terlalu besar, dibagi dua baris.
 - **`YbPullDown`** (`core/widgets/pull_down.dart`): pilihan dari daftar pendek (area, hari) memakai menu yang menempel di tombolnya, dengan centang di kiri pilihan aktif. Jangan memakai sheet dari bawah untuk dropdown.
 - **`showYbHalfSheet`** (`core/widgets/half_sheet.dart`): sheet penjelasan (misalnya "Arti level") terbuka dua pertiga layar dengan grabber, lalu ditarik ke atas oleh pengguna. Tanpa tombol X. Selama isinya belum habis, tepi bawahnya menipis, supaya isi yang terpotong pas di antara dua baris tidak dikira sudah selesai.
 - **`LevelHeading`**: label "Level" dengan ikon "?" persis di sebelahnya (bukan tautan rata kanan), membuka "Arti level".
@@ -126,13 +127,13 @@ Tiga keluarga huruf yang dibundel di `assets/fonts` (`YbFonts`), sama di iPhone 
 - **Beranda dirampingkan (11 Desember 2026):** daftar PB-ku dan Kas PB-mu dihapus dari Beranda karena mengulang jalan yang sudah ada (tautan "PB-ku" di judul Jadwalmu, tab Cari PB, dan statistik "Iuran lunas" di dasbor Kelola). Iuranku hanya tampil saat ada tagihan; kalau semua lunas, papan skor hero sudah menulis "Lunas". Urutan member: hero → Jadwalmu → ajakan tur → Iuranku (kalau ada) → komunitas. Catatan Kas PB-mu di dua butir sebelumnya tinggal sejarah.
 - **Aturan gaya stiker (11 Desember 2026, disepakati tim):** gaya stiker (neo-brutalisme lembut: tepi gelap 1,5, bayangan padat 3×5 tanpa blur, isi warna rata, ilustrasi garis badminton) adalah aksen, bukan gaya utama. Desain tetap minimalis: paling banyak satu kartu stiker per layar, hanya untuk hal yang perlu ditindak atau dipromosikan. Sisanya kartu putih tenang. Jangan dipakai untuk daftar, formulir, atau kartu yang berulang. Kalau ragu, jangan pakai.
 - **Variasi tema stiker (11 Desember 2026):** satu bahasa visual (tepi gelap, bayangan padat, warna rata), bentuk berbeda per tempat, tetap satu sorotan per layar. `YbDepth.pop(fill, circle:, offset:, radius:)` memberi variannya: *kartu stiker limau* dengan ilustrasi (Iuranku, banner penasihat Perlengkapan); *stiker putih* tanpa warna (ajakan "Punya toko perlengkapan?" di Akun); *cap bulat* (`_StepMark` Langkah memulai: putih bernomor, limau bercentang); *lencana miring* (ikon `YbEmptyState`, `accentSoft`, miring −4°); *cap tanggal* miring (Info lomba). Elemen kecil memakai bayangan 2×3, kartu 3×5.
-- **Tema stiker diperkuat di isi (11 Desember 2026):** tab bar dan bilah judul sengaja tidak memakai gaya stiker (kapsul tab limau sempat dicoba lalu dibatalkan); temanya dibawa lewat isi, dengan varian berbeda per jenis kartu. `YbCard(look:)` punya tiga gaya: `soft` (bawaan), `sticker` (tepi `popEdge` 1,5 + bayangan padat 3×5), `edged` (tepi tegas tanpa bayangan). *Kartu PB* (`PbPhotoCard`): `sticker`, dengan garis tegas di antara foto dan info. *Kartu produk*: `edged`, harga pindah ke label stiker limau miring di sudut foto (`_PriceTag`). *Kartu lomba*: `edged`, sorotannya cap tanggal. *Tiket sesi*: bayangan padat 3×5 dan bingkai limau tipis tercetak 6 px di dalam badan tiket. *Chip pilihan aktif*: limau bertepi dengan bayangan 2×3. *Label "Ramah pemula"*: stiker limau miring. *Tips Legenda* (`LegendTipCard`): tepi limau (`accent`) dan bayangan padat gelap 3×5, isi tidak berubah. *Tahukah Kamu?* (`FactListCard`): tepi tegas, garis di bawah ilustrasi, bayangan padat kecil 2×3, isi tidak berubah. Daftar dan formulir tetap biasa.
+- **Tema stiker diperkuat di isi (11 Desember 2026):** tab bar dan bilah judul sengaja tidak memakai gaya stiker (kapsul tab limau sempat dicoba lalu dibatalkan); temanya dibawa lewat isi, dengan varian berbeda per jenis kartu. `YbCard(look:)` punya empat gaya: `edged` (bawaan sejak 25 Desember 2026: tepi tegas tanpa bayangan), `sticker` (tepi `popEdge` 1,5 + bayangan padat 3×5), `board` (papan skor, lihat di bawah), dan `soft` (hanya formulir). *Kartu PB* (`PbPhotoCard`): `sticker`, dengan garis tegas di antara foto dan info. *Kartu produk*: `edged`, harga pindah ke label stiker limau miring di sudut foto (`_PriceTag`). *Kartu lomba*: `edged`, sorotannya cap tanggal. *Tiket sesi*: bayangan padat 3×5 dan bingkai limau tipis tercetak 6 px di dalam badan tiket. *Chip pilihan aktif*: limau bertepi dengan bayangan 2×3. *Label "Ramah pemula"*: stiker limau miring. *Tips Legenda* (`LegendTipCard`): tepi limau (`accent`) dan bayangan padat gelap 3×5, isi tidak berubah. *Tahukah Kamu?* (`FactCard`): tepi tegas dan bayangan padat (sejak 24 Desember 2026). Formulir tetap biasa.
 - **Akun, mode gelap, dan halaman daftar (11 Desember 2026):** `popEdge` di mode gelap kini abu-biru terang (`0xFF8394AA`), bukan hampir hitam, supaya tepi dan bayangan stiker tetap terlihat di latar gelap. `YbGroup(look: YbCardLook.sticker)` memberi kelompok baris tepi tegas dan bayangan 2×3; dipakai di grup Akun. Baris Bantuan di Akun dihapus karena sudah ada tombol tanya di kepala Akun. Ajakan "Punya toko perlengkapan?" jadi kartu stiker limau (`_ShopInvite`) dengan cap ikon miring dan panah bulat. Daftar panjang memakai `YbPager`: panah bulat, "Halaman", kotak limau berisi nomor yang bisa diketik, lalu "dari N" (bentuk ini sejak 23 Desember 2026). Kotaknya selalu tepat di tengah dan tidak bergeser. Papan angka iOS tidak punya tombol Lanjut, jadi nomor diterapkan setelah jeda mengetik 0,9 detik atau saat kotak ditinggalkan; nomor di luar jangkauan memunculkan "Isi nomor halaman 1 sampai N." Tidak tampil kalau hanya satu halaman: Cari PB 5 PB per halaman, Member 10 per halaman; halaman kembali ke 1 saat filter berubah.
 - **Label di foto PB (11 Desember 2026):** semua label bergaya stiker, bentuknya beda menurut arti. "Ramah pemula": stiker limau miring kiri. "Sisa N slot" (dulu "Kuota tinggal N"): stiker putih miring kanan, angka memakai huruf skor; tetap putih di mode gelap. "Slot penuh" (dulu "Kuota penuh"): cap merah bertepi ganda, huruf kapital, miring seperti stempel. "Kamu member/pengurus/menunggu": lencana kapsul tegak dengan ikon di lingkaran berwarna status, tepi dan bayangan padat 2×2.
 - **Mode Pengurus, Toko, dan Admin (11 Desember 2026):** mengikuti pola mode pemain di layar tab utama. Kelompok baris memakai `YbGroup(look: YbCardLook.sticker)`; daftar yang bisa panjang memakai `YbPagedGroup` (10 per halaman, `YbPager` di bawahnya, kembali ke halaman 1 saat isinya berubah). *Pengurus*: kartu sesi berikutnya di dasbor stiker putih; ajakan "Punya catatan member lama?" kartu stiker limau dengan tombol gelap; menu Kelola PB, daftar Member, Permintaan gabung, serta grup "Perlu ditindak" dan "Per sesi" di Iuran bergaya stiker; ringkasan iuran stiker putih; kartu sesi di Jadwal bertepi tegas. *Toko*: baris paket toko stiker; daftar produk berhalaman. *Admin*: ringkasan bulan stiker putih; daftar Konten, Lomba, dan Toko berhalaman. Formulir dan halaman detail tetap biasa. Keadaan kosong di ketiga mode ini juga kartu stiker (`YbEmptyState(look: YbCardLook.sticker)`); di mode pemain tetap lembut. Banner ajakan tur (`TourBanner`) kini berisi warna permukaan di dalam garis putus-putusnya, karena banner ini menumpang di lengkung hero biru tua dan judulnya hilang kalau tanpa isi.
-- **Formulir (11 Desember 2026):** kolom isian diam tetap bertepi tipis; saat diisi memakai `YbStickerInputBorder` (tepi `popEdge` 1,5 dan bayangan padat 2×3 di luar kolom) lewat `focusedBorder` di tema, jadi berlaku di semua formulir. Formulir panjang dibagi `FormSection` (nomor di lingkaran stiker limau + judul bagian): Daftarkan toko dan Profil toko (Identitas toko, Kontak dan lokasi, Jam buka dan deskripsi) serta Profil PB (Identitas PB, Tentang PB, Iuran dan kontak). Daftarkan PB tidak, karena sudah bertahap. Kolom yang boleh dilewati memakai `LabeledField(optional: true)` yang menampilkan label kecil "Opsional", bukan akhiran "(opsional)". Tombol utama di `BottomActionBar` jadi stiker limau dengan tepi gelap; saat ditekan bayangannya menyusut, saat nonaktif abu tanpa bayangan. Sampul toko bertepi tegas dan, tanpa foto, berisi gambar raket samar; logo tanpa nama memakai ikon toko, lalu inisial begitu nama diketik.
+- **Formulir (11 Desember 2026):** kolom isian diam tetap bertepi tipis; saat diisi memakai `YbStickerInputBorder` (tepi `popEdge` 1,5 dan bayangan padat 2×3 di luar kolom) lewat `focusedBorder` di tema, jadi berlaku di semua formulir. Formulir panjang dibagi `FormSection` (nomor di lingkaran stiker limau + judul bagian): Daftarkan toko dan Profil toko (Identitas toko, Kontak dan lokasi, Jam buka dan deskripsi) serta Profil PB (Identitas PB, Tentang PB, Iuran dan kontak). Daftarkan PB tidak, karena sudah bertahap. Kolom yang boleh dilewati memakai `LabeledField(optional: true)`, yang menulis "(opsional)" abu-abu di samping namanya. Tombol utama di `BottomActionBar` jadi stiker limau dengan tepi gelap; saat ditekan bayangannya menyusut, saat nonaktif abu tanpa bayangan. Sampul toko bertepi tegas dan, tanpa foto, berisi gambar raket samar; logo tanpa nama memakai ikon toko, lalu inisial begitu nama diketik.
 - **Pilihan bersegmen dan peran (11 Desember 2026):** `YbSegmented` (Tampilan di Akun, Mendatang/Riwayat di Jadwal, dll.) kini jalur bertepi `popEdge` 1,5 dengan pilihan aktif stiker limau. Di Peran lain, mode aktif berupa label limau lembut bercentang, mode lain tombol stiker putih "Beralih". Baris sakelar Privasi diberi ruang 14 di atas dan bawah supaya tidak mepet tepi kartu.
-- **Arah "Lapangan" (11 Desember 2026), menggantikan takaran stiker di atas:** gaya stiker terasa terlalu komik, jadi bayangan padat dikurangi. **Bayangan padat hanya untuk sorotan utama**: tiket sesi, kartu ajakan limau (Punya toko perlengkapan?, Punya catatan member lama?, kartu iuran di Beranda, promo Perlengkapan), dan tombol utama di `BottomActionBar`. Grup daftar, keadaan kosong, kartu PB, kolom isian, chip, pilihan bersegmen, pager, cap langkah, label relasi, tombol "Beralih", serta Tips Legenda dan Tahukah Kamu kini **bertepi tegas tanpa bayangan**. Penggantinya ciri badminton: `YbCardLook.board` (papan skor: isi biru malam, angka besar putih dan limau) untuk kartu angka ringkasan (ringkasan iuran, ringkasan admin). Sudut garis lapangan limau (`court`) sempat dipakai lalu dibuang karena terlalu samar dan tidak berdampak; kartu sesi berikutnya di dasbor kembali bertepi tegas biasa; `YbNetPattern` (jaring net miring yang sangat samar) di kartu ajakan limau, sampul toko tanpa foto, dan pita di belakang lencana keadaan kosong. Kemiringan hanya untuk label kecil (harga, Ramah pemula, Sisa slot, cap Slot penuh, label lomba); lencana dan kartu tegak.
+- **Arah "Lapangan" (11 Desember 2026), menggantikan takaran stiker di atas:** gaya stiker terasa terlalu komik, jadi bayangan padat dikurangi. **Bayangan padat hanya untuk sorotan utama**: tiket sesi, kartu ajakan limau (Punya toko perlengkapan?, Punya catatan member lama?, kartu iuran di Beranda, promo Perlengkapan), dan tombol utama di `BottomActionBar`. Grup daftar, keadaan kosong, kartu PB, kolom isian, chip, pilihan bersegmen, pager, cap langkah, label relasi, tombol "Beralih", serta Tips Legenda kini **bertepi tegas tanpa bayangan**. Kartu Tahukah Kamu? dikecualikan: sejak 24 Desember 2026 berbayangan padat lagi, karena Hanzelius lebih suka bentuk itu. Penggantinya ciri badminton: `YbCardLook.board` (papan skor: isi biru malam, angka besar putih dan limau) untuk kartu angka ringkasan (ringkasan iuran, kehadiran, ringkasan admin). Sudut garis lapangan limau (`court`) sempat dipakai lalu dibuang karena terlalu samar dan tidak berdampak; kartu sesi berikutnya di dasbor kembali bertepi tegas biasa; `YbNetPattern` (jaring net miring yang sangat samar) di kartu ajakan limau, sampul toko tanpa foto, dan pita di belakang lencana keadaan kosong. Kemiringan hanya untuk label kecil (harga, Ramah pemula, Sisa slot, cap Slot penuh, label lomba); lencana dan kartu tegak.
 - **Komunitas di Beranda (2 Desember 2026):** setelah bagian pribadi, seksi Tips dan Edukasi (`ArticleCarouselSection`). Tiap seksi berupa `YbSectionTitle` dengan "Lihat semua" dan baris `ArticleCard` yang digeser ke samping (lebar ±72 % layar, sama tinggi, seluruh kartu ditekan). Seksi kosong tidak tampil. Kartu berisi topik berikon `primary`, judul 17, ringkasan `muted`, lalu "Sumber: …" atau penulis. Halaman artikel: lihat §5c. Sumbernya dibuka di browser dalam app. Tidak ada tab baru.
 - **Gaya tiket dan komik (23 Desember 2026):** tiket sesi jadi induk gaya kartu sorotan, dan sentuhan komik mengikuti warnanya: biru malam, limau, dan putih.
   - Semua kartu sorotan bertepi dan berbayangan padat sama (`YbDepth.popEdge`).
@@ -141,7 +142,10 @@ Tiga keluarga huruf yang dibundel di `assets/fonts` (`YbFonts`), sama di iPhone 
   - **Tiket** (`YbTicket`, `core/widgets/ticket.dart`): tiket sesi di Beranda dan kartu PB-ku. Belum ada jadwal = potongan putus-putus berisi kok, "Jadwal belum keluar", dan maskot hanya di kartu pertama. Tombol kecil hanya muncul kalau ada yang perlu dilakukan; tidak ada "Semua beres".
   - **Cap** (`YbStamp`): "LUNAS" di tagihan terakhir yang sudah dibayar.
   - **Iuran di Profil PB** (`FeeCards`): member tetap = kartu gantung biru malam bertali limau, insidental = tiket limau berlekuk.
-  - **Tips Legenda** = kartu pemain (foto penuh, nama di pita limau). **Tahukah Kamu?** = kartu tanya yang bisa digeser, lalu dua kartu pendek (`FactMiniCard`); "Lihat semua" memakai `FactListCard` dengan gaya yang sama; judul faktanya berupa pertanyaan. Jangan menulis kutipan yang tidak pernah diucapkan pemainnya.
+  - **Tips Legenda** = kartu pemain (foto penuh, nama di pita limau). **Tahukah Kamu?** = satu bentuk kartu (`FactCard`) di Beranda, Perlengkapan, dan "Lihat semua": pertanyaan dan tombol "Lihat jawaban" di panel limau, foto asli di balik sekat miring (tanpa foto: ikon topik), tepi tegas dan bayangan padat, tanpa maskot, semua kartu sama tinggi; judul faktanya berupa pertanyaan. Langkah di Tips Legenda bernomor, setiap kotak biru di artikel selalu berjudul, dan Tahukah Kamu? menaruh gambar perbandingannya sebelum penjelasan.
+  - **Ucapan asli legenda** (`LegendQuote`) menutup Tips Legenda: kartu limau dengan tanda kutip besar, ucapannya, lalu namanya saja di kanan bawah. Bukan balon berekor, karena di dekatnya tidak ada gambar orang yang sedang bicara. Tidak ada foto kecil atau baris profil, karena wajahnya sudah besar di kepala halaman, dan tidak ada media atau tanggal, karena tautan sumbernya ada di bawah artikel. Baris "Sumber: …" itu menempel di bawah isinya, 17 px, dengan nama sumbernya `primary` tebal **bergaris bawah**: mudah dilihat, tetapi tetap di bawah isi artikelnya. Tanda kutip hanya untuk kata yang benar-benar diucapkan, dan pendek (di bawah 15 kata). Media, tanggal, dan keterangan terjemahan dicatat di baris bawah ucapannya di isi artikel; baris itu tidak tampil. Poin di papannya diringkas dari yang dikatakan atletnya, dengan bahasa sehari-hari.
+  - **Gambar di dalam artikel** (`ArticlePicture`) dipilih admin. Poin Tips Legenda kosong dari awal dan hanya memakai unggahan sendiri. Jenis di Tahukah Kamu? wajib bergambar: dipilih dari galeri seperti wallpaper, atau foto sendiri. Tombol "Ganti gambar" di samping gambarnya, dan "Reset" di bawahnya kembali ke gambar saat formulir dibuka. Yang tidak punya gambar tampil tulisannya saja, memakai seluruh lebarnya. Kalau hanya sebagian yang bergambar, gambarnya di kanan supaya tulisannya tetap sejajar.
+  - **Galeri Tahukah Kamu?** ada di server (`artikel-media/galeri`), bukan di app. Satu gaya: biru malam, biru, limau, dan putih, latar tembus pandang, 450 x 336. Gambar baru cukup diunggah ke folder itu, dan namanya jadi sebutannya (`kepala-berat.webp`).
   - **Gerak:** sederhana dan pelan (`YbLoop`, `Mascot(float: true)`): naik turun, tangan bergerak, kok memantul. Berhenti kalau HP memakai "kurangi gerakan". Satu maskot per layar, dan tidak di layar galat atau tagihan belum lunas.
   - **Masuk:** raket besar dan "Your badminton buddy" di hero (`RacketHero`). Tombol Google tetap mengikuti aturan Google.
   - **Toko, pengurus, dan admin** ikut warna dan tepinya, tapi tetap polos. Sesi berikutnya di Beranda pengurus memakai tiket yang sama (`YbTicket(fill: surface, edge: popEdge)`), tab Produk toko memakai kepala biru malam, dan semua pilihan aktif limau, termasuk kotak level.
@@ -156,7 +160,7 @@ Tiga keluarga huruf yang dibundel di `assets/fonts` (`YbFonts`), sama di iPhone 
 - **Ringkasan admin:** kartu di atas menu Akun mode Admin (bukan tab sendiri), berisi pemasukan bulan ini `YbText.score` 30, rincian per jenis, lalu tiga angka (toko tampil, lomba tayang, menunggu bayar). Rincian pembayaran ada di subhalaman "Riwayat pembayaran" dengan tombol kembali.
 - **Foto produk (4 Desember 2026):** 1–5 foto. Halaman produk memakai `PhotoCarousel` (digeser sendiri, penanda `PhotoCounter` "2/5" di kanan bawah, tekan untuk layar penuh `showPhotoViewer` dengan cubit-perbesar). Kartu di Perlengkapan hanya foto utama plus "1/5" di kanan atas; **tidak ada carousel otomatis** di kartu. Formulir memakai `PhotoStrip` (label "Utama"; tekan foto lain lalu konfirmasi untuk menjadikannya utama).
 - **Foto profil:** lingkaran 60 di hero Akun dengan lencana kamera kecil; ditekan untuk kamera, galeri, atau hapus. Tanpa foto tampil inisial.
-- **Mode Admin:** tab bar sendiri seperti Kelola PB dan Toko. Daftar memakai `YbNightLayout` + `YbNightPill` "Tulis"; formulir terang dengan `YbFormHeader` untuk baru, kepala biru malam untuk ubah. "Turunkan" selalu lewat `confirmDestructive` dan bisa dibalik ("Tayangkan lagi"). Status turun ditunjukkan kartu di layar, bukan pesan mengambang (pesan itu menutupi tombol bawah).
+- **Mode Admin:** tab bar sendiri seperti Kelola PB dan Toko. Daftar memakai `YbNightLayout` + `YbNightPill` "Tulis"; formulir terang dengan `YbFormHeader` untuk baru, kepala biru malam untuk ubah. "Turunkan" selalu lewat `confirmDestructive` dan bisa dibalik ("Tayangkan lagi"). Status turun ditunjukkan kartu di layar, supaya tetap terlihat.
 - **Aksen sporty**: hero berbusur, strip angka papan skor. Semua angka dari data asli.
 
 ## 5a. Aturan aksen per jenis layar (5 Desember 2026)
@@ -194,7 +198,10 @@ Sejak 24 Desember 2026 layar baca (artikel, toko, detail lomba) juga berkepala b
 | Detail artikel, info lomba | `article_pages.dart`, `competition_pages.dart` | `PageHeader` | baca | `YbSheetHeader` atau kepala bergambar (§5c) |
 | Detail produk | `gear/pages/product_detail_page.dart` | `PageHeader` | baca | foto produk besar |
 | Detail toko | `gear/pages/shop_detail_page.dart` | kepala biru malam dengan sampul | sudah beraksen | tetap |
-| Peta PB | `pb/pages/search_page.dart` | `PageHeader` | khusus | tetap |
+| Peta PB | `pb/pages/search_page.dart` | `PageHeader` | khusus | `YbNightHeader`, dengan peta di bawah lengkungnya (`YbSheetCorners`) |
+| Hasil saran perlengkapan | `gear/pages/advisor_page.dart` | `YbFormHeader` | tujuan | `YbNightLayout` |
+
+`PageHeader` dan `YbPageTitle` sudah tidak dipakai di mana pun, jadi dihapus (25 Desember 2026).
 
 ## 5b. Paywall dan action sheet (13 Desember 2026)
 
@@ -220,6 +227,7 @@ Masukan Hanzelius: beberapa halaman terasa tempelan karena komponen yang sudah a
 | Rak | paket yang menampung produk | Paket toko |
 | Corong | dari dilihat sampai dihubungi | Statistik toko |
 | Tabel tiga kolom | siapa boleh melakukan apa | Pengurus PB |
+| Papan strategi (`HandOverCard`) | PB berpindah tangan, dari pemilik lama ke pemilik baru | Hapus akun |
 | Tabel dua kolom | beda dua paket | Paket PB |
 | Balon chat | pesan yang akan dikirim | Kirim pengingat |
 | Kotak tujuh hari | hari main dalam seminggu | Detail PB |
@@ -227,9 +235,9 @@ Masukan Hanzelius: beberapa halaman terasa tempelan karena komponen yang sudah a
 | Kartu tanya | fakta badminton | Tahukah Kamu? dan halamannya |
 | Kartu pemain | tokoh badminton | Tips Legenda dan halamannya |
 
-**Notifikasi.** Nama PB jadi kepala kartunya. Notifikasi berurutan dari PB yang sama digabung dalam satu kartu terlipat; begitu disela PB lain atau jedanya jauh, mulai kartu baru, supaya urutan tanggalnya tetap benar. Ditekan, kartunya membuka versi panjang.
+**Notifikasi.** Nama PB jadi kepala kartunya. Notifikasi berurutan dari PB yang sama digabung dalam satu kartu terlipat; begitu disela PB lain atau jedanya jauh, mulai kartu baru, supaya urutan tanggalnya tetap benar. Ditekan, kartunya membuka versi panjang. Yang tinggal dijawab (ajakan main, ajakan jadi pengurus) punya dua tombol bergaris yang sama polosnya, supaya tidak terlihat seolah sudah dijawab. Setelah dijawab, kabarnya hilang dan muncul pesan singkat.
 
-**Kepala halaman.** Setiap halaman dibuka dengan kepala biru malam, hero, perkenalan paket, atau `YbFormHeader`. Pengecualiannya hanya Peta PB, detail PB, dan detail produk, yang bagian atasnya penuh peta atau foto. Halaman baru yang kepalanya lain akan gagal di `test/nav_area_test.dart`.
+**Kepala halaman.** Setiap halaman dibuka dengan kepala biru malam, hero, perkenalan paket, atau `YbFormHeader`. Pengecualiannya hanya detail PB dan detail produk, yang bagian atasnya penuh foto. Halaman baru yang kepalanya lain akan gagal di `test/nav_area_test.dart`.
 
 **Bagian bawah layar.** Tombol HP (kembali, home, aplikasi terakhir) tidak boleh menutupi isi. `YbNavArea` di atas semua halaman menyediakan tempatnya, `YbNavTint` memberi warnanya, dan isi gulir memakai `ybScrollBottom(context)`. Dijaga tes yang sama, untuk tiga tombol, garis gestur, dan garis Home iPhone.
 
@@ -239,20 +247,54 @@ Masukan Hanzelius: beberapa halaman terasa tempelan karena komponen yang sudah a
 - `YbFitLabel`: tulisan tombol tetap satu baris.
 - `ybFitSize`: satu ukuran huruf untuk beberapa tulisan yang bersebelahan (pilihan bersegmen, kepala tabel).
 - `ybCompact`: layarnya terlalu sempit untuk isi berdampingan, jadi isi sampingnya turun ke bawah tulisan. `YbListRow` (label status di `tag`), `YbSwitchTile`, dan `YbFacts` (tombol "Salin") sudah melakukannya sendiri.
+- `ybStacked`: huruf HP-nya sangat besar, jadi kolom dan tombol yang biasanya berdampingan ditumpuk. Tombol sebaris memakai `YbButtonRow`, dan angka bersebelahan memakai `YbStatRow`; keduanya mengaturnya sendiri.
+- `YbTextScaler` (dipasang sekali di `main.dart`): tulisan isi membesar penuh mengikuti setelan HP, sedangkan judul dan angka besar bertambah sebanyak poin yang sama, supaya tidak memenuhi layar.
+- `ybWithText`: lebar kolom atau tinggi kotak yang harus ikut membesar bersama tulisannya. Jangan menulis ukuran tetap untuk kotak yang berisi tulisan.
 
 Label status di baris daftar diisi lewat `tag`, bukan `trailing`, supaya ikut turun. Nama PB, member, toko, dan produk harus terbaca utuh: turun sampai tiga baris dulu, baru mengecil. Harga, tanggal, dan status juga tidak boleh terpotong.
 
-`test/small_screen_test.dart` membuka semua halaman kelima peran, akun yang masih baru, nama yang sangat panjang, dan keadaan yang jarang (kuota penuh, status gabung, PB tersimpan) di dua ukuran:
+`test/small_screen_test.dart` membuka semua halaman kelima peran, akun yang masih baru, nama yang sangat panjang, dan keadaan yang jarang (kuota penuh, status gabung, PB tersimpan) di tiga ukuran:
 
 - **HP kecil** (320 × 640, huruf 1,3): tidak ada kata yang patah, judul atau tombol yang terpotong, dan tulisan yang keluar dari tombolnya.
 - **HP biasa** (360 × 740, huruf 1,15): tidak ada satu pun tulisan yang terpotong.
+- **Huruf dua kali** (360 × 800, huruf 2,0): syaratnya sama dengan HP kecil. [Panduan Apple](https://developer.apple.com/design/human-interface-guidelines/accessibility) meminta tulisan bisa dibesarkan sampai paling sedikit 200 persen.
 
 **Tombol dan formulir.**
 
 - Tombol terisi hanya kalau sudah waktunya ditekan. "Catat kehadiran" sebelum hari sesi memakai tombol bergaris.
 - "Simpan" ada di bar bawah, bukan di kepala halaman.
-- Label isian memakai `FieldLabel`, pilihan yang membuka lembar atau kalender memakai `PickerField`, dan nominal memakai `rupiahDecoration` ("Rp" selalu terlihat).
+- Nama kolom selalu di atasnya (`LabeledField` atau `FieldLabel`), bukan di dalam kotaknya, dan contoh isinya ditulis "Misal: …". Pilihan yang membuka lembar atau kalender memakai `PickerField`, dan nominal memakai `rupiahDecoration` ("Rp" selalu terlihat). Galat memakai `FieldError`, persis di bawah kolomnya.
+- Bagian formulir bernomor memakai `YbStepNumber`, sama di semua formulir.
+- Pesan singkat muncul di atas bar tombol, tidak menutupinya (`YbNavArea.liftMessages`, sudah otomatis). Pesan yang bertombol diberi `persist: false`, kalau tidak Flutter membiarkannya di layar sampai ditekan.
+- Lembar bawah punya pegangan atau tombol tutup, dan tidak pernah masuk ke bawah jam dan baterai (`useSafeArea: true`).
 - Sakelar yang belum tersambung ke apa pun tidak ditampilkan.
+
+### Menghapus (24 Desember 2026)
+
+- **Menghapus selalu bergambar tong sampah** (`YbDeleteButton`, `core/widgets/delete_button.dart`), bukan tulisan merah "Hapus gambar" atau tanda X. X hanya untuk menutup, mengosongkan kolom cari, dan menolak permintaan gabung.
+- **Warnanya menurut tempat:** merah di formulir dan kepala halaman terang, abu-abu di baris yang berulang (sesi, poin artikel) supaya daftarnya tidak penuh merah, putih di kepala biru malam. `tooltip`-nya menyebut yang dihapus, misalnya "Hapus sampul".
+- **Foto di formulir** memakai `PhotoField`: kosong berarti satu tombol "Tambah …", terisi berarti fotonya dengan "Ganti …" dan tong sampah di bawahnya. Gambar tiap poin artikel (`ArticlePictureField`) sama, dengan tombol di samping gambarnya kalau muat, atau di bawahnya di layar sempit. Sampul PB dan toko memakai `CoverButtons` di atas fotonya, dan foto yang lebih dari satu memakai `PhotoStrip` dengan tong sampah di tiap foto.
+- **Yang belum disimpan** langsung hilang tanpa ditanya, dan bisa dikembalikan lewat "Batalkan" (`showYbUndo`). Layarnya tetap di tempat, supaya kolomnya tidak hilang dari pandangan.
+- **Yang sudah tersimpan** selalu ditanya dulu (`confirmDestructive`).
+
+### Hapus akun dan pemilik baru (25 Desember 2026)
+
+- **Hapus akun ada di Akun, di bawah Keluar**, sebagai tulisan abu-abu: mudah ditemukan, tetapi tidak menonjol. Isinya di halamannya sendiri (`DeleteAccountPage`), bukan satu kotak tanya, karena yang ikut berubah bisa banyak.
+- **Nasib setiap PB terbaca sebelum tombolnya.** Tiap PB di "PB milikmu" punya satu papan strategi (`HandOverCard`): pemilik lama di kiri net, pemilik barunya di kanan, dan koknya sedang menuju ke sana. "Ganti" muncul kalau ada lebih dari satu calon. "PB yang kamu ikuti" menulis yang perlu dibereskan dulu, misalnya iuran yang belum dibayar. Lalu "Ikut terhapus" dan "Tetap ada, tanpa namamu".
+- **PB tanpa member yang punya akun tetap boleh ikut terhapus**, tidak dihalangi. Papannya kosong di sebelah kanan, koknya jatuh, dan di bawahnya ada tong sampah dengan "Ikut terhapus beserta kasnya" dan alasannya.
+- **Kalimatnya pendek**, paling banyak satu baris per hal. Yang bisa ditunjukkan gambarnya tidak ditulis lagi.
+- **Tombolnya bergaris merah di akhir isi**, bukan di bar bawah, supaya semuanya terlewati dulu. Kotak tanyanya menyebut nama tiap PB dan pemilik barunya.
+- **Tidak ada maskot, animasi, atau bujukan** di halaman ini, dan tidak ditanya alasannya.
+- **Serahkan PB** ada di halaman Pengurus PB, di bawah tabel hak, dan hanya tampil untuk pemilik. Pilihannya memakai lembar yang sama (`showSuccessorSheet`). Pengurus undangan melihat "Berhenti jadi pengurus" di tempat itu.
+- **Pemilik baru** mendapat kabar di Notifikasi, dan kotak "Kamu pemilik baru PB ini" paling atas di beranda pengurus sampai nomor WhatsApp-nya diisi. "Isi sekarang" langsung membuka Profil PB di bagian "Iuran dan kontak", dengan nomornya sudah terisi dari daftar member tetapi baru tampil setelah disimpan. Selama kosong, tombol WhatsApp di PB itu menampilkan pesan, bukan membuka percakapan kosong.
+
+### Undangan pengurus (25 Desember 2026)
+
+- **Semuanya di dalam app**, tanpa WhatsApp. Pemilik memilih dari member yang punya akun, masing-masing dengan tombol "Undang" sendiri. Lembarnya tetap terbuka dan barisnya tidak bergeser, supaya beberapa orang bisa diundang sekaligus.
+- **Yang diundang** mendapat notifikasi HP dan kabar di Notifikasi dengan "Terima" dan "Tolak". Setelah diterima, "Buka" langsung membuka PB-nya di Mode Pengurus.
+- **Pemilik mendapat kabar jawabannya**, baik diterima maupun ditolak. Yang menolak ditulis "belum bisa jadi pengurus", bukan "menolak ajakanmu".
+- **Status di Pengurus PB** memakai `YbStatusText`: "Aktif" hijau, "Menunggu jawaban" abu-abu, "Menolak ajakan" kuning, dan "Belum punya akun" abu-abu untuk undangan lama yang hanya berisi nomor. Tong sampah di tiap baris selalu bertanya dulu, termasuk untuk undangan yang sudah ditolak.
+- **Batas paket PB** tetap berlaku. Yang menolak tidak memakan tempat.
 
 ### Batas bayar (24 Desember 2026)
 
@@ -271,9 +313,30 @@ Label status di baris daftar diisi lewat `tag`, bukan `trailing`, supaya ikut tu
 ## 6. Gerak
 
 - Pindah layar bawaan platform (§1a). Tidak ada kartu yang memudar saat digulir, atau paralaks. Carousel otomatis hanya di Beranda untuk Tips Legenda dan Tahukah Kamu? (`YbAutoCarousel`): maju tiap 5 detik, berhenti saat disentuh atau saat gerak dikurangi.
-- Komponen gerak ada di `lib/core/widgets/motion.dart`: `YbRollingText` (angka bergulir), `YbSubmitButton` (tombol, memuat, centang), `YbCollapse` (item mengecil sebelum dihapus), dan `YbShared` (foto kartu membesar ke halaman detail).
+- Komponen gerak kecil ada di `lib/core/widgets/motion.dart`: `YbRollingText` (angka bergulir), `YbSubmitButton` (tombol, memuat, centang), `YbCollapse` (item mengecil sebelum dihapus), dan `YbPop` (ikon membesar sebentar saat dinyalakan, misalnya bintang simpan).
 - Durasi 150–250ms, yang masuk pakai ease-out, yang keluar lebih cepat (`YbMotion`).
 - Hormati "kurangi gerak" (`MediaQuery.disableAnimations`).
+
+**Kartu yang membesar menjadi halamannya (24 Desember 2026).** Yang ditekan menjadi kepala halamannya, dan kembali ke tempatnya saat ditutup. Geraknya mengikuti bentuk masing-masing, bukan satu gerak untuk semua:
+
+| Dari | Ke | Yang terjadi |
+|---|---|---|
+| Kartu PB (Beranda, Cari PB, tersimpan, peta) | Profil PB | Fotonya membesar, nama PB ikut bergerak |
+| Kartu produk, saran raket | Halaman produk | Gambarnya membesar |
+| Tahukah Kamu? | Artikelnya | Sekat miringnya berputar menjadi batas foto dan jawaban |
+| Tips Legenda | Artikelnya | Kartu pemainnya membesar, nama di pita ikut bergerak |
+| Tiket sesi dan tiket PB-ku | Halaman PB-ku | Badan tiketnya membesar, sobekan tanggalnya tinggal |
+| Halaman PB-ku | Profil PB | Kepalanya membuka menjadi foto |
+| Info lomba | Detail lomba | Posternya membesar. Tanpa poster, tanggalnya terbalik seperti papan skor |
+| Baris toko di produk | Halaman toko | Logonya pindah ke kepala halaman |
+| Foto yang ditekan | Penampil foto | Fotonya membesar dari tempatnya |
+
+- Dibuat dengan `YbSharedSource` dan `YbShared` (`lib/core/widgets/shared.dart`). Penandanya diteruskan lewat `extra` saat membuka halaman, jadi yang membesar selalu kartu yang ditekan. Bentuk yang geraknya khusus memakai `YbShared.custom`.
+- Kartu yang sebagian tertutup judul ringkas atau tab bar tetap terpotong di sana saat mulai membesar dan saat kembali (`YbBehindBars`), jadi tidak pernah menimpa bilahnya.
+- **Isi yang berganti di halaman yang sama** (kategori, topik, filter, halaman daftar, hari di Jadwalmu, pin peta) memudar masuk sekitar 0,2 detik dengan `YbFresh` dan `YbFreshRow`. Selama mengetik kata kunci, isinya langsung berganti.
+- **Tidak diberi gerakan:** formulir, daftar di layar pengurus, toko, dan admin, baris menu, riwayat, dan bantuan. Di sana yang penting cepat.
+- Halaman baru yang dibuka dari kartu bergambar memakai pola ini. Yang dibuka dari baris tulisan biasa memakai perpindahan bawaan HP saja.
+- Dijaga `test/shared_transition_test.dart`: semua kartu di tabel, "kurangi gerakan", dan geser dari tepi di iPhone.
 
 ### 6a. Ringan di HP lama (24 Desember 2026)
 
@@ -281,6 +344,7 @@ Di Android, satu gambar kecil yang bergerak membuat seluruh layar digambar ulang
 
 - **Gerak yang berulang sendiri** (maskot, kok, raket) memakai `YbIdleMotion` (`idle_motion.dart`): jalan sekitar 13 detik selama terlihat, berhenti saat halaman digulir, lalu istirahat. Digulir atau dibuka lagi, geraknya mulai lagi. Jangan membuat `AnimationController.repeat()` sendiri untuk hiasan.
 - **Yang tertutup tidak digambar.** Isi di bawah layar pembuka atau kerangka masuk dibungkus `YbCovered`.
+- **Kartu yang membesar** hanya menggambar kartunya sendiri di atas halaman, dan tulisan yang sudah tidak terlihat tidak digambar lagi.
 - **Pola dari banyak garis atau titik** digambar sekali jalan: `paintLines`, `paintNet`, serta `dashedPath` dan `dashedBox` untuk garis putus-putus (`batch_paint.dart`), `paintPrintDots` (`comic.dart`). Satu garis satu perintah membuat satu kartu berisi ratusan perintah gambar.
 - **Tanpa lapisan tembus pandang sebesar layar** (`Opacity`, `FadeTransition`, `ShaderMask`). Untuk memudar, tutup dengan warna latar yang menipis (`YbTabCover`).
 - **Android 13 ke bawah** memakai `YbLightPageTurn`: geraknya sama, tetapi yang digambar selalu satu halaman saja.
@@ -304,9 +368,11 @@ Dijaga `test/light_phone_test.dart`: layar yang didiamkan tidak menggambar apa p
 ## 9. Aksesibilitas di Flutter
 
 - Tombol ikon punya `tooltip`. Judul seksi `Semantics(header: true)`.
+- Semua yang bisa ditekan minimal 48 dp di Android dan 44 pt di iPhone, dan punya nama untuk pembaca layar. `test/tap_target_test.dart` memeriksanya di setiap halaman, kedua gaya HP, dengan pemeriksa resmi Flutter. Satu pengecualian: di layar 360 dp, dua kotak terluar dari tujuh kotak hari atau level hanya 44 dp, karena tujuh kotak 48 dp tidak muat.
+- Nama kolom dibacakan bersama kolomnya. `LabeledField` melakukannya sendiri; kolom tanpa `LabeledField` dibungkus `Semantics(label: …)`.
 - Isian: `keyboardType` dan `autofillHints` yang sesuai, galat di bawah kolom.
 - Tindakan menghapus selalu minta konfirmasi (`confirmDestructive`) atau ada "Batalkan" di snackbar.
-- Lolos tes layar 320 × 640 dengan skala teks 1,3, termasuk balon tur. Semua halaman dibuka otomatis oleh `test/small_screen_test.dart` (§5c).
+- Lolos tes layar 320 × 640 dengan skala teks 1,3, termasuk balon tur, dan huruf dua kali lebih besar di layar 360 × 800. Semua halaman dibuka otomatis oleh `test/small_screen_test.dart` (§5c).
 
 ## 10. Yang tidak boleh
 

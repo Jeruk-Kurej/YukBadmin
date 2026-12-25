@@ -46,6 +46,10 @@ double get ybMinTap => ybIos ? 44 : 48;
 IconData get ybBackIcon =>
     ybIos ? CupertinoIcons.back : Icons.arrow_back_rounded;
 
+/// Ikon tombol menu lainnya: tiga titik mendatar di iPhone, tegak di Android.
+IconData get ybMoreIcon =>
+    ybIos ? CupertinoIcons.ellipsis : Icons.more_vert_rounded;
+
 /// Warna ikon bilah status dan bilah navigasi Android. Bilah navigasi selalu
 /// tembus pandang dan ikonnya kontras dengan latar di bawahnya.
 ///

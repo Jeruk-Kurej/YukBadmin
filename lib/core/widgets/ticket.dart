@@ -37,6 +37,13 @@ class YbTicket extends StatelessWidget {
 
   static const _notch = 18.0;
 
+  /// Sudut badan tiket tanpa potongannya, untuk badan yang membesar menjadi
+  /// kepala halaman.
+  static const bodyRadius = BorderRadius.horizontal(
+    left: Radius.circular(_notch / 2),
+    right: Radius.circular(YbRadius.lg),
+  );
+
   @override
   Widget build(BuildContext context) {
     final shape = _TicketShape(stub: stubWidth, notch: _notch);

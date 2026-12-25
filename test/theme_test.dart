@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,6 +8,7 @@ import 'package:yukbadmin/app/theme_mode.dart';
 import 'package:yukbadmin/core/data/local_store.dart';
 import 'package:yukbadmin/main.dart';
 
+import 'page_walk.dart' show loadAppFonts;
 import 'test_helpers.dart';
 
 void main() {
@@ -41,6 +44,51 @@ void main() {
         expect(wght(s), (s.fontWeight ?? FontWeight.w400).value.toDouble());
       }
     });
+
+    // `fontWeight` saja tidak menebalkan huruf app, dan tidak ada galatnya.
+    test('gaya tebal di layar selalu mengatur sumbu wght', () {
+      final bold = RegExp(r'(?<!\w)TextStyle\([^;]*?fontWeight:[^;]*?\)');
+      final files = Directory('lib')
+          .listSync(recursive: true)
+          .whereType<File>()
+          .where((f) => f.path.endsWith('.dart'));
+      for (final file in files) {
+        for (final m in bold.allMatches(file.readAsStringSync())) {
+          expect(m[0], contains('fontVariations'), reason: file.path);
+        }
+      }
+    });
+  });
+
+  testWidgets('sudut tombol teks tidak memotong hurufnya', (tester) async {
+    await loadAppFonts();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildYbTheme(),
+        home: Center(
+          child: TextButton(
+            style: TextButton.styleFrom(
+              padding: EdgeInsets.zero,
+              minimumSize: const Size(0, 44),
+            ),
+            onPressed: () {},
+            child: const Text('Lihat paket'),
+          ),
+        ),
+      ),
+    );
+    final button = find.descendant(
+      of: find.byType(TextButton),
+      matching: find.byType(Material),
+    );
+    final shape = tester
+        .widget<Material>(button)
+        .shape!
+        .getOuterPath(tester.getRect(button));
+    final label = tester.getRect(find.text('Lihat paket')).deflate(0.5);
+    for (final corner in [label.topLeft, label.bottomLeft, label.bottomRight]) {
+      expect(shape.contains(corner), isTrue, reason: '$corner');
+    }
   });
 
   test('mode tampilan menentukan kecerahan', () {

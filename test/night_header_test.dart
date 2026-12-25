@@ -5,10 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:yukbadmin/app/router.dart';
 import 'package:yukbadmin/app/theme.dart';
 import 'package:yukbadmin/core/widgets/yb_brand.dart';
-import 'package:yukbadmin/core/widgets/yb_widgets.dart' show YbPageTitle;
 import 'package:yukbadmin/features/admin/state/admin_providers.dart';
-import 'package:yukbadmin/features/manage/pages/manage_widgets.dart'
-    show PageHeader;
 import 'package:yukbadmin/features/pb/state/providers.dart';
 import 'package:yukbadmin/main.dart';
 
@@ -67,7 +64,7 @@ void main() {
             title: 'Member',
             back: false,
             trailing: YbNightPill(
-              icon: Icons.add,
+              icon: Icons.add_rounded,
               label: 'Tambah',
               onPressed: () => tapped++,
             ),
@@ -126,7 +123,7 @@ void main() {
                 title: 'Lihat sebagai member PB Smash Surabaya',
                 back: back,
                 trailing: YbNightPill(
-                  icon: Icons.add,
+                  icon: Icons.add_rounded,
                   label: 'Buat sesi',
                   onPressed: () {},
                 ),
@@ -157,8 +154,7 @@ void main() {
     expect(find.text('Periksa hasil'), findsOneWidget);
   });
 
-  // DESIGN.md §5a: layar tujuan memakai kepala biru malam, bukan PageHeader
-  // atau judul polos.
+  // DESIGN.md §5a: layar tujuan memakai kepala biru malam.
   group('layar tujuan', () {
     const routes = {
       'Bantuan': '/bantuan',
@@ -200,8 +196,6 @@ void main() {
         c.read(routerProvider).push(route);
         await tester.pumpAndSettle();
         expect(find.byType(YbNightHeader), findsOneWidget);
-        expect(find.byType(PageHeader), findsNothing);
-        expect(find.byType(YbPageTitle), findsNothing);
         await tester.tap(find.byTooltip('Kembali').first);
         await tester.pumpAndSettle();
         expect(find.byType(YbNightHeader), findsNothing);

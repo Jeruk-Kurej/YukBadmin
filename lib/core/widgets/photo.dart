@@ -1,6 +1,9 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart'
+    show OpacityLayer, PipelineOwner, RenderProxyBox;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
@@ -12,6 +15,8 @@ import '../../app/theme.dart';
 import '../../features/manage/pages/manage_widgets.dart'
     show confirmDestructive, confirmProceed;
 import 'action_sheet.dart';
+import 'delete_button.dart';
+import 'fit_text.dart' show ybWithText;
 import 'motion.dart';
 
 enum PhotoSource { camera, gallery }
@@ -131,10 +136,16 @@ Future<PhotoChange?> changePhoto(
         ? 'Lihat, ganti, atau hapus foto yang sekarang.'
         : 'Ambil foto baru atau pilih yang sudah ada.',
     actions: [
-      if (hasPhoto) (label: 'Lihat foto', value: 'view'),
-      (label: 'Ambil foto', value: 'camera'),
-      (label: 'Pilih dari galeri', value: 'gallery'),
-      if (hasPhoto) (label: 'Hapus foto', value: 'remove'),
+      if (hasPhoto)
+        (label: 'Lihat foto', icon: Icons.visibility_outlined, value: 'view'),
+      (label: 'Ambil foto', icon: Icons.photo_camera_outlined, value: 'camera'),
+      (
+        label: 'Pilih dari galeri',
+        icon: Icons.photo_library_outlined,
+        value: 'gallery',
+      ),
+      if (hasPhoto)
+        (label: 'Hapus foto', icon: YbDeleteButton.icon, value: 'remove'),
     ],
     destructiveValue: 'remove',
   );
@@ -149,7 +160,7 @@ Future<PhotoChange?> changePhoto(
     final ok = await confirmDestructive(
       context,
       title: 'Hapus foto ini?',
-      message: 'Foto dihapus dari profil. Kamu bisa menambahkan foto lain kapan saja.',
+      message: 'Kamu bisa menambahkan foto lain kapan saja.',
       confirmLabel: 'Hapus foto',
     );
     return ok ? (path: null) : null;
@@ -262,8 +273,8 @@ class YbPhoto extends StatelessWidget {
           .round();
 
   /// [full] yang sudah dibaca lebih kecil untuk halaman di belakangnya.
-  static ImageProvider? _known(BuildContext context, ImageProvider full) {
-    for (final width in [_wide(context), _small]) {
+  static ImageProvider? _known(ImageProvider full, List<int> widths) {
+    for (final width in widths) {
       final small = ResizeImage(full, width: width);
       var ready = false;
       small
@@ -290,13 +301,15 @@ class YbPhoto extends StatelessWidget {
           : (_, child, frame, _) => frame == null ? meanwhile : child,
       errorBuilder: (_, _, _) => meanwhile ?? fallback,
     );
-    if (expand) {
-      return show(ResizeImage(full, width: thumb ? _small : _wide(context)));
-    }
+    if (expand && thumb) return show(ResizeImage(full, width: _small));
     // Jendela foto memakai foto utuh supaya tetap tajam saat diperbesar.
-    // Selagi dimuat, yang tadi terlihat di halamannya langsung tampil.
-    final known = _known(context, full);
-    return show(full, meanwhile: known == null ? null : show(known));
+    // Selagi dimuat, yang tadi terlihat di layar sebelumnya langsung tampil.
+    final wide = _wide(context);
+    final known = _known(full, [if (!expand) wide, _small]);
+    return show(
+      expand ? ResizeImage(full, width: wide) : full,
+      meanwhile: known == null ? null : show(known),
+    );
   }
 
   @override
@@ -319,6 +332,208 @@ class YbPhoto extends StatelessWidget {
       FileImage(File(resolvePhotoPath(p, photoDocumentsDir))),
     );
   }
+}
+
+/// "Ganti …" dan ikon tong sampah di bawah atau di samping sebuah foto.
+class PhotoActions extends StatelessWidget {
+  const PhotoActions({
+    super.key,
+    required this.noun,
+    required this.onChange,
+    required this.onRemove,
+    this.short = false,
+  });
+
+  /// Sebutan fotonya, misalnya "sampul" atau "poster".
+  final String noun;
+  final VoidCallback? onChange;
+  final VoidCallback? onRemove;
+
+  /// Tulisannya cukup "Ganti", untuk di samping foto.
+  final bool short;
+
+  /// Lebar paling kecil supaya "Ganti" utuh di samping tong sampahnya.
+  static double shortWidth(BuildContext context) =>
+      ybWithText(context, 48) + 48 + 8 + ybMinTap;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Expanded(
+        child: OutlinedButton(
+          onPressed: onChange,
+          child: Text(
+            short ? 'Ganti' : 'Ganti $noun',
+            semanticsLabel: 'Ganti $noun',
+          ),
+        ),
+      ),
+      const SizedBox(width: 8),
+      YbDeleteButton(
+        tooltip: 'Hapus $noun',
+        outlined: true,
+        onPressed: onRemove,
+      ),
+    ],
+  );
+}
+
+/// Menghapus foto yang belum disimpan. Langsung hilang tanpa ditanya, dan
+/// bisa dikembalikan lewat "Batalkan" di pesannya.
+void removePhoto(
+  BuildContext context, {
+  required String noun,
+  required VoidCallback remove,
+  required VoidCallback restore,
+}) {
+  remove();
+  showYbUndo(
+    ScaffoldMessenger.of(context),
+    '${noun[0].toUpperCase()}${noun.substring(1)} dihapus',
+    () {
+      if (context.mounted) restore();
+    },
+  );
+}
+
+/// Satu foto di formulir, misalnya sampul artikel atau poster lomba. Selagi
+/// kosong hanya ada tombol untuk memilihnya; setelah terisi, [preview] bisa
+/// ditekan untuk melihat fotonya utuh, dengan [PhotoActions] di bawahnya.
+class PhotoField extends ConsumerWidget {
+  const PhotoField({
+    super.key,
+    required this.path,
+    required this.title,
+    required this.noun,
+    required this.addLabel,
+    required this.preview,
+    required this.onChanged,
+    this.place = const PhotoPlace(corner: YbRadius.md),
+    this.enabled = true,
+  });
+
+  final String? path;
+
+  /// Judul lembar pilihan kamera dan galeri.
+  final String title;
+
+  /// Sebutan fotonya di tombol dan pesan, misalnya "sampul" atau "poster".
+  final String noun;
+  final String addLabel;
+  final Widget preview;
+
+  /// Cara [preview] memotong fotonya.
+  final PhotoPlace place;
+
+  /// Menerima null kalau fotonya dihapus.
+  final ValueChanged<String?> onChanged;
+  final bool enabled;
+
+  /// Foto yang besar berganti jadi satu tombol setinggi [actions]. Gulirannya
+  /// ikut mundur setinggi fotonya, supaya yang ada di bawahnya diam di tempat
+  /// dan kolom ini tidak hilang dari layar.
+  static void _holdBelow(BuildContext field, BuildContext actions) {
+    final position = Scrollable.maybeOf(field)?.position;
+    final full = field.size?.height;
+    final rest = actions.size?.height;
+    if (position == null || full == null || rest == null) return;
+    position.jumpTo(
+      math.max(position.minScrollExtent, position.pixels - (full - rest)),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final photo = path;
+    Future<void> pick() async {
+      final change = await changePhoto(context, ref, title: title);
+      if (change != null && context.mounted) onChanged(change.path);
+    }
+
+    if (photo == null || photo.isEmpty) {
+      return SizedBox(
+        width: double.infinity,
+        child: OutlinedButton.icon(
+          onPressed: enabled ? pick : null,
+          icon: const Icon(Icons.add_photo_alternate_outlined),
+          label: Text(addLabel),
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ZoomablePhoto(
+          paths: [photo],
+          label: 'Lihat $noun',
+          place: place,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(place.corner),
+            child: preview,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Builder(
+          builder: (actions) => PhotoActions(
+            noun: noun,
+            onChange: enabled ? pick : null,
+            onRemove: enabled
+                ? () => removePhoto(
+                    context,
+                    noun: noun,
+                    remove: () {
+                      _holdBelow(context, actions);
+                      onChanged(null);
+                    },
+                    restore: () => onChanged(photo),
+                  )
+                : null,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Tombol di atas foto sampul PB dan toko: ganti, dan hapus kalau ada fotonya.
+class CoverButtons extends StatelessWidget {
+  const CoverButtons({
+    super.key,
+    required this.hasCover,
+    required this.onChange,
+    required this.onRemove,
+  });
+
+  final bool hasCover;
+  final VoidCallback onChange;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      FilledButton.icon(
+        style: FilledButton.styleFrom(
+          backgroundColor: YbColors.surface,
+          foregroundColor: YbColors.ink,
+          side: BorderSide(color: YbColors.control),
+          minimumSize: const Size(0, 44),
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+        ),
+        onPressed: onChange,
+        icon: const Icon(Icons.photo_camera_outlined, size: 18),
+        label: Text(hasCover ? 'Ganti sampul' : 'Tambah sampul'),
+      ),
+      if (hasCover) ...[
+        const SizedBox(width: 8),
+        YbDeleteButton(
+          tooltip: 'Hapus sampul',
+          outlined: true,
+          onPressed: onRemove,
+        ),
+      ],
+    ],
+  );
 }
 
 /// Lingkaran foto dengan tombol kamera kecil, untuk logo dan foto profil.
@@ -558,7 +773,11 @@ class PhotoStrip extends ConsumerWidget {
                         color: YbColors.surface,
                         shape: BoxShape.circle,
                       ),
-                      child: Icon(Icons.close, size: 16, color: YbColors.ink),
+                      child: Icon(
+                        YbDeleteButton.icon,
+                        size: 18,
+                        color: YbColors.error,
+                      ),
                     ),
                   ),
                 ),
@@ -585,28 +804,39 @@ class PhotoGallery extends StatelessWidget {
         scrollDirection: Axis.horizontal,
         itemCount: paths.length,
         separatorBuilder: (_, _) => const SizedBox(width: 8),
-        itemBuilder: (_, i) => Semantics(
-          button: true,
-          label: 'Foto ${i + 1} dari ${paths.length}. Tekan untuk memperbesar.',
-          excludeSemantics: true,
-          onTap: () => showPhotoViewer(context, paths, initialIndex: i),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(YbRadius.sm),
-            onTap: () => showPhotoViewer(context, paths, initialIndex: i),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(YbRadius.sm),
-              child: SizedBox(
-                width: 120,
-                child: YbPhoto(
-                  path: paths[i],
-                  thumb: true,
-                  fallback: const PhotoPlaceholder(
-                    icon: Icons.broken_image_outlined,
+        itemBuilder: (_, i) => Builder(
+          builder: (context) {
+            void open() => showPhotoViewer(
+              context,
+              paths,
+              initialIndex: i,
+              place: const PhotoPlace(corner: YbRadius.sm),
+            );
+            return Semantics(
+              button: true,
+              label:
+                  'Foto ${i + 1} dari ${paths.length}. Tekan untuk memperbesar.',
+              excludeSemantics: true,
+              onTap: open,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(YbRadius.sm),
+                onTap: open,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(YbRadius.sm),
+                  child: SizedBox(
+                    width: 120,
+                    child: YbPhoto(
+                      path: paths[i],
+                      thumb: true,
+                      fallback: const PhotoPlaceholder(
+                        icon: Icons.broken_image_outlined,
+                      ),
+                    ),
                   ),
                 ),
               ),
-            ),
-          ),
+            );
+          },
         ),
       ),
     );
@@ -659,6 +889,13 @@ class PhotoCarousel extends StatefulWidget {
   final Widget fallback;
   final String? semanticLabel;
 
+  /// Penanda "2/5" di sudut fotonya.
+  static Widget counter(int index, int count) => Positioned(
+    right: 12,
+    bottom: 12,
+    child: PhotoCounter(index: index, count: count),
+  );
+
   @override
   State<PhotoCarousel> createState() => _PhotoCarouselState();
 }
@@ -684,29 +921,49 @@ class _PhotoCarouselState extends State<PhotoCarousel> {
           controller: _controller,
           itemCount: paths.length,
           onPageChanged: (i) => setState(() => _index = i),
-          itemBuilder: (_, i) => Semantics(
-            image: true,
-            button: true,
-            label:
-                '${widget.semanticLabel ?? 'Foto'}, ${i + 1} dari '
-                '${paths.length}. Tekan untuk memperbesar.',
-            excludeSemantics: true,
-            onTap: () => showPhotoViewer(context, paths, initialIndex: i),
-            child: GestureDetector(
-              onTap: () => showPhotoViewer(context, paths, initialIndex: i),
-              child: YbPhoto(path: paths[i], fallback: widget.fallback),
-            ),
+          itemBuilder: (_, i) => Builder(
+            builder: (context) {
+              void open() => showPhotoViewer(
+                context,
+                paths,
+                initialIndex: i,
+                place: const PhotoPlace(),
+              );
+              return Semantics(
+                image: true,
+                button: true,
+                label:
+                    '${widget.semanticLabel ?? 'Foto'}, ${i + 1} dari '
+                    '${paths.length}. Tekan untuk memperbesar.',
+                excludeSemantics: true,
+                onTap: open,
+                child: GestureDetector(
+                  onTap: open,
+                  child: YbPhoto(path: paths[i], fallback: widget.fallback),
+                ),
+              );
+            },
           ),
         ),
-        if (paths.length > 1)
-          Positioned(
-            right: 12,
-            bottom: 12,
-            child: PhotoCounter(index: _index, count: paths.length),
-          ),
+        if (paths.length > 1) PhotoCarousel.counter(_index, paths.length),
       ],
     );
   }
+}
+
+/// Cara sebuah foto terlihat di layar sebelum dibuka: potongannya dan
+/// sudutnya, supaya membesarnya dari sana tidak meloncat.
+class PhotoPlace {
+  const PhotoPlace({
+    this.whole = false,
+    this.alignment = Alignment.center,
+    this.corner = 0,
+  });
+
+  /// Fotonya terlihat utuh, tidak dipotong memenuhi tempatnya.
+  final bool whole;
+  final Alignment alignment;
+  final double corner;
 }
 
 /// Membuat [child] bisa ditekan untuk membuka [paths] di jendela foto.
@@ -717,13 +974,13 @@ class ZoomablePhoto extends StatelessWidget {
     required this.paths,
     required this.child,
     this.label = 'Perbesar foto',
-    this.circle = false,
+    this.place = const PhotoPlace(),
   });
 
   final List<String?> paths;
   final Widget child;
   final String label;
-  final bool circle;
+  final PhotoPlace place;
 
   @override
   Widget build(BuildContext context) {
@@ -733,11 +990,13 @@ class ZoomablePhoto extends StatelessWidget {
     ];
     if (list.isEmpty) return child;
     return Semantics(
+      // Dibacakan sendiri, tidak menyatu dengan tulisan di sebelahnya.
+      container: true,
       button: true,
       label: label,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: () => showPhotoViewer(context, list),
+        onTap: () => showPhotoViewer(context, list, place: place),
         child: child,
       ),
     );
@@ -746,13 +1005,26 @@ class ZoomablePhoto extends StatelessWidget {
 
 /// Membuka foto dalam jendela di atas layar: geser ke samping untuk foto lain,
 /// cubit untuk memperbesar. Tutup lewat tombol X atau tekan di luar foto.
+///
+/// Isi [place] kalau [context] adalah gambar yang ditekan: fotonya membesar
+/// dari sana dan kembali ke sana saat ditutup. Tanpa itu, misalnya dibuka dari
+/// tombol, fotonya cukup muncul di tengah.
 Future<void> showPhotoViewer(
   BuildContext context,
   List<String> paths, {
   int initialIndex = 0,
+  PhotoPlace? place,
 }) {
   final list = paths.where((p) => p.isNotEmpty).toList();
   if (list.isEmpty) return Future.value();
+  // Dihitung lagi saat ditutup, karena layarnya bisa saja sudah diputar.
+  Rect? from() {
+    final box = context.mounted ? context.findRenderObject() : null;
+    return box is RenderBox && box.attached && box.hasSize
+        ? box.localToGlobal(Offset.zero) & box.size
+        : null;
+  }
+
   return Navigator.of(context, rootNavigator: true).push(
     PageRouteBuilder<void>(
       opaque: false,
@@ -767,28 +1039,31 @@ Future<void> showPhotoViewer(
         context,
         const Duration(milliseconds: 300),
       ),
-      pageBuilder: (_, _, _) => _PhotoViewer(
+      pageBuilder: (_, animation, _) => _PhotoViewer(
         paths: list,
         initialIndex: initialIndex.clamp(0, list.length - 1),
-      ),
-      transitionsBuilder: (_, animation, _, child) => FadeTransition(
-        opacity: animation,
-        child: ScaleTransition(
-          scale: Tween(begin: 0.94, end: 1.0).animate(
-            CurvedAnimation(parent: animation, curve: Curves.easeOutCubic),
-          ),
-          child: child,
-        ),
+        animation: animation,
+        place: place,
+        from: from,
       ),
     ),
   );
 }
 
 class _PhotoViewer extends StatefulWidget {
-  const _PhotoViewer({required this.paths, required this.initialIndex});
+  const _PhotoViewer({
+    required this.paths,
+    required this.initialIndex,
+    required this.animation,
+    required this.place,
+    required this.from,
+  });
 
   final List<String> paths;
   final int initialIndex;
+  final Animation<double> animation;
+  final PhotoPlace? place;
+  final ValueGetter<Rect?> from;
 
   @override
   State<_PhotoViewer> createState() => _PhotoViewerState();
@@ -797,12 +1072,29 @@ class _PhotoViewer extends StatefulWidget {
 class _PhotoViewerState extends State<_PhotoViewer> {
   late final _controller = PageController(initialPage: widget.initialIndex);
   late int _index = widget.initialIndex;
+  final _zoom = TransformationController();
+  late final _move = CurvedAnimation(
+    parent: widget.animation,
+    curve: Curves.fastOutSlowIn,
+    reverseCurve: Curves.fastOutSlowIn.flipped,
+  );
 
   @override
   void dispose() {
     _controller.dispose();
+    _zoom.dispose();
+    _move.dispose();
     super.dispose();
   }
+
+  /// Foto kembali ke tempat asalnya hanya kalau masih foto yang sama dan tidak
+  /// sedang diperbesar.
+  Rect? _from() =>
+      widget.place != null &&
+          _index == widget.initialIndex &&
+          _zoom.value.getMaxScaleOnAxis() < 1.01
+      ? widget.from()
+      : null;
 
   void _close() => Navigator.of(context).pop();
 
@@ -818,6 +1110,7 @@ class _PhotoViewerState extends State<_PhotoViewer> {
             itemCount: paths.length,
             onPageChanged: (i) => setState(() => _index = i),
             itemBuilder: (_, i) => InteractiveViewer(
+              transformationController: i == widget.initialIndex ? _zoom : null,
               maxScale: 4,
               // Sentuhan di area gelap menutup jendela; sentuhan di foto tidak.
               child: GestureDetector(
@@ -830,8 +1123,11 @@ class _PhotoViewerState extends State<_PhotoViewer> {
                     child: Center(
                       child: GestureDetector(
                         onTap: () {},
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(YbRadius.md),
+                        child: _FromPlace(
+                          shown: widget.animation,
+                          move: _move,
+                          place: widget.place ?? const PhotoPlace(),
+                          from: _from,
                           child: YbPhoto(
                             path: paths[i],
                             fit: BoxFit.contain,
@@ -852,25 +1148,153 @@ class _PhotoViewerState extends State<_PhotoViewer> {
               ),
             ),
           ),
-          SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Row(
-                children: [
-                  if (paths.length > 1)
-                    PhotoCounter(index: _index, count: paths.length),
-                  const Spacer(),
-                  IconButton.filledTonal(
-                    tooltip: 'Tutup foto',
-                    onPressed: _close,
-                    icon: const Icon(Icons.close),
-                  ),
-                ],
+          FadeTransition(
+            opacity: widget.animation,
+            child: SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  children: [
+                    if (paths.length > 1)
+                      PhotoCounter(index: _index, count: paths.length),
+                    const Spacer(),
+                    IconButton.filledTonal(
+                      tooltip: 'Tutup foto',
+                      onPressed: _close,
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
         ],
       ),
     );
+  }
+}
+
+/// Menggambar foto di antara tempat asalnya dan tengah jendela foto. Hanya
+/// gambarnya yang bergerak; susunan jendelanya tidak dihitung ulang.
+class _FromPlace extends SingleChildRenderObjectWidget {
+  const _FromPlace({
+    required this.shown,
+    required this.move,
+    required this.place,
+    required this.from,
+    super.child,
+  });
+
+  /// Jalannya pembukaan, dan yang sama tetapi sudah diperhalus.
+  final Animation<double> shown;
+  final Animation<double> move;
+  final PhotoPlace place;
+
+  /// Kotak asalnya di layar. Null kalau fotonya cukup muncul di tengah.
+  final ValueGetter<Rect?> from;
+
+  @override
+  _RenderFromPlace createRenderObject(BuildContext context) =>
+      _RenderFromPlace(shown, move, place, from);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderFromPlace box) => box
+    ..place = place
+    ..from = from;
+}
+
+class _RenderFromPlace extends RenderProxyBox {
+  _RenderFromPlace(this.shown, this.move, this.place, this.from);
+
+  final Animation<double> shown;
+  final Animation<double> move;
+  PhotoPlace place;
+  ValueGetter<Rect?> from;
+
+  static const _corner = Radius.circular(YbRadius.md);
+
+  @override
+  bool get alwaysNeedsCompositing => child != null;
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    shown.addListener(markNeedsPaint);
+  }
+
+  @override
+  void detach() {
+    shown.removeListener(markNeedsPaint);
+    super.detach();
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    if (child == null || size.isEmpty) return;
+    final full = Offset.zero & size;
+    var photo = full;
+    var hole = RRect.fromRectAndRadius(full, _corner);
+    var opacity = 1.0;
+    if (!shown.isCompleted) {
+      final t = move.value;
+      final from = this.from();
+      if (from == null) {
+        photo = Rect.fromCenter(
+          center: full.center,
+          width: size.width * (0.94 + 0.06 * t),
+          height: size.height * (0.94 + 0.06 * t),
+        );
+        hole = RRect.fromRectAndRadius(photo, _corner);
+        opacity = shown.value;
+      } else {
+        final box = globalToLocal(from.topLeft) & from.size;
+        final (wide, tall) = (box.width / size.width, box.height / size.height);
+        final start = place.alignment.inscribe(
+          size * (place.whole ? math.min(wide, tall) : math.max(wide, tall)),
+          box,
+        );
+        photo = Rect.lerp(start, full, t)!;
+        hole = RRect.lerp(
+          RRect.fromRectAndRadius(
+            start.intersect(box),
+            Radius.circular(place.corner),
+          ),
+          hole,
+          t,
+        )!;
+        // Tepat di atas gambar asalnya, jadi memudarnya tidak terlihat sebagai
+        // dua foto.
+        opacity = (shown.value / 0.2).clamp(0.0, 1.0);
+      }
+    }
+    void paintPhoto(PaintingContext context, Offset offset) =>
+        context.pushClipRRect(
+          true,
+          offset,
+          photo,
+          hole,
+          (context, offset) => context.pushTransform(
+            true,
+            offset,
+            Matrix4.translationValues(photo.left, photo.top, 0)..scaleByDouble(
+              photo.width / size.width,
+              photo.height / size.height,
+              1,
+              1,
+            ),
+            super.paint,
+          ),
+        );
+    if (opacity == 1) {
+      layer = null;
+      paintPhoto(context, offset);
+    } else {
+      layer = context.pushOpacity(
+        offset,
+        (opacity * 255).round(),
+        paintPhoto,
+        oldLayer: layer as OpacityLayer?,
+      );
+    }
   }
 }

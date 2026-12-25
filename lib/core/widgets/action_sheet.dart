@@ -9,17 +9,20 @@ import '../../app/theme.dart';
 /// berisi daftar, ditutup dengan tombol kembali atau menekan di luarnya.
 ///
 /// [destructive] mewarnai semua pilihan merah; [destructiveValue] hanya satu
-/// pilihan, misalnya "Hapus foto". Mengembalikan null kalau dibatalkan.
+/// pilihan, misalnya "Hapus foto". Di iPhone pilihan merah itu ada di paling
+/// atas, sesuai anjuran Apple. Ikonnya hanya tampil di Android; action sheet
+/// iPhone memang tanpa ikon. Mengembalikan null kalau dibatalkan.
 Future<T?> showYbActionSheet<T>(
   BuildContext context, {
   required String title,
   required String message,
-  required List<({String label, T value})> actions,
+  required List<({String label, IconData icon, T value})> actions,
   bool destructive = false,
   T? destructiveValue,
 }) {
-  Color color(T value) =>
-      destructive || (destructiveValue != null && value == destructiveValue)
+  bool red(T value) =>
+      destructive || (destructiveValue != null && value == destructiveValue);
+  Color color(T value) => red(value)
       ? YbColors.error
       : ybIos
       ? YbColors.primaryDark
@@ -30,6 +33,7 @@ Future<T?> showYbActionSheet<T>(
       useRootNavigator: true,
       showDragHandle: true,
       isScrollControlled: true,
+      useSafeArea: true,
       builder: (context) => SafeArea(
         top: false,
         child: SingleChildScrollView(
@@ -55,6 +59,10 @@ Future<T?> showYbActionSheet<T>(
                 ListTile(
                   minTileHeight: 56,
                   contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+                  leading: Icon(
+                    a.icon,
+                    color: red(a.value) ? YbColors.error : YbColors.muted,
+                  ),
                   title: Text(
                     a.label,
                     style: YbText.body(size: 16, color: color(a.value)),
@@ -84,7 +92,10 @@ Future<T?> showYbActionSheet<T>(
         style: YbText.body(size: 13, color: YbColors.muted),
       ),
       actions: [
-        for (final a in actions)
+        for (final a in [
+          ...actions.where((a) => red(a.value)),
+          ...actions.where((a) => !red(a.value)),
+        ])
           CupertinoActionSheetAction(
             onPressed: () => Navigator.of(context).pop(a.value),
             child: Text(

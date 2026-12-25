@@ -14,6 +14,9 @@ import '../../app/theme.dart';
 /// Garis gestur Android dan garis Home iPhone tipis, jadi isi tetap lewat di
 /// baliknya seperti app lain; ujung halaman memakai `ybScrollBottom`.
 ///
+/// Pesan singkat (SnackBar) juga diatur di sini: di halaman bertombol bawah,
+/// pesannya muncul di atas tombol itu, tidak menutupinya ([liftMessages]).
+///
 /// Dipasang sekali di router untuk semua halaman (`test/nav_area_test.dart`).
 class YbNavArea extends StatefulWidget {
   const YbNavArea({super.key, required this.child, this.tabs = false});
@@ -29,15 +32,37 @@ class YbNavArea extends StatefulWidget {
   /// Tiga tombol tingginya 36 sampai 48 dp, garis gestur paling tinggi 24 dp.
   static const _minButtons = 32.0;
 
+  /// Bar tombol setinggi [height] menempel di bawah halaman di sekitar
+  /// [context]. Dipanggil setelah tata letak, bukan saat membangun halaman.
+  static void liftMessages(BuildContext context, double height) =>
+      context.findAncestorStateOfType<_YbNavAreaState>()?._setBar(height);
+
   @override
   State<YbNavArea> createState() => _YbNavAreaState();
 }
 
 class _YbNavAreaState extends State<YbNavArea> {
   Color? _tint;
+  double _bar = 0;
 
   void _setTint(Color? color) {
     if (mounted && color != _tint) setState(() => _tint = color);
+  }
+
+  void _setBar(double height) {
+    if (mounted && height != _bar) setState(() => _bar = height);
+  }
+
+  /// Tema halaman ini, dengan pesan singkat di atas bar tombolnya. Jarak aman
+  /// di bawah layar sudah dihitung Scaffold, dan sudah termasuk tinggi barnya.
+  ThemeData _theme(BuildContext context, double safeBottom) {
+    final theme = Theme.of(context);
+    if (_bar == 0) return theme;
+    return theme.copyWith(
+      snackBarTheme: theme.snackBarTheme.copyWith(
+        insetPadding: EdgeInsets.fromLTRB(24, 0, 24, 12 + _bar - safeBottom),
+      ),
+    );
   }
 
   @override
@@ -54,6 +79,8 @@ class _YbNavAreaState extends State<YbNavArea> {
     // Papan ketik ikut menutup area tombol: tingginya menyusut sampai nol.
     final height = buttons ? media.padding.bottom : 0.0;
     final color = _tint ?? YbColors.bg;
+    // Selagi papan ketik terbuka, jarak aman itu tidak dihitung.
+    final safe = buttons || media.viewInsets.bottom > 0 ? 0.0 : system;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -65,7 +92,7 @@ class _YbNavAreaState extends State<YbNavArea> {
                     viewPadding: media.viewPadding.copyWith(bottom: 0),
                   )
                 : media,
-            child: widget.child,
+            child: Theme(data: _theme(context, safe), child: widget.child),
           ),
         ),
         if (height > 0)

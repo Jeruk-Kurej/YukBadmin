@@ -218,16 +218,14 @@ abstract final class GoogleBrand {
       YbColors.isDark ? const Color(0xFFE3E3E3) : const Color(0xFF1F1F1F);
 }
 
-/// Kedalaman kartu (5 Desember 2026): garis rambut `line` di tepi supaya
-/// kartu putih tidak melebur ke latar krem, plus bayangan lembut berwarna
-/// biru malam (bukan hitam) untuk kartu konten. Daftar berkelompok cukup
-/// garis tepi, seperti Settings iOS. Di mode gelap bayangan tidak terlihat,
-/// jadi ditiadakan.
+/// Kedalaman kartu. Kartu dan daftar bertepi tegas ([popEdge]) tanpa bayangan;
+/// bayangan padat ([pop]) hanya untuk sorotan utama. Kartu di formulir tetap
+/// lembut: garis rambut [hairline] dan bayangan tipis [card].
 abstract final class YbDepth {
-  /// Garis rambut di tepi kartu dan daftar berkelompok.
+  /// Garis rambut di tepi kartu formulir.
   static BorderSide get hairline => BorderSide(color: YbColors.line, width: 1);
 
-  /// Bayangan kartu konten: kontak tipis ditambah sebaran lembut.
+  /// Bayangan kartu formulir: kontak tipis ditambah sebaran lembut.
   static List<BoxShadow> get card => YbColors.isDark
       ? const []
       : const [
@@ -272,14 +270,6 @@ abstract final class YbDepth {
     border: Border.all(color: popEdge, width: 1.5),
     boxShadow: [BoxShadow(color: popEdge, offset: offset)],
   );
-
-  /// Hiasan kartu siap pakai untuk `Container` yang bukan [YbCard].
-  static BoxDecoration surface({bool raised = true}) => BoxDecoration(
-    color: YbColors.surface,
-    borderRadius: BorderRadius.circular(YbRadius.lg),
-    border: Border.fromBorderSide(hairline),
-    boxShadow: raised ? card : null,
-  );
 }
 
 abstract final class YbRadius {
@@ -287,6 +277,9 @@ abstract final class YbRadius {
   static const md = 14.0;
   static const lg = 22.0;
   static const pill = 999.0;
+
+  /// Setengah tinggi tombol tertinggi, jadi tombol satu baris berbentuk pil.
+  static const button = 28.0;
 }
 
 /// Latar bilah yang melayang di atas isi (bilah judul ringkas, tab bar, dan
@@ -420,6 +413,27 @@ abstract final class YbText {
       body(size: 13, color: color ?? YbColors.muted);
 }
 
+/// Tulisan tombol yang turun baris tetap di tengah tombolnya.
+Widget _centeredLabel(
+  BuildContext context,
+  Set<WidgetState> states,
+  Widget? child,
+) => DefaultTextStyle.merge(
+  textAlign: TextAlign.center,
+  child: _roomyLabel(context, states, child),
+);
+
+/// Ruang di atas dan bawah tulisan tombol saat huruf HP dibesarkan. Tombol
+/// bawaan Material tidak punya, jadi tulisan dua baris menempel ke tepinya.
+Widget _roomyLabel(BuildContext context, Set<WidgetState> _, Widget? child) {
+  final label = child ?? const SizedBox.shrink();
+  if (MediaQuery.textScalerOf(context).scale(15) < 20) return label;
+  return Padding(
+    padding: const EdgeInsets.symmetric(vertical: 8),
+    child: label,
+  );
+}
+
 /// Membangun tema dari palet yang sedang aktif di [YbColors].
 ThemeData buildYbTheme() {
   final dark = YbColors.isDark;
@@ -470,7 +484,11 @@ ThemeData buildYbTheme() {
         borderSide: BorderSide(color: color, width: width),
       );
 
-  final pillShape = const StadiumBorder();
+  // Pil untuk tombol satu baris. Tombol yang tulisannya turun baris (huruf HP
+  // besar) sudutnya tetap segini, supaya tidak memotong tulisannya.
+  final pillShape = RoundedRectangleBorder(
+    borderRadius: BorderRadius.circular(YbRadius.button),
+  );
 
   final text = base.textTheme.apply(
     fontFamily: YbFonts.isi,
@@ -504,6 +522,8 @@ ThemeData buildYbTheme() {
       filled: true,
       fillColor: YbColors.surface,
       hintStyle: YbText.body(color: YbColors.muted),
+      // Pesan salah ditulis utuh, tidak dipotong di ujung baris.
+      errorMaxLines: 3,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
       border: border(YbColors.control),
       enabledBorder: border(YbColors.control),
@@ -529,6 +549,7 @@ ThemeData buildYbTheme() {
         minimumSize: const Size.fromHeight(52),
         shape: pillShape,
         textStyle: YbText.body(size: 16, weight: FontWeight.w600),
+        foregroundBuilder: _centeredLabel,
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
@@ -539,12 +560,19 @@ ThemeData buildYbTheme() {
         side: BorderSide(color: YbColors.control),
         shape: pillShape,
         textStyle: YbText.body(size: 15, weight: FontWeight.w600),
+        foregroundBuilder: _centeredLabel,
       ),
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
         foregroundColor: YbColors.primary,
         textStyle: YbText.body(size: 15, weight: FontWeight.w600),
+        // Bentuk pil memotong huruf pertama dan terakhir kalau tombolnya
+        // tanpa jarak tepi.
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(YbRadius.md),
+        ),
+        foregroundBuilder: _roomyLabel,
       ),
     ),
     sliderTheme: ybSliderTheme(),
