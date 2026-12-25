@@ -32,6 +32,8 @@ import '../pb/data/pb_models.dart';
 import '../pb/pages/level_guide.dart';
 import '../auth/state/auth_providers.dart' show authServiceProvider, nameError;
 import '../pb/state/providers.dart';
+import '../moderation/pages/close_shop_page.dart' show ShopStanding;
+import '../../core/widgets/delete_button.dart' show YbDeleteButton;
 
 /// Mode akun yang sedang dipakai. Halaman Akun sama untuk ketiganya, hanya
 /// bagian atas dan menunya yang berbeda (P14, K25, T5 di Final Design v4).
@@ -331,6 +333,7 @@ class AccountPage extends ConsumerWidget {
                       ),
                     ],
                     AccountMode.shop => [
+                      const ShopStanding(),
                       YbSectionTitle(shop.shop?.name ?? 'Tokomu'),
                       const SizedBox(height: 10),
                       YbGroup(
@@ -343,6 +346,14 @@ class AccountPage extends ConsumerWidget {
                             onTap: () => context.push('/toko-saya/profil'),
                           ),
                           const ShopPlanRow(),
+                          if (shop.shop?.deleteAt == null)
+                            YbListRow(
+                              icon: YbDeleteButton.icon,
+                              iconTone: YbTagTone.error,
+                              title: 'Hapus toko',
+                              subtitle: 'Akunmu tetap ada.',
+                              onTap: () => context.push('/toko-saya/hapus'),
+                            ),
                         ],
                       ),
                     ],

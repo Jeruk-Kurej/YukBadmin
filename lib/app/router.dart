@@ -15,6 +15,7 @@ import '../features/admin/pages/admin_content_page.dart';
 import '../features/admin/pages/admin_shop_detail_page.dart';
 import '../features/admin/pages/admin_shops_page.dart';
 import '../features/admin/pages/admin_summary.dart';
+import '../features/admin/pages/admin_pbs_page.dart';
 import '../features/admin/pages/admin_shell.dart';
 import '../features/admin/pages/article_form_page.dart';
 import '../features/admin/state/admin_providers.dart';
@@ -64,6 +65,8 @@ import '../features/shop/pages/shop_pages.dart';
 import '../features/shop/pages/shop_plan_page.dart';
 import '../features/shop/pages/shop_paywall.dart';
 import '../features/shop/pages/shop_stats_page.dart';
+import '../features/moderation/pages/close_pb_page.dart';
+import '../features/moderation/pages/close_shop_page.dart';
 
 /// Rute yang hanya boleh dibuka pengguna yang sudah mendaftarkan PB.
 const _managerPrefixes = ['/kelola', '/member', '/sesi', '/impor'];
@@ -346,6 +349,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
       ),
       _Route(
+        path: '/admin/pb/:id',
+        builder: (_, state) =>
+            AdminPbDetailPage(pbId: state.pathParameters['id']!),
+      ),
+      _Route(
         path: '/admin/toko/:id',
         builder: (_, state) =>
             AdminShopDetailPage(shopId: state.pathParameters['id']!),
@@ -373,6 +381,14 @@ final routerProvider = Provider<GoRouter>((ref) {
               _Route(
                 path: '/admin/konten',
                 builder: (_, _) => const AdminContentPage(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              _Route(
+                path: '/admin/pb',
+                builder: (_, _) => const AdminPbsPage(),
               ),
             ],
           ),
@@ -420,6 +436,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       _Route(path: '/toko-saya/paket', builder: (_, _) => const ShopPlanPage()),
       _Route(
+        path: '/toko-saya/hapus',
+        builder: (_, _) => const CloseShopPage(),
+      ),
+      _Route(
         path: '/toko-saya/kenalan',
         builder: (_, _) => const ShopPaywallPage(),
       ),
@@ -454,6 +474,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       _Route(path: '/daftar-pb', builder: (_, _) => const RegisterPbPage()),
       _Route(path: '/impor', builder: (_, _) => const ImportPage()),
       _Route(path: '/kelola/pengurus', builder: (_, _) => const ManagersPage()),
+      _Route(path: '/kelola/hapus-pb', builder: (_, _) => const ClosePbPage()),
       _Route(path: '/kelola/paket', builder: (_, _) => const PbPlusPage()),
       _Route(
         path: '/kelola/laporan-kas',
