@@ -179,7 +179,9 @@ void main() {
       expect(find.byType(Checkbox), findsNothing);
       expect(
         find.byIcon(
-          ybIos ? Icons.radio_button_unchecked : Icons.check_box_outline_blank,
+          ybIos
+              ? Icons.radio_button_unchecked_rounded
+              : Icons.check_box_outline_blank_rounded,
         ),
         findsOneWidget,
       );
@@ -190,7 +192,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Simpan 1 hadir'), findsOneWidget);
       expect(
-        find.byIcon(ybIos ? Icons.check_circle : Icons.check_box),
+        find.byIcon(
+          ybIos ? Icons.check_circle_rounded : Icons.check_box_rounded,
+        ),
         findsOneWidget,
       );
       expect(
@@ -277,7 +281,11 @@ void main() {
       await openSheet(tester);
       expect(find.byType(RadioListTile<String?>), findsNothing);
       expect(
-        find.byIcon(ybIos ? Icons.check_circle : Icons.radio_button_checked),
+        find.byIcon(
+          ybIos
+              ? Icons.check_circle_rounded
+              : Icons.radio_button_checked_rounded,
+        ),
         findsOneWidget,
       );
       // Menu bawah tertutup tirai lembar, jadi tidak bisa ditekan.
@@ -438,9 +446,17 @@ void main() {
 
     testWidgets('undangan pengurus', (tester) async {
       final c = await start(tester, open: '/kelola/pengurus');
-      c
-          .read(manageProvider.notifier)
-          .inviteCoManager(name: 'Sari Dewi', whatsapp: '6281111111111');
+      final manage = c.read(manageProvider.notifier);
+      final id = manage.acceptJoin(
+        account: 'sari@contoh.id',
+        name: 'Sari Dewi',
+        whatsapp: '6281111111111',
+        level: null,
+        type: MemberType.tetap,
+      );
+      manage.recordInvite(
+        c.read(manageProvider).members.firstWhere((m) => m.id == id),
+      );
       await tester.pumpAndSettle();
       await tap(tester, find.byTooltip('Batalkan undangan Sari Dewi'));
       expect(find.text('Batal'), findsNothing);

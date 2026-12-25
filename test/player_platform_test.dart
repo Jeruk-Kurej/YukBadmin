@@ -885,11 +885,11 @@ void main() {
         scrollable: find.byType(Scrollable).first,
       );
       expect(
-        find.byIcon(Icons.phone_iphone),
+        find.byIcon(Icons.phone_iphone_rounded),
         ybIos ? findsWidgets : findsNothing,
       );
       expect(
-        find.byIcon(Icons.smartphone),
+        find.byIcon(Icons.smartphone_rounded),
         ybIos ? findsNothing : findsWidgets,
       );
     }, variant: both);
@@ -971,7 +971,7 @@ void main() {
       final pin = tester.getSize(
         find
             .ancestor(
-              of: find.byIcon(Icons.sports_tennis).first,
+              of: find.byIcon(Icons.sports_tennis_rounded).first,
               matching: find.byType(GestureDetector),
             )
             .first,
@@ -997,7 +997,7 @@ void main() {
 
       c.read(routerProvider).go('/cari/peta');
       await tester.pumpAndSettle();
-      await tester.tap(find.byIcon(Icons.sports_tennis).first);
+      await tester.tap(find.byIcon(Icons.sports_tennis_rounded).first);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     });

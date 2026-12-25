@@ -222,7 +222,7 @@ void main() {
       final c = await start(tester, repo);
       c.read(routerProvider).go('/produk/p-falcon-80?dari=toko');
       await tester.pumpAndSettle();
-      await tester.tap(find.byIcon(Icons.chat_bubble_outline));
+      await tester.tap(find.byIcon(Icons.chat_bubble_outline_rounded));
       await tester.pumpAndSettle();
       expect(repo.records.where((r) => r.$2 == StatKind.kontak).single, (
         'p-falcon-80',
@@ -238,7 +238,7 @@ void main() {
       c.read(routerProvider).go('/produk/p-falcon-80');
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(find.byIcon(Icons.chat_bubble_outline), findsOneWidget);
+      expect(find.byIcon(Icons.chat_bubble_outline_rounded), findsOneWidget);
       await close(tester);
     });
 
@@ -423,7 +423,7 @@ void main() {
       final c = await open(tester, _FakeStats());
       c.read(routerProvider).go('/toko-saya/produk');
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Statistik Pengunjung'));
+      await tester.tap(find.text('Statistik pengunjung'));
       await tester.pumpAndSettle();
       expect(find.byType(ShopStatsPage), findsOneWidget);
     });
@@ -445,7 +445,7 @@ void main() {
       final c = shopReportAlert('toko-1', stats, DateTime(2027, 1, 2))!;
       expect(a.key, b.key);
       expect(a.key, isNot(c.key));
-      expect(a.title, 'Laporan Statistik Pengunjung');
+      expect(a.title, 'Laporan statistik pengunjung');
     });
 
     test('toko tanpa kejadian tidak mendapat laporan', () {
@@ -482,7 +482,7 @@ void main() {
       expect(
         c
             .read(phoneAlertsProvider)
-            .where((a) => a.title == 'Laporan Statistik Pengunjung'),
+            .where((a) => a.title == 'Laporan statistik pengunjung'),
         hasLength(1),
       );
     });

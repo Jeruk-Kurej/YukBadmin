@@ -22,9 +22,33 @@ const _homeLine = 34.0;
 
 /// Halaman yang memang tidak berkepala, beserta alasannya.
 const _headless = {
-  '/cari/peta': 'peta memenuhi layar',
   '/pb/:id': 'foto PB memenuhi bagian atas',
   '/produk/:id': 'foto produk memenuhi bagian atas',
+};
+
+/// Formulir memang polos supaya isiannya yang menonjol. Kartu dan daftar di
+/// halaman lain bertepi tegas.
+const _forms = {
+  '/preferensi',
+  '/preferensi/ubah',
+  '/saran',
+  '/daftar-pb',
+  '/daftar-toko',
+  '/info-lomba/promosi',
+  '/info-lomba/:id/ubah',
+  '/member/baru',
+  '/member/:id',
+  '/impor',
+  '/kelola/profil',
+  '/kelola/sistem-iuran',
+  '/sesi/:id/catat-iuran',
+  '/toko-saya/profil',
+  '/toko-saya/produk/baru',
+  '/toko-saya/produk/:id',
+  '/admin/konten/baru',
+  '/admin/konten/:id',
+  '/admin/lomba/baru',
+  '/admin/lomba/:id',
 };
 
 extension on PageWalk {
@@ -66,6 +90,18 @@ extension on PageWalk {
       )
       .evaluate()
       .isNotEmpty;
+
+  /// Banyaknya kartu dan daftar yang masih polos, tanpa tepi tegas.
+  int plain() => tester
+      .widgetList(find.byWidgetPredicate((w) => w is YbCard || w is YbGroup))
+      .where(
+        (w) => switch (w) {
+          YbCard(:final look) ||
+          YbGroup(:final look) => look == YbCardLook.soft,
+          _ => false,
+        },
+      )
+      .length;
 
   /// Pemilik titik di tengah area tombol HP.
   String owner() {
@@ -114,7 +150,11 @@ void main() {
         await w.open(path);
         final wrong = check(w, path);
         if (wrong != null) problems.add('$path: $wrong');
+        final plain = w.plain();
         await w.toEnd();
+        if (!_forms.contains(path) && plain + w.plain() > 0) {
+          problems.add('$path: ada kartu tanpa tepi tegas');
+        }
         // Di atas garis tipis perlu jarak sedikit supaya tidak mepet.
         final covered = w.covered(inset == _buttons ? inset : inset + 8);
         if (covered.isNotEmpty) {

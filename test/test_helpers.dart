@@ -76,9 +76,6 @@ Future<void> renameVenue(WidgetTester tester, String name) async {
   await tester.pumpAndSettle();
   await tester.tap(button);
   await tester.pumpAndSettle();
-  await tester.enterText(
-    find.widgetWithText(TextFormField, 'Nama tempat'),
-    name,
-  );
+  await tester.enterText(find.byKey(const ValueKey('nama-tempat')), name);
   await tester.pumpAndSettle();
 }

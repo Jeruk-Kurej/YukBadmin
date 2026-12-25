@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yukbadmin/app/router.dart';
@@ -6,9 +7,12 @@ import 'package:yukbadmin/core/widgets/mascot.dart';
 import 'package:yukbadmin/features/content/data/content_models.dart';
 import 'package:yukbadmin/features/content/data/content_repository.dart';
 import 'package:yukbadmin/features/content/state/content_providers.dart';
-import 'package:yukbadmin/features/content/widgets/article_body.dart';
-import 'package:yukbadmin/features/content/widgets/fact_detail.dart';
+import 'package:yukbadmin/features/content/widgets/article_art.dart';
 import 'package:yukbadmin/features/content/widgets/legend_card.dart';
+import 'package:yukbadmin/features/content/widgets/legend_quote.dart';
+import 'package:yukbadmin/features/content/data/article_text.dart';
+import 'package:yukbadmin/features/content/widgets/fact_items.dart';
+import 'package:yukbadmin/features/content/widgets/article_blocks.dart';
 import 'package:yukbadmin/features/pb/state/providers.dart';
 import 'package:yukbadmin/main.dart';
 
@@ -17,33 +21,68 @@ void main() {
   Article seed(String id) => seedArticles.firstWhere((a) => a.id == id);
 
   group('Isi artikel', () {
-    test('baris 1. 2. 3. jadi langkah bernomor, bukan satu paragraf', () {
-      final blocks = parseArticleBody(seed('a-1').body);
+    test('baris 1. 2. 3. jadi daftar poin, bukan satu paragraf', () {
+      final blocks = parseArticleBody(
+        'Pembuka.\n\n1. Amati lawan.\n2. Cari sebabnya.\n3. Siapkan strategi.',
+      );
       final steps = blocks.whereType<ArticleBullets>().single;
-      expect(steps.ordered, isTrue);
-      expect(steps.items, hasLength(3));
-      expect(steps.items.first.text, startsWith('Di gim pertama'));
-      expect(steps.items.last.text, startsWith('Setelah main'));
-    });
-
-    test('istilah di langkah bernomor tetap terpisah', () {
-      final steps = parseArticleBody(seed('a-6').body)
-          .whereType<ArticleBullets>()
-          .single;
-      expect(steps.items.map((i) => i.term), [
-        'Kuda-kuda',
-        'Langkah kaki',
-        'Bertahan',
-        'Serangan dasar',
+      expect(steps.items.map((i) => i.text), [
+        'Amati lawan.',
+        'Cari sebabnya.',
+        'Siapkan strategi.',
       ]);
     });
 
-    test('poin dan langkah yang berurutan tetap dua daftar', () {
-      final lists = parseArticleBody('- satu\n- dua\n1. Mulai\n2. Selesai')
+    test('istilah di baris bernomor tetap terpisah', () {
+      final steps = parseArticleBody(
+        '1. Pukulan serang: Latih smash.\n2. Kuda-kuda: Turunkan badan.',
+      ).whereType<ArticleBullets>().single;
+      expect(steps.items.map((i) => i.term), ['Pukulan serang', 'Kuda-kuda']);
+      expect(steps.items.last.text, 'Turunkan badan.');
+    });
+
+    test('ucapan asli terpisah dari tempat dan tanggalnya', () {
+      final quote =
+          parseArticleBody(
+                'Pembuka.\n\n“Main saja dulu.”\nAntara, 27 Februari 2024',
+              ).last
+              as ArticleQuote;
+      expect(quote.text, 'Main saja dulu.');
+      expect(quote.from, 'Antara, 27 Februari 2024');
+
+      // Tanda kutip lurus dari papan ketik HP juga terbaca.
+      final plain = parseArticleBody('"Main saja dulu."').single;
+      expect((plain as ArticleQuote).text, 'Main saja dulu.');
+      expect(plain.from, isNull);
+    });
+
+    test('kata berkutip di tengah kalimat bukan ucapan', () {
+      for (final text in [
+        '“Aku” atau “kamu”, pilih satu.',
+        'Kata pelatih, "tenang dulu".',
+        '“Aku” dan “kamu”',
+      ]) {
+        final block = parseArticleBody(text).single;
+        expect((block as ArticleParagraph).text, text);
+      }
+    });
+
+    test('baris bertanda dan bernomor jadi satu daftar yang sama', () {
+      final list = parseArticleBody('- satu\n- dua\n1. Mulai\n2. Selesai')
           .whereType<ArticleBullets>()
-          .toList();
-      expect(lists.map((l) => l.ordered), [false, true]);
-      expect(lists.map((l) => l.items.length), [2, 2]);
+          .single;
+      expect(list.items.map((i) => i.text), [
+        'satu',
+        'dua',
+        'Mulai',
+        'Selesai',
+      ]);
+    });
+
+    test('nomor yang melompat bukan lanjutan daftarnya', () {
+      final blocks = parseArticleBody('1. Mulai\n2. Lanjut\n5. Bukan langkah');
+      expect((blocks.first as ArticleBullets).items, hasLength(2));
+      expect((blocks.last as ArticleParagraph).text, '5. Bukan langkah');
     });
 
     test('angka di awal kalimat biasa bukan langkah', () {
@@ -87,43 +126,52 @@ void main() {
   });
 
   group('Daftar jenis', () {
-    List<FactItem>? merged(String id) {
-      final a = seed(id);
-      for (final list in parseArticleBody(a.body).whereType<ArticleBullets>()) {
-        final items = mergeFactItems(a.items, list);
-        if (items != null) return items;
-      }
-      return null;
-    }
+    List<FactItem>? merged(List<ArticleItem> items, String body) =>
+        mergeFactItems(
+          items,
+          parseArticleBody(body).whereType<ArticleBullets>().single,
+        );
 
     test(
       'poin yang sama dengan daftar jenis digabung, tidak ditulis dua kali',
       () {
-        final u = merged('a-8')!;
-        expect(u.map((i) => i.name), ['3U', '4U', '5U']);
-        expect(u.first.text, '85–89 gram. Paling berat di antara ketiganya.');
-        expect(u[1].text, '80–84 gram.');
+        final u = merged(const [
+          ArticleItem(name: '3U', description: '85–89 gram. Paling berat.'),
+          ArticleItem(name: '4U', description: '80–84 gram.'),
+        ], '- 3U: 85–89 gram\n- 4U: 80–84 gram')!;
+        expect(u.map((i) => i.name), ['3U', '4U']);
+        expect(u.map((i) => i.text), [
+          '85–89 gram. Paling berat.',
+          '80–84 gram.',
+        ]);
 
         // Penjelasan di isi lebih lengkap, jadi itu yang dipakai. Urutannya
         // tetap urutan daftar jenis.
-        final head = merged('a-9')!;
-        expect(head.map((i) => i.name), [
-          'Head heavy',
-          'Even balance',
-          'Head light',
-        ]);
-        expect(head.first.alias, 'kepala berat');
-        expect(head.first.text, startsWith('Berat lebih banyak di kepala'));
-        expect(head.first.text, contains('Badminton Warehouse'));
-        expect(head[1].text, 'Jalan tengah di antara keduanya.');
-
-        expect(merged('a-11')!.map((i) => i.alias), ['towel grip', null]);
+        final head = merged(
+          const [
+            ArticleItem(name: 'Head heavy', description: 'Berat di kepala.'),
+            ArticleItem(name: 'Head light'),
+          ],
+          '- Head light: berat di gagang, lebih mudah ganti arah\n'
+          '- Head heavy (kepala berat): berat lebih banyak di kepala raket',
+        )!;
+        expect(head.map((i) => i.name), ['Head heavy', 'Head light']);
+        expect(head.map((i) => i.alias), ['kepala berat', null]);
+        expect(head.first.text, 'Berat lebih banyak di kepala raket.');
+        expect(head.last.text, startsWith('Berat di gagang'));
       },
     );
 
     test('poin yang membahas hal lain tidak digabung', () {
-      expect(merged('a-10'), isNull);
-      expect(merged('a-12'), isNull);
+      const items = [
+        ArticleItem(name: 'Lebih kendur'),
+        ArticleItem(name: 'Lebih kencang'),
+      ];
+      expect(merged(items, '- 20–22 lbs: Anak-anak.'), isNull);
+      expect(
+        merged(items, '- 20–22 lbs: Anak-anak.\n- 22–24 lbs: Pemain baru.'),
+        isNull,
+      );
     });
   });
 
@@ -179,7 +227,8 @@ void main() {
           final title = a.isLegend ? legendQuote(a) : a.title;
           expect(find.text(title), findsOneWidget, reason: a.id);
           if (a.isLegend) {
-            expect(find.text(a.personName!), findsOneWidget, reason: a.id);
+            // Di pita fotonya dan di bawah ucapannya.
+            expect(find.text(a.personName!), findsNWidgets(2), reason: a.id);
             expect(find.text(a.personRole!), findsOneWidget, reason: a.id);
           }
           for (final i in a.items) {
@@ -194,6 +243,110 @@ void main() {
         }
       });
     }
+
+    /// Tulisan "Sumber: …" tanpa ikon di ujungnya.
+    final sourceLine = find
+        .descendant(
+          of: find.textContaining('Sumber:'),
+          matching: find.byType(RichText),
+        )
+        .first;
+
+    /// Gaya [text] di tulisan yang memuatnya, juga kalau hanya sebagian
+    /// tulisannya bergaya itu.
+    TextStyle? styleOf(WidgetTester tester, String text) {
+      TextStyle? found;
+      void walk(InlineSpan span, TextStyle above) {
+        final style = above.merge(span.style);
+        if (span is! TextSpan) return;
+        if (span.text?.trim() == text) found = style;
+        for (final child in span.children ?? const <InlineSpan>[]) {
+          walk(child, style);
+        }
+      }
+
+      final line = tester.renderObject<RenderParagraph>(sourceLine);
+      walk(line.text, const TextStyle());
+      return found;
+    }
+
+    testWidgets('nama sumber bergaris bawah dan lebih besar dari isinya', (
+      tester,
+    ) async {
+      await open(tester, seed('a-1'));
+      final name = styleOf(tester, 'CNN Indonesia');
+      expect(name?.decoration, TextDecoration.underline);
+      expect(name?.fontSize, 17);
+      expect(name?.fontVariations, contains(const FontVariation('wght', 700)));
+      // Hanya namanya yang bergaris, kata "Sumber:" tidak.
+      expect(
+        styleOf(tester, 'Sumber:')?.decoration,
+        isNot(TextDecoration.underline),
+      );
+      final button = find.ancestor(
+        of: find.textContaining('Sumber:'),
+        matching: find.byType(TextButton),
+      );
+      expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
+      // Sudut tombolnya tidak memotong huruf pertama.
+      expect(
+        tester
+            .widget<Material>(
+              find.descendant(of: button, matching: find.byType(Material)),
+            )
+            .clipBehavior,
+        Clip.none,
+      );
+      expect(
+        tester.getSemantics(button),
+        isSemantics(label: 'Sumber: CNN Indonesia', isButton: true),
+      );
+    });
+
+    testWidgets('nama sumber yang turun baris tetap rapi', (tester) async {
+      await open(tester, seed('a-4'), size: const Size(320, 9000), scale: 1.3);
+      final line = tester.getRect(sourceLine);
+      final icon = tester.getRect(find.byIcon(Icons.open_in_new_rounded));
+      // Dua baris: ikonnya tetap menempel di kata terakhir.
+      expect(icon.center.dy, greaterThan(line.center.dy));
+      expect(icon.right, lessThan(line.right - 60));
+      // Dan tidak menempel ke garis di atasnya.
+      final rule = tester.getRect(find.byType(Divider).last);
+      expect(line.top - rule.bottom, greaterThanOrEqualTo(12));
+    });
+
+    testWidgets('asal foto di bawah topik dan tanggalnya', (tester) async {
+      final a = seed('a-15');
+      await open(tester, a);
+      final about = tester.getRect(find.textContaining('Tim YukBadmin'));
+      final credit = tester.getRect(find.text(a.photoCredit!));
+      expect(credit.top, greaterThanOrEqualTo(about.bottom));
+      expect(credit.top - about.bottom, lessThan(8));
+    });
+
+    testWidgets('topik dan tanggal menempel di bawah sumbernya', (
+      tester,
+    ) async {
+      // a-1 tanpa tombol Perlengkapan, a-8 dengan tombolnya.
+      for (final id in ['a-1', 'a-8']) {
+        final a = seed(id);
+        await open(tester, a);
+        final source = tester.getRect(sourceLine);
+        final about = tester.getRect(
+          find.text(
+            '${a.topic.label} · ${a.author} · ${articleDate(a.publishedAt)}',
+          ),
+        );
+        expect(about.top - source.bottom, inInclusiveRange(2, 8), reason: id);
+        expect(about.left, source.left, reason: id);
+      }
+      expect(
+        tester.getRect(find.text('Lihat raket di Perlengkapan')).top,
+        greaterThan(
+          tester.getRect(find.textContaining('Tim YukBadmin')).bottom,
+        ),
+      );
+    });
 
     testWidgets('jawaban langsung di bawah pertanyaan', (tester) async {
       final a = seed('a-8');
@@ -223,21 +376,215 @@ void main() {
       expect(find.text(a.summary), findsOneWidget);
     });
 
-    testWidgets('langkah latihan legenda tampil satu per satu di papannya', (
+    testWidgets('pesan legenda di papannya bernomor, tanpa gambar bawaan', (
       tester,
     ) async {
       await open(tester, seed('a-1'));
-      final board = find.byType(PracticeBoard);
+      final board = find.byType(TipBoard);
       expect(board, findsOneWidget);
-      for (final t in ['Cara melatihnya di PB', '1', '2', '3']) {
-        expect(
-          find.descendant(of: board, matching: find.text(t)),
-          findsOneWidget,
-          reason: t,
-        );
+      Finder inBoard(Finder f) => find.descendant(of: board, matching: f);
+      for (final t in [
+        '3 pesan Susy buat kamu',
+        'Amati lawanmu',
+        'Cari tahu kenapa kalah',
+        'Siapkan strategi',
+      ]) {
+        expect(inBoard(find.textContaining(t)), findsOneWidget, reason: t);
       }
+      for (final n in ['1', '2', '3']) {
+        expect(inBoard(find.text(n)), findsOneWidget, reason: n);
+      }
+      expect(inBoard(find.byType(ArticlePicture)), findsNothing);
+      // Langsung setelah kalimat pembuka, sebelum ucapannya.
+      final top = tester.getRect(board).top;
+      expect(
+        top,
+        greaterThan(
+          tester.getRect(find.textContaining('Susy minta pemain')).bottom,
+        ),
+      );
+      expect(top, lessThan(tester.getRect(find.byType(LegendQuote)).top));
+    });
+
+    Article points(
+      List<ArticleItem> items, {
+      String body = 'Pembuka.',
+      String? title = '3 pesan uji',
+    }) => Article(
+      id: 'uji-poin',
+      topic: ArticleTopic.mental,
+      title: 'Greysia Polii: tenang dulu',
+      summary: 'Ringkas',
+      body: body,
+      publishedAt: DateTime(2026, 12, 1),
+      personName: 'Greysia Polii',
+      itemsTitle: title,
+      items: items,
+    );
+
+    testWidgets('poin tanpa gambar tampil tanpa gambar, tulisannya lebar', (
+      tester,
+    ) async {
+      const long =
+          'Tarik napas pelan, lihat senarmu, lalu pikirkan satu pukulan '
+          'berikutnya saja.';
+      await open(
+        tester,
+        points([
+          ArticleItem(
+            name: 'Bergambar',
+            description: '$long A',
+            imagePath: 'https://cdn.uji/target.jpg',
+          ),
+          const ArticleItem(name: 'Kosong', description: '$long B'),
+        ]),
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.byType(ArticlePicture), findsOneWidget);
+      double height(String end) =>
+          tester.getSize(find.textContaining('$long $end')).height;
+      expect(height('B'), lessThan(height('A')));
+    });
+
+    testWidgets('semua poin tanpa gambar: papannya tetap rapi', (tester) async {
+      await open(
+        tester,
+        points(const [
+          ArticleItem(name: 'Amati lawanmu', description: 'Cari celahnya.'),
+          ArticleItem(name: 'Cukup judulnya'),
+        ]),
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.text('3 pesan uji'), findsOneWidget);
+      expect(find.text('Cukup judulnya'), findsOneWidget);
+      expect(find.byType(ArticlePicture), findsNothing);
+    });
+
+    testWidgets('huruf sangat besar: tulisan poin turun ke bawah nomornya', (
+      tester,
+    ) async {
+      const items = [
+        ArticleItem(name: 'Fokus', description: 'Satu poin.'),
+        ArticleItem(name: 'Tenang', description: 'Tarik napas.'),
+      ];
+      await open(tester, points(items));
+      double left(String t) => tester.getTopLeft(find.text(t)).dx;
+      expect(left('Tenang'), greaterThan(left('2')));
+
+      await open(tester, points(items), size: const Size(320, 5000), scale: 2);
+      expect(tester.takeException(), isNull);
+      expect(left('Tenang'), left('2'));
+      // Tidak ada kata yang patah di tengah.
+      expect(
+        tester.getSize(find.text('Tenang')).height,
+        tester.getSize(find.text('Fokus')).height,
+      );
+    });
+
+    testWidgets('foto sendiri di poin bisa diperbesar', (tester) async {
+      await open(
+        tester,
+        points(const [
+          ArticleItem(name: 'Tarik napas', imagePath: '/napas.jpg'),
+          ArticleItem(name: 'Lihat senar'),
+        ]),
+      );
+      expect(
+        find.bySemanticsLabel('Perbesar gambar Tarik napas'),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel('Perbesar gambar Lihat senar'),
+        findsNothing,
+      );
+    });
+
+    testWidgets('daftar di isi tulisan lama tetap jadi papan bernomor', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        points(
+          const [],
+          title: null,
+          body:
+              'Pembuka.\n\nPesan lamanya:\n1. Amati: Cari celahnya.\n'
+              '2. Catat: Tulis sebabnya.',
+        ),
+      );
+      final board = find.byType(TipBoard);
+      Finder inBoard(Finder f) => find.descendant(of: board, matching: f);
+      expect(board, findsOneWidget);
+      expect(inBoard(find.text('Amati')), findsOneWidget);
+      expect(inBoard(find.text('2')), findsOneWidget);
       // Titik dua pengantarnya tidak ikut jadi judul.
-      expect(find.text('Cara melatihnya di PB:'), findsNothing);
+      expect(inBoard(find.text('Pesan lamanya')), findsOneWidget);
+      expect(find.byType(ArticlePicture), findsNothing);
+    });
+
+    testWidgets('nama legenda di dalam kartu ucapannya, tanpa foto kecil', (
+      tester,
+    ) async {
+      final a = seed('a-3');
+      final said = parseArticleBody(a.body).whereType<ArticleQuote>().single;
+      await open(tester, a);
+      final box = find.byType(LegendQuote);
+      Finder inBox(Finder f) => find.descendant(of: box, matching: f);
+      expect(box, findsOneWidget);
+      // Dibaca pembaca layar lengkap dengan tanda kutipnya, sekali saja.
+      final label = tester
+          .getSemantics(inBox(find.text('${said.text}”')))
+          .label;
+      expect('“'.allMatches(label), hasLength(1));
+      expect(label, contains('“${said.text}”'));
+      expect(inBox(find.byType(LegendPortrait)), findsNothing);
+      expect(inBox(find.text(a.personName!)), findsOneWidget);
+      // Media dan tanggalnya hanya catatan tim.
+      expect(find.text(said.from!), findsNothing);
+      // Kanan bawah, setelah ucapannya. Di bawah kartunya tidak ada nama lagi.
+      final name = tester.getRect(inBox(find.text(a.personName!)));
+      final words = tester.getRect(inBox(find.text('${said.text}”')));
+      expect(name.top, greaterThan(words.bottom));
+      expect(name.right, words.right);
+      expect(name.bottom, lessThan(tester.getRect(box).bottom - 12));
+      // Setelah papannya, sebelum sumbernya.
+      final top = tester.getRect(box).top;
+      expect(top, greaterThan(tester.getRect(find.byType(TipBoard)).bottom));
+      expect(top, lessThan(tester.getRect(find.textContaining('Sumber:')).top));
+    });
+
+    testWidgets('tulisan tanpa ucapan asli tidak diberi tanda kutip', (
+      tester,
+    ) async {
+      final a = Article(
+        id: 'uji-tips',
+        topic: ArticleTopic.mental,
+        title: 'Greysia Polii: tenang dulu',
+        summary: 'Ringkas',
+        body: 'Pembuka.\n\n1. Tarik napas: Pelan-pelan.\n\nPenutup biasa.',
+        publishedAt: DateTime(2026, 12, 1),
+        personName: 'Greysia Polii',
+      );
+      await open(tester, a);
+      expect(find.byType(LegendQuote), findsNothing);
+      expect(find.text('Penutup biasa.'), findsOneWidget);
+      // Papannya tetap berjudul walau penulisnya lupa memberi judul.
+      expect(find.text(TipBoard.defaultTitle), findsOneWidget);
+    });
+
+    testWidgets('kotak biru di setiap artikel selalu berjudul', (tester) async {
+      for (final a in seedArticles) {
+        await open(tester, a);
+        for (final e in find.byType(ArticleBoard).evaluate()) {
+          final title = (e.widget as ArticleBoard).title;
+          expect(title.trim(), isNotEmpty, reason: a.id);
+          expect(find.text(title), findsOneWidget, reason: a.id);
+        }
+      }
+    });
+
+    test('tanggal artikel ditulis lengkap', () {
+      expect(articleDate(DateTime(2026, 12, 4)), '4 Desember 2026');
     });
 
     testWidgets('gambar jenis tetap bisa diperbesar', (tester) async {
@@ -268,5 +615,57 @@ void main() {
       // Berfoto: maskotnya tidak ikut.
       expect(find.byType(Mascot), findsNothing);
     });
+
+    for (final (name, second, third) in [
+      ('berdampingan', 'Sepatu badminton', null),
+      ('kode pendek', '4U', '5U'),
+      ('bersusun', 'Sepatu badminton', 'Sepatu tenis'),
+    ]) {
+      testWidgets('jenis yang gambarnya dihapus tampil tulisannya saja '
+          '($name)', (tester) async {
+        Article kinds(List<String?> art) => Article(
+          id: 'uji-jenis-${art.where((a) => a != null).length}',
+          topic: ArticleTopic.raket,
+          title: 'Apa bedanya?',
+          summary: 'Ringkas',
+          body: 'Isi',
+          publishedAt: DateTime(2026, 12, 1),
+          items: [
+            for (final (i, n) in [
+              if (second == '4U') '3U' else 'Sepatu lari',
+              second,
+              ?third,
+            ].indexed)
+              ArticleItem(
+                name: n,
+                description: 'Keterangan $n.',
+                imagePath: art[i] == null ? null : articleArt(art[i]!),
+              ),
+          ],
+        );
+        for (final art in [
+          ['3u', null, '5u'],
+          [null, null, null],
+          ['3u', '4u', '5u'],
+        ]) {
+          final a = kinds(art);
+          await open(tester, a);
+          expect(tester.takeException(), isNull);
+          expect(
+            find.byType(ArticlePicture),
+            findsNWidgets(a.items.where((i) => i.imagePath != null).length),
+          );
+          for (final i in a.items) {
+            expect(find.text(i.name), findsOneWidget);
+          }
+          // Semua namanya mulai sejajar, juga kalau hanya sebagian bergambar.
+          if (art.contains(null) && art.nonNulls.isNotEmpty) {
+            expect({
+              for (final i in a.items) tester.getTopLeft(find.text(i.name)).dx,
+            }, hasLength(1));
+          }
+        }
+      });
+    }
   });
 }

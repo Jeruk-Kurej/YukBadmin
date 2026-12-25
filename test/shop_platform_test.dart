@@ -291,7 +291,8 @@ void main() {
     testWidgets('lembar ganti paket: pilihan tidak hilang saat ditutup', (
       tester,
     ) async {
-      final c = await start(tester);
+      // Layar tinggi supaya masih ada tempat di luar lembar untuk ditekan.
+      final c = await start(tester, size: const Size(390, 1000));
       c.read(routerProvider).go('/toko-saya/paket');
       await tester.pumpAndSettle();
       await tapVisible(tester, find.text('Minta ganti paket'));
@@ -329,11 +330,18 @@ void main() {
       await tapVisible(tester, find.byType(YbSwitch));
       expect(c.read(ownShopProvider).products.single.inStock, isFalse);
 
-      await tapVisible(
-        tester,
-        find.byTooltip('Ubah atau hapus Grip Uji Lembut'),
-      );
+      final more = find.byTooltip('Ubah atau hapus Grip Uji Lembut');
+      await tapVisible(tester, more);
       expect(find.byType(PopupMenuItem<bool>), findsNothing);
+      // Tepi kanannya lurus dengan tombolnya, tidak menempel di tepi layar.
+      expect(
+        tester
+            .getRect(find.widgetWithText(MenuItemButton, 'Ubah produk'))
+            .right,
+        tester
+            .getRect(find.ancestor(of: more, matching: find.byType(IconButton)))
+            .right,
+      );
       expect(
         find.widgetWithText(MenuItemButton, 'Ubah produk'),
         findsOneWidget,
@@ -378,7 +386,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       // Tombol hari bisa ditekan lewat pembaca layar.
-      final day = find.bySemanticsLabel('Sen');
+      final day = find.bySemanticsLabel('Senin');
       expect(
         tester
             .getSemantics(day)
@@ -682,7 +690,11 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     await tapVisible(tester, find.byTooltip('Ubah atau hapus Grip Uji Lembut'));
-    expect(find.text('Hapus produk'), findsOneWidget);
+    final menu = tester.getRect(
+      find.widgetWithText(MenuItemButton, 'Hapus produk'),
+    );
+    expect(menu.left, greaterThanOrEqualTo(8));
+    expect(menu.right, lessThanOrEqualTo(312));
     expect(tester.takeException(), isNull);
     await tester.tapAt(const Offset(10, 300));
     await tester.pumpAndSettle();

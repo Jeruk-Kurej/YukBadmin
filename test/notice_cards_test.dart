@@ -366,10 +366,17 @@ void main() {
       remindedAt: _now.subtract(Duration(hours: hoursAgo)),
     );
 
-    Future<void> open(WidgetTester tester, List<SessionEvent> events) async {
-      tester.view.physicalSize = const Size(390, 1600);
+    Future<void> open(
+      WidgetTester tester,
+      List<SessionEvent> events, {
+      double width = 390,
+      double textScale = 1,
+    }) async {
+      tester.view.physicalSize = Size(width, 1600);
       tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = textScale;
       addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
@@ -399,6 +406,27 @@ void main() {
       expect(find.text('Bayar'), findsNWidgets(2));
       expect(find.textContaining('kabar lagi'), findsNothing);
       expect(find.text('Tutup'), findsNothing);
+    });
+
+    testWidgets('layar sempit: waktunya di bawah nama PB, bukan di samping', (
+      tester,
+    ) async {
+      final events = [_session(DateTime(2026, 12, 8, 19), due: reminded(23))];
+      Rect at(String text) => tester.getRect(find.text(text));
+
+      await open(tester, events);
+      expect(
+        at('23\u00A0jam lalu').left,
+        greaterThan(at('PB Kok Kuning').right),
+      );
+
+      await tester.pumpWidget(const SizedBox());
+      await open(tester, events, width: 320, textScale: 1.3);
+      expect(at('23\u00A0jam lalu').left, at('PB Kok Kuning').left);
+      expect(
+        at('23\u00A0jam lalu').top,
+        greaterThanOrEqualTo(at('PB Kok Kuning').bottom),
+      );
     });
 
     testWidgets('tiga kabar dilipat, bisa dibuka dan ditutup lagi', (
@@ -447,6 +475,11 @@ void main() {
       expect(find.text('Ikut'), findsNothing);
       expect(find.text('Bayar'), findsNWidgets(3));
       expect(find.text('Tutup'), findsOneWidget);
+
+      // Pesannya hilang sendiri, tidak terus menutupi tombol di bawahnya.
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(find.text('Kamu tidak ikut Latihan rutin.'), findsNothing);
     });
   });
 }

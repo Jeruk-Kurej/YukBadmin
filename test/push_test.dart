@@ -7,6 +7,8 @@ import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'package:yukbadmin/core/data/local_store.dart';
 import 'package:yukbadmin/core/notifications/phone_notifications.dart';
 import 'package:yukbadmin/core/notifications/push_notifications.dart';
+import 'package:yukbadmin/features/account/data/activity_feed.dart'
+    show NoticeKind;
 import 'package:yukbadmin/features/account/state/phone_alerts.dart';
 import 'package:yukbadmin/features/account/state/push_registration.dart';
 import 'package:yukbadmin/features/club/data/club_models.dart';
@@ -318,6 +320,22 @@ void main() {
       await settle();
       return c;
     }
+
+    test('semua kabar dari server hanya muncul sekali', () async {
+      final c = await run(server: true);
+      phone.sent.clear();
+      c.read(_alerts.notifier).set([
+        for (final kind in NoticeKind.values)
+          (key: '${kind.name}|pb-2|x', title: kind.name, body: ''),
+      ]);
+      await settle();
+      expect(
+        NoticeKind.values.map((k) => k.name).toSet().difference({
+          ...phone.sent,
+        }),
+        {'reminder', 'short', 'newOwner', 'managerInvite', 'managerAnswer'},
+      );
+    });
 
     test('dikirim server: app hanya menampilkan yang lain', () async {
       await run(server: true);

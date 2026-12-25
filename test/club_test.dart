@@ -35,6 +35,18 @@ class _CountingMembership extends MembershipNotifier {
   Future<void> reload() async => reloads++;
 }
 
+/// Mengundang Sari Dewi, member yang punya akun, jadi pengurus.
+void invite(ManageNotifier manage) {
+  final id = manage.acceptJoin(
+    account: 'sari@contoh.id',
+    name: 'Sari Dewi',
+    whatsapp: '6281311112222',
+    level: null,
+    type: MemberType.tetap,
+  );
+  manage.recordInvite(manage.state.members.firstWhere((m) => m.id == id));
+}
+
 class _FakePicker implements PhotoPicker {
   var _n = 0;
 
@@ -178,24 +190,13 @@ void main() {
       expect(due.proof?.path, '/bukti-2.jpg');
     });
 
-    test('pengurus diundang lalu dikeluarkan', () {
-      final sari = notifier().inviteCoManager(
-        name: ' Sari Dewi ',
-        whatsapp: '6281311112222',
-      );
-      expect(state().coManagers.single.name, 'Sari Dewi');
-      expect(sari.status, CoManagerStatus.diundang);
-      notifier().removeCoManager(sari.id);
-      expect(state().coManagers, isEmpty);
-    });
-
     test('semua data baru tersimpan dan terbaca lagi dari JSON', () {
       final andi = notifier().addMember(name: 'Andi', type: MemberType.tetap);
       final e = state().events.single;
       notifier().setRsvp(e.id, andi.id, Rsvp.ikut);
       notifier().submitProof(e.id, andi.id, '/bukti.jpg');
       notifier().rejectProof(e.id, andi.id, 'Nominal tidak sesuai');
-      notifier().inviteCoManager(name: 'Sari', whatsapp: '6281311112222');
+      invite(notifier());
 
       final restored = manageStateFromJson(
         jsonDecode(jsonEncode(manageStateToJson(state()))),
@@ -479,48 +480,6 @@ void main() {
       },
     );
 
-    testWidgets('undang pengurus dengan validasi, lalu batalkan undangan', (
-      tester,
-    ) async {
-      final c = await start(tester, withPb: true);
-      c.read(routerProvider).push('/kelola/pengurus');
-      await tester.pumpAndSettle();
-      expect(find.text('Kamu · Pemilik'), findsOneWidget);
-
-      // PB Gratis hanya punya satu pengurus: undangan ditahan dan
-      // dijelaskan, tanpa membuka formulir.
-      await tap(tester, find.text('Undang pengurus'));
-      expect(find.text('Pengurus tambahan'), findsOneWidget);
-      expect(find.text('Kirim undangan'), findsNothing);
-      await tap(tester, find.text('Nanti'));
-
-      c.read(manageProvider.notifier).extendPlusLocal(1, c.read(nowProvider)());
-      await tester.pumpAndSettle();
-      await tap(tester, find.text('Undang pengurus'));
-      await tap(tester, find.text('Kirim undangan'));
-      expect(find.text('Isi nama pengurus, minimal 2 huruf.'), findsOneWidget);
-
-      Finder field(int i) => find.byType(TextFormField).at(i);
-      await tester.enterText(field(0), 'Sari Dewi');
-      await tester.pumpAndSettle();
-      await tester.enterText(field(1), '0812 3456 7890');
-      await tap(tester, find.text('Kirim undangan'));
-      expect(
-        find.text('Nomor ini sudah terdaftar sebagai pengurus.'),
-        findsOneWidget,
-      );
-
-      await tester.enterText(field(1), '0813 1111 2222');
-      await tap(tester, find.text('Kirim undangan'));
-      expect(find.text('Menunggu diterima'), findsOneWidget);
-      expect(c.read(manageProvider).coManagers.single.name, 'Sari Dewi');
-
-      await tap(tester, find.byTooltip('Batalkan undangan Sari Dewi'));
-      expect(find.text('Batalkan undangan Sari Dewi?'), findsOneWidget);
-      await tap(tester, find.text('Batalkan undangan'));
-      expect(c.read(manageProvider).coManagers, isEmpty);
-    });
-
     testWidgets('layar baru di layar kecil dan teks besar tidak meluber', (
       tester,
     ) async {
@@ -532,7 +491,7 @@ void main() {
       final event = c.read(manageProvider).events.single;
       n.saveAttendance(event.id, {andi.id});
       n.submitProof(event.id, andi.id, '/b.jpg');
-      n.inviteCoManager(name: 'Sari Dewi', whatsapp: '6281311112222');
+      invite(n);
 
       final router = c.read(routerProvider);
       for (final path in [

@@ -292,11 +292,14 @@ void main() {
 
       testWidgets('ikon pin peta yang dipilih terlihat', (tester) async {
         await start(tester, mode, '/cari/peta');
-        final pins = find.byIcon(Icons.sports_tennis);
+        final pins = find.byIcon(Icons.sports_tennis_rounded);
         await tester.tap(pins.first);
         await tester.pumpAndSettle();
         final chosen = find.byWidgetPredicate(
-          (w) => w is Icon && w.icon == Icons.sports_tennis && w.size == 24,
+          (w) =>
+              w is Icon &&
+              w.icon == Icons.sports_tennis_rounded &&
+              w.size == 24,
         );
         expect(
           contrast(

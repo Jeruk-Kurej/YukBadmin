@@ -5,7 +5,7 @@ import 'package:yukbadmin/app/theme.dart';
 import 'package:yukbadmin/core/widgets/discard_guard.dart';
 import 'package:yukbadmin/core/widgets/yb_brand.dart';
 import 'package:yukbadmin/features/manage/pages/manage_widgets.dart'
-    show PageHeader;
+    show YbFormHeader;
 
 /// Tombol kembali selalu utuh di bawah jam dan bisa ditekan, di posisi gulir
 /// mana pun, juga saat gulirannya berhenti di tengah kepala layar.
@@ -59,9 +59,9 @@ void main() {
           builder: (context) => Scaffold(
             body: Center(
               child: TextButton(
-                onPressed: () => Navigator.of(
-                  context,
-                ).push(MaterialPageRoute<void>(builder: (_) => page)),
+                onPressed: () =>
+                    Navigator.of(context)
+                        .push(MaterialPageRoute<void>(builder: (_) => page)),
                 child: const Text('Buka layar'),
               ),
             ),
@@ -214,7 +214,7 @@ void main() {
               child: ListView(
                 padding: const EdgeInsets.all(12),
                 children: const [
-                  PageHeader(title: 'Paket PB'),
+                  YbFormHeader(title: 'Paket PB'),
                   SizedBox(height: 1200),
                 ],
               ),
@@ -256,7 +256,7 @@ void main() {
         back: false,
         content: 1200,
         trailing: YbNightPill(
-          icon: Icons.add,
+          icon: Icons.add_rounded,
           label: 'Tambah',
           onPressed: () => tapped++,
         ),

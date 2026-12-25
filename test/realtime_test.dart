@@ -9,7 +9,9 @@ import 'package:yukbadmin/core/data/local_store.dart';
 import 'package:yukbadmin/features/competition/data/competition_models.dart';
 import 'package:yukbadmin/features/competition/state/competition_providers.dart';
 import 'package:yukbadmin/features/content/state/content_providers.dart';
+import 'package:yukbadmin/features/manage/data/manager_invite.dart';
 import 'package:yukbadmin/features/manage/state/manage_providers.dart';
+import 'package:yukbadmin/features/manage/state/manager_invites.dart';
 import 'package:yukbadmin/features/pb/state/providers.dart';
 
 final _now = DateTime(2026, 12, 4, 10);
@@ -25,13 +27,27 @@ class _FakeSource implements RealtimeSource {
   }
 }
 
+/// Mencatat berapa kali undangan pengurus diambil dari server.
+class _Invites implements ManagerInvites {
+  var fetches = 0;
+
+  @override
+  Future<ManagerNews> fetch() async {
+    fetches++;
+    return const ManagerNews();
+  }
+
+  @override
+  Object? noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 void main() {
   final binding = TestWidgetsFlutterBinding.ensureInitialized();
   late MemoryLocalStore store;
   late _FakeSource source;
   late DateTime now;
 
-  ProviderContainer make({bool signIn = true}) {
+  ProviderContainer make({bool signIn = true, ManagerInvites? invites}) {
     store = MemoryLocalStore();
     source = _FakeSource();
     now = _now;
@@ -40,6 +56,7 @@ void main() {
         localStoreProvider.overrideWithValue(store),
         nowProvider.overrideWithValue(() => now),
         realtimeSourceProvider.overrideWithValue(source),
+        if (invites != null) managerInvitesProvider.overrideWithValue(invites),
       ],
     );
     addTearDown(c.dispose);
@@ -92,6 +109,18 @@ void main() {
     await wait();
     expect(before, isNotEmpty);
     expect(await c.read(articlesProvider.future), isEmpty);
+  });
+
+  test('undangan pengurus dan jawabannya sampai tanpa dibuka ulang', () async {
+    final invites = _Invites();
+    final c = make(invites: invites);
+    c.listen(managerNewsProvider, (_, _) {});
+    await wait();
+    final before = invites.fetches;
+    // Server mengabarkannya lewat baris member orangnya.
+    source.controller.add('members');
+    await wait();
+    expect(invites.fetches, before + 1);
   });
 
   test('perubahan beruntun digabung jadi satu pemuatan', () async {

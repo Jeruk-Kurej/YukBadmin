@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yukbadmin/app/router.dart';
+import 'package:yukbadmin/core/widgets/yb_brand.dart' show YbNightHeader;
 import 'package:yukbadmin/features/gear/data/advisor.dart';
 import 'package:yukbadmin/features/gear/data/gear_codec.dart';
 import 'package:yukbadmin/features/gear/data/gear_models.dart';
@@ -262,7 +263,15 @@ void main() {
 
       await tester.tap(find.text('Lihat saran'));
       await tester.pumpAndSettle();
-      expect(find.text('Hasil saran'), findsOneWidget);
+      final header = find.byType(YbNightHeader);
+      expect(
+        find.descendant(of: header, matching: find.text('Hasil saran')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: header, matching: find.text('Raket · Baru mulai')),
+        findsOneWidget,
+      );
       expect(find.text('Paling cocok'), findsOneWidget);
       expect(find.text('Alasannya'), findsWidgets);
       await tester.scrollUntilVisible(
@@ -378,7 +387,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Raket Uji Ringan'), findsOneWidget);
 
-      // Tombol ⋮ memperlihatkan bahwa produk bisa diubah atau dihapus.
+      // Tombol titik tiga memperlihatkan bahwa produk bisa diubah atau dihapus.
       await tester.tap(find.byTooltip('Ubah atau hapus Raket Uji Ringan'));
       await tester.pumpAndSettle();
       expect(find.text('Ubah produk'), findsOneWidget);

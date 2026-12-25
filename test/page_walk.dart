@@ -1,8 +1,12 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:yukbadmin/app/router.dart';
+import 'package:yukbadmin/app/theme.dart';
 import 'package:yukbadmin/features/admin/state/admin_providers.dart';
 import 'package:yukbadmin/features/auth/intro_page.dart';
 import 'package:yukbadmin/features/club/data/club_models.dart';
@@ -16,6 +20,26 @@ import 'package:yukbadmin/features/pb/data/pb_repository.dart';
 import 'package:yukbadmin/features/pb/state/providers.dart';
 import 'package:yukbadmin/features/shop/data/shop_offer.dart';
 import 'package:yukbadmin/main.dart';
+
+/// Memuat huruf asli app. Huruf bawaan tes jauh lebih lebar, jadi tesnya
+/// melihat baris patah dan ukuran yang tidak terjadi di HP.
+Future<void> loadAppFonts() async {
+  const fonts = {
+    YbFonts.isi: 'PlusJakartaSans',
+    YbFonts.judul: 'BricolageGrotesque',
+    YbFonts.skor: 'BarlowCondensed',
+  };
+  final files = Directory('assets/fonts').listSync().whereType<File>();
+  for (final MapEntry(key: family, value: name) in fonts.entries) {
+    final loader = FontLoader(family);
+    for (final f in files) {
+      if (f.path.contains(name) && f.path.endsWith('.ttf')) {
+        loader.addFont(Future.value(ByteData.sublistView(f.readAsBytesSync())));
+      }
+    }
+    await loader.load();
+  }
+}
 
 enum PageRole {
   guest,

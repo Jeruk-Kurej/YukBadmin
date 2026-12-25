@@ -11,6 +11,8 @@ import 'package:yukbadmin/app/router.dart';
 import 'package:yukbadmin/app/slider_shapes.dart';
 import 'package:yukbadmin/app/theme.dart';
 import 'package:yukbadmin/core/widgets/action_sheet.dart';
+import 'package:yukbadmin/core/widgets/delete_button.dart';
+import 'package:yukbadmin/core/widgets/select_mark.dart';
 import 'package:yukbadmin/core/widgets/time_wheel.dart';
 import 'package:yukbadmin/core/widgets/yb_brand.dart';
 import 'package:yukbadmin/core/widgets/yb_widgets.dart';
@@ -261,7 +263,7 @@ void main() {
     testWidgets('tombol kembali bulat dengan ikon platform', (tester) async {
       await pumpOn(
         tester,
-        const SizedBox(width: 390, child: PageHeader(title: 'Uji')),
+        const SizedBox(width: 390, child: YbFormHeader(title: 'Uji')),
       );
       expect(
         find.byIcon(ybIos ? CupertinoIcons.back : Icons.arrow_back_rounded),
@@ -279,7 +281,7 @@ void main() {
     testWidgets('judul halaman di tengah di kedua platform', (tester) async {
       await pumpOn(
         tester,
-        const SizedBox(width: 390, child: PageHeader(title: 'Uji')),
+        const SizedBox(width: 390, child: YbFormHeader(title: 'Uji')),
       );
       final dx = tester.getCenter(find.text('Uji')).dx;
       expect(dx, closeTo(400, 2));
@@ -313,8 +315,8 @@ void main() {
           title: 'Foto',
           message: 'Pilih sumber.',
           actions: const [
-            (label: 'Kamera', value: 'k'),
-            (label: 'Hapus foto', value: 'h'),
+            (label: 'Kamera', icon: Icons.photo_camera_outlined, value: 'k'),
+            (label: 'Hapus foto', icon: YbDeleteButton.icon, value: 'h'),
           ],
           destructiveValue: 'h',
         ),
@@ -324,6 +326,14 @@ void main() {
         ybIos ? findsOneWidget : findsNothing,
       );
       expect(find.byType(ListTile), ybIos ? findsNothing : findsNWidgets(2));
+      // iPhone menaruh pilihan merah paling atas dan tanpa ikon; Android
+      // menaruhnya di bawah, tiap baris berikon.
+      final red = tester.getCenter(find.text('Hapus foto')).dy;
+      final plain = tester.getCenter(find.text('Kamera')).dy;
+      expect(red, ybIos ? lessThan(plain) : greaterThan(plain));
+      for (final icon in [Icons.photo_camera_outlined, YbDeleteButton.icon]) {
+        expect(find.byIcon(icon), ybIos ? findsNothing : findsOneWidget);
+      }
       expect(
         tester.widget<Text>(find.text('Hapus foto')).style!.color,
         YbColors.error,
@@ -448,6 +458,71 @@ void main() {
         expect(node.rect.height, greaterThanOrEqualTo(ybMinTap), reason: label);
       }
       semantics.dispose();
+    }, variant: both);
+
+    testWidgets('tujuh kotak sebaris di 360 dp, celahnya ikut bisa ditekan', (
+      tester,
+    ) async {
+      const days = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+      final taps = <String>[];
+      Widget chips(double textScale) => MediaQuery(
+        data: MediaQueryData(textScaler: TextScaler.linear(textScale)),
+        child: SizedBox(
+          width: 360 - 32,
+          child: YbEqualChips(
+            children: [
+              for (final day in days)
+                YbChoiceChip(
+                  label: day,
+                  round: true,
+                  selected: false,
+                  onTap: () => taps.add(day),
+                ),
+            ],
+          ),
+        ),
+      );
+      double top(String day) => tester.getCenter(find.text(day)).dy;
+
+      await pumpOn(tester, chips(1));
+      expect({for (final day in days) top(day)}, hasLength(1));
+      // Tepat di sebelah kiri tengah celah antara Sen dan Sel.
+      final between =
+          (tester.getCenter(find.text('Sen')) +
+              tester.getCenter(find.text('Sel'))) /
+          2;
+      await tester.tapAt(between - const Offset(2, 0));
+      await tester.tapAt(between + const Offset(2, 0));
+      expect(taps, ['Sen', 'Sel']);
+
+      // Tulisan besar: empat di atas, tiga di bawah.
+      await pumpOn(tester, chips(2));
+      expect(top('Kam'), top('Sen'));
+      expect(top('Jum'), greaterThan(top('Sen')));
+      expect(tester.takeException(), isNull);
+    }, variant: both);
+
+    testWidgets('tanda pilihan: centang di iPhone, radio atau kotak di '
+        'Android', (tester) async {
+      Future<IconData?> mark({required bool selected, bool single = false}) =>
+          pumpOn(
+            tester,
+            SelectMark(selected: selected, single: single),
+          ).then((_) => tester.widget<Icon>(find.byType(Icon)).icon);
+      expect(
+        await mark(selected: true, single: true),
+        ybIos ? Icons.check_circle_rounded : Icons.radio_button_checked_rounded,
+      );
+      expect(
+        await mark(selected: true),
+        ybIos ? Icons.check_circle_rounded : Icons.check_box_rounded,
+      );
+      expect(
+        await mark(selected: false),
+        ybIos
+            ? Icons.radio_button_unchecked_rounded
+            : Icons.check_box_outline_blank_rounded,
+      );
     }, variant: both);
   });
 

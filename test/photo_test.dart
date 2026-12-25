@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:yukbadmin/app/router.dart';
+import 'package:yukbadmin/app/theme.dart';
 import 'package:yukbadmin/core/widgets/photo.dart';
 import 'package:yukbadmin/features/manage/state/manage_providers.dart';
 import 'package:yukbadmin/features/pb/data/pb_models.dart';
@@ -191,7 +192,8 @@ void main() {
     await tester.pumpAndSettle();
     await tap(tester, find.text('Tambah sampul'));
     await tap(tester, find.text('Pilih dari galeri'));
-    expect(find.text('Ubah sampul'), findsOneWidget);
+    expect(find.text('Ganti sampul'), findsOneWidget);
+    expect(find.byTooltip('Hapus sampul'), findsOneWidget);
   });
 
   testWidgets('pengurus membuka Ubah profil dari Detail PB lalu ganti sampul', (
@@ -204,9 +206,9 @@ void main() {
     expect(find.text('Gabung'), findsNothing);
     expect(find.text('Kelola PB'), findsOneWidget);
     await tap(tester, find.byTooltip('Ubah profil PB'));
-    expect(find.text('Pasang sampul'), findsOneWidget);
+    expect(find.text('Tambah sampul'), findsOneWidget);
 
-    await tap(tester, find.text('Pasang sampul'));
+    await tap(tester, find.text('Tambah sampul'));
     await tap(tester, find.text('Pilih dari galeri'));
     await tap(tester, find.text('Ganti sampul'));
     await tap(tester, find.text('Ambil foto'));
@@ -217,10 +219,68 @@ void main() {
     if (find.byTooltip('Ubah profil PB').evaluate().isNotEmpty) {
       await tap(tester, find.byTooltip('Ubah profil PB'));
     }
+    // Lembar gantinya hanya soal sumber foto; menghapus punya tombol sendiri.
     await tap(tester, find.text('Ganti sampul'));
-    await tap(tester, find.text('Hapus foto'));
-    await tap(tester, find.text('Hapus foto'));
-    expect(find.text('Pasang sampul'), findsOneWidget);
+    expect(find.text('Hapus foto'), findsNothing);
+    await tester.tapAt(const Offset(195, 20));
+    await tester.pumpAndSettle();
+    await tap(tester, find.byTooltip('Hapus sampul'));
+    expect(find.text('Tambah sampul'), findsOneWidget);
+    await tap(tester, find.text('Batalkan'));
+    expect(find.text('Ganti sampul'), findsOneWidget);
+    await tap(tester, find.byTooltip('Hapus sampul'));
+    expect(find.text('Tambah sampul'), findsOneWidget);
+  });
+
+  testWidgets('foto di formulir dihapus: yang di bawahnya diam di tempat', (
+    tester,
+  ) async {
+    String? path = '/foto-uji/poster.jpg';
+    final scroll = ScrollController();
+    addTearDown(scroll.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: buildYbTheme(),
+          home: Scaffold(
+            body: StatefulBuilder(
+              builder: (context, setState) => SingleChildScrollView(
+                controller: scroll,
+                child: Column(
+                  children: [
+                    const SizedBox(height: 600),
+                    PhotoField(
+                      path: path,
+                      title: 'Poster lomba',
+                      noun: 'poster',
+                      addLabel: 'Tambah poster',
+                      preview: const SizedBox(height: 400),
+                      onChanged: (value) => setState(() => path = value),
+                    ),
+                    const Text('Nama lomba'),
+                    const SizedBox(height: 1200),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    scroll.jumpTo(700);
+    await tester.pump();
+    final before = tester.getTopLeft(find.text('Nama lomba')).dy;
+    await tester.tap(find.byTooltip('Hapus poster'));
+    await tester.pump();
+    expect(find.text('Tambah poster').hitTestable(), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('Nama lomba')).dy,
+      moreOrLessEquals(before, epsilon: 2),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Batalkan'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Hapus poster'), findsOneWidget);
   });
 
   testWidgets('tombol Ubah profil tidak tampil di PB orang lain', (
@@ -248,7 +308,7 @@ void main() {
     expect(find.byTooltip('Ubah profil PB'), findsOneWidget);
     c.read(routerProvider).go('/kelola/profil');
     await tester.pumpAndSettle();
-    expect(find.text('Pasang sampul'), findsOneWidget);
+    expect(find.text('Tambah sampul'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

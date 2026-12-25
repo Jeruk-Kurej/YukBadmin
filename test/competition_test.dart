@@ -245,7 +245,7 @@ void main() {
       await type(tester, 'Biaya pendaftaran', '50000');
       await type(tester, 'WhatsApp penyelenggara', '081234567890');
       if (poster) {
-        await tapVisible(tester, find.text('Pilih poster'));
+        await tapVisible(tester, find.text('Tambah poster'));
         await tester.tap(find.text('Pilih dari galeri'));
         await tester.pumpAndSettle();
       }

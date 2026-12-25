@@ -1,10 +1,6 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:yukbadmin/app/theme.dart';
 import 'package:yukbadmin/features/club/data/club_models.dart';
 import 'package:yukbadmin/features/content/state/content_providers.dart';
 import 'package:yukbadmin/features/manage/data/manage_models.dart';
@@ -13,37 +9,20 @@ import 'package:yukbadmin/features/pb/state/providers.dart';
 
 import 'page_walk.dart';
 
-/// Semua halaman di layar yang sempit: tidak ada kata yang patah di tengah,
-/// dan tidak ada tulisan yang terpotong.
+/// Semua halaman di layar yang sempit dan dengan huruf HP yang dibesarkan:
+/// tidak ada kata yang patah di tengah, dan tidak ada tulisan yang terpotong.
 ///
-/// Di HP terkecil dengan tulisan besar, isi kartu dan contoh isian boleh
-/// terpotong. Judul dan tulisan tombol tetap tidak boleh.
+/// Di HP terkecil dan di huruf dua kali lebih besar (batas yang diminta
+/// panduan Apple), isi kartu dan contoh isian boleh terpotong. Judul dan
+/// tulisan tombol tetap tidak boleh.
 const _phones = [
   (name: 'HP kecil', size: Size(320, 640), text: 1.3, strict: false),
   (name: 'HP biasa', size: Size(360, 740), text: 1.15, strict: true),
+  (name: 'Huruf dua kali', size: Size(360, 800), text: 2.0, strict: false),
 ];
 
 void main() {
-  // Huruf aslinya dimuat: huruf bawaan tes jauh lebih lebar.
-  setUpAll(() async {
-    const fonts = {
-      YbFonts.isi: 'PlusJakartaSans',
-      YbFonts.judul: 'BricolageGrotesque',
-      YbFonts.skor: 'BarlowCondensed',
-    };
-    final files = Directory('assets/fonts').listSync().whereType<File>();
-    for (final MapEntry(key: family, value: name) in fonts.entries) {
-      final loader = FontLoader(family);
-      for (final f in files) {
-        if (f.path.contains(name) && f.path.endsWith('.ttf')) {
-          loader.addFont(
-            Future.value(ByteData.sublistView(f.readAsBytesSync())),
-          );
-        }
-      }
-      await loader.load();
-    }
-  });
+  setUpAll(loadAppFonts);
 
   /// Tulisan yang salah di layar sekarang.
   Iterable<String> wrong(WidgetTester tester, bool strict) sync* {
@@ -71,7 +50,11 @@ void main() {
         yield 'terpotong: "$text"';
       }
       if (button?.renderObject case final RenderBox outer) {
-        final label = box.localToGlobal(Offset.zero) & box.size;
+        // Tulisan di dalam FittedBox digambar lebih kecil dari ukurannya.
+        final label = MatrixUtils.transformRect(
+          box.getTransformTo(null),
+          Offset.zero & box.size,
+        );
         final area = outer.localToGlobal(Offset.zero) & outer.size;
         if (label.top < area.top + 3 || label.bottom > area.bottom - 3) {
           yield 'tulisan tombol keluar dari tombolnya: "$text"';

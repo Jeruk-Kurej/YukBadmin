@@ -139,8 +139,9 @@ void main() {
     });
 
     for (final brightness in Brightness.values) {
-      testWidgets('kartu bergaris rambut; bayangan hanya di mode terang '
-          '(${brightness.name})', (tester) async {
+      testWidgets('kartu bertepi tegas tanpa bayangan (${brightness.name})', (
+        tester,
+      ) async {
         YbColors.use(brightness);
         addTearDown(() => YbColors.use(Brightness.light));
         await tester.pumpWidget(
@@ -149,6 +150,46 @@ void main() {
               children: [
                 YbCard(child: Text('Kartu')),
                 YbGroup(children: [Text('Baris')]),
+              ],
+            ),
+          ),
+        );
+        for (final type in [YbCard, YbGroup]) {
+          final card = find.byType(type);
+          final shape =
+              tester
+                      .widget<Material>(
+                        find
+                            .descendant(
+                              of: card,
+                              matching: find.byType(Material),
+                            )
+                            .first,
+                      )
+                      .shape!
+                  as RoundedRectangleBorder;
+          expect(shape.side, BorderSide(color: YbDepth.popEdge, width: 1.5));
+          final shadows = tester
+              .widgetList<DecoratedBox>(
+                find.descendant(of: card, matching: find.byType(DecoratedBox)),
+              )
+              .map((w) => w.decoration)
+              .whereType<BoxDecoration>()
+              .where((d) => d.boxShadow?.isNotEmpty ?? false);
+          expect(shadows, isEmpty, reason: '$type');
+        }
+      });
+
+      testWidgets('kartu formulir bergaris rambut; bayangan hanya di mode '
+          'terang (${brightness.name})', (tester) async {
+        YbColors.use(brightness);
+        addTearDown(() => YbColors.use(Brightness.light));
+        await tester.pumpWidget(
+          wrap(
+            const Column(
+              children: [
+                YbCard(look: YbCardLook.soft, child: Text('Kartu')),
+                YbGroup(look: YbCardLook.soft, children: [Text('Baris')]),
               ],
             ),
           ),
@@ -239,23 +280,25 @@ void main() {
       expect(tester.takeException(), isNull);
     }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
-    testWidgets('layar kecil dan teks besar: judul seksi panjang tidak '
-        'meluber', (tester) async {
-      tester.view.physicalSize = const Size(320, 640);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
-      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      await tester.pumpWidget(
-        wrap(
-          const YbSectionTitle(
-            'Tips dan edukasi untuk pemain pemula',
-            action: 'Lihat semua',
+    for (final (width, text) in [(320.0, 1.3), (320.0, 2.0)]) {
+      testWidgets('judul seksi panjang dan tautannya muat di ${width.round()} '
+          'dengan huruf $text', (tester) async {
+        tester.view.physicalSize = Size(width, 640);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        tester.platformDispatcher.textScaleFactorTestValue = text;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await tester.pumpWidget(
+          wrap(
+            const YbSectionTitle(
+              'Tips dan edukasi untuk pemain pemula',
+              action: 'Lihat semua',
+            ),
           ),
-        ),
-      );
-      expect(tester.takeException(), isNull);
-    });
+        );
+        expect(tester.takeException(), isNull);
+      });
+    }
 
     for (final brightness in Brightness.values) {
       group('ikon baris (${brightness.name})', () {
