@@ -25,6 +25,8 @@ import '../../manage/pages/manage_widgets.dart'
         parseRupiah,
         rupiahDecoration;
 import '../../manage/state/manage_providers.dart' show nowProvider;
+import '../../moderation/data/moderation.dart' show ModerationTarget;
+import '../../moderation/pages/admin_moderation.dart';
 import '../../shop/data/shop_backend.dart';
 import '../../shop/data/shop_offer.dart';
 import '../../shop/pages/subscription_card.dart' show OfferDetails;
@@ -187,6 +189,13 @@ class _AdminShopDetailPageState extends ConsumerState<AdminShopDetailPage> {
     );
   }
 
+  Widget _moderation(Shop shop) => AdminModerationCard(
+    target: ModerationTarget.toko,
+    id: shop.id,
+    name: shop.name,
+    suspended: shop.hidden,
+  );
+
   @override
   Widget build(BuildContext context) {
     final shops = ref.watch(allShopsProvider);
@@ -231,6 +240,7 @@ class _AdminShopDetailPageState extends ConsumerState<AdminShopDetailPage> {
       body = ListView(
         padding: EdgeInsets.fromLTRB(16, 0, 16, ybScrollBottom(context)),
         children: [
+          if (shop.hidden) ...[_moderation(shop), const SizedBox(height: 20)],
           YbCard(
             highlight: shop.status == ShopStatus.menungguTinjauan,
             child: Column(
@@ -449,6 +459,10 @@ class _AdminShopDetailPageState extends ConsumerState<AdminShopDetailPage> {
                     ],
                   ),
           ),
+          if (shop.status == ShopStatus.aktif && !shop.hidden) ...[
+            const SizedBox(height: 28),
+            _moderation(shop),
+          ],
         ],
       );
     }

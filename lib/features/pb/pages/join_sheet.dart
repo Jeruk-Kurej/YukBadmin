@@ -14,6 +14,7 @@ import '../data/pb_models.dart';
 import '../state/join_request_providers.dart';
 import '../state/providers.dart';
 import 'contact_sheet.dart';
+import '../../moderation/pages/pb_actions.dart' show closedPbText;
 
 /// Bar bawah Detail PB. PB yang punya pengurus di app: "Gabung" sebagai jalur
 /// utama dan "Tanya" lewat WhatsApp di sebelahnya. PB yang belum punya
@@ -37,7 +38,7 @@ class JoinBar extends ConsumerWidget {
       icon: const Icon(Icons.chat_bubble_outline_rounded, size: 20),
       label: const Text('Tanya pengurus'),
     );
-    if (!signedIn) return ask;
+    if (!signedIn && pb.isOpen) return ask;
 
     // Pengurus PB ini tidak perlu gabung: langsung ke Kelola PB.
     final manages = ref.watch(manageProvider.select((s) => s.pb?.id)) == pb.id;
@@ -58,6 +59,13 @@ class JoinBar extends ConsumerWidget {
       label: const Text('Buka di PB-ku'),
     );
     if (member) return openClub;
+    if (closedPbText(pb) case final text?) {
+      return Text(
+        text,
+        style: YbText.body(size: 14, color: YbColors.muted),
+        textAlign: TextAlign.center,
+      );
+    }
     if (!accepts) return ask;
 
     return switch (mine?.status) {

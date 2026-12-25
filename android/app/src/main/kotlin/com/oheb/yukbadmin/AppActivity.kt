@@ -18,8 +18,11 @@ import io.flutter.plugin.common.MethodChannel
 class AppActivity : FlutterActivity() {
     private var channel: MethodChannel? = null
 
-    /** App dibuka dari notifikasi dan Flutter belum menanganinya. */
-    private var openedFromNotification = false
+    /**
+     * Topik notifikasi yang membuka app dan belum ditangani Flutter. Kosong
+     * kalau topiknya tidak diketahui.
+     */
+    private var openedTopic: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Dipasang sebelum layar ini terlihat supaya ikut terhitung.
@@ -53,12 +56,12 @@ class AppActivity : FlutterActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         noteOpened(intent)
-        if (openedFromNotification) channel?.invokeMethod("opened", null)
+        if (openedTopic != null) channel?.invokeMethod("opened", null)
     }
 
     private fun noteOpened(intent: Intent) {
         if (intent.getBooleanExtra(PhoneNotifications.EXTRA_OPENED, false)) {
-            openedFromNotification = true
+            openedTopic = intent.getStringExtra(PhoneNotifications.EXTRA_TOPIC).orEmpty()
         }
     }
 
@@ -88,12 +91,13 @@ class AppActivity : FlutterActivity() {
                     title = call.argument<String>("title").orEmpty(),
                     body = call.argument<String>("body"),
                     id = call.argument<Int>("id") ?: 0,
+                    topic = call.argument<String>("topic"),
                 )
                 result.success(null)
             }
             "takeOpened" -> {
-                result.success(openedFromNotification)
-                openedFromNotification = false
+                result.success(openedTopic)
+                openedTopic = null
             }
             "version" -> result.success(Build.VERSION.SDK_INT)
             else -> result.notImplemented()

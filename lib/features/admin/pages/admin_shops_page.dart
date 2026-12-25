@@ -8,8 +8,9 @@ import '../../../core/widgets/yb_widgets.dart';
 import '../../competition/data/competition_models.dart' show shortDate;
 import '../../gear/data/gear_models.dart';
 import '../../gear/state/gear_providers.dart';
-import '../../manage/pages/manage_widgets.dart' show confirmDestructive;
 import '../../manage/state/manage_providers.dart' show nowProvider;
+import '../../moderation/data/moderation.dart' show ModerationTarget;
+import '../../moderation/state/moderation_providers.dart';
 
 /// Kelompok toko di tab Toko admin.
 enum AdminShopGroup {
@@ -28,7 +29,7 @@ enum AdminShopGroup {
 }
 
 /// Tab Toko mode Admin: pengajuan kerja sama yang perlu ditinjau, toko
-/// aktif, dan menurunkan toko yang bermasalah.
+/// aktif, dan yang dinonaktifkan. Menonaktifkannya lewat detail toko.
 class AdminShopsPage extends ConsumerStatefulWidget {
   const AdminShopsPage({super.key});
 
@@ -37,38 +38,7 @@ class AdminShopsPage extends ConsumerStatefulWidget {
 }
 
 class _AdminShopsPageState extends ConsumerState<AdminShopsPage> {
-  String? _busyId;
   AdminShopGroup _group = AdminShopGroup.pengajuan;
-
-  Future<void> _toggle(Shop shop) async {
-    if (!shop.hidden) {
-      final ok = await confirmDestructive(
-        context,
-        title: 'Turunkan ${shop.name}?',
-        message:
-            'Produk toko ini hilang dari Perlengkapan walau kerja samanya '
-            'aktif. Kamu bisa menayangkannya lagi kapan saja.',
-        confirmLabel: 'Turunkan',
-      );
-      if (!ok || !mounted) return;
-    }
-    setState(() => _busyId = shop.id);
-    try {
-      await ref
-          .read(hiddenShopsProvider.notifier)
-          .setHidden(shop.id, !shop.hidden);
-    } on Exception {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Gagal menyimpan. Periksa koneksi, lalu coba lagi.'),
-          ),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _busyId = null);
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -156,30 +126,17 @@ class _AdminShopsPageState extends ConsumerState<AdminShopsPage> {
                 itemBuilder: (s) => YbListRow(
                   icon: Icons.storefront_outlined,
                   title: s.name,
-                  subtitle: s.hidden ? '${status(s)} · Diturunkan' : status(s),
-                  chevron: _group != AdminShopGroup.aktif,
-                  onTap: () => context.push('/admin/toko/${s.id}'),
-                  trailing: _group == AdminShopGroup.aktif
-                      ? SizedBox(
-                          width: 104,
-                          child: OutlinedButton(
-                            style: OutlinedButton.styleFrom(
-                              minimumSize: const Size(104, 40),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                              ),
-                            ),
-                            onPressed: _busyId == null
-                                ? () => _toggle(s)
-                                : null,
-                            child: Text(
-                              s.hidden ? 'Tayangkan' : 'Turunkan',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
+                  subtitle: status(s),
+                  footer: s.hidden
+                      ? _Suspended(s.id)
+                      : s.deleteAt != null
+                      ? const YbStatusText(
+                          'Sedang dihapus pemiliknya',
+                          tone: YbTagTone.neutral,
                         )
-                      : s.status == ShopStatus.ditawari
+                      : null,
+                  onTap: () => context.push('/admin/toko/${s.id}'),
+                  trailing: s.status == ShopStatus.ditawari
                       ? const YbTag('Ditawari', tone: YbTagTone.pending)
                       : null,
                 ),
@@ -194,6 +151,27 @@ class _AdminShopsPageState extends ConsumerState<AdminShopsPage> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Status toko nonaktif, dan apakah pemiliknya minta ditinjau ulang.
+class _Suspended extends ConsumerWidget {
+  const _Suspended(this.shopId);
+
+  final String shopId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final waiting =
+        ref
+            .watch(moderationProvider((ModerationTarget.toko, shopId)))
+            .value
+            ?.waiting ??
+        false;
+    return YbStatusText(
+      waiting ? 'Minta ditinjau ulang' : 'Dinonaktifkan',
+      tone: waiting ? YbTagTone.warning : YbTagTone.error,
     );
   }
 }

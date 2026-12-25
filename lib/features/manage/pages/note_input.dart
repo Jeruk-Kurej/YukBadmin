@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
 import '../../../core/widgets/fit_text.dart';
 import '../../../core/widgets/photo.dart' show PhotoSource, photoPickerProvider;
 import '../../../core/widgets/yb_widgets.dart';
+import '../../pb_plus/pb_plus_models.dart' show PbPlusStatus;
+import '../../pb_plus/pb_plus_providers.dart' show pbPlusStatusProvider;
 import '../data/manage_models.dart';
 import '../data/photo_note_reader.dart' show PhotoNoteException;
 import '../state/manage_providers.dart';
@@ -111,7 +114,7 @@ class _NoteInputState extends ConsumerState<NoteInput> {
     String? error;
     List<ImportRow> rows = const [];
     try {
-      rows = await reader.read(path);
+      rows = await reader.read(path, pbId: ref.read(manageProvider).pb?.id);
       if (rows.isEmpty) {
         error = 'Tidak ada nama yang terbaca dari foto. Coba foto yang lebih terang dan tegak, atau tempel teksnya.';
       }
@@ -121,6 +124,8 @@ class _NoteInputState extends ConsumerState<NoteInput> {
       error = 'Gagal membaca foto. Coba lagi.';
     }
     if (!mounted) return;
+    // Sisa jatah fotonya berubah.
+    ref.invalidate(pbPlusStatusProvider);
     setState(() {
       _reading = false;
       _photoError = error;
@@ -129,6 +134,36 @@ class _NoteInputState extends ConsumerState<NoteInput> {
       }
     });
   }
+
+  /// Sisa jatah foto. Null selama belum diketahui; server tetap memeriksa.
+  PbPlusStatus? get _plan => ref.watch(pbPlusStatusProvider).value;
+
+  bool get _noPhotosLeft => _plan?.notesLeft == 0;
+
+  List<Widget> _photosGone(PbPlusStatus plan) => [
+    if (_photoError != null) ...[
+      FieldError(_photoError!),
+      const SizedBox(height: 8),
+    ],
+    plan.plus
+        ? YbEmptyState(
+            look: YbCardLook.edged,
+            icon: Icons.photo_camera_outlined,
+            title: 'Sudah ${plan.config.notesPlus} foto bulan ini',
+            message: 'Jatahnya terisi lagi bulan depan. Tempel teksnya dulu.',
+            actionLabel: 'Pakai chat atau teks',
+            onAction: () => widget.onSource(NoteSource.chat),
+          )
+        : YbEmptyState(
+            look: YbCardLook.edged,
+            icon: Icons.photo_camera_outlined,
+            title: 'Foto percobaanmu sudah habis',
+            message:
+                'PB Plus bisa membaca foto terus. Tempel teks tetap gratis.',
+            actionLabel: 'Lihat PB Plus',
+            onAction: () => context.push('/kelola/paket'),
+          ),
+  ];
 
   List<Widget> _photoStep() => [
     if (_photoError != null) ...[
@@ -166,6 +201,15 @@ class _NoteInputState extends ConsumerState<NoteInput> {
       ),
     ),
     const SizedBox(height: 12),
+    if (_plan case final plan? when !plan.plus) ...[
+      _Note(
+        icon: Icons.photo_camera_outlined,
+        text:
+            'Sisa ${plan.notesLeft} dari ${plan.config.notesFree} foto '
+            'percobaan. Yang gagal dibaca tidak dihitung.',
+      ),
+      const SizedBox(height: 8),
+    ],
     _Note(
       icon: Icons.lock_outline_rounded,
       text: 'Foto dibaca AI Google dan bisa dipakai untuk mengembangkan layanannya.',
@@ -226,7 +270,7 @@ class _NoteInputState extends ConsumerState<NoteInput> {
             ],
             const SizedBox(height: 16),
             if (widget.source == NoteSource.foto && _photoReady)
-              ..._photoStep()
+              ...(_noPhotosLeft ? _photosGone(_plan!) : _photoStep())
             else if (widget.source == NoteSource.foto)
               YbEmptyState(
                 look: YbCardLook.edged,
@@ -320,7 +364,9 @@ class _NoteInputState extends ConsumerState<NoteInput> {
           ],
         ),
       ),
-      bar: widget.source == NoteSource.foto && _photoReady
+      bar: widget.source == NoteSource.foto && _photoReady && _noPhotosLeft
+          ? null
+          : widget.source == NoteSource.foto && _photoReady
           ? BottomActionBar(
               children: [
                 if (_reading)

@@ -242,6 +242,7 @@ class _SessionCard extends ConsumerWidget {
                     const SizedBox(height: 2),
                     Text(
                       '${event.timeRange} · ${event.venue}'
+                      '${event.quota == null ? '' : ' · Kuota ${event.quota}'}'
                       '${seriesOf(event.id) == null ? '' : ' · Berulang'}',
                       style: YbText.body(size: 14, color: YbColors.muted),
                     ),
@@ -250,7 +251,7 @@ class _SessionCard extends ConsumerWidget {
                       status,
                       style: YbText.body(size: 13, weight: FontWeight.w500),
                     ),
-                    if (!event.start.isBefore(now)) _QuotaLink(event: event),
+                    _EditLink(event: event),
                   ],
                 ),
               ),
@@ -308,35 +309,33 @@ class _SessionCard extends ConsumerWidget {
   }
 }
 
-/// "Kuota 16 · Ubah" atau "Atur kuota" di kartu sesi mendatang.
-class _QuotaLink extends ConsumerWidget {
-  const _QuotaLink({required this.event});
+/// "Kuota 16" dan tautan "Ubah sesi" di kartu sesi.
+class _EditLink extends StatelessWidget {
+  const _EditLink({required this.event});
 
   final SessionEvent event;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final quota = event.quota;
+  Widget build(BuildContext context) {
+    void open() => showEditSessionSheet(context, event);
     return Semantics(
       button: true,
-      label: quota == null
-          ? 'Atur kuota pemain'
-          : 'Ubah kuota pemain, sekarang $quota',
+      label: 'Ubah sesi ${event.title}',
       excludeSemantics: true,
-      onTap: () => _editQuota(context, ref),
+      onTap: open,
       child: InkWell(
         borderRadius: BorderRadius.circular(YbRadius.sm),
-        onTap: () => _editQuota(context, ref),
+        onTap: open,
         child: ConstrainedBox(
           constraints: BoxConstraints(minHeight: ybMinTap),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.groups_outlined, size: 16, color: YbColors.primary),
+              Icon(Icons.edit_outlined, size: 16, color: YbColors.primary),
               const SizedBox(width: 6),
               Flexible(
                 child: Text(
-                  quota == null ? 'Atur kuota' : 'Kuota $quota · Ubah',
+                  'Ubah sesi',
                   style: YbText.body(
                     size: 13,
                     weight: FontWeight.w600,
@@ -349,58 +348,6 @@ class _QuotaLink extends ConsumerWidget {
         ),
       ),
     );
-  }
-
-  Future<void> _editQuota(BuildContext context, WidgetRef ref) async {
-    final formKey = GlobalKey<FormState>();
-    final result = await showDialog<({int? quota})>(
-      context: context,
-      builder: (_) => TextControllerScope(
-        initialText: event.quota?.toString() ?? '',
-        builder: (context, controller) => YbAlertCard(
-          title: Text('Kuota pemain', style: YbText.display(size: 18)),
-          content: Form(
-            key: formKey,
-            child: Semantics(
-              label: 'Kuota pemain',
-              child: TextFormField(
-                controller: controller,
-                autofocus: true,
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                decoration: const InputDecoration(
-                  hintText: 'Misal: 16',
-                  helperText:
-                      'Kosongkan kalau tanpa batas. Kalau ditambah, daftar '
-                      'tunggu otomatis masuk. Yang sudah ikut tidak dikeluarkan.',
-                  helperMaxLines: 6,
-                ),
-                autovalidateMode: AutovalidateMode.onUserInteractionIfError,
-                validator: quotaError,
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Batal'),
-            ),
-            TextButton(
-              onPressed: () {
-                if (formKey.currentState!.validate()) {
-                  Navigator.of(context)
-                      .pop((quota: parseQuota(controller.text)));
-                }
-              },
-              child: const Text('Simpan'),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (result != null) {
-      ref.read(manageProvider.notifier).setQuota(event.id, result.quota);
-    }
   }
 }
 
@@ -455,6 +402,13 @@ enum _Span {
 
 /// K15 Buat sesi.
 Future<void> showCreateSessionSheet(BuildContext context) =>
+    _showSessionSheet(context, null);
+
+/// Mengubah [event] di lembar yang sama dengan Buat sesi, tanpa pengulangan.
+Future<void> showEditSessionSheet(BuildContext context, SessionEvent event) =>
+    _showSessionSheet(context, event);
+
+Future<void> _showSessionSheet(BuildContext context, SessionEvent? event) =>
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -466,18 +420,25 @@ Future<void> showCreateSessionSheet(BuildContext context) =>
       // Lembar panjang tidak sampai ke bawah bilah status, supaya tombol
       // Tutup tetap bisa ditekan.
       useSafeArea: true,
-      builder: (_) => const _CreateSessionSheet(),
+      builder: (_) => _SessionSheet(event: event),
     );
 
-class _CreateSessionSheet extends ConsumerStatefulWidget {
-  const _CreateSessionSheet();
+class _SessionSheet extends ConsumerStatefulWidget {
+  const _SessionSheet({required this.event});
+
+  /// Sesi yang diubah. Null berarti membuat sesi baru.
+  final SessionEvent? event;
 
   @override
-  ConsumerState<_CreateSessionSheet> createState() =>
-      _CreateSessionSheetState();
+  ConsumerState<_SessionSheet> createState() => _SessionSheetState();
 }
 
-class _CreateSessionSheetState extends ConsumerState<_CreateSessionSheet> {
+class _SessionSheetState extends ConsumerState<_SessionSheet> {
+  SessionEvent? get _old => widget.event;
+
+  /// Kehadirannya sudah dicatat, jadi tanggal dan jamnya tidak diubah lagi.
+  bool get _locked => _old?.attendanceSaved ?? false;
+
   /// Ada isian yang diubah dan belum disimpan.
   var _dirty = false;
 
@@ -487,17 +448,30 @@ class _CreateSessionSheetState extends ConsumerState<_CreateSessionSheet> {
   });
 
   final _form = GlobalKey<FormState>();
-  final _title = TextEditingController(text: 'Latihan rutin');
-  late final _venue = TextEditingController(
-    text: ref.read(manageProvider).pb?.venue ?? '',
+  late final _title = TextEditingController(
+    text: _old?.title ?? 'Latihan rutin',
   );
-  final _quota = TextEditingController();
-  late DateTime _date = _today.add(const Duration(days: 1));
-  late TimeOfDay _start = _usualTimes(_date).$1;
-  late TimeOfDay _end = _usualTimes(_date).$2;
+  late final _venue = TextEditingController(
+    text: _old?.venue ?? ref.read(manageProvider).pb?.venue ?? '',
+  );
+  late final _quota = TextEditingController(
+    text: _old?.quota?.toString() ?? '',
+  );
+  late DateTime _date = switch (_old?.start) {
+    final s? => DateTime(s.year, s.month, s.day),
+    null => _today.add(const Duration(days: 1)),
+  };
+  late TimeOfDay _start = switch (_old?.start) {
+    final s? => TimeOfDay.fromDateTime(s),
+    null => _usualTimes(_date).$1,
+  };
+  late TimeOfDay _end = switch (_old?.end) {
+    final e? => TimeOfDay.fromDateTime(e),
+    null => _usualTimes(_date).$2,
+  };
 
   /// Jamnya sudah dipilih sendiri, jadi tidak ikut berganti dengan tanggal.
-  var _timePicked = false;
+  late var _timePicked = _old != null;
   String? _timeError;
   var _rule = RepeatRule.none;
   var _span = _Span.month1;
@@ -747,11 +721,13 @@ class _CreateSessionSheetState extends ConsumerState<_CreateSessionSheet> {
   }
 
   Future<void> _pickDate() async {
+    final earliest = _today.subtract(const Duration(days: 60));
     final picked = await pickYbDate(
       context,
       title: 'Tanggal sesi',
       initial: _date,
-      first: _today.subtract(const Duration(days: 60)),
+      // Sesi lama yang belum dicatat bisa lebih tua dari itu.
+      first: _date.isBefore(earliest) ? _date : earliest,
       last: _today.add(const Duration(days: 365)),
     );
     if (picked == null || picked == _date) return;
@@ -784,6 +760,60 @@ class _CreateSessionSheetState extends ConsumerState<_CreateSessionSheet> {
       _timePicked = true;
       _timeError = null;
     });
+  }
+
+  /// True kalau perubahannya tersimpan. Sesi berulang ditanya dulu mana saja
+  /// yang ikut diubah.
+  Future<bool> _saveEdit(SessionEvent old) async {
+    final start = _startOn(_date);
+    setState(
+      () => _timeError = _locked
+          ? null
+          : _minutes <= 0
+          ? 'Jam selesai harus setelah jam mulai.'
+          : sessionExists(
+              ref.read(manageProvider).events,
+              title: _title.text,
+              start: start,
+              minutes: _minutes,
+              except: {old.id},
+            )
+          ? '${_title.text.trim()} di tanggal dan jam itu sudah ada.'
+          : null,
+    );
+    if (!_form.currentState!.validate() || _timeError != null) {
+      showFirstError(_form);
+      return false;
+    }
+    final notifier = ref.read(manageProvider.notifier);
+    final later = _dirty ? notifier.editableLater(old).length : 0;
+    final withLater = later == 0
+        ? false
+        : await showYbActionSheet<bool>(
+            context,
+            title: 'Ubah sesi berulang?',
+            message: 'Hanya bagian yang kamu ubah yang ikut berganti.',
+            actions: [
+              (label: 'Ubah sesi ini saja', icon: Icons.event, value: false),
+              (
+                label: 'Ubah ini dan $later sesi berikutnya',
+                icon: Icons.date_range_outlined,
+                value: true,
+              ),
+            ],
+          );
+    if (withLater == null || !mounted) return false;
+    notifier.editEvent(
+      old.id,
+      title: _title.text,
+      start: _locked ? old.start : start,
+      durationMinutes: _locked ? old.durationMinutes : _minutes,
+      venue: _venue.text,
+      quota: parseQuota(_quota.text),
+      withLater: withLater,
+    );
+    setState(() => _dirty = false);
+    return true;
   }
 
   /// True kalau sesi tersimpan.
@@ -843,7 +873,7 @@ class _CreateSessionSheetState extends ConsumerState<_CreateSessionSheet> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               YbFormHeader(
-                title: 'Buat sesi',
+                title: _old == null ? 'Buat sesi' : 'Ubah sesi',
                 back: false,
                 trailing: IconButton(
                   tooltip: 'Tutup',
@@ -881,41 +911,52 @@ class _CreateSessionSheetState extends ConsumerState<_CreateSessionSheet> {
                       (v ?? '').trim().isEmpty ? 'Isi nama sesi.' : null,
                 ),
               ),
-              LabeledField(
-                label: 'Tanggal',
-                child: PickerField(
-                  icon: Icons.calendar_today_outlined,
-                  text: '${formatDate(_date)} ${_date.year}',
-                  onTap: _pickDate,
+              if (_locked)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: Text(
+                    'Tanggal dan jam terkunci karena kehadirannya sudah '
+                    'dicatat.',
+                    style: YbText.body(size: 14, color: YbColors.muted),
+                  ),
+                )
+              else ...[
+                LabeledField(
+                  label: 'Tanggal',
+                  child: PickerField(
+                    icon: Icons.calendar_today_outlined,
+                    text: '${formatDate(_date)} ${_date.year}',
+                    onTap: _pickDate,
+                  ),
                 ),
-              ),
-              Row(
-                children: [
-                  Expanded(
-                    child: LabeledField(
-                      label: 'Mulai',
-                      child: PickerField(
-                        icon: Icons.schedule_rounded,
-                        text: formatTimeOfDay(_start),
-                        onTap: () => _pickTime(start: true),
+                Row(
+                  children: [
+                    Expanded(
+                      child: LabeledField(
+                        label: 'Mulai',
+                        child: PickerField(
+                          icon: Icons.schedule_rounded,
+                          text: formatTimeOfDay(_start),
+                          onTap: () => _pickTime(start: true),
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: LabeledField(
-                      label: 'Selesai',
-                      child: PickerField(
-                        icon: Icons.schedule_rounded,
-                        text: formatTimeOfDay(_end),
-                        onTap: () => _pickTime(start: false),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: LabeledField(
+                        label: 'Selesai',
+                        child: PickerField(
+                          icon: Icons.schedule_rounded,
+                          text: formatTimeOfDay(_end),
+                          onTap: () => _pickTime(start: false),
+                        ),
                       ),
                     ),
-                  ),
-                ],
-              ),
-              if (_timeError != null) FieldError(_timeError!),
-              ..._repeatFields(),
+                  ],
+                ),
+                if (_timeError != null) FieldError(_timeError!),
+                if (_old == null) ..._repeatFields(),
+              ],
               LabeledField(
                 label: 'Tempat',
                 child: TextFormField(
@@ -945,9 +986,13 @@ class _CreateSessionSheetState extends ConsumerState<_CreateSessionSheet> {
                 ),
               ),
               YbSubmitButton(
-                onSubmit: _save,
+                onSubmit: switch (_old) {
+                  final old? => () => _saveEdit(old),
+                  null => _save,
+                },
+                spinner: false,
                 onDone: _close,
-                child: const Text('Simpan sesi'),
+                child: Text(_old == null ? 'Simpan sesi' : 'Simpan perubahan'),
               ),
             ],
           ),

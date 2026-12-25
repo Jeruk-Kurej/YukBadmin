@@ -25,6 +25,8 @@ import '../data/manage_models.dart';
 import '../state/manage_providers.dart';
 import '../state/manager_invites.dart' show managerNewsProvider;
 import 'manage_widgets.dart';
+import '../../moderation/pages/moderation_widgets.dart' show ClosingCard;
+import '../../moderation/state/moderation_providers.dart';
 
 /// K17 Pengurus PB: pemilik dan pengurus lain yang ikut mengelola.
 class ManagersPage extends ConsumerWidget {
@@ -220,7 +222,30 @@ class ManagersPage extends ConsumerWidget {
                 const SizedBox(height: 10),
                 const _AccessTable(),
                 const SizedBox(height: 28),
-                owner ? _HandOver(pb) : _Leave(pb),
+                if (!owner)
+                  _Leave(pb)
+                else if (pb.deleteAt case final at?)
+                  ClosingCard(
+                    what: 'PB ini',
+                    deleteAt: at,
+                    onCancel: () =>
+                        ref.read(moderationDeskProvider).cancelClosePb(pb.id),
+                  )
+                else ...[
+                  HandOverPb(pb),
+                  const SizedBox(height: 12),
+                  YbGroup(
+                    children: [
+                      YbListRow(
+                        icon: YbDeleteButton.icon,
+                        iconTone: YbTagTone.error,
+                        title: 'Hapus PB',
+                        subtitle: 'Bisa dibatalkan selama 7 hari.',
+                        onTap: () => context.push('/kelola/hapus-pb'),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
@@ -317,16 +342,16 @@ class _Person extends StatelessWidget {
 }
 
 /// Menyerahkan PB tanpa menghapus akun. Hanya tampil untuk pemilik.
-class _HandOver extends ConsumerStatefulWidget {
-  const _HandOver(this.pb);
+class HandOverPb extends ConsumerStatefulWidget {
+  const HandOverPb(this.pb, {super.key});
 
   final Pb pb;
 
   @override
-  ConsumerState<_HandOver> createState() => _HandOverState();
+  ConsumerState<HandOverPb> createState() => _HandOverState();
 }
 
-class _HandOverState extends ConsumerState<_HandOver> {
+class _HandOverState extends ConsumerState<HandOverPb> {
   bool _busy = false;
   String? _error;
 
@@ -485,6 +510,7 @@ class _AccessTable extends StatelessWidget {
     ('Melihat jadwal dan iurannya sendiri', 0),
     ('Mengubah profil PB, member, jadwal, kehadiran, dan iuran', 1),
     ('Mengundang dan mengeluarkan pengurus', 2),
+    ('Menyerahkan dan menghapus PB', 2),
   ];
 
   @override
