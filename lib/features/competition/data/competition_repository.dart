@@ -19,6 +19,9 @@ abstract interface class CompetitionRepository {
 
   /// Penyelenggara membatalkan pengajuannya.
   Future<void> cancel(String id);
+
+  /// Pembuatnya atau admin menghapus lomba ini untuk selamanya.
+  Future<void> delete(String id);
 }
 
 class LocalCompetitionRepository implements CompetitionRepository {
@@ -55,12 +58,28 @@ class LocalCompetitionRepository implements CompetitionRepository {
   ]);
 
   @override
-  Future<List<Competition>> fetchAll() async => _read();
+  Future<List<Competition>> fetchAll() async {
+    // Riwayat yang sudah lewat 30 hari dibuang, seperti di server.
+    final at = now();
+    final all = _read();
+    final kept = [
+      for (final c in all)
+        if (c.removeAt(at)?.isAfter(at) ?? true) c,
+    ];
+    if (kept.length != all.length) _write(kept);
+    return kept;
+  }
+
+  @override
+  Future<void> delete(String id) async => _write([
+    for (final c in _read())
+      if (c.id != id) c,
+  ]);
 
   @override
   Future<Competition> save(Competition c) async {
     final list = _read();
-    final saved = c.id.isEmpty
+    final entry = c.id.isEmpty
         ? Competition(
             id: 'l-${maxIdSeq(list.map((x) => x.id)) + 1}',
             title: c.title,
@@ -86,6 +105,7 @@ class LocalCompetitionRepository implements CompetitionRepository {
             mapsUrl: c.mapsUrl,
           )
         : c;
+    final saved = entry.copyWith(updatedAt: now());
     final exists = list.any((x) => x.id == saved.id);
     _write(
       exists

@@ -2,6 +2,22 @@
 
 Terakhir diperbarui: 25 Desember 2026, oleh Hanzelius. Sebelumnya oleh Bryan.
 
+## Pembaruan 25 Desember 2026 (malam): hapus dan nonaktif, ubah sesi, dan isi langganan
+
+Dari permintaan Hanzelius: PB, toko, lomba, dan sesi bisa diubah serta dihapus dengan aturan yang jelas, admin bisa menangani PB yang bermasalah, dan isi tiap paket dibedakan. Aturannya ada di `docs/DESIGN.md` dan `docs/SUPABASE.md`.
+
+- **Hapus PB dan toko** hanya oleh pemiliknya, dan bisa dibatalkan selama 7 hari. Semua member dikabari.
+- **Admin menonaktifkan, tidak menghapus.** Wajib dengan alasan. Pemiliknya melihat alasan itu dan bisa mengajukan tinjau ulang dari app. Admin punya tab PB untuk laporan dan PB baru.
+- **Keluar dari PB** dan **Laporkan PB** untuk pemain.
+- **Ubah sesi** mencakup jenis, nama, tanggal, jam, tempat, dan kuota. Member dikabari kalau jadwalnya berubah.
+- **Lomba** bisa dihapus penyelenggaranya. Yang selesai atau batal masuk riwayat, lalu terhapus sendiri setelah 30 hari.
+- **Paket toko** bisa diperpanjang langsung, dan pemiliknya diingatkan sebelum habis.
+- **Foto catatan dibaca AI:** PB Gratis 5 foto sekali saja, PB Plus sampai 100 foto per bulan. Foto yang gagal dibaca tidak dihitung.
+- **Statistik toko per paket:** Basic dasar, Plus lengkap, Pro lengkap dan nama peminat.
+- **Server, sudah dipasang:** `20261226090000_hapus_dan_nonaktif.sql`, `20261226100000_isi_langganan.sql`, dan `baca-catatan` yang baru.
+- **Dokumen UAT** ikut diperbarui: skenario K2, K4, K6, dan T4.
+- **Hasil:** 1.540 tes lolos, `flutter analyze` bersih, tes SQL lolos di Postgres sementara, dan 19 layar baru sudah dilihat di simulator iPhone (mode demo). Belum dicoba dari HP dengan akun sungguhan.
+
 ## Pembaruan 25 Desember 2026 (siang): gambar artikel pindah ke server
 
 Dari masukan Hanzelius: gambar artikel jangan ditaruh di folder app.

@@ -49,4 +49,8 @@ class SupabaseCompetitionRepository implements CompetitionRepository {
   @override
   Future<void> cancel(String id) =>
       client.rpc('cancel_competition', params: {'p_id': id});
+
+  @override
+  Future<void> delete(String id) =>
+      client.rpc('delete_competition', params: {'p_id': id});
 }

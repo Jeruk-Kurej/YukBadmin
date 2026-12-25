@@ -18,6 +18,7 @@ import '../manage/pages/manage_widgets.dart'
     show FieldError, confirmDestructive;
 import '../manage/data/ask_server.dart' show RequestFailure;
 import '../manage/state/manage_providers.dart' show myPbsProvider, nowProvider;
+import '../moderation/pages/moderation_widgets.dart' show GoneAndKept;
 import '../pb/data/pb_models.dart' show Pb;
 import '../pb/pages/pb_avatar.dart';
 import '../pb/state/providers.dart' show pbByIdProvider, sessionProvider;
@@ -206,7 +207,8 @@ class _DeleteAccountPageState extends ConsumerState<DeleteAccountPage> {
       ],
       const YbSectionTitle('Datamu'),
       const SizedBox(height: 10),
-      _YourData(
+      GoneAndKept(
+        keptTitle: 'Tetap ada, tanpa namamu',
         gone: [
           (Icons.person_outline_rounded, 'Nama, foto, dan preferensi mainmu'),
           if (shop.shop case final s?)
@@ -352,67 +354,4 @@ class _Account extends ConsumerWidget {
       ],
     );
   }
-}
-
-typedef _DataRow = (IconData, String);
-
-/// Yang ikut terhapus di atas, yang tetap ada di bawah, dengan net di
-/// antaranya.
-class _YourData extends StatelessWidget {
-  const _YourData({required this.gone, required this.kept});
-
-  final List<_DataRow> gone;
-  final List<_DataRow> kept;
-
-  @override
-  Widget build(BuildContext context) => YbCard(
-    look: YbCardLook.edged,
-    padding: EdgeInsets.zero,
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _part('Ikut terhapus', gone),
-        DecoratedBox(
-          decoration: BoxDecoration(
-            border: Border.symmetric(
-              horizontal: BorderSide(color: YbDepth.popEdge, width: 1.5),
-            ),
-          ),
-          child: SizedBox(
-            height: 14,
-            child: YbNetPattern(
-              color: YbDepth.popEdge.withValues(alpha: 0.35),
-              cell: 7,
-            ),
-          ),
-        ),
-        _part('Tetap ada, tanpa namamu', kept),
-      ],
-    ),
-  );
-
-  Widget _part(String title, List<_DataRow> rows) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Semantics(
-          header: true,
-          child: Text(title, style: YbText.display(size: 17)),
-        ),
-        for (final (icon, text) in rows)
-          Padding(
-            padding: const EdgeInsets.only(top: 10),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(icon, size: 21, color: YbColors.primary),
-                const SizedBox(width: 12),
-                Expanded(child: Text(text, style: YbText.body())),
-              ],
-            ),
-          ),
-      ],
-    ),
-  );
 }

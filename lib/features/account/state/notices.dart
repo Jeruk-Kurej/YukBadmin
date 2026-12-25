@@ -12,12 +12,14 @@ import '../data/activity_feed.dart';
 /// Notifikasi pemain saat ini, dipakai halaman Notifikasi, lonceng di
 /// Beranda, dan notifikasi HP.
 final playerNoticesProvider = Provider<List<PlayerNotice>>((ref) {
-  final names = {
-    for (final pb in ref.watch(pbListProvider).value ?? const <Pb>[])
-      pb.id: pb.name,
-  };
+  final pbs = ref.watch(pbListProvider).value ?? const <Pb>[];
+  final names = {for (final pb in pbs) pb.id: pb.name};
+  final memberships = ref.watch(membershipProvider);
+  final joined = {for (final m in memberships) m.pbId};
+  final owned = ref.watch(myPbsProvider);
+  final managed = {for (final p in owned) p.id};
   return playerNotices(
-    ref.watch(membershipProvider),
+    memberships,
     ref.watch(nowProvider)(),
     names,
     // Hanya PB yang dihubungi lewat WhatsApp; permintaan di app dijawab
@@ -27,9 +29,21 @@ final playerNoticesProvider = Provider<List<PlayerNotice>>((ref) {
         if (j.followUp) (j.pb.id, j.at),
     ],
     inherited: [
-      for (final p in ref.watch(myPbsProvider))
+      for (final p in owned)
         if (p.newOwner) (id: p.id, name: p.name),
     ],
     managers: ref.watch(managerNewsProvider),
+    // Pengurusnya melihat kartunya di Beranda Mode Pengurus.
+    closing: [
+      for (final pb in pbs)
+        if (pb.deleteAt case final at?
+            when joined.contains(pb.id) && !managed.contains(pb.id))
+          (id: pb.id, name: pb.name, deleteAt: at),
+    ],
+    suspended: [
+      for (final pb in pbs)
+        if (pb.suspendedAt case final at? when managed.contains(pb.id))
+          (id: pb.id, name: pb.name, at: at),
+    ],
   );
 });

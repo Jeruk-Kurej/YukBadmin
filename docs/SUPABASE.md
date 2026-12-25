@@ -215,6 +215,30 @@ Migrasi `20261225100000_undangan_pengurus.sql`, dijalankan **setelah** `20261225
 
 Uji di Postgres sementara: `supabase/tests/undangan_pengurus_test.sql` (55 pemeriksaan).
 
+## Hapus dan nonaktif PB, toko, dan lomba (25 Desember 2026)
+
+Migrasi `20261226090000_hapus_dan_nonaktif.sql`, dijalankan **setelah** `20261225100000_undangan_pengurus.sql`. Memasang: SQL Editor → jalankan file itu sekali. Tidak perlu deploy ulang Edge Function. Aman dijalankan ulang. Kalau `20261225090000` atau `20261225100000` dijalankan ulang, jalankan file ini lagi sesudahnya.
+
+- **PB dan toko yang dihapus pemiliknya** langsung hilang dari pemain, lalu terhapus permanen 7 hari kemudian (`delete_at`). Selama itu pemiliknya bisa membatalkan.
+- **Admin hanya menonaktifkan** (`admin_suspend`), wajib dengan alasan, dan bisa mengaktifkan lagi (`admin_restore`). Alasan dan pengajuan tinjau ulangnya ada di tabel `moderations`, laporan pemain di `pb_reports`.
+- **Lomba** yang selesai, batal, ditolak, atau diturunkan terhapus sendiri setelah 30 hari. Catatan pembayarannya tetap ada.
+- **Dua tugas `pg_cron`:** `bersih-bersih` tiap jam (`run_cleanup`) dan `paket-toko` (`run_shop_plan_notices`) untuk mengingatkan paket toko yang hampir habis.
+
+Uji di Postgres sementara: `supabase/tests/hapus_dan_nonaktif_test.sql` (55 pemeriksaan).
+
+## Isi langganan PB dan toko (25 Desember 2026)
+
+Migrasi `20261226100000_isi_langganan.sql`. Memasang, berurutan:
+
+1. SQL Editor → jalankan file itu sekali. Aman dijalankan ulang. Kalau `20261211090000` atau `20261212090000` dijalankan ulang, jalankan file ini lagi sesudahnya.
+2. Deploy ulang `baca-catatan` dengan isi `index.ts` yang baru, **Verify JWT tetap menyala**: `npx supabase functions deploy baca-catatan`. Kalau dideploy sebelum langkah 1, baca foto berhenti dengan "Jatah fotomu belum bisa dicek".
+
+- **Jatah foto catatan** dihitung per PB di `note_scans` (fotonya tidak disimpan). `claim_note_scan` memakai satu jatah sebelum fotonya dibaca, dan `release_note_scan` mengembalikannya kalau tidak ada nama yang terbaca.
+- **Angkanya di `pb_plus_config`:** `notes_free` (5, sekali saja) dan `notes_plus` (100 per bulan). Bisa diubah di Table Editor tanpa versi app baru.
+- **Statistik toko mengikuti paket** (`shop_stats_level`): Basic tiga angka, Plus lengkap, Pro ditambah nama peminat. Kesepakatan khusus mengikuti batas produknya: 25 ke atas seperti Pro, 10 ke atas seperti Plus. Paket yang habis kembali ke tiga angka. Admin melihat semuanya.
+
+Uji di Postgres sementara: `supabase/tests/isi_langganan_test.sql`.
+
 ## Galeri gambar Tahukah Kamu? (25 Desember 2026)
 
 Berkasnya di Storage: bucket `artikel-media`, folder `galeri`. Bucket itu publik, jadi gambarnya terbaca semua orang, tetapi daftarnya hanya bisa dilihat admin. Menambah gambar: buka Storage, pilih `artikel-media`, masuk ke `galeri`, lalu unggah berkasnya (webp, png, atau jpg). Nama berkas jadi sebutannya di app. Jangan mengganti nama atau menghapus gambar yang sudah dipakai artikel.
