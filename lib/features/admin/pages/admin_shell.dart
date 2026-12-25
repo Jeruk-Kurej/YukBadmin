@@ -23,6 +23,13 @@ class AdminShell extends ConsumerWidget {
       label: 'Konten',
     ),
     YbTab(
+      cupertino: CupertinoIcons.person_3,
+      cupertinoActive: CupertinoIcons.person_3_fill,
+      material: Icons.groups_outlined,
+      materialActive: Icons.groups_rounded,
+      label: 'PB',
+    ),
+    YbTab(
       cupertino: CupertinoIcons.flag,
       cupertinoActive: CupertinoIcons.flag_fill,
       material: Icons.flag_outlined,
