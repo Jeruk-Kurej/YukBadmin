@@ -580,6 +580,8 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
                           decoration: const InputDecoration(
                             hintText: 'Misal: Raket Falcon 80',
                           ),
+                          autovalidateMode:
+                              AutovalidateMode.onUserInteractionIfError,
                           validator: (v) => (v ?? '').trim().length < 3
                               ? 'Isi nama produk.'
                               : null,
@@ -594,6 +596,8 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
                           decoration: rupiahDecoration(
                             hint: 'Misal: 1.250.000',
                           ),
+                          autovalidateMode:
+                              AutovalidateMode.onUserInteractionIfError,
                           validator: (v) {
                             final price = parseRupiah(v ?? '');
                             if (price == null || price == 0) {
