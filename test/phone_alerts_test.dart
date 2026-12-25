@@ -21,6 +21,7 @@ class _FakePhone implements PhoneNotifier {
     required int id,
     required String title,
     String? body,
+    String? topic,
   }) async => sent.add(title);
 }
 

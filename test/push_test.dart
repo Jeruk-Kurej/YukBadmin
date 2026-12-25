@@ -55,6 +55,7 @@ class _FakePhone implements PhoneNotifier {
     required int id,
     required String title,
     String? body,
+    String? topic,
   }) async => sent.add(title);
 }
 
@@ -333,7 +334,16 @@ void main() {
         NoticeKind.values.map((k) => k.name).toSet().difference({
           ...phone.sent,
         }),
-        {'reminder', 'short', 'newOwner', 'managerInvite', 'managerAnswer'},
+        {
+          'reminder',
+          'short',
+          'newOwner',
+          'managerInvite',
+          'managerAnswer',
+          'reschedule',
+          'pbClosing',
+          'pbSuspended',
+        },
       );
     });
 

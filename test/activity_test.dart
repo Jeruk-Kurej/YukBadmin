@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yukbadmin/app/router.dart';
 import 'package:yukbadmin/features/account/data/activity_feed.dart';
+import 'package:yukbadmin/features/account/data/push_target.dart';
 import 'package:yukbadmin/features/club/data/club_models.dart';
 import 'package:yukbadmin/features/manage/data/manage_models.dart';
 import 'package:yukbadmin/features/manage/state/manage_providers.dart';
@@ -181,6 +182,63 @@ void main() {
       router.push('/notifikasi');
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('kabar jadwal dan PB', () {
+    test('jadwal berubah hanya untuk yang ikut dan sesi yang belum mulai', () {
+      List<PlayerNotice> of(SessionEvent e) => playerNotices(
+        [
+          _membership([e]),
+        ],
+        _now,
+        const {'pb-uji': 'PB Uji'},
+      ).where((n) => n.kind == NoticeKind.reschedule).toList();
+      final start = DateTime(2026, 11, 20, 19);
+      final moved = _event(
+        'a',
+        start,
+        rsvp: true,
+      ).copyWith(changedAt: _now.subtract(const Duration(hours: 1)));
+      final n = of(moved).single;
+      expect(n.title, 'Jadwal PB Uji berubah');
+      expect(
+        noticeSentence(n, _now).text.replaceAll('\u00A0', ' '),
+        'Jadwalnya berubah. Latihan rutin sekarang Jumat, 20 November 2026 '
+        'jam 19.00 di GOR Uji.',
+      );
+      expect(of(_event('b', start).copyWith(changedAt: _now)), isEmpty);
+      expect(of(_event('c', start, rsvp: true)), isEmpty);
+    });
+
+    test('PB yang dihapus dan yang dinonaktifkan dikabarkan', () {
+      final notices = playerNotices(
+        const [],
+        _now,
+        const {},
+        closing: [(id: 'a', name: 'PB A', deleteAt: DateTime(2026, 11, 22))],
+        suspended: [(id: 'b', name: 'PB B', at: DateTime(2026, 11, 15))],
+      );
+      expect(notices.map((n) => n.title), [
+        'PB B dinonaktifkan',
+        'PB A akan dihapus',
+      ]);
+      expect(notices.last.message, contains('22 November 2026'));
+    });
+
+    test('ketukan notifikasi HP membuka halaman yang dikabarkan', () {
+      ({String route, String? pbId}) at(String route, [String? pbId]) =>
+          (route: route, pbId: pbId);
+      expect(pushTarget('lapor|pb-7'), at('/admin/pb/pb-7'));
+      expect(pushTarget('pb-baru|pb-7'), at('/admin/pb/pb-7'));
+      expect(pushTarget('tinjau|pb|pb-7'), at('/admin/pb/pb-7'));
+      expect(pushTarget('tinjau|toko|t-1'), at('/admin/toko/t-1'));
+      expect(pushTarget('nonaktif|pb|pb-7'), at('/kelola/beranda', 'pb-7'));
+      expect(pushTarget('nonaktif|toko|t-1'), at('/toko-saya/paket'));
+      expect(pushTarget('paket|t-1'), at('/toko-saya/paket'));
+      expect(pushTarget('keluar|pb-7|m-1'), at('/kelola/member', 'pb-7'));
+      expect(pushTarget('tutup|pb-7'), at('/notifikasi'));
+      expect(pushTarget(null), at('/notifikasi'));
     });
   });
 }
