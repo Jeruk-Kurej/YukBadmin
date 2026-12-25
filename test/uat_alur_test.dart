@@ -390,6 +390,45 @@ void main() {
       expect(find.text('Lengkapi'), findsNothing);
     });
 
+    // Formulir, tombol simpan, galat kolom pertama, dan isian yang benar.
+    for (final (name, route, save, error, value) in [
+      (
+        'toko',
+        '/daftar-toko',
+        'Ajukan kerja sama',
+        'Isi nama toko, minimal 3 huruf.',
+        'Toko Uji',
+      ),
+      (
+        'member',
+        '/member/baru',
+        'Simpan',
+        'Isi nama member.',
+        'Andi',
+      ),
+    ]) {
+      testWidgets('formulir $name: galat hilang begitu isiannya dibetulkan', (
+        tester,
+      ) async {
+        final c = await start(tester);
+        c.read(manageProvider.notifier).registerPb(_pb('uji'));
+        c.read(routerProvider).push(route);
+        await tester.pumpAndSettle();
+        final field = find.byType(TextFormField).first;
+        // Baru mengetik: belum ditegur.
+        await tester.enterText(field, 'A');
+        await tester.pumpAndSettle();
+        expect(find.text(error), findsNothing);
+
+        await tester.tap(find.text(save));
+        await tester.pumpAndSettle();
+        expect(find.text(error), findsOneWidget);
+        await tester.enterText(field, value);
+        await tester.pumpAndSettle();
+        expect(find.text(error), findsNothing);
+      });
+    }
+
     testWidgets('toko yang baru mengajukan tahu pengajuannya ditinjau', (
       tester,
     ) async {
