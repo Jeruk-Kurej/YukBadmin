@@ -42,7 +42,7 @@ Satu akun bisa memegang beberapa peran. Semua orang masuk sebagai pemain; peran 
 |---|---|---|
 | Pemain | Otomatis setelah masuk | Cari dan simpan PB, tanya atau gabung PB, lihat perlengkapan dan saran, baca konten, lihat dan promosikan lomba |
 | Member PB | Diterima pengurus (permintaan gabung) atau ditambahkan pengurus | PB-ku: jadwal, ikut/batal, daftar tunggu, iuran, bukti transfer, pengembalian |
-| Pengurus PB | Mendaftarkan PB, atau diundang pengurus lain | Mode Kelola PB |
+| Pengurus PB | Mendaftarkan PB, atau menerima undangan pemilik PB di Notifikasi | Mode Kelola PB |
 | Toko partner | Mengajukan kerja sama dari Akun ("Punya toko perlengkapan?"), lalu disetujui lewat penawaran admin | Mode Toko: produk, profil toko, paket toko |
 | Admin YukBadmin | Email terdaftar di tabel `admins` (server) atau `--dart-define=ADMIN_EMAILS=...` (mode lokal) | Mode Admin: konten, lomba, toko, ringkasan pemasukan |
 
@@ -94,7 +94,7 @@ lib/
     admin/               mode Admin
 supabase/
   migrations/            skema, RLS, fungsi (dijalankan berurutan di SQL Editor)
-  functions/             baca-catatan, buat-pembayaran, cek-pembayaran, notifikasi-midtrans
+  functions/             baca-catatan, buat-pembayaran, cek-pembayaran, kirim-notifikasi, notifikasi-midtrans
 test/                    tes unit dan widget (444 tes per 11 Desember 2026)
 ```
 
@@ -246,6 +246,11 @@ Di Beranda berupa kartu yang digeser; "Lihat semua" membuka daftar dua kolom (sa
 - Cara masuk, pengingat verifikasi email.
 - **Ganti mode**: tombol di panel atas Akun, hanya berisi peran yang sudah terdaftar. Kalau baru jadi pemain, tombolnya tidak tampil. Daftar PB atau toko lewat kartu "Punya PB sendiri?" dan "Punya toko perlengkapan?".
 - **Notifikasi** (`/notifikasi`) dan **Riwayat transaksi** (`/riwayat`) dibuka dari lonceng dan Akun.
+- **Hapus akun** (`/hapus-akun`), di bawah Keluar. Halamannya menulis dulu apa yang terjadi pada setiap PB:
+  - PB miliknya pindah ke pengurus lain, lalu member tetap terlama, lalu member insidental terlama. Pemiliknya boleh memilih sendiri orangnya. Hanya yang punya akun yang bisa menerima.
+  - Kalau tidak ada yang bisa menerima, PB itu ikut terhapus, dan itu ditulis di halamannya.
+  - Di PB lain ia keluar sebagai member. Uang yang sudah masuk tetap di kas PB, tanpa namanya.
+  - Profil, toko, lomba, PB tersimpan, dan fotonya terhapus.
 
 ---
 
@@ -293,7 +298,7 @@ Keputusan produk: **iuran dicatat per sesi per orang**, nominal diisi pengurus. 
 ### 7.6 Pengaturan PB (dari Akun mode pengurus)
 
 - **Profil PB** (`/kelola/profil`): semua isian pendaftaran, foto sampai 6 (foto pertama jadi sampul), cara bayar iuran. Juga bisa diubah langsung dari Detail PB.
-- **Pengurus PB** (`/kelola/pengurus`): pemilik dan pengurus lain; undang lewat WhatsApp (nama + nomor), kirim ulang, batalkan atau keluarkan dengan konfirmasi.
+- **Pengurus PB** (`/kelola/pengurus`): pemilik dan pengurus lain. Pemilik mengundang member yang punya akun lewat notifikasi app; orangnya menjawab Terima atau Tolak di Notifikasi, dan pemilik mendapat kabar jawabannya. Undangan bisa dibatalkan, pengurus bisa dikeluarkan, dan pengurus undangan bisa berhenti sendiri. Pemilik bisa **menyerahkan PB** ke pengurus atau member lain tanpa menghapus akunnya. Pemilik barunya diminta mengisi nomor WhatsApp dan cara bayar sendiri.
 - **Lihat sebagai member** (`/kelola/lihat-member`): mencoba sisi member PB sendiri.
 
 ### 7.7 Sinkron
@@ -376,7 +381,7 @@ Baris "Paket toko" di Akun dan tab Produk memakai ringkasan yang sama: "Belum ak
 
 ### 9.1 Konten (`/admin/konten`)
 
-Tulis, ubah, turunkan (dengan konfirmasi), tayangkan lagi, dan hapus artikel Tips Legenda dan Tahukah Kamu?. Isian: jenis, topik, judul, ringkasan, isi, foto atau sampul, daftar jenis (Tahukah Kamu?, maksimal 8), sumber (nama dan tautan https wajib berpasangan), kredit foto.
+Tulis, ubah, turunkan (dengan konfirmasi), tayangkan lagi, dan hapus artikel Tips Legenda dan Tahukah Kamu?. Isian: jenis, topik, judul, ringkasan, isi, foto atau sampul, daftar poin atau jenis (maksimal 8; jenis di Tahukah Kamu? wajib bergambar dari galeri atau foto sendiri, poin Tips Legenda boleh kosong), sumber (nama dan tautan https wajib berpasangan), kredit foto.
 
 ### 9.2 Lomba (`/admin/lomba`)
 
@@ -396,11 +401,11 @@ Kartu "Ringkasan <bulan>": pemasukan bulan ini (promosi lomba dan paket toko), r
 
 ## 10. Notifikasi
 
-- **Di app**: halaman Notifikasi dan lonceng di Beranda (status gabung, iuran, bukti, pengembalian, masuk dari daftar tunggu, dan lainnya). Nama PB jadi kepala kartunya, dan notifikasi beruntun dari PB yang sama digabung dalam satu kartu yang bisa dibuka.
+- **Di app**: halaman Notifikasi dan lonceng di Beranda (status gabung, ajakan jadi pengurus, iuran, bukti, pengembalian, masuk dari daftar tunggu, dan lainnya). Nama PB jadi kepala kartunya, dan notifikasi beruntun dari PB yang sama digabung dalam satu kartu yang bisa dibuka.
 - **Notifikasi HP** (`flutter_local_notifications`): dibuat di HP dari data yang tersinkron. Setiap notifikasi punya kunci supaya tidak dikirim dua kali; saat pertama dicek, yang sudah ada tidak dikirim sekaligus. Menekan notifikasi membuka halaman Notifikasi. Iuran sesi mendatang yang belum dibayar hanya tampil di halaman Notifikasi; HP baru diberi tahu setelah sesinya mulai.
 - **Untuk admin**: notifikasi permintaan ganti paket toko.
-- **Pengingat iuran dari server** (Android, Firebase Cloud Messaging): masuk ke HP walau app tertutup. HP didaftarkan setelah masuk dan diputus saat keluar; izin diminta begitu akun punya PB. Cara memasang dan mengecek ada di `docs/SUPABASE.md`.
-- **Batasan**: selain pengingat iuran, notifikasi HP hanya muncul saat app terbuka, dan yang terlewat muncul begitu app dibuka lagi. Di iPhone semuanya masih begitu. App yang dihentikan paksa lewat Setelan, atau HP dengan penghemat baterai ketat, bisa tidak menerima.
+- **Dari server** (Android, Firebase Cloud Messaging): pengingat iuran, uang yang kurang, ajakan jadi pengurus dan jawabannya, dan kabar untuk pemilik baru sebuah PB. Masuk ke HP walau app tertutup. HP didaftarkan setelah masuk dan diputus saat keluar; izin diminta begitu akun punya PB. Cara memasang dan mengecek ada di `docs/SUPABASE.md`.
+- **Batasan**: selain yang dari server, notifikasi HP hanya muncul saat app terbuka, dan yang terlewat muncul begitu app dibuka lagi. Di iPhone semuanya masih begitu. App yang dihentikan paksa lewat Setelan, atau HP dengan penghemat baterai ketat, bisa tidak menerima.
 
 ---
 
@@ -433,11 +438,11 @@ Rincian lengkap ada di dokumen model bisnis ("Model Bisnis YukBadmin: Freemium P
 
 - **Tabel utama**: `profiles`, `pbs` beserta jadwal, member, sesi (`session_events`), `rsvps` (termasuk status tunggu dan kuota), `attendance`, `dues`, bukti transfer, `join_requests`, pengurus, `shops`, `products`, `shop_offers`, `articles`, `competitions`, `payments`, `admins`.
 - **Keamanan**: Row Level Security per peran di semua tabel. Pemilik toko tidak bisa mengubah status, batas produk, masa langganan, atau kolom permintaan ganti paket sendiri (trigger `shops_guard_update`); penyelenggara tidak bisa menayangkan lombanya sendiri. Fungsi penting memakai `security definer` dengan `search_path` kosong.
-- **Fungsi penting**: `is_admin`, `apply_partner`, `admin_send_offer`, `admin_reject_shop`, `decline_offer`, `activate_offer`, `request_plan_change`, `mark_payment_paid`.
+- **Fungsi penting**: `delete_my_account`, `transfer_pb`, `is_admin`, `apply_partner`, `admin_send_offer`, `admin_reject_shop`, `decline_offer`, `activate_offer`, `request_plan_change`, `mark_payment_paid`.
 - **Storage**: `pb-media`, `toko-media`, `profil-media`, `lomba-media`, `artikel-media`.
 - **Edge Functions**: `baca-catatan` (Gemini), `buat-pembayaran`, `cek-pembayaran`, `notifikasi-midtrans`, `kirim-notifikasi` (Firebase). Secret `GEMINI_API_KEY`, `MIDTRANS_SERVER_KEY`, dan `FIREBASE_SERVICE_ACCOUNT` hanya di Supabase.
 - **Realtime**: `lib/app/realtime_sync.dart` mendengarkan `join_requests`, `members`, `session_events`, `rsvps`, `attendance`, `dues`, `competitions`, `shops`, `payments`, `articles`. Perubahan beruntun digabung dengan jeda 400 ms.
-- **Migrasi** di `supabase/migrations/`, dijalankan berurutan di SQL Editor oleh Hanzelius. Terakhir: `20261210090000_harga_paket_toko.sql` (sudah dijalankan 11 Desember 2026).
+- **Migrasi** di `supabase/migrations/`, dijalankan berurutan di SQL Editor oleh Hanzelius. Terakhir: `20261225090000_hapus_akun.sql` (belum dijalankan).
 - **Pop up akun Google (Android)**: isi `GOOGLE_WEB_CLIENT_ID` di `env/dev.json` dengan client ID jenis Web, lalu buat OAuth client jenis Android di Google Cloud (package `com.oheb.yukbadmin` dan SHA-1 kunci di laptop yang membuat APK). Tanpa itu, login Google tetap lewat browser. iOS masih lewat browser.
 - **Auth**: Google (OAuth consent masih "Testing", test user ditambahkan manual) dan email. Redirect `com.oheb.yukbadmin://login-callback`.
 - Detail setup: `docs/SUPABASE.md`.
@@ -491,7 +496,7 @@ Acuan lengkap di `docs/DESIGN.md` dan Figma file `tHtwD5zOj78nGucjBPecnc`, halam
 ## 16. Batasan dan pekerjaan berikutnya
 
 **Batasan yang diketahui:**
-- Notifikasi dari server baru untuk pengingat iuran, dan baru di Android.
+- Notifikasi dari server baru untuk iuran dan urusan pengurus, dan baru di Android.
 - Pemilih tanggal masih bawaan Material berbahasa Inggris.
 - Ubin peta OpenStreetMap punya batas pemakaian; untuk rilis publik perlu penyedia dengan kunci sendiri.
 - OAuth Google masih "Testing"; untuk rilis App Store perlu dicek apakah "Sign in with Apple" wajib (aturan 4.8).

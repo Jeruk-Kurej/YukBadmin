@@ -9,6 +9,8 @@ import 'package:yukbadmin/core/widgets/yb_widgets.dart';
 import 'package:yukbadmin/features/admin/state/admin_providers.dart';
 import 'package:yukbadmin/features/gear/data/gear_models.dart';
 import 'package:yukbadmin/features/gear/state/gear_providers.dart';
+import 'package:yukbadmin/features/manage/pages/manage_widgets.dart'
+    show LabeledField;
 import 'package:yukbadmin/features/manage/state/manage_providers.dart';
 import 'package:yukbadmin/features/payment/payment.dart';
 import 'package:yukbadmin/features/payment/payment_log.dart';
@@ -720,6 +722,8 @@ void main() {
         );
 
         // Tanpa memilih paket: ditolak dengan pesan.
+        await tester.ensureVisible(find.text('Kirim permintaan'));
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Kirim permintaan'));
         await tester.pumpAndSettle();
         expect(find.text('Pilih paket yang kamu inginkan.'), findsOneWidget);
@@ -730,6 +734,8 @@ void main() {
         await tester.tap(find.byKey(const Key('paket-plus')));
         await tester.pumpAndSettle();
         await tester.enterText(find.byType(TextField), 'Mau tambah produk.');
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('Kirim permintaan'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Kirim permintaan'));
         await tester.pumpAndSettle();
@@ -861,12 +867,19 @@ void main() {
         findsOneWidget,
       );
 
+      await tester.ensureVisible(find.textContaining('Plus ·'));
+      await tester.pumpAndSettle();
       await tester.tap(find.textContaining('Plus ·'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('3 bulan'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('3 bulan'));
       await tester.pumpAndSettle();
       await tester.enterText(
-        find.widgetWithText(TextField, 'Potongan total (Rp, opsional)'),
+        find.descendant(
+          of: find.widgetWithText(LabeledField, 'Potongan total'),
+          matching: find.byType(TextField),
+        ),
         '47000',
       );
       await tester.pumpAndSettle();

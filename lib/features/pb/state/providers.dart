@@ -112,6 +112,16 @@ final pbByIdProvider = Provider.family<AsyncValue<Pb?>, String>((ref, id) {
       .whenData((list) => list.where((pb) => pb.id == id).firstOrNull);
 });
 
+/// Kunci cache [base] milik satu akun.
+String accountKey(String base, String email) => '$base:${email.toLowerCase()}';
+
+/// Membuang semua data akun [email] yang tersimpan di HP ini.
+void forgetAccountCache(LocalStore store, String email) {
+  for (final base in CacheKeys.perAccount) {
+    store.remove(accountKey(base, email));
+  }
+}
+
 /// Kunci cache untuk data milik akun yang sedang masuk, supaya tiap akun punya
 /// datanya sendiri dan tidak hilang saat keluar. Data dari versi lama (satu
 /// kunci untuk semua akun) dipindahkan ke akun pertama yang membukanya.
@@ -119,7 +129,7 @@ String accountCacheKey(Ref ref, String base) {
   final store = ref.watch(localStoreProvider);
   final email = ref.watch(sessionProvider.select((s) => s?.email));
   if (email == null) return base;
-  final key = '$base:${email.toLowerCase()}';
+  final key = accountKey(base, email);
   final old = store.read(base);
   if (old != null && store.read(key) == null) {
     store.write(key, old);
@@ -173,10 +183,10 @@ class SessionNotifier extends Notifier<SessionUser?> {
     final client = ref.watch(supabaseClientProvider);
     if (client != null) {
       final sub = client.auth.onAuthStateChange.listen(
-        (data) => state = sessionUserFromSupabase(data.session?.user),
+        (data) => state = _open(data.session?.user),
       );
       ref.onDispose(sub.cancel);
-      return sessionUserFromSupabase(client.auth.currentUser);
+      return _open(client.auth.currentUser);
     }
     final store = ref.watch(localStoreProvider);
     listenSelf(
@@ -200,6 +210,21 @@ class SessionNotifier extends Notifier<SessionUser?> {
         emailVerified: (m['emailVerified'] as bool?) ?? true,
       );
     }, null);
+  }
+
+  /// Email yang akunnya sudah dihapus bisa didaftarkan lagi. Data akun lama
+  /// yang masih tersimpan di HP ini dibuang dulu, supaya akun barunya mulai
+  /// dari kosong.
+  SessionUser? _open(User? user) {
+    final session = sessionUserFromSupabase(user);
+    if (user == null || session == null) return session;
+    final store = ref.read(localStoreProvider);
+    final key = accountKey(CacheKeys.accountId, session.email);
+    final known = store.read(key);
+    if (known == user.id) return session;
+    if (known != null) forgetAccountCache(store, session.email);
+    store.write(key, user.id);
+    return session;
   }
 
   /// Langsung masuk ke akun contoh, tanpa kata sandi. Hanya untuk tes;

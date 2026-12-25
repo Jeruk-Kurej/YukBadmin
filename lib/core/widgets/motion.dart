@@ -57,6 +57,56 @@ class YbRollingText extends StatelessWidget {
   );
 }
 
+/// Membesar sebentar saat [on] menjadi true, misalnya bintang yang baru
+/// disimpan. Tidak bergerak saat pertama tampil atau saat dibatalkan.
+class YbPop extends StatefulWidget {
+  const YbPop({super.key, required this.on, required this.child});
+
+  final bool on;
+  final Widget child;
+
+  @override
+  State<YbPop> createState() => _YbPopState();
+}
+
+class _YbPopState extends State<YbPop> with SingleTickerProviderStateMixin {
+  late final _pop = AnimationController(vsync: this, duration: YbMotion.enter);
+  late final _scale = TweenSequence([
+    TweenSequenceItem(
+      tween: Tween(
+        begin: 1.0,
+        end: 1.35,
+      ).chain(CurveTween(curve: Curves.easeOut)),
+      weight: 2,
+    ),
+    TweenSequenceItem(
+      tween: Tween(
+        begin: 1.35,
+        end: 1.0,
+      ).chain(CurveTween(curve: YbMotion.curve)),
+      weight: 3,
+    ),
+  ]).animate(_pop);
+
+  @override
+  void didUpdateWidget(YbPop old) {
+    super.didUpdateWidget(old);
+    if (!old.on && widget.on && !MediaQuery.disableAnimationsOf(context)) {
+      _pop.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _pop.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      ScaleTransition(scale: _scale, child: widget.child);
+}
+
 /// Tombol simpan yang berubah bentuk: tulisan, lalu memuat, lalu centang.
 /// Selama itu tidak bisa ditekan lagi.
 class YbSubmitButton extends StatefulWidget {
@@ -241,34 +291,4 @@ class _YbCollapseState extends State<YbCollapse>
       child: widget.builder(context, _remove),
     ),
   );
-}
-
-/// Gambar yang membesar menjadi gambar di halaman detail. Tanpa [tag], atau
-/// saat "kurangi gerakan" aktif, hanya menampilkan [child].
-class YbShared extends StatelessWidget {
-  const YbShared({
-    super.key,
-    required this.tag,
-    required this.child,
-    this.flight,
-  });
-
-  final String? tag;
-  final Widget child;
-
-  /// Yang terbang selama perpindahan, kalau [child] terlalu berat untuk
-  /// digandakan (misalnya carousel foto).
-  final Widget? flight;
-
-  @override
-  Widget build(BuildContext context) {
-    final tag = this.tag;
-    if (tag == null || MediaQuery.disableAnimationsOf(context)) return child;
-    final flight = this.flight;
-    return Hero(
-      tag: tag,
-      flightShuttleBuilder: flight == null ? null : (_, _, _, _, _) => flight,
-      child: child,
-    );
-  }
 }

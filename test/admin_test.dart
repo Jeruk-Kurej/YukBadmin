@@ -1,11 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yukbadmin/app/router.dart';
+import 'package:yukbadmin/core/data/photo_upload.dart';
 import 'package:yukbadmin/core/widgets/photo.dart';
 import 'package:yukbadmin/core/widgets/yb_widgets.dart';
 import 'package:yukbadmin/features/admin/state/admin_providers.dart';
+import 'package:yukbadmin/features/content/data/content_models.dart';
+import 'package:yukbadmin/features/content/data/fact_gallery.dart';
 import 'package:yukbadmin/features/content/state/content_providers.dart';
+import 'package:yukbadmin/features/content/widgets/article_art.dart';
 import 'package:yukbadmin/features/manage/pages/manage_widgets.dart';
 import 'package:yukbadmin/features/pb/state/providers.dart';
 import 'package:yukbadmin/main.dart';
@@ -15,6 +20,8 @@ void main() {
     WidgetTester tester, {
     bool admin = true,
     Size size = const Size(390, 844),
+    PhotoUploader? uploader,
+    FactGallery? gallery,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -24,6 +31,9 @@ void main() {
         overrides: [
           if (admin) adminEmailsProvider.overrideWithValue({'bryan@contoh.id'}),
           photoPickerProvider.overrideWithValue(const _LegendPicker()),
+          if (uploader != null)
+            photoUploaderProvider.overrideWithValue(uploader),
+          factGalleryProvider.overrideWithValue(gallery ?? _Gallery()),
         ],
         child: const YukBadminApp(),
       ),
@@ -154,6 +164,231 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// Foto sendiri untuk sebuah jenis, lewat galeri gambarnya.
+  Future<void> ownPicture(WidgetTester tester, Finder button) async {
+    await tapVisible(tester, button);
+    await tester.tap(find.text('Pakai foto sendiri'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pilih dari galeri'));
+    await tester.pumpAndSettle();
+  }
+
+  Article saved(ProviderContainer c, String id) =>
+      c.read(articlesProvider).value!.firstWhere((a) => a.id == id);
+
+  /// Kotak isian poin ke-[n] di formulir.
+  Finder point(int n, Finder f) => find.descendant(
+    of: find.ancestor(of: find.text('Poin $n'), matching: find.byType(YbCard)),
+    matching: f,
+  );
+
+  testWidgets('poin tips: kosong dari awal, gambarnya hanya unggahan sendiri', (
+    tester,
+  ) async {
+    final c = await start(tester);
+    await c.read(articlesProvider.future);
+    c.read(routerProvider).push('/admin/konten/a-1');
+    await tester.pumpAndSettle();
+    expect(saved(c, 'a-1').items.map((i) => i.imagePath), everyElement(isNull));
+
+    // Langsung ke kamera atau galeri HP, tanpa pilihan gambar siap pakai.
+    await pickFromGallery(tester, point(1, find.text('Tambah gambar')));
+    expect(point(1, find.byType(ArticlePicture)), findsOneWidget);
+    await tapVisible(tester, point(1, find.byTooltip('Hapus gambar')));
+    expect(point(1, find.text('Tambah gambar')), findsOneWidget);
+    await tester.tap(find.text('Batalkan'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Simpan'));
+    await tester.pumpAndSettle();
+    expect(saved(c, 'a-1').items.map((i) => i.imagePath), [
+      '/tmp/legenda-uji.jpg',
+      null,
+      null,
+    ]);
+  });
+
+  Future<ProviderContainer> newKind(
+    WidgetTester tester, {
+    FactGallery? gallery,
+    PhotoUploader? uploader,
+  }) async {
+    final c = await start(tester, gallery: gallery, uploader: uploader);
+    await c.read(articlesProvider.future);
+    c.read(routerProvider).push('/admin/konten/baru?jenis=edukasi');
+    await tester.pumpAndSettle();
+    await fillFact(tester);
+    await tapVisible(tester, find.text('Tambah jenis'));
+    await tester.enterText(field('Nama jenis'), 'Head heavy');
+    await tester.pumpAndSettle();
+    return c;
+  }
+
+  testWidgets('Tahukah Kamu?: jenis wajib bergambar, cukup pilih di galeri', (
+    tester,
+  ) async {
+    final uploader = _Uploader();
+    final c = await newKind(tester, uploader: uploader);
+    final before = c.read(articlesProvider).value!.length;
+    await tester.tap(find.text('Terbitkan'));
+    await tester.pumpAndSettle();
+    final error = find.textContaining('Pilih gambarnya');
+    expect(error.hitTestable(), findsOneWidget);
+    expect(c.read(articlesProvider).value!.length, before);
+
+    await tapVisible(tester, find.text('Pilih gambar'));
+    expect(find.bySemanticsLabel('Kendur'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Kepala berat'));
+    await tester.pumpAndSettle();
+    expect(error, findsNothing);
+    // Wajib ada, jadi hanya bisa diganti.
+    expect(find.byTooltip('Hapus gambar'), findsNothing);
+    await tapVisible(tester, find.text('Ganti gambar'));
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Kepala berat').last),
+      isSemantics(isSelected: true, isButton: true),
+    );
+    await tester.tapAt(const Offset(195, 30));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Terbitkan'));
+    await tester.pumpAndSettle();
+    final a = c
+        .read(articlesProvider)
+        .value!
+        .firstWhere((a) => a.title == 'Macam-macam raket');
+    expect(a.items.single.imagePath, articleArt('kepala-berat'));
+    expect(uploader.sent, isEmpty);
+  });
+
+  for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
+    testWidgets('gambar jenis: tombolnya di samping, Reset ke gambar awal', (
+      tester,
+    ) async {
+      final c = await start(tester, size: const Size(360, 800));
+      final fact = (await c.read(articlesProvider.future))
+          .firstWhere((a) => a.items.firstOrNull?.name == 'Head heavy');
+      c.read(routerProvider).push('/admin/konten/${fact.id}');
+      await tester.pumpAndSettle();
+      Finder kind(Finder f) => find.descendant(
+        of: find.ancestor(
+          of: find.text('Jenis 1'),
+          matching: find.byType(YbCard),
+        ),
+        matching: f,
+      );
+      final change = kind(find.widgetWithText(OutlinedButton, 'Ganti gambar'));
+      final reset = kind(find.widgetWithText(TextButton, 'Reset'));
+      String shown() =>
+          tester.widget<ArticlePicture>(kind(find.byType(ArticlePicture))).path;
+      bool active() => tester.widget<TextButton>(reset).onPressed != null;
+
+      await tester.ensureVisible(change);
+      await tester.pumpAndSettle();
+      final picture = tester.getRect(kind(find.byType(ArticlePicture)));
+      expect(tester.getRect(change).left, greaterThan(picture.right));
+      expect(
+        tester.getRect(reset).top,
+        greaterThanOrEqualTo(tester.getRect(change).bottom),
+      );
+      final least = platform == TargetPlatform.iOS ? 44.0 : 48.0;
+      expect(tester.getSize(change).height, greaterThanOrEqualTo(least));
+      expect(tester.getSize(reset).height, greaterThanOrEqualTo(least));
+
+      // Belum ada yang diganti, jadi belum ada yang dikembalikan.
+      expect(shown(), articleArt('kepala-berat'));
+      expect(active(), isFalse);
+      await tapVisible(tester, change);
+      await tester.tap(find.bySemanticsLabel('Kendur'));
+      await tester.pumpAndSettle();
+      expect(shown(), articleArt('kendur'));
+      expect(active(), isTrue);
+      await tapVisible(tester, reset);
+      expect(shown(), articleArt('kepala-berat'));
+      expect(active(), isFalse);
+    }, variant: TargetPlatformVariant.only(platform));
+  }
+
+  testWidgets('gambar jenis baru: Reset mengosongkan pilihannya', (
+    tester,
+  ) async {
+    await newKind(tester);
+    await tapVisible(tester, find.text('Pilih gambar'));
+    await tester.tap(find.bySemanticsLabel('Kendur'));
+    await tester.pumpAndSettle();
+    await tapVisible(tester, find.text('Reset'));
+    expect(find.text('Pilih gambar'), findsOneWidget);
+    expect(find.byType(ArticlePicture), findsNothing);
+  });
+
+  testWidgets('Tahukah Kamu?: foto sendiri diunggah', (tester) async {
+    final uploader = _Uploader();
+    await newKind(tester, uploader: uploader);
+    await ownPicture(tester, find.text('Pilih gambar'));
+    await tester.tap(find.text('Terbitkan'));
+    await tester.pumpAndSettle();
+    expect(uploader.sent, ['artikel-media/fakta/legenda-uji.jpg']);
+  });
+
+  testWidgets('galeri gagal dimuat bisa dicoba lagi', (tester) async {
+    final gallery = _Gallery()..offline = true;
+    await newKind(tester, gallery: gallery);
+    await tapVisible(tester, find.text('Pilih gambar'));
+    expect(find.text('Galeri gagal dimuat'), findsOneWidget);
+    expect(find.text('Pakai foto sendiri'), findsOneWidget);
+    gallery.offline = false;
+    await tester.tap(find.text('Coba lagi'));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Kendur'), findsOneWidget);
+  });
+
+  testWidgets('galeri kosong: tetap bisa memakai foto sendiri', (tester) async {
+    await newKind(tester, gallery: _Gallery(const []));
+    await tapVisible(tester, find.text('Pilih gambar'));
+    expect(find.text('Galerinya masih kosong'), findsOneWidget);
+    expect(find.text('Pakai foto sendiri'), findsOneWidget);
+  });
+
+  testWidgets('tips baru: poin ditulis satu-satu, gambarnya boleh kosong', (
+    tester,
+  ) async {
+    final c = await start(tester);
+    await c.read(articlesProvider.future);
+    c.read(routerProvider).push('/admin/konten/baru');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pilih topik'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mental').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(field('Judul'), 'Fokus satu poin');
+    await tester.enterText(field('Ringkasan'), 'Lupakan poin yang lewat.');
+    await tester.enterText(field('Isi'), 'Tarik napas, lalu rencanakan.');
+    await tester.enterText(field('Judul daftar poin'), '2 cara tetap tenang');
+    await tapVisible(tester, find.text('Tambah poin'));
+    await tapVisible(tester, find.text('Tambah poin'));
+
+    await tester.tap(find.text('Terbitkan'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Isi judul poinnya'), findsNWidgets(2));
+
+    await tester.enterText(point(1, find.byType(TextFormField)).first, 'Napas');
+    await tester.enterText(point(2, find.byType(TextFormField)).first, 'Lihat');
+    await tester.enterText(
+      point(2, find.byType(TextFormField)).last,
+      'Lihat senarmu.',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Terbitkan'));
+    await tester.pumpAndSettle();
+    final a = c
+        .read(articlesProvider)
+        .value!
+        .firstWhere((a) => a.title == 'Fokus satu poin');
+    expect(a.itemsTitle, '2 cara tetap tenang');
+    expect(a.items.map((i) => i.name), ['Napas', 'Lihat']);
+    expect(a.items.map((i) => i.description), [null, 'Lihat senarmu.']);
+    expect(a.items.map((i) => i.imagePath), [null, null]);
+  });
+
   testWidgets('admin menambah sampul dan jenis lalu tersimpan', (tester) async {
     final c = await start(tester);
     await c.read(articlesProvider.future);
@@ -165,7 +400,7 @@ void main() {
     await tapVisible(tester, find.text('Tambah jenis'));
     await tester.enterText(field('Nama jenis'), 'Head heavy');
     await tester.pumpAndSettle();
-    await pickFromGallery(tester, find.text('Tambah gambar'));
+    await ownPicture(tester, find.text('Pilih gambar'));
     await tester.tap(find.text('Terbitkan'));
     await tester.pumpAndSettle();
 
@@ -189,6 +424,8 @@ void main() {
     await tester.tap(find.text('Terbitkan'));
     await tester.pumpAndSettle();
     final error = find.textContaining('Isi nama jenisnya');
+    // Boleh turun baris, supaya contohnya tidak terpotong.
+    expect(tester.renderObject<RenderParagraph>(error).maxLines, 3);
     expect(error, findsOneWidget);
     expect(error.hitTestable(), findsOneWidget);
     expect(c.read(articlesProvider).value!.length, before);
@@ -249,7 +486,16 @@ void main() {
     await tester.pumpAndSettle();
     await pickFromGallery(tester, find.text('Tambah sampul'));
     await tapVisible(tester, find.text('Tambah jenis'));
-    await pickFromGallery(tester, find.text('Tambah gambar'));
+    await ownPicture(tester, find.text('Pilih gambar'));
+    // Tidak muat di samping gambarnya, jadi tombolnya ada di bawah.
+    expect(
+      tester.getTopLeft(find.text('Ganti gambar')).dy,
+      greaterThan(tester.getBottomLeft(find.byType(ArticlePicture)).dy),
+    );
+    await tapVisible(tester, find.text('Ganti gambar'));
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.bySemanticsLabel('Kepala berat'));
+    await tester.pumpAndSettle();
     await tester.drag(find.byType(Scrollable).first, const Offset(0, -3000));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
@@ -331,6 +577,34 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
+}
+
+class _Gallery implements FactGallery {
+  _Gallery([this.list = const ['kepala-berat', 'kendur']]);
+  List<String> list;
+  bool offline = false;
+
+  @override
+  Future<List<String>> names() async =>
+      offline ? throw Exception('tanpa internet') : list;
+
+  @override
+  String? url(String name) => null;
+}
+
+class _Uploader implements PhotoUploader {
+  final sent = <String>[];
+
+  @override
+  Future<String> upload({
+    required String bucket,
+    required String folder,
+    required String localPath,
+  }) async {
+    final file = localPath.split('/').last;
+    sent.add('$bucket/$folder/$file');
+    return 'https://cdn.uji/$file';
+  }
 }
 
 class _LegendPicker implements PhotoPicker {
