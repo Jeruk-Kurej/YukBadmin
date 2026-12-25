@@ -40,6 +40,7 @@ class Competition {
     this.posterPath,
     this.reviewNote,
     this.approvedAt,
+    this.updatedAt,
     this.latitude,
     this.longitude,
     this.mapsUrl,
@@ -77,6 +78,40 @@ class Competition {
 
   /// Waktu admin menyetujui; batas bayar dihitung dari sini.
   final DateTime? approvedAt;
+
+  /// Terakhir berubah; umur riwayat dihitung dari sini.
+  final DateTime? updatedAt;
+
+  /// Lama lomba yang sudah berhenti tersimpan di riwayat.
+  static const historyWindow = Duration(days: 30);
+
+  /// Sudah berhenti: selesai, ditolak, dibatalkan, diturunkan, atau tidak
+  /// dibayar.
+  bool isPast(DateTime now) =>
+      isFinished(now) ||
+      isExpired(now) ||
+      const {
+        CompetitionStatus.ditolak,
+        CompetitionStatus.dibatalkan,
+        CompetitionStatus.diturunkan,
+      }.contains(status);
+
+  /// Tanggal lomba ini terhapus dari riwayat, atau null kalau masih berjalan.
+  /// Aturannya sama dengan `run_cleanup` di server.
+  DateTime? removeAt(DateTime now) {
+    if (!isPast(now)) return null;
+    final dates = [
+      if (isFinished(now))
+        DateTime(endDate.year, endDate.month, endDate.day + 31),
+      if (status == CompetitionStatus.menungguBayar && approvedAt != null)
+        approvedAt!.add(payWindow + historyWindow),
+      if (status != CompetitionStatus.menungguBayar &&
+          status != CompetitionStatus.tayang &&
+          status != CompetitionStatus.menungguTinjauan)
+        (updatedAt ?? createdAt).add(historyWindow),
+    ]..sort();
+    return dates.firstOrNull;
+  }
 
   /// Disetujui tetapi tidak dibayar dalam [payWindow], atau lombanya sudah
   /// selesai.
@@ -147,6 +182,7 @@ class Competition {
     bool clearReviewNote = false,
     DateTime? approvedAt,
     bool clearApprovedAt = false,
+    DateTime? updatedAt,
   }) => Competition(
     id: id,
     title: title,
@@ -167,6 +203,7 @@ class Competition {
     posterPath: posterPath ?? this.posterPath,
     reviewNote: clearReviewNote ? null : (reviewNote ?? this.reviewNote),
     approvedAt: clearApprovedAt ? null : (approvedAt ?? this.approvedAt),
+    updatedAt: updatedAt ?? this.updatedAt,
     latitude: latitude,
     longitude: longitude,
     mapsUrl: mapsUrl,
@@ -335,6 +372,7 @@ Map<String, Object?> competitionToJson(Competition c) => {
   'posterPath': c.posterPath,
   'reviewNote': c.reviewNote,
   'approvedAt': c.approvedAt?.toIso8601String(),
+  'updatedAt': c.updatedAt?.toIso8601String(),
   'latitude': c.latitude,
   'longitude': c.longitude,
   'mapsUrl': c.mapsUrl,
@@ -364,6 +402,9 @@ Competition competitionFromJson(Object? json) {
     approvedAt: m['approvedAt'] == null
         ? null
         : DateTime.parse(m['approvedAt']! as String),
+    updatedAt: m['updatedAt'] == null
+        ? null
+        : DateTime.parse(m['updatedAt']! as String),
     latitude: (m['latitude'] as num?)?.toDouble(),
     longitude: (m['longitude'] as num?)?.toDouble(),
     mapsUrl: m['mapsUrl'] as String?,
@@ -390,6 +431,9 @@ Competition competitionFromRow(Map<String, dynamic> r) => Competition(
   createdAt: DateTime.parse(r['created_at'] as String),
   posterPath: r['poster_url'] as String?,
   reviewNote: r['review_note'] as String?,
+  updatedAt: r['updated_at'] == null
+      ? null
+      : DateTime.parse(r['updated_at'] as String).toLocal(),
   approvedAt: r['approved_at'] == null
       ? null
       : DateTime.parse(r['approved_at'] as String).toLocal(),

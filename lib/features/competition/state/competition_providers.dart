@@ -77,6 +77,15 @@ class CompetitionsNotifier extends AsyncNotifier<List<Competition>> {
     await reload();
   }
 
+  /// Menghapus lomba untuk selamanya (pembuatnya atau admin).
+  Future<void> delete(String id) async {
+    await _repo.delete(id);
+    state = AsyncData([
+      for (final c in _list)
+        if (c.id != id) c,
+    ]);
+  }
+
   /// Membaca ulang dari sumber data, misalnya untuk "Cek status" setelah
   /// membayar di halaman Midtrans.
   Future<void> reload() async {
