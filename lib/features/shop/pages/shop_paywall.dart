@@ -72,7 +72,9 @@ class _VisibleDemo extends StatelessWidget {
               borderRadius: BorderRadius.circular(YbRadius.md),
             ),
             child: Icon(
-              paid ? Icons.sports_tennis : Icons.visibility_off_outlined,
+              paid
+                  ? Icons.sports_tennis_rounded
+                  : Icons.visibility_off_outlined,
               size: 34,
               color: paid ? YbColors.primaryDark : YbColors.muted,
             ),
@@ -162,7 +164,7 @@ class _SlotsDemo extends StatelessWidget {
                 ),
                 child: i < filled
                     ? Icon(
-                        Icons.sports_tennis,
+                        Icons.sports_tennis_rounded,
                         size: 18,
                         color: YbColors.primaryDark,
                       )

@@ -102,16 +102,24 @@ class ShopFieldsState extends ConsumerState<ShopFields> {
     widget.onChanged();
   }
 
-  Future<void> _pickCover() async {
-    final change = await changePhoto(
-      context,
-      ref,
-      title: 'Foto sampul toko',
-      current: _coverPath,
-    );
-    if (change == null || !mounted) return;
-    setState(() => _coverPath = change.path);
+  void _setCover(String? path) {
+    setState(() => _coverPath = path);
     widget.onChanged();
+  }
+
+  Future<void> _pickCover() async {
+    final change = await changePhoto(context, ref, title: 'Foto sampul toko');
+    if (change != null && mounted) _setCover(change.path);
+  }
+
+  void _removeCover() {
+    final before = _coverPath;
+    removePhoto(
+      context,
+      noun: 'sampul',
+      remove: () => _setCover(null),
+      restore: () => _setCover(before),
+    );
   }
 
   @override
@@ -136,6 +144,7 @@ class ShopFieldsState extends ConsumerState<ShopFields> {
             logoPath: _logoPath,
             initials: _name.text.trim().isEmpty ? null : initialsOf(_name.text),
             onPickCover: _pickCover,
+            onRemoveCover: _removeCover,
             onPickLogo: _pickLogo,
           ),
           const SizedBox(height: 16),
@@ -370,6 +379,7 @@ class ShopCoverHeader extends StatelessWidget {
     required this.logoPath,
     required this.initials,
     required this.onPickCover,
+    required this.onRemoveCover,
     required this.onPickLogo,
   });
 
@@ -379,6 +389,7 @@ class ShopCoverHeader extends StatelessWidget {
   /// Inisial nama toko; null kalau nama belum diisi (logo memakai ikon toko).
   final String? initials;
   final VoidCallback onPickCover;
+  final VoidCallback onRemoveCover;
   final VoidCallback onPickLogo;
 
   @override
@@ -398,27 +409,32 @@ class ShopCoverHeader extends StatelessWidget {
               ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(YbRadius.md),
-                child: YbPhoto(
-                  path: coverPath,
-                  fallback: ColoredBox(
-                    color: YbColors.accentSoft,
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        YbNetPattern(
-                          color: YbColors.ink.withValues(alpha: 0.06),
-                        ),
-                        Align(
-                          alignment: const Alignment(0.05, 0.7),
-                          child: SizedBox(
-                            width: 96,
-                            height: 52,
-                            child: YbRacketArt(
-                              color: YbColors.ink.withValues(alpha: 0.22),
+                child: ZoomablePhoto(
+                  paths: [coverPath],
+                  label: 'Lihat sampul',
+                  place: const PhotoPlace(corner: YbRadius.md),
+                  child: YbPhoto(
+                    path: coverPath,
+                    fallback: ColoredBox(
+                      color: YbColors.accentSoft,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          YbNetPattern(
+                            color: YbColors.ink.withValues(alpha: 0.06),
+                          ),
+                          Align(
+                            alignment: const Alignment(0.05, 0.7),
+                            child: SizedBox(
+                              width: 96,
+                              height: 52,
+                              child: YbRacketArt(
+                                color: YbColors.ink.withValues(alpha: 0.22),
+                              ),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -428,15 +444,10 @@ class ShopCoverHeader extends StatelessWidget {
           Positioned(
             right: 10,
             top: 10,
-            child: FilledButton.tonalIcon(
-              style: FilledButton.styleFrom(
-                backgroundColor: YbColors.surface,
-                foregroundColor: YbColors.ink,
-                minimumSize: const Size(0, 36),
-              ),
-              onPressed: onPickCover,
-              icon: const Icon(Icons.photo_camera_outlined, size: 16),
-              label: Text(coverPath == null ? 'Tambah sampul' : 'Ubah sampul'),
+            child: CoverButtons(
+              hasCover: coverPath != null,
+              onChange: onPickCover,
+              onRemove: onRemoveCover,
             ),
           ),
           Positioned(

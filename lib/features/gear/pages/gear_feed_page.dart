@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/widgets/motion.dart';
+import '../../../core/widgets/fit_text.dart' show YbFitText;
+import '../../../core/widgets/shared.dart';
+import '../../../core/widgets/tab_back.dart' show YbFresh, YbFreshRow;
 import '../../../app/theme.dart';
 import '../../../app/tours.dart';
 import '../../../core/widgets/yb_brand.dart';
@@ -64,95 +66,100 @@ class ProductCard extends StatelessWidget {
     return SeenOnce(
       productId: product.id,
       source: source,
-      child: YbCard(
-        look: YbCardLook.edged,
-        padding: EdgeInsets.zero,
-        onTap: () => openProduct(
-          context,
-          product.id,
-          source: source,
-          heroTag: 'produk-${product.id}',
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            AspectRatio(
-              aspectRatio: 1.3,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  YbShared(
-                    tag: 'produk-${product.id}',
-                    child: ProductImage(product: product),
+      child: YbSharedSource(
+        builder: (context, heroTag) => YbCard(
+          look: YbCardLook.edged,
+          padding: EdgeInsets.zero,
+          onTap: () => openProduct(
+            context,
+            product.id,
+            source: source,
+            heroTag: heroTag,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              AspectRatio(
+                aspectRatio: 1.3,
+                child: YbShared(
+                  tag: heroTag,
+                  radius: const BorderRadius.vertical(
+                    top: Radius.circular(YbRadius.lg),
                   ),
-                  // Yang tersedia tidak perlu ditandai: hampir semua begitu.
-                  if (!product.inStock)
-                    Positioned(
-                      left: 10,
-                      top: 10,
-                      child: stockTag(
-                        false,
-                        service: product.category.isService,
-                      ),
-                    ),
-                  // Tidak bergeser otomatis: cukup penanda ada foto lain.
-                  if (product.photoPaths.length > 1)
-                    Positioned(
-                      right: 8,
-                      top: 8,
-                      child: PhotoCounter(
-                        index: 0,
-                        count: product.photoPaths.length,
-                      ),
-                    ),
-                  Positioned(
-                    left: 10,
-                    right: 10,
-                    bottom: 10,
-                    child: Align(
-                      alignment: Alignment.bottomLeft,
-                      child: _PriceTag(price: product.price),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 12, 12, 14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    product.name,
-                    style: YbText.body(size: 14, weight: FontWeight.w700),
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  if (shopName != null) ...[
-                    const SizedBox(height: 4),
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.storefront_outlined,
-                          size: 14,
-                          color: YbColors.muted,
-                        ),
-                        const SizedBox(width: 4),
-                        Expanded(
-                          child: Text(
-                            shopName!,
-                            style: YbText.label(),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
+                  picture: ProductImage(product: product),
+                  over: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      // Yang tersedia tidak perlu ditandai: hampir semua begitu.
+                      if (!product.inStock)
+                        Positioned(
+                          left: 10,
+                          top: 10,
+                          child: stockTag(
+                            false,
+                            service: product.category.isService,
                           ),
                         ),
-                      ],
-                    ),
-                  ],
-                ],
+                      // Tidak bergeser otomatis: cukup penanda ada foto lain.
+                      if (product.photoPaths.length > 1)
+                        Positioned(
+                          right: 8,
+                          top: 8,
+                          child: PhotoCounter(
+                            index: 0,
+                            count: product.photoPaths.length,
+                          ),
+                        ),
+                      Positioned(
+                        left: 10,
+                        right: 10,
+                        bottom: 10,
+                        child: Align(
+                          alignment: Alignment.bottomLeft,
+                          child: _PriceTag(price: product.price),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
-            ),
-          ],
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      product.name,
+                      style: YbText.body(size: 14, weight: FontWeight.w700),
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    if (shopName != null) ...[
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.storefront_outlined,
+                            size: 14,
+                            color: YbColors.muted,
+                          ),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Text(
+                              shopName!,
+                              style: YbText.label(),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -200,25 +207,27 @@ List<Widget> productRows(
   StatSource source = StatSource.perlengkapan,
 }) => [
   for (var i = 0; i < products.length; i += 2)
-    Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (var j = i; j < i + 2; j++) ...[
-              if (j > i) const SizedBox(width: 10),
-              Expanded(
-                child: j < products.length
-                    ? ProductCard(
-                        product: products[j],
-                        shopName: shopNames?[products[j].shopId],
-                        source: source,
-                      )
-                    : const SizedBox.shrink(),
-              ),
+    YbFreshRow(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var j = i; j < i + 2; j++) ...[
+                if (j > i) const SizedBox(width: 10),
+                Expanded(
+                  child: j < products.length
+                      ? ProductCard(
+                          product: products[j],
+                          shopName: shopNames?[products[j].shopId],
+                          source: source,
+                        )
+                      : const SizedBox.shrink(),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     ),
@@ -253,138 +262,142 @@ class _GearFeedPageState extends ConsumerState<GearFeedPage> {
       child: child,
     );
 
-    return YbCollapsingTitle(
-      title: 'Perlengkapan',
-      child: MediaQuery.removePadding(
-        context: context,
-        removeBottom: true,
-        child: ListView(
-          padding: EdgeInsets.only(bottom: ybScrollBottom(context)),
-          children: [
-            YbSheetHeader(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Semantics(
-                    header: true,
-                    child: Text(
-                      'Perlengkapan',
-                      style: YbText.hero(size: 32, color: YbColors.onNight),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  TextField(
-                    controller: _search,
-                    onChanged: (_) => setState(() {}),
-                    style: YbText.body(size: 15, color: YbColors.onAccent),
-                    decoration: InputDecoration(
-                      hintText: 'Cari raket, sepatu, senar',
-                      hintStyle: YbText.body(color: YbPalette.light.muted),
-                      prefixIcon: const Icon(
-                        Icons.search_rounded,
-                        color: YbColors.onAccent,
-                      ),
-                      filled: true,
-                      fillColor: Colors.white,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(YbRadius.pill),
-                        borderSide: BorderSide.none,
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(YbRadius.pill),
-                        borderSide: BorderSide.none,
+    return YbFresh(
+      on: _category,
+      child: YbCollapsingTitle(
+        title: 'Perlengkapan',
+        child: MediaQuery.removePadding(
+          context: context,
+          removeBottom: true,
+          child: ListView(
+            padding: EdgeInsets.only(bottom: ybScrollBottom(context)),
+            children: [
+              YbSheetHeader(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Semantics(
+                      header: true,
+                      child: YbFitText(
+                        'Perlengkapan',
+                        style: YbText.hero(size: 32, color: YbColors.onNight),
+                        minSize: 28,
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 14),
-                  _AdvisorBanner(
-                    key: TourKeys.gearAdvisor,
-                    onTap: () => context.push('/saran'),
-                  ),
-                ],
-              ),
-            ),
-            // Kategori: chip berikon yang bisa digeser, satu baris saja.
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
-                children: [
-                  for (final (i, (c, icon)) in <(GearCategory?, IconData)>[
-                    (null, Icons.apps_rounded),
-                    (GearCategory.raket, Icons.sports_tennis),
-                    (GearCategory.sepatu, Icons.directions_run),
-                    (GearCategory.senar, Icons.blur_circular),
-                    (GearCategory.grip, Icons.back_hand_outlined),
-                    (GearCategory.shuttlecock, Icons.sports_cricket_outlined),
-                    (GearCategory.pakaian, Icons.checkroom_outlined),
-                    (GearCategory.lainnya, Icons.category_outlined),
-                    (GearCategory.jasa, Icons.handyman_outlined),
-                  ].indexed) ...[
-                    if (i > 0) const SizedBox(width: 8),
-                    YbChoiceChip(
-                      label: c?.label ?? 'Semua',
-                      icon: icon,
-                      selected: _category == c,
-                      onTap: () => setState(() => _category = c),
+                    const SizedBox(height: 14),
+                    TextField(
+                      controller: _search,
+                      onChanged: (_) => setState(() {}),
+                      style: YbText.body(size: 15, color: YbColors.onAccent),
+                      decoration: InputDecoration(
+                        hintText: 'Cari raket, sepatu, senar',
+                        hintStyle: YbText.body(color: YbPalette.light.muted),
+                        prefixIcon: const Icon(
+                          Icons.search_rounded,
+                          color: YbColors.onAccent,
+                        ),
+                        filled: true,
+                        fillColor: Colors.white,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(YbRadius.pill),
+                          borderSide: BorderSide.none,
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(YbRadius.pill),
+                          borderSide: BorderSide.none,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    _AdvisorBanner(
+                      key: TourKeys.gearAdvisor,
+                      onTap: () => context.push('/saran'),
                     ),
                   ],
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            ...products.when(
-              loading: () => [pad(const YbListSkeleton(itemHeight: 140))],
-              error: (_, _) => [
-                pad(
-                  YbEmptyState(
-                    icon: Icons.cloud_off_outlined,
-                    title: 'Produk gagal dimuat',
-                    message: 'Periksa koneksimu, lalu coba lagi.',
-                    actionLabel: 'Coba lagi',
-                    onAction: () => reloadGear(ref),
-                  ),
                 ),
-              ],
-              data: (all) {
-                final shown =
-                    all
-                        .where(
-                          (p) => _category == null || p.category == _category,
-                        )
-                        .where(
-                          (p) =>
-                              q.isEmpty ||
-                              '${p.name} ${p.category.label} ${shopNames[p.shopId] ?? ''}'
-                                  .toLowerCase()
-                                  .contains(q),
-                        )
-                        .toList()
-                      ..sort((a, b) {
-                        if (a.inStock != b.inStock) return a.inStock ? -1 : 1;
-                        return a.name.compareTo(b.name);
-                      });
-                if (shown.isEmpty) {
-                  return [
-                    pad(
-                      YbEmptyState(
-                        icon: Icons.search_off,
-                        title: 'Produk tidak ditemukan',
-                        message:
-                            'Coba kata kunci lain atau pilih kategori Semua.',
-                        actionLabel: 'Hapus pencarian',
-                        onAction: () => setState(() {
-                          _search.clear();
-                          _category = null;
-                        }),
+              ),
+              // Kategori: chip berikon yang bisa digeser, satu baris saja.
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Row(
+                  children: [
+                    for (final (i, (c, icon)) in <(GearCategory?, IconData)>[
+                      (null, Icons.apps_rounded),
+                      (GearCategory.raket, Icons.sports_tennis_rounded),
+                      (GearCategory.sepatu, Icons.directions_run_rounded),
+                      (GearCategory.senar, Icons.blur_circular_rounded),
+                      (GearCategory.grip, Icons.back_hand_outlined),
+                      (GearCategory.shuttlecock, Icons.sports_cricket_outlined),
+                      (GearCategory.pakaian, Icons.checkroom_outlined),
+                      (GearCategory.lainnya, Icons.category_outlined),
+                      (GearCategory.jasa, Icons.handyman_outlined),
+                    ].indexed) ...[
+                      if (i > 0) const SizedBox(width: 8),
+                      YbChoiceChip(
+                        label: c?.label ?? 'Semua',
+                        icon: icon,
+                        selected: _category == c,
+                        onTap: () => setState(() => _category = c),
                       ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              ...products.when(
+                loading: () => [pad(const YbListSkeleton(itemHeight: 140))],
+                error: (_, _) => [
+                  pad(
+                    YbEmptyState(
+                      icon: Icons.cloud_off_outlined,
+                      title: 'Produk gagal dimuat',
+                      message: 'Periksa koneksimu, lalu coba lagi.',
+                      actionLabel: 'Coba lagi',
+                      onAction: () => reloadGear(ref),
                     ),
-                  ];
-                }
-                return productRows(shown, shopNames: shopNames);
-              },
-            ),
-          ],
+                  ),
+                ],
+                data: (all) {
+                  final shown =
+                      all
+                          .where(
+                            (p) => _category == null || p.category == _category,
+                          )
+                          .where(
+                            (p) =>
+                                q.isEmpty ||
+                                '${p.name} ${p.category.label} ${shopNames[p.shopId] ?? ''}'
+                                    .toLowerCase()
+                                    .contains(q),
+                          )
+                          .toList()
+                        ..sort((a, b) {
+                          if (a.inStock != b.inStock) return a.inStock ? -1 : 1;
+                          return a.name.compareTo(b.name);
+                        });
+                  if (shown.isEmpty) {
+                    return [
+                      pad(
+                        YbEmptyState(
+                          icon: Icons.search_off_rounded,
+                          title: 'Produk tidak ditemukan',
+                          message:
+                              'Coba kata kunci lain atau pilih kategori Semua.',
+                          actionLabel: 'Hapus pencarian',
+                          onAction: () => setState(() {
+                            _search.clear();
+                            _category = null;
+                          }),
+                        ),
+                      ),
+                    ];
+                  }
+                  return productRows(shown, shopNames: shopNames);
+                },
+              ),
+            ],
+          ),
         ),
       ),
     );

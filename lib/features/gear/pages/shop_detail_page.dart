@@ -4,10 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/theme.dart';
 import '../../../core/widgets/fit_text.dart';
 import '../../../core/widgets/photo.dart';
+import '../../../core/widgets/shared.dart';
+import '../../../core/widgets/tab_back.dart' show YbFresh;
 import '../../../core/widgets/yb_brand.dart'
     show YbCollapsingTitle, YbNightBar, YbSheetHeader;
 import '../../../core/widgets/yb_widgets.dart';
-import '../../content/widgets/fact_detail.dart' show NightFade;
 import '../data/gear_models.dart';
 import '../state/gear_providers.dart';
 import '../../manage/state/manage_providers.dart' show nowProvider;
@@ -39,9 +40,12 @@ Future<void> openShopMap(BuildContext context, Shop shop) async {
 
 /// P13 Detail toko.
 class ShopDetailPage extends ConsumerStatefulWidget {
-  const ShopDetailPage({super.key, required this.shopId});
+  const ShopDetailPage({super.key, required this.shopId, this.heroTag});
 
   final String shopId;
+
+  /// Penanda logo di baris toko yang ditekan (lihat [YbShared]).
+  final String? heroTag;
 
   @override
   ConsumerState<ShopDetailPage> createState() => _ShopDetailPageState();
@@ -75,92 +79,98 @@ class _ShopDetailPageState extends ConsumerState<ShopDetailPage> {
     return Scaffold(
       // Setelah kepala gelap tergulir, bilah ringkas berisi nama toko dan
       // tombol kembali menggantikannya.
-      body: YbCollapsingTitle(
-        title: shop.name,
-        back: true,
-        child: YbGlassBottomLayout(
-          bar: BottomActionBar(
-            children: [
-              Expanded(
-                child: FilledButton.icon(
-                  onPressed: () => contactShop(
-                    context,
-                    shop,
-                    'Halo ${shop.name}, saya lihat toko kamu di YukBadmin. Mau tanya soal perlengkapan badminton.',
-                  ),
-                  icon: const Icon(Icons.chat_bubble_outline, size: 20),
-                  label: const YbFitLabel('Tanya stok via WhatsApp'),
-                ),
-              ),
-            ],
-          ),
-          // Builder: jarak bawah dibaca di bawah YbGlassBottomLayout.
-          body: Builder(
-            builder: (context) => ListView(
-              padding: EdgeInsets.only(bottom: ybScrollBottom(context)),
+      body: YbFresh(
+        on: _category,
+        child: YbCollapsingTitle(
+          title: shop.name,
+          back: true,
+          child: YbGlassBottomLayout(
+            bar: BottomActionBar(
               children: [
-                _ShopHeader(shop: shop),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: YbGroup(
-                    look: YbCardLook.edged,
-                    children: [
-                      _HoursRow(shop: shop),
-                      _AddressRow(
-                        shop: shop,
-                        onTap: () => openShopMap(context, shop),
-                      ),
-                    ],
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: () => contactShop(
+                      context,
+                      shop,
+                      'Halo ${shop.name}, saya lihat toko kamu di YukBadmin. Mau tanya soal perlengkapan badminton.',
+                    ),
+                    icon: const Icon(
+                      Icons.chat_bubble_outline_rounded,
+                      size: 20,
+                    ),
+                    label: const YbFitLabel('Tanya stok via WhatsApp'),
                   ),
                 ),
-                const SizedBox(height: 28),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: YbSectionTitle(
-                    productState == null && all.isNotEmpty
-                        ? '${all.length} produk'
-                        : 'Produk',
-                  ),
-                ),
-                const SizedBox(height: 10),
-                if (categories.length > 1 && productState == null) ...[
-                  // Satu baris yang digeser, sama dengan di Perlengkapan.
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
+              ],
+            ),
+            // Builder: jarak bawah dibaca di bawah YbGlassBottomLayout.
+            body: Builder(
+              builder: (context) => ListView(
+                padding: EdgeInsets.only(bottom: ybScrollBottom(context)),
+                children: [
+                  _ShopHeader(shop: shop, tag: widget.heroTag),
+                  Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Row(
-                      spacing: 8,
+                    child: YbGroup(
+                      look: YbCardLook.edged,
                       children: [
-                        YbChoiceChip(
-                          label: 'Semua',
-                          selected: _category == null,
-                          onTap: () => setState(() => _category = null),
+                        _HoursRow(shop: shop),
+                        _AddressRow(
+                          shop: shop,
+                          onTap: () => openShopMap(context, shop),
                         ),
-                        for (final c in categories)
-                          YbChoiceChip(
-                            label: c.label,
-                            selected: _category == c,
-                            onTap: () => setState(() => _category = c),
-                          ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 14),
-                ],
-                if (productState == null && all.isNotEmpty)
-                  ...productRows(shown, source: StatSource.toko)
-                else
+                  const SizedBox(height: 28),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child:
-                        productState ??
-                        const YbEmptyState(
-                          icon: Icons.inventory_2_outlined,
-                          title: 'Belum ada produk',
-                          message: 'Toko ini belum menambahkan produk. Tanya langsung lewat WhatsApp.',
-                        ),
+                    child: YbSectionTitle(
+                      productState == null && all.isNotEmpty
+                          ? '${all.length} produk'
+                          : 'Produk',
+                    ),
                   ),
-              ],
+                  const SizedBox(height: 10),
+                  if (categories.length > 1 && productState == null) ...[
+                    // Satu baris yang digeser, sama dengan di Perlengkapan.
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Row(
+                        spacing: 8,
+                        children: [
+                          YbChoiceChip(
+                            label: 'Semua',
+                            selected: _category == null,
+                            onTap: () => setState(() => _category = null),
+                          ),
+                          for (final c in categories)
+                            YbChoiceChip(
+                              label: c.label,
+                              selected: _category == c,
+                              onTap: () => setState(() => _category = c),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                  ],
+                  if (productState == null && all.isNotEmpty)
+                    ...productRows(shown, source: StatSource.toko)
+                  else
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child:
+                          productState ??
+                          const YbEmptyState(
+                            icon: Icons.inventory_2_outlined,
+                            title: 'Belum ada produk',
+                            message: 'Toko ini belum menambahkan produk. Tanya langsung lewat WhatsApp.',
+                          ),
+                    ),
+                ],
+              ),
             ),
           ),
         ),
@@ -172,9 +182,10 @@ class _ShopDetailPageState extends ConsumerState<ShopDetailPage> {
 /// Kepala toko: sampul (kalau ada) memudar ke biru malam, lalu logo, nama, dan
 /// keterangan toko yang terbaca utuh.
 class _ShopHeader extends StatelessWidget {
-  const _ShopHeader({required this.shop});
+  const _ShopHeader({required this.shop, this.tag});
 
   final Shop shop;
+  final String? tag;
 
   static const _photo = 190.0;
 
@@ -188,13 +199,7 @@ class _ShopHeader extends StatelessWidget {
           : ZoomablePhoto(
               paths: [cover],
               label: 'Perbesar sampul ${shop.name}',
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  YbPhoto(path: cover, fallback: const SizedBox.shrink()),
-                  const NightFade(),
-                ],
-              ),
+              child: YbPhoto(path: cover, fallback: const SizedBox.shrink()),
             ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -203,11 +208,21 @@ class _ShopHeader extends StatelessWidget {
           SizedBox(height: cover == null ? 16 : _photo - 86),
           Row(
             children: [
-              YbAvatar(
-                shop.initials,
-                size: 64,
-                photoPath: shop.logoPath,
-                zoomable: true,
+              YbShared.custom(
+                tag: tag,
+                flight: (_) => FittedBox(
+                  child: YbAvatar(
+                    shop.initials,
+                    size: 64,
+                    photoPath: shop.logoPath,
+                  ),
+                ),
+                child: YbAvatar(
+                  shop.initials,
+                  size: 64,
+                  photoPath: shop.logoPath,
+                  zoomable: true,
+                ),
               ),
               const SizedBox(width: 14),
               Expanded(

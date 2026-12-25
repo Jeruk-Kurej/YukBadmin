@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme.dart';
 import '../../../core/data/supabase_config.dart';
+import '../../../core/widgets/fit_text.dart' show ybStacked;
 import '../../../core/widgets/yb_brand.dart' show YbNightHeader, YbNightLayout;
 import '../../../core/widgets/yb_widgets.dart';
 import '../../competition/data/competition_models.dart';
@@ -118,6 +119,11 @@ class AdminSummaryCard extends ConsumerWidget {
       body = Center(child: YbLoading(color: YbColors.onNight));
     } else {
       final s = async.value!;
+      final stats = [
+        stat('${s.listedShops}', 'Toko tampil'),
+        stat('${s.liveCompetitions}', 'Lomba tayang'),
+        stat('${s.waitingCompetitions}', 'Menunggu bayar'),
+      ];
       body = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -150,15 +156,14 @@ class AdminSummaryCard extends ConsumerWidget {
           const SizedBox(height: 14),
           Divider(height: 1, color: YbBrand.nightRaised),
           const SizedBox(height: 14),
-          Row(
-            children: [
-              Expanded(child: stat('${s.listedShops}', 'Toko tampil')),
-              Expanded(child: stat('${s.liveCompetitions}', 'Lomba tayang')),
-              Expanded(
-                child: stat('${s.waitingCompetitions}', 'Menunggu bayar'),
-              ),
-            ],
-          ),
+          if (ybStacked(context))
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 10,
+              children: stats,
+            )
+          else
+            Row(children: [for (final s in stats) Expanded(child: s)]),
         ],
       );
     }

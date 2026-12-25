@@ -16,7 +16,7 @@ import '../../manage/pages/manage_widgets.dart';
 import '../../manage/state/manage_providers.dart' show nowProvider;
 import '../../payment/payment.dart';
 import '../../../core/data/photo_upload.dart';
-import '../../../core/widgets/photo.dart' show YbPhoto, changePhoto;
+import '../../../core/widgets/photo.dart' show PhotoField, YbPhoto;
 import '../data/competition_models.dart';
 import '../state/competition_providers.dart';
 
@@ -449,48 +449,25 @@ class _CompetitionFormPageState extends ConsumerState<CompetitionFormPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (_poster != null)
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(YbRadius.md),
-                        child: AspectRatio(
-                          aspectRatio: 3 / 4,
-                          child: YbPhoto(
-                            path: _poster,
-                            fallback: ColoredBox(color: YbColors.line),
-                          ),
+                    PhotoField(
+                      path: _poster,
+                      title: 'Poster lomba',
+                      noun: 'poster',
+                      addLabel: 'Tambah poster',
+                      enabled: !_busy,
+                      onChanged: (path) => _edit(() {
+                        _poster = path;
+                        _posterError = null;
+                      }),
+                      preview: AspectRatio(
+                        aspectRatio: 3 / 4,
+                        child: YbPhoto(
+                          path: _poster,
+                          fallback: ColoredBox(color: YbColors.line),
                         ),
-                      ),
-                    const SizedBox(height: 8),
-                    OutlinedButton.icon(
-                      onPressed: _busy
-                          ? null
-                          : () async {
-                              final change = await changePhoto(
-                                context,
-                                ref,
-                                title: 'Poster lomba',
-                                current: _poster,
-                              );
-                              if (change != null && mounted) {
-                                _edit(() {
-                                  _poster = change.path;
-                                  _posterError = null;
-                                });
-                              }
-                            },
-                      icon: const Icon(Icons.image_outlined),
-                      label: Text(
-                        _poster == null ? 'Pilih poster' : 'Ganti poster',
                       ),
                     ),
-                    if (_posterError != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 6),
-                        child: Text(
-                          _posterError!,
-                          style: YbText.body(size: 13, color: YbColors.error),
-                        ),
-                      ),
+                    if (_posterError != null) FieldError(_posterError!),
                   ],
                 ),
               ),

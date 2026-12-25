@@ -293,13 +293,16 @@ class _ReasonDialogState extends State<_ReasonDialog> {
 
   Widget _dialog(BuildContext context) => YbAlertCard(
     title: Text(widget.title),
-    content: TextField(
-      controller: _controller,
-      autofocus: true,
-      maxLines: 3,
-      maxLength: 300,
-      onChanged: (_) => setState(() {}),
-      decoration: InputDecoration(hintText: widget.hint, errorText: _error),
+    content: Semantics(
+      label: widget.title,
+      child: TextField(
+        controller: _controller,
+        autofocus: true,
+        maxLines: 3,
+        maxLength: 300,
+        onChanged: (_) => setState(() {}),
+        decoration: InputDecoration(hintText: widget.hint, errorText: _error),
+      ),
     ),
     actions: [
       TextButton(

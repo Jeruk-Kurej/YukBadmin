@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,6 +7,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/platform.dart';
 import '../../../app/theme.dart';
+import '../../../core/widgets/delete_button.dart';
 import '../../../core/widgets/tab_back.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../../gear/data/gear_models.dart';
@@ -16,6 +19,7 @@ import 'shop_plan_page.dart' show ShopPlanRow, ShopUnavailable, TrialReminder;
 import 'shop_stats_page.dart' show ShopStatsRow;
 import '../../../core/widgets/covers.dart';
 import '../../../core/widgets/discard_guard.dart';
+import '../../../core/widgets/fit_text.dart' show ybWithText;
 import '../../../core/widgets/photo.dart';
 import '../../../core/widgets/pull_down.dart';
 import '../../../core/widgets/yb_brand.dart';
@@ -34,14 +38,14 @@ class ShopShell extends StatelessWidget {
         cupertino: CupertinoIcons.cube_box,
         cupertinoActive: CupertinoIcons.cube_box_fill,
         material: Icons.inventory_2_outlined,
-        materialActive: Icons.inventory_2,
+        materialActive: Icons.inventory_2_rounded,
         label: 'Produk',
       ),
       YbTab(
         cupertino: CupertinoIcons.person_crop_circle,
         cupertinoActive: CupertinoIcons.person_crop_circle_fill,
         material: Icons.account_circle_outlined,
-        materialActive: Icons.account_circle,
+        materialActive: Icons.account_circle_rounded,
         label: 'Akun',
       ),
     ];
@@ -309,7 +313,7 @@ class _ShopProductsPageState extends ConsumerState<ShopProductsPage> {
                     // sakelarnya turun, supaya nama produk tidak terjepit.
                     final below =
                         MediaQuery.sizeOf(context).width <
-                        MediaQuery.textScalerOf(context).scale(340);
+                        ybWithText(context, 340);
                     final stock = _StockSwitch(
                       product: p,
                       labelBeside: below,
@@ -355,8 +359,8 @@ class _ShopProductsPageState extends ConsumerState<ShopProductsPage> {
                 const SizedBox(height: 10),
               ],
               Text(
-                'Ketuk produk untuk mengubahnya, atau ⋮ untuk ubah dan hapus. '
-                'Sakelar menandai produk tersedia atau habis.',
+                'Tekan produk untuk mengubahnya. Sakelar menandai produk '
+                'tersedia atau habis.',
                 style: YbText.label(),
               ),
             ],
@@ -539,13 +543,9 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
                       YbFormHeader(
                         title: editing ? 'Ubah produk' : 'Tambah produk',
                         trailing: editing
-                            ? IconButton(
+                            ? YbDeleteButton(
                                 tooltip: 'Hapus produk',
                                 onPressed: _delete,
-                                icon: Icon(
-                                  Icons.delete_outline_rounded,
-                                  color: YbColors.error,
-                                ),
                               )
                             : null,
                       ),
@@ -713,7 +713,6 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
                         spacing: 8,
                         children: [
                           YbChoiceChip(
-                            icon: Icons.check,
                             label: 'Tersedia',
                             selected: _inStock,
                             onTap: () {
@@ -765,7 +764,7 @@ class _ProductGone extends StatelessWidget {
           children: [
             YbEmptyState(
               look: YbCardLook.edged,
-              icon: Icons.search_off,
+              icon: Icons.search_off_rounded,
               title: 'Produk tidak ditemukan',
               message: 'Produk ini sudah tidak ada di daftar produkmu.',
               actionLabel: 'Kembali',
@@ -819,7 +818,7 @@ String stockLabel(bool inStock, {bool service = false}) => inStock
     ? 'Penuh'
     : 'Habis';
 
-/// Tombol ⋮ di tiap baris produk, supaya terlihat bahwa produk bisa diubah
+/// Tombol titik tiga di tiap baris produk, supaya terlihat bahwa produk bisa diubah
 /// dan dihapus.
 class _ProductMenu extends ConsumerWidget {
   const _ProductMenu({required this.product});
@@ -840,11 +839,19 @@ class _ProductMenu extends ConsumerWidget {
       ref.read(ownShopProvider.notifier).removeProduct(product.id);
     }
 
+    // Tepi kanan menu lurus dengan tombolnya. Lebarnya harus pasti, karena
+    // menu yang keluar layar didorong Flutter sampai menempel di tepi.
+    final width = math.min(
+      ybWithText(context, 180),
+      MediaQuery.sizeOf(context).width - 64,
+    );
+
     Widget item(String label, Color color, VoidCallback onPressed) =>
         MenuItemButton(
           onPressed: onPressed,
           style: MenuItemButton.styleFrom(
-            minimumSize: Size(180, ybMinTap),
+            minimumSize: Size(width, ybMinTap),
+            maximumSize: Size(width, double.infinity),
             padding: const EdgeInsets.symmetric(horizontal: 16),
             foregroundColor: color,
           ),
@@ -852,7 +859,10 @@ class _ProductMenu extends ConsumerWidget {
         );
 
     return MenuAnchor(
-      style: ybPullDownMenuStyle(),
+      alignmentOffset: Offset(-width, 4),
+      style: ybPullDownMenuStyle().copyWith(
+        alignment: AlignmentDirectional.bottomEnd,
+      ),
       // Di atas bilah tab dan pesan bawah, bukan di baliknya.
       useRootOverlay: true,
       menuChildren: [
@@ -868,7 +878,7 @@ class _ProductMenu extends ConsumerWidget {
         tooltip: 'Ubah atau hapus ${product.name}',
         onPressed: () =>
             controller.isOpen ? controller.close() : controller.open(),
-        icon: Icon(Icons.more_vert_rounded, color: YbColors.muted),
+        icon: Icon(ybMoreIcon, color: YbColors.muted),
       ),
     );
   }
