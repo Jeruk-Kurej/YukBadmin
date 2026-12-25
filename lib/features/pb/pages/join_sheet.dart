@@ -278,6 +278,7 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
                   controller: _name,
                   textCapitalization: TextCapitalization.words,
                   autofillHints: const [AutofillHints.name],
+                  autovalidateMode: AutovalidateMode.onUserInteractionIfError,
                   validator: (v) => (v ?? '').trim().length < 2
                       ? 'Isi namamu, minimal 2 huruf.'
                       : null,
@@ -294,6 +295,7 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
                   decoration: const InputDecoration(
                     hintText: 'Misal: 0812 3456 7890',
                   ),
+                  autovalidateMode: AutovalidateMode.onUserInteractionIfError,
                   validator: (v) => normalizeWhatsapp(v ?? '') == null
                       ? 'Isi nomor WhatsApp yang aktif, misalnya 0812 3456 7890.'
                       : null,

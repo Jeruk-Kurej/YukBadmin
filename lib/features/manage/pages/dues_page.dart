@@ -303,6 +303,7 @@ class _SessionDuesPageState extends ConsumerState<SessionDuesPage>
                 decoration: rupiahDecoration(
                   helper: 'Termasuk shuttlecock yang dipakai, kalau ada.',
                 ),
+                autovalidateMode: AutovalidateMode.onUserInteractionIfError,
                 validator: (v) {
                   final value = parseRupiah(v ?? '');
                   if (value == null) return 'Isi nominal iuran.';

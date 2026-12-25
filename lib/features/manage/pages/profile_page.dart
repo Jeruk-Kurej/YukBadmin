@@ -338,6 +338,8 @@ class _PbProfilePageState extends ConsumerState<PbProfilePage> {
                       child: TextFormField(
                         controller: _name,
                         textCapitalization: TextCapitalization.words,
+                        autovalidateMode:
+                            AutovalidateMode.onUserInteractionIfError,
                         validator: (v) => (v ?? '').trim().length < 3
                             ? 'Isi nama PB, minimal 3 huruf.'
                             : null,
@@ -394,6 +396,8 @@ class _PbProfilePageState extends ConsumerState<PbProfilePage> {
                         decoration: const InputDecoration(
                           hintText: 'Misal: 2019',
                         ),
+                        autovalidateMode:
+                            AutovalidateMode.onUserInteractionIfError,
                         validator: (v) =>
                             foundedYearError(v ?? '', DateTime.now().year),
                       ),
@@ -406,6 +410,8 @@ class _PbProfilePageState extends ConsumerState<PbProfilePage> {
                         keyboardType: TextInputType.number,
                         inputFormatters: [RupiahInputFormatter()],
                         decoration: rupiahDecoration(),
+                        autovalidateMode:
+                            AutovalidateMode.onUserInteractionIfError,
                         validator: (v) {
                           final amount = parseRupiah(v ?? '');
                           if (amount == null) return 'Isi iuran per sesi.';
@@ -444,6 +450,8 @@ class _PbProfilePageState extends ConsumerState<PbProfilePage> {
                             RegExp(r'[0-9+ -]'),
                           ),
                         ],
+                        autovalidateMode:
+                            AutovalidateMode.onUserInteractionIfError,
                         validator: (v) => normalizeWhatsapp(v ?? '') == null
                             ? 'Isi nomor ponsel yang benar, misalnya 0812 3456 7890.'
                             : null,
