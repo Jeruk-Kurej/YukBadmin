@@ -50,6 +50,13 @@ class OwnShopState {
   ShopOffer? get openOffer =>
       offers.where((o) => o.status == OfferStatus.dikirim).firstOrNull;
 
+  /// Penawaran dari tim YukBadmin yang masih bisa dibayar. Perpanjangan yang
+  /// dimulai toko sendiri tidak ikut.
+  ShopOffer? teamOffer(DateTime now) => switch (openOffer) {
+    final o? when !o.selfRenewal && o.isPayable(now) => o,
+    _ => null,
+  };
+
   OwnShopState copyWith({
     Shop? shop,
     List<Product>? products,
@@ -111,6 +118,11 @@ class OwnShopNotifier extends Notifier<OwnShopState> {
     }, const OwnShopState());
     _seq = maxIdSeq(restored.products.map((p) => p.id));
     final backend = ref.watch(shopBackendProvider);
+    // Dengan server, toko yang masa batalnya habis dihapus di sana.
+    if (backend == null &&
+        restored.shop?.deleteAt?.isAfter(ref.read(nowProvider)()) == false) {
+      return const OwnShopState();
+    }
     final signedIn = ref.watch(sessionProvider.select((s) => s != null));
     if (backend != null && signedIn) Future.microtask(reloadFromServer);
     return restored;
@@ -174,7 +186,11 @@ class OwnShopNotifier extends Notifier<OwnShopState> {
   /// [shop] dengan status kerja sama dari [from], yang tidak diatur lewat
   /// formulir profil.
   static Shop _keepStatus(Shop shop, Shop? from) => shop
-      .copyWith(clearPlanRequest: true, clearReviewNote: true)
+      .copyWith(
+        clearPlanRequest: true,
+        clearReviewNote: true,
+        clearDeleteAt: true,
+      )
       .copyWith(
         subscribedUntil: from?.subscribedUntil,
         hidden: from?.hidden,
@@ -184,6 +200,7 @@ class OwnShopNotifier extends Notifier<OwnShopState> {
         planRequest: from?.planRequest,
         planRequestNote: from?.planRequestNote,
         planRequestedAt: from?.planRequestedAt,
+        deleteAt: from?.deleteAt,
       );
 
   bool get _pendingChanges =>
@@ -215,6 +232,11 @@ class OwnShopNotifier extends Notifier<OwnShopState> {
       unawaited(_flush());
     }
   }
+
+  /// Menandai toko sedang dihapus, atau batal dihapus kalau [at] null.
+  void setClosing(DateTime? at) => state = state.copyWith(
+    shop: state.shop?.copyWith(deleteAt: at, clearDeleteAt: at == null),
+  );
 
   /// Mengajukan ulang setelah pengajuan ditolak.
   Future<void> resubmit() async {
@@ -270,6 +292,43 @@ class OwnShopNotifier extends Notifier<OwnShopState> {
               : o,
       ],
     );
+  }
+
+  /// Memperpanjang paket yang sama selama [months] bulan. Mengembalikan
+  /// penawaran yang siap dibayar.
+  Future<ShopOffer> renewPlan(int months) async {
+    final backend = _backend;
+    final shop = state.shop!;
+    if (backend != null) {
+      final id = await backend.renewPlan(months);
+      final offers = await backend.offers(shop.id);
+      if (ref.mounted) state = state.copyWith(offers: offers);
+      return offers.firstWhere((o) => o.id == id);
+    }
+    final plan = renewablePlan(state.offers)!;
+    final now = ref.read(nowProvider)();
+    final offer = ShopOffer(
+      id: 'perpanjang-${now.microsecondsSinceEpoch}',
+      shopId: shop.id,
+      plan: plan,
+      monthlyPrice: plan.monthlyPrice,
+      maxProducts: plan.maxProducts,
+      months: months,
+      discount: 0,
+      total: offerTotal(plan.monthlyPrice, months, 0),
+      createdAt: now,
+      selfRenewal: true,
+    );
+    state = state.copyWith(
+      offers: [
+        offer,
+        for (final o in state.offers)
+          o.status == OfferStatus.dikirim
+              ? o.copyWith(status: OfferStatus.diganti)
+              : o,
+      ],
+    );
+    return offer;
   }
 
   /// Mode lokal: admin di HP yang sama menolak pengajuan toko ini.

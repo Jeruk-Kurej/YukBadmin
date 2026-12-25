@@ -90,6 +90,7 @@ abstract final class CacheKeys {
   static const trialReminderDismissed = 'v1.trialReminderDismissed';
   static const joinStatus = 'v1.joinStatus';
   static const accountId = 'v1.accountId';
+  static const moderations = 'v1.moderations';
 
   /// Yang disimpan per akun (lihat `accountCacheKey`). Semuanya dibuang saat
   /// akunnya dihapus.

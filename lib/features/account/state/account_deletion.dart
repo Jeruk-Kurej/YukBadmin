@@ -18,6 +18,7 @@ import '../../manage/state/manage_providers.dart';
 import '../../pb/data/join_request.dart';
 import '../../pb/data/pb_models.dart';
 import '../../pb/state/providers.dart';
+import '../../moderation/state/moderation_providers.dart';
 import '../data/account_deletion.dart';
 
 final accountDeletionProvider = Provider<AccountDeletion>((ref) {
@@ -227,6 +228,7 @@ class LocalAccountDeletion implements AccountDeletion {
     }
     LocalCompetitionRepository(_store, ref.read(nowProvider)).forget(me);
     LocalJoinRequestRepository(_store, me, ref.read(nowProvider)).forget();
+    ref.read(localModerationsProvider.notifier).forget(me);
     ref.read(accountsProvider.notifier).remove(me);
     for (final email in ref.read(accountsProvider).keys) {
       LocalPbs(_store, email).forget(me);

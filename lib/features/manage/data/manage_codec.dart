@@ -96,7 +96,10 @@ Map<String, Object?> eventToJson(SessionEvent e) => {
   'waitlist': e.waitlist,
   'promoted': e.promoted.toList(),
   'createdAt': e.createdAt?.toIso8601String(),
+  'changedAt': e.changedAt?.toIso8601String(),
 };
+
+DateTime? _timeFromJson(Object? v) => v is String ? DateTime.parse(v) : null;
 
 SessionEvent eventFromJson(Object? json) {
   final m = json! as Map<String, Object?>;
@@ -138,10 +141,8 @@ SessionEvent eventFromJson(Object? json) {
     quota: m['quota'] as int?,
     waitlist: [for (final w in (m['waitlist'] as List?) ?? []) w as String],
     promoted: {for (final p in (m['promoted'] as List?) ?? []) p as String},
-    createdAt: switch (m['createdAt']) {
-      final String at => DateTime.parse(at),
-      _ => null,
-    },
+    createdAt: _timeFromJson(m['createdAt']),
+    changedAt: _timeFromJson(m['changedAt']),
   );
 }
 

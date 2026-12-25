@@ -23,6 +23,7 @@ Map<String, Object?> shopToJson(Shop s) => {
   'planRequest': s.planRequest?.name,
   'planRequestNote': s.planRequestNote,
   'planRequestedAt': s.planRequestedAt?.toIso8601String(),
+  'deleteAt': s.deleteAt?.toIso8601String(),
 };
 
 Shop shopFromJson(Object? json) {
@@ -53,6 +54,9 @@ Shop shopFromJson(Object? json) {
     planRequestedAt: m['planRequestedAt'] == null
         ? null
         : DateTime.parse(m['planRequestedAt']! as String),
+    deleteAt: m['deleteAt'] == null
+        ? null
+        : DateTime.parse(m['deleteAt']! as String),
   );
 }
 

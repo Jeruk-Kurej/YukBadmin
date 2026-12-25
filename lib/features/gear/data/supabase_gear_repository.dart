@@ -48,6 +48,9 @@ Shop shopFromRow(Map<String, dynamic> r) => Shop(
   planRequestedAt: r['plan_requested_at'] == null
       ? null
       : DateTime.parse(r['plan_requested_at'] as String).toLocal(),
+  deleteAt: r['delete_at'] == null
+      ? null
+      : DateTime.parse(r['delete_at'] as String).toLocal(),
 );
 
 Product productFromRow(Map<String, dynamic> r) {

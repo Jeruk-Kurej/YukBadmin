@@ -94,6 +94,12 @@ class MembershipNotifier extends Notifier<List<Membership>> {
     }
   }
 
+  /// Sudah keluar dari PB [pbId].
+  void forget(String pbId) => state = [
+    for (final m in state)
+      if (m.pbId != pbId) m,
+  ];
+
   /// Di mode Supabase perubahan dikirim lewat fungsi server, lalu data diambil
   /// ulang. Hasilnya false kalau gagal terkirim. Null di mode lokal: perubahan
   /// dikerjakan pemanggil.

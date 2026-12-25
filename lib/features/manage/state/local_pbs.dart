@@ -134,6 +134,38 @@ class LocalPbs {
     }
   }
 
+  /// Akun [gone] keluar dari PB [pbId]. Iurannya yang sudah lunas tetap ada.
+  void leave(String pbId, String gone) {
+    for (final data in all) {
+      if (data.pb!.id != pbId) continue;
+      final ids = {
+        for (final m in data.members)
+          if (m.account == gone) m.id,
+      };
+      if (ids.isEmpty) continue;
+      save(
+        data.copyWith(
+          members: [
+            for (final m in data.members)
+              if (!ids.contains(m.id)) m,
+          ],
+          events: [
+            for (final e in data.events)
+              e.copyWith(
+                rsvps: {...e.rsvps}..removeWhere((id, _) => ids.contains(id)),
+                waitlist: [
+                  for (final id in e.waitlist)
+                    if (!ids.contains(id)) id,
+                ],
+                dues: {...e.dues}
+                  ..removeWhere((id, d) => ids.contains(id) && !d.paid),
+              ),
+          ],
+        ),
+      );
+    }
+  }
+
   /// [id] adalah PB [original] dari akun lain (lihat [add]).
   static bool isCopyOf(String id, String original) {
     while (id != original && id.endsWith(_twin)) {

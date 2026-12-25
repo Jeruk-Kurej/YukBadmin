@@ -1,6 +1,7 @@
 import '../../club/data/club_models.dart';
 import '../../manage/data/manage_models.dart';
 import '../../manage/data/manager_invite.dart';
+import '../../moderation/data/moderation.dart' show closingGrace;
 import '../../pb/data/pb_models.dart' show dayNames, dayShort;
 import '../../../core/widgets/yb_widgets.dart' show formatRupiah;
 
@@ -149,6 +150,15 @@ enum NoticeKind {
   newOwner,
   managerInvite,
   managerAnswer,
+
+  /// Pengurus mengubah tanggal, jam, atau tempat sesi yang diikuti.
+  reschedule,
+
+  /// PB-nya sedang dihapus pemiliknya.
+  pbClosing,
+
+  /// PB yang diurus dinonaktifkan tim YukBadmin.
+  pbSuspended,
 }
 
 /// Notifikasi pemain dari data PB-ku: sesi 2 hari ke depan yang belum
@@ -166,6 +176,8 @@ List<PlayerNotice> playerNotices(
   List<(String, DateTime)> followUps = const [],
   List<({String id, String name})> inherited = const [],
   ManagerNews managers = const ManagerNews(),
+  List<({String id, String name, DateTime deleteAt})> closing = const [],
+  List<({String id, String name, DateTime at})> suspended = const [],
 }) {
   // Jam HP bisa sedikit tertinggal dari server.
   DateTime notLater(DateTime t) => t.isAfter(now) ? now : t;
@@ -215,6 +227,28 @@ List<PlayerNotice> playerNotices(
         answer: a,
         route: '/kelola/pengurus',
       ),
+    for (final pb in closing)
+      PlayerNotice(
+        pbId: pb.id,
+        title: '${pb.name} akan dihapus',
+        message:
+            'Pemiliknya menghapus PB ini. Jadwal dan catatan iuranmu bisa '
+            'dilihat sampai ${formatLongDate(pb.deleteAt)}.',
+        time: pb.deleteAt.subtract(closingGrace),
+        arrived: notLater(pb.deleteAt.subtract(closingGrace)),
+        kind: NoticeKind.pbClosing,
+      ),
+    for (final pb in suspended)
+      PlayerNotice(
+        pbId: pb.id,
+        title: '${pb.name} dinonaktifkan',
+        message: 'Lihat alasannya, lalu perbaiki atau minta ditinjau ulang.',
+        time: pb.at,
+        arrived: notLater(pb.at),
+        kind: NoticeKind.pbSuspended,
+        action: 'Lihat alasannya',
+        route: '/kelola/beranda',
+      ),
     for (final (pbId, since) in followUps)
       PlayerNotice(
         pbId: pbId,
@@ -255,6 +289,22 @@ List<PlayerNotice> playerNotices(
             arrived: notLater(invited),
             kind: NoticeKind.session,
             action: 'Jawab sekarang',
+            event: e,
+          ),
+        );
+      }
+      if (e.changedAt case final changed?
+          when e.start.isAfter(now) && e.rsvps[m.memberId] == Rsvp.ikut) {
+        out.add(
+          PlayerNotice(
+            pbId: m.pbId,
+            title: 'Jadwal $name berubah',
+            message:
+                '${e.title} sekarang ${formatLongDate(e.start)}, '
+                '${_hm(e.start)} di ${e.venue}.',
+            time: changed,
+            arrived: notLater(changed),
+            kind: NoticeKind.reschedule,
             event: e,
           ),
         );
@@ -458,6 +508,10 @@ String? noticeAge(PlayerNotice n, DateTime now) {
           : '${answer.name} belum bisa jadi pengurus.',
     );
   }
+  if (n.kind == NoticeKind.pbClosing) return plain(n.message);
+  if (n.kind == NoticeKind.pbSuspended) {
+    return plain('PB ini dinonaktifkan tim YukBadmin. ${n.message}');
+  }
   if (e == null) {
     final days = now.difference(n.time).inDays;
     return plain(
@@ -495,7 +549,15 @@ String? noticeAge(PlayerNotice n, DateTime now) {
       return plain(
         'Iuran ${formatRupiah(n.due!.amount)} untuk $session sudah lunas.',
       );
-    case NoticeKind.followUp ||
+    case NoticeKind.reschedule:
+      return plain(
+        'Jadwalnya berubah. ${e.title} sekarang ${dayNames[e.start.weekday]}, '
+        '${e.start.day}\u00A0${monthNames[e.start.month - 1]}\u00A0'
+        '${e.start.year} jam\u00A0${_hm(e.start)} di ${e.venue}.',
+      );
+    case NoticeKind.pbClosing ||
+        NoticeKind.pbSuspended ||
+        NoticeKind.followUp ||
         NoticeKind.newOwner ||
         NoticeKind.managerInvite ||
         NoticeKind.managerAnswer:
@@ -559,6 +621,9 @@ String noticeContents(Iterable<PlayerNotice> notices) {
       ({NoticeKind.short}, 'transfer kurang'),
       ({NoticeKind.rejected}, 'bukti perlu diganti'),
       ({NoticeKind.session}, 'ajakan main'),
+      ({NoticeKind.reschedule}, 'jadwal berubah'),
+      ({NoticeKind.pbSuspended}, 'PB dinonaktifkan'),
+      ({NoticeKind.pbClosing}, 'PB akan dihapus'),
       ({NoticeKind.paid}, 'iuran lunas'),
       ({NoticeKind.followUp}, 'PB belum membalas'),
       ({NoticeKind.newOwner}, 'serah terima PB'),
