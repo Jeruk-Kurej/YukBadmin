@@ -5,12 +5,14 @@ import 'package:go_router/go_router.dart';
 import '../../../app/theme.dart';
 import '../../../core/widgets/comic.dart' show YbStamp;
 import '../../../core/widgets/discard_guard.dart';
+import '../../../core/widgets/fit_text.dart' show ybStacked, ybWithText;
 import '../../../core/widgets/photo.dart';
 import '../../../core/widgets/ticket.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../../manage/data/manage_models.dart';
 import '../../manage/pages/manage_widgets.dart';
 import '../../pb/data/pb_models.dart';
+import '../../pb/pages/contact_sheet.dart' show hasManagerContact;
 import '../data/club_models.dart';
 import '../data/payment_info.dart';
 import 'bill_slip.dart';
@@ -71,8 +73,10 @@ class _ClubMemberViewState extends ConsumerState<ClubMemberView> {
   String get _me => widget.memberId;
 
   /// Nama panggilan pengurus: "Pak Hendra" tetap utuh, "Bryan Carlie"
-  /// cukup "Bryan". Sapaan tidak ditebak dari nama.
+  /// cukup "Bryan". Sapaan tidak ditebak dari nama. Pemilik yang baru
+  /// menggantikan belum menampilkan namanya.
   String get _managerShort {
+    if (_pb.manager.whatsapp.isEmpty) return 'pengurus';
     final parts = _pb.manager.name.trim().split(RegExp(r'\s+'));
     const titles = {'pak', 'bu', 'bapak', 'ibu', 'kak', 'mas', 'mbak'};
     if (parts.length > 1 && titles.contains(parts.first.toLowerCase())) {
@@ -116,6 +120,7 @@ class _ClubMemberViewState extends ConsumerState<ClubMemberView> {
   }
 
   Future<void> _ask() async {
+    if (!hasManagerContact(context, _pb)) return;
     final manager = _pb.manager;
     final ok = await openWhatsApp(
       manager.whatsapp,
@@ -139,9 +144,10 @@ class _ClubMemberViewState extends ConsumerState<ClubMemberView> {
     final ok = await showModalBottomSheet<bool>(
       context: context,
       useRootNavigator: true,
+      showDragHandle: true,
       builder: (context) => SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 24, 16, 16),
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -193,6 +199,7 @@ class _ClubMemberViewState extends ConsumerState<ClubMemberView> {
       context: context,
       useRootNavigator: true,
       isScrollControlled: true,
+      useSafeArea: true,
       // Menarik lembar turun menutupnya tanpa bertanya (lihat DiscardGuard).
       enableDrag: false,
       builder: (_) => const _RefundSheet(),
@@ -320,7 +327,7 @@ class _ClubMemberViewState extends ConsumerState<ClubMemberView> {
               minimumSize: const Size.fromHeight(52),
             ),
             onPressed: _ask,
-            icon: const Icon(Icons.chat_bubble_outline, size: 18),
+            icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
             label: Text('Tanya $_managerShort'),
           ),
         ],
@@ -682,6 +689,35 @@ class _LaterSession extends StatelessWidget {
     ).copyWith(letterSpacing: 1);
     final on = mine == Rsvp.ikut || mine == Rsvp.tunggu;
     final note = _answerNote(event, memberId, mine);
+    // Huruf HP sangat besar: sakelarnya turun ke bawah keterangan sesi.
+    final stacked = ybStacked(context);
+    final join = MergeSemantics(
+      child: Semantics(
+        label: 'Ikut ${event.title}, ${formatDate(start)}',
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => onToggle(!on),
+          child: Flex(
+            direction: stacked ? Axis.horizontal : Axis.vertical,
+            mainAxisSize: MainAxisSize.min,
+            spacing: stacked ? 8 : 0,
+            children: [
+              YbSwitch(value: on, onChanged: onToggle),
+              ExcludeSemantics(
+                child: Text(
+                  'Ikut',
+                  style: YbText.body(
+                    size: 13,
+                    weight: FontWeight.w600,
+                    color: on ? YbColors.ink : YbColors.muted,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
 
     return Padding(
       padding: EdgeInsets.fromLTRB(16, 14, 8, mine == null ? 4 : 14),
@@ -694,9 +730,7 @@ class _LaterSession extends StatelessWidget {
             // Lebarnya sama untuk semua tanggal, supaya tulisan di kanannya
             // sejajar antarbaris.
             child: ConstrainedBox(
-              constraints: BoxConstraints(
-                minWidth: MediaQuery.textScalerOf(context).scale(32),
-              ),
+              constraints: BoxConstraints(minWidth: ybWithText(context, 32)),
               child: Column(
                 children: [
                   Text(dayShort[start.weekday]!.toUpperCase(), style: label),
@@ -733,35 +767,12 @@ class _LaterSession extends StatelessWidget {
                           : small,
                     ),
                   ),
+                if (stacked) join,
                 if (mine == null) _DeclineButton(onPressed: onDecline),
               ],
             ),
           ),
-          const SizedBox(width: 8),
-          MergeSemantics(
-            child: Semantics(
-              label: 'Ikut ${event.title}, ${formatDate(start)}',
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => onToggle(!on),
-                child: Column(
-                  children: [
-                    YbSwitch(value: on, onChanged: onToggle),
-                    ExcludeSemantics(
-                      child: Text(
-                        'Ikut',
-                        style: YbText.body(
-                          size: 13,
-                          weight: FontWeight.w600,
-                          color: on ? YbColors.ink : YbColors.muted,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
+          if (!stacked) ...[const SizedBox(width: 8), join],
         ],
       ),
     );
@@ -946,7 +957,7 @@ class _RefundSheetState extends State<_RefundSheet> {
             children: [
               Text('Ajukan pengembalian', style: YbText.display(size: 22)),
               const SizedBox(height: 16),
-              Text('Alasan', style: YbText.body(weight: FontWeight.w600)),
+              const FieldLabel('Alasan'),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
@@ -965,10 +976,13 @@ class _RefundSheetState extends State<_RefundSheet> {
               ),
               if (_reason == 'Lainnya') ...[
                 const SizedBox(height: 12),
-                TextField(
-                  controller: _other,
-                  decoration: const InputDecoration(
-                    hintText: 'Tulis alasannya',
+                Semantics(
+                  label: 'Alasan lain',
+                  child: TextField(
+                    controller: _other,
+                    decoration: const InputDecoration(
+                      hintText: 'Tulis alasannya',
+                    ),
                   ),
                 ),
               ],

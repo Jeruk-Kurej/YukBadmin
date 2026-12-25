@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../app/theme.dart';
 import '../../../core/widgets/batch_paint.dart' show dashedBox;
 import '../../../core/widgets/photo.dart';
+import '../../../core/widgets/shared.dart';
 import '../../../core/widgets/ticket.dart';
 import '../../../core/widgets/yb_brand.dart' show YbLogoMark;
 import '../../manage/data/manage_models.dart';
@@ -30,61 +31,6 @@ final upcomingTicketsProvider = Provider<List<TicketEntry>>((ref) {
   ]..sort((a, b) => a.event.start.compareTo(b.event.start));
   return list;
 });
-
-/// P3 "Jadwalmu": tiket semua sesi PB-ku yang bisa digeser ke samping.
-class ScheduleRail extends ConsumerWidget {
-  const ScheduleRail({super.key, this.limit = 8});
-
-  final int limit;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final tickets = ref.watch(upcomingTicketsProvider).take(limit).toList();
-    if (tickets.isEmpty) {
-      final first = ref.watch(membershipProvider).firstOrNull;
-      return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Container(
-          padding: const EdgeInsets.all(18),
-          decoration: YbDepth.surface(),
-          child: Row(
-            children: [
-              Icon(Icons.event_busy_outlined, color: YbColors.muted),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  'Belum ada sesi terjadwal di PB-mu.',
-                  style: YbText.body(color: YbColors.muted),
-                ),
-              ),
-              if (first != null)
-                TextButton(
-                  onPressed: () => context.push('/pb-ku/${first.pbId}'),
-                  child: const Text('Lihat PB-ku'),
-                ),
-            ],
-          ),
-        ),
-      );
-    }
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.fromLTRB(16, 2, 16, 10),
-      clipBehavior: Clip.none,
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (final (i, t) in tickets.indexed) ...[
-              if (i > 0) const SizedBox(width: 12),
-              SessionTicket(entry: t, width: tickets.length == 1 ? null : 300),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
 
 /// Tiket sesi: potongan tanggal limau, garis sobekan, lalu badan biru malam
 /// berisi foto PB yang sangat tipis supaya teks tetap mudah dibaca.
@@ -147,18 +93,21 @@ class SessionTicket extends ConsumerWidget {
           '${event.timeRange}, ${event.venue}. $going ikut.',
       child: SizedBox(
         width: w.toDouble(),
-        child: YbTicket(
-          stubWidth: stub,
-          onTap: () => context.push('/pb-ku/${pb.id}'),
-          stub: TicketDateStub(date: event.start, large: large),
-          body: _TicketBody(
-            large: large,
-            pb: pb,
-            title: event.title,
-            time: event.timeRange,
-            venue: event.venue,
-            going: going,
-            status: status,
+        child: YbSharedSource(
+          builder: (context, tag) => YbTicket(
+            stubWidth: stub,
+            onTap: () => context.push('/pb-ku/${pb.id}', extra: tag),
+            stub: TicketDateStub(date: event.start, large: large),
+            body: _TicketBody(
+              tag: tag,
+              large: large,
+              pb: pb,
+              title: event.title,
+              time: event.timeRange,
+              venue: event.venue,
+              going: going,
+              status: status,
+            ),
           ),
         ),
       ),
@@ -251,6 +200,7 @@ class _DashedBox extends CustomPainter {
 
 class _TicketBody extends StatelessWidget {
   const _TicketBody({
+    required this.tag,
     this.large = false,
     required this.pb,
     required this.title,
@@ -260,6 +210,7 @@ class _TicketBody extends StatelessWidget {
     required this.status,
   });
 
+  final String tag;
   final bool large;
   final Pb pb;
   final String title;
@@ -271,110 +222,110 @@ class _TicketBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final soft = YbColors.onNight.withValues(alpha: 0.78);
-    return Stack(
-      children: [
-        Positioned.fill(child: ColoredBox(color: YbColors.night)),
-        // Foto PB sangat tipis; tanpa foto, garis lapangan samar.
-        Positioned.fill(
-          child: ExcludeSemantics(
-            child: Opacity(
-              opacity: 0.34,
-              child: YbPhoto(
-                path: pb.photoPaths.firstOrNull,
-                fallback: const CustomPaint(painter: _CourtLines()),
-              ),
-            ),
-          ),
+    return YbShared(
+      tag: tag,
+      radius: YbTicket.bodyRadius,
+      back: ColoredBox(color: YbColors.night),
+      // Foto PB sangat tipis; tanpa foto, garis lapangan samar.
+      picture: ExcludeSemantics(
+        child: YbPhoto(
+          path: pb.photoPaths.firstOrNull,
+          fallback: const CustomPaint(painter: _CourtLines()),
         ),
-        Positioned.fill(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  YbColors.night.withValues(alpha: 0.94),
-                  YbColors.night.withValues(alpha: 0.55),
-                ],
-              ),
-            ),
-          ),
-        ),
-        const Positioned.fill(child: TicketPrintFrame()),
-        Padding(
-          padding: large
-              ? const EdgeInsets.fromLTRB(20, 20, 16, 20)
-              : const EdgeInsets.fromLTRB(16, 14, 12, 14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                title.toUpperCase(),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: YbText.body(
-                  size: 11,
-                  weight: FontWeight.w700,
-                  color: soft,
-                ).copyWith(letterSpacing: 0.8),
-              ),
-              const SizedBox(height: 2),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  time,
-                  style: YbText.score(
-                    size: large ? 36 : 26,
-                    color: YbColors.onNight,
-                  ),
-                ),
-              ),
-              // Nama PB di barisnya sendiri dan selalu utuh, sepanjang apa pun.
-              Text(
-                pb.name,
-                style: YbText.body(
-                  size: large ? 15 : 13,
-                  weight: FontWeight.w600,
-                  color: YbColors.onNight,
-                ),
-              ),
-              Text(
-                venue,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: YbText.body(size: large ? 15 : 13, color: soft),
-              ),
-              SizedBox(height: large ? 16 : 10),
-              Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                alignment: WrapAlignment.spaceBetween,
-                children: [
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.groups_rounded, size: 18, color: soft),
-                      const SizedBox(width: 4),
-                      Flexible(
-                        child: Text(
-                          going == 0 ? 'Belum ada' : '$going ikut',
-                          style: YbText.body(
-                            size: 13,
-                            weight: FontWeight.w600,
-                            color: YbColors.onNight,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  ?status,
-                ],
-              ),
+      ),
+      shades: [
+        ybFlatShade(YbColors.night.withValues(alpha: 0.66)),
+        BoxDecoration(
+          gradient: LinearGradient(
+            colors: [
+              YbColors.night.withValues(alpha: 0.94),
+              YbColors.night.withValues(alpha: 0.55),
             ],
           ),
         ),
       ],
+      over: Stack(
+        children: [
+          const Positioned.fill(child: TicketPrintFrame()),
+          Padding(
+            padding: large
+                ? const EdgeInsets.fromLTRB(20, 20, 16, 20)
+                : const EdgeInsets.fromLTRB(16, 14, 12, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  title.toUpperCase(),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: YbText.body(
+                    size: 11,
+                    weight: FontWeight.w700,
+                    color: soft,
+                  ).copyWith(letterSpacing: 0.8),
+                ),
+                const SizedBox(height: 2),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    time,
+                    style: YbText.score(
+                      size: large ? 36 : 26,
+                      color: YbColors.onNight,
+                    ),
+                  ),
+                ),
+                // Nama PB di barisnya sendiri dan selalu utuh, sepanjang apa pun.
+                YbSharedMark(
+                  child: Text(
+                    pb.name,
+                    style: YbText.body(
+                      size: large ? 15 : 13,
+                      weight: FontWeight.w600,
+                      color: YbColors.onNight,
+                    ),
+                  ),
+                ),
+                Text(
+                  venue,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: YbText.body(size: large ? 15 : 13, color: soft),
+                ),
+                SizedBox(height: large ? 16 : 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  alignment: WrapAlignment.spaceBetween,
+                  children: [
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.groups_rounded, size: 18, color: soft),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            going == 0 ? 'Belum ada' : '$going ikut',
+                            style: YbText.body(
+                              size: 13,
+                              weight: FontWeight.w600,
+                              color: YbColors.onNight,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    ?status,
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

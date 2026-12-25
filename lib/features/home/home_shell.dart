@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/tours.dart' show TourKeys;
+import '../../core/widgets/shared.dart' show YbBehindBars;
 import '../../core/widgets/tab_back.dart';
 import '../../core/widgets/yb_widgets.dart';
 
@@ -32,14 +33,14 @@ class HomeShell extends StatelessWidget {
       cupertino: CupertinoIcons.bag,
       cupertinoActive: CupertinoIcons.bag_fill,
       material: Icons.shopping_bag_outlined,
-      materialActive: Icons.shopping_bag,
+      materialActive: Icons.shopping_bag_rounded,
       label: 'Perlengkapan',
     ),
     YbTab(
       cupertino: CupertinoIcons.person_crop_circle,
       cupertinoActive: CupertinoIcons.person_crop_circle_fill,
       material: Icons.account_circle_outlined,
-      materialActive: Icons.account_circle,
+      materialActive: Icons.account_circle_rounded,
       label: 'Akun',
     ),
   ];
@@ -51,7 +52,12 @@ class HomeShell extends StatelessWidget {
       child: Scaffold(
         // Tab bar mengambang: isi tetap terlihat di balik kacanya.
         extendBody: true,
-        body: YbTabFade(index: shell.currentIndex, child: shell),
+        body: Builder(
+          builder: (context) => YbBehindBars(
+            bottom: MediaQuery.paddingOf(context).bottom,
+            child: YbTabFade(index: shell.currentIndex, child: shell),
+          ),
+        ),
         bottomNavigationBar: YbTabBar(
           tabs: _tabs,
           currentIndex: shell.currentIndex,

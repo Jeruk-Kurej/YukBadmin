@@ -4,15 +4,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
-import '../../core/widgets/fit_text.dart' show YbFitText;
-import '../../core/widgets/photo.dart';
+import '../../core/widgets/fit_text.dart' show YbFitText, ybCompact, ybStacked;
 import '../../core/widgets/yb_brand.dart';
 import '../../core/widgets/yb_widgets.dart';
 import '../club/pages/membership_empty.dart';
 import '../club/state/club_providers.dart';
+import '../manage/data/ask_server.dart' show RequestFailure;
 import '../manage/data/manage_models.dart';
-import '../manage/state/manage_providers.dart' show nowProvider;
+import '../manage/state/manage_providers.dart' show manageProvider, nowProvider;
+import '../manage/state/manager_invites.dart' show managerNewsProvider;
 import '../pb/data/pb_models.dart' show Pb;
+import '../pb/pages/pb_avatar.dart';
 import '../pb/state/providers.dart';
 import 'data/activity_feed.dart';
 import 'state/notices.dart';
@@ -174,13 +176,28 @@ class _NoticeCardViewState extends State<_NoticeCardView> {
   Widget build(BuildContext context) {
     final card = widget.card;
     final now = widget.now;
-    final name = widget.pb?.name ?? 'PB';
+    final name = widget.pb?.name ?? card.latest.pbName ?? 'PB';
     final age = noticeAge(card.latest, now);
     final shown = card.folds && !_open ? [card.latest] : card.notices;
     final hidden = card.notices.length - 1;
-    // PB yang belum membalas belum ada di PB-ku, jadi yang dibuka profilnya.
+    final title = YbFitText(
+      name,
+      style: YbText.display(size: 19),
+      minSize: 16,
+      maxLines: 3,
+    );
+    final when = age == null
+        ? null
+        : Text(age, style: YbText.body(size: 13, color: YbColors.muted));
+    // PB yang belum membalas dan PB yang diurus belum tentu ada di PB-ku, jadi
+    // yang dibuka profilnya.
     void open() => context.push(
-      card.latest.kind == NoticeKind.followUp
+      const {
+            NoticeKind.followUp,
+            NoticeKind.newOwner,
+            NoticeKind.managerInvite,
+            NoticeKind.managerAnswer,
+          }.contains(card.latest.kind)
           ? '/pb/${card.pbId}'
           : '/pb-ku/${card.pbId}',
     );
@@ -191,7 +208,7 @@ class _NoticeCardViewState extends State<_NoticeCardView> {
         ExcludeSemantics(
           child: GestureDetector(
             onTap: open,
-            child: _PbPhoto(name: name, pb: widget.pb),
+            child: PbAvatar(name: name, pb: widget.pb),
           ),
         ),
         const SizedBox(width: 10),
@@ -204,27 +221,23 @@ class _NoticeCardViewState extends State<_NoticeCardView> {
                 behavior: HitTestBehavior.opaque,
                 child: Semantics(
                   header: true,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.baseline,
-                    textBaseline: TextBaseline.alphabetic,
-                    children: [
-                      Flexible(
-                        child: YbFitText(
-                          name,
-                          style: YbText.display(size: 19),
-                          minSize: 16,
-                          maxLines: 3,
+                  // Di layar sempit waktunya di bawah, supaya nama PB utuh.
+                  child: ybCompact(context)
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [title, ?when],
+                        )
+                      : Row(
+                          crossAxisAlignment: CrossAxisAlignment.baseline,
+                          textBaseline: TextBaseline.alphabetic,
+                          children: [
+                            Flexible(child: title),
+                            if (when != null) ...[
+                              const SizedBox(width: 8),
+                              when,
+                            ],
+                          ],
                         ),
-                      ),
-                      if (age != null) ...[
-                        const SizedBox(width: 8),
-                        Text(
-                          age,
-                          style: YbText.body(size: 13, color: YbColors.muted),
-                        ),
-                      ],
-                    ],
-                  ),
                 ),
               ),
               const SizedBox(height: 8),
@@ -260,7 +273,12 @@ class _NoticeCardViewState extends State<_NoticeCardView> {
                                   previous: noticeAge(shown[i - 1], now),
                                 ),
                               _NoticeRow(
-                                key: ValueKey('${n.kind.name}|${n.event?.id}'),
+                                // Tanpa sesi, misalnya jawaban dua orang atas
+                                // ajakan jadi pengurus.
+                                key: ValueKey((
+                                  n.kind,
+                                  n.event?.id ?? (n.title, n.time),
+                                )),
                                 notice: n,
                                 now: now,
                               ),
@@ -289,35 +307,6 @@ class _NoticeCardViewState extends State<_NoticeCardView> {
   }
 }
 
-/// Foto PB, atau inisialnya kalau belum ada foto.
-class _PbPhoto extends StatelessWidget {
-  const _PbPhoto({required this.name, required this.pb});
-
-  final String name;
-  final Pb? pb;
-
-  @override
-  Widget build(BuildContext context) => ClipOval(
-    child: SizedBox.square(
-      dimension: 44,
-      child: YbPhoto(
-        path: pb?.logoPath ?? pb?.photoPaths.firstOrNull,
-        thumb: true,
-        fallback: ColoredBox(
-          color: _night,
-          child: Center(
-            child: Text(
-              initialsOf(name),
-              textScaler: TextScaler.noScaling,
-              style: YbText.display(size: 16, color: YbColors.accent),
-            ),
-          ),
-        ),
-      ),
-    ),
-  );
-}
-
 /// Garis di antara dua kabar. Waktunya hanya ditulis kalau berbeda dari kabar
 /// di atasnya.
 class _Between extends StatelessWidget {
@@ -329,14 +318,20 @@ class _Between extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(top: 14, bottom: 8),
-    child: Row(
-      children: [
-        Expanded(child: Container(height: 1.5, color: _line)),
-        if (age case final age? when age != previous) ...[
-          const SizedBox(width: 10),
-          Text(age, style: YbText.body(size: 13, color: _soft)),
+    child: LayoutBuilder(
+      builder: (context, box) => Row(
+        children: [
+          Expanded(child: Container(height: 1.5, color: _line)),
+          if (age case final age? when age != previous) ...[
+            const SizedBox(width: 10),
+            // Huruf HP yang sangat besar: turun baris, tidak meluber.
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: box.maxWidth * 0.8),
+              child: Text(age, style: YbText.body(size: 13, color: _soft)),
+            ),
+          ],
         ],
-      ],
+      ),
     ),
   );
 }
@@ -468,7 +463,35 @@ class _NoticeRow extends StatelessWidget {
           _LineButton(label: 'Lihat PB tersimpan', onPressed: open),
         ],
       ),
-      NoticeKind.paid => Row(
+      NoticeKind.newOwner => _Rows(
+        gap: 12,
+        children: [
+          _Sentence(n, now),
+          _OpenOwnPb(
+            n,
+            button: (open) => _LimeButton(label: n.action!, onPressed: open),
+          ),
+        ],
+      ),
+      NoticeKind.managerInvite => _Rows(
+        gap: 12,
+        children: [
+          _Sentence(n, now),
+          _InviteAnswer(notice: n),
+        ],
+      ),
+      NoticeKind.managerAnswer when !n.answer!.accepted => _Rows(
+        gap: 12,
+        children: [
+          _Sentence(n, now),
+          _OpenOwnPb(
+            n,
+            button: (open) =>
+                _LineButton(label: 'Ajak member lain', onPressed: open),
+          ),
+        ],
+      ),
+      NoticeKind.paid || NoticeKind.managerAnswer => Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(Icons.check_circle_rounded, size: 20, color: YbColors.accent),
@@ -507,7 +530,11 @@ class _Sentence extends StatelessWidget {
       TextSpan(
         style: YbText.body(size: 15, color: YbColors.onNight),
         children: [
-          TextSpan(text: text),
+          // Tanggalnya utuh sebaris. Di huruf yang sangat besar tidak muat,
+          // jadi boleh turun baris.
+          TextSpan(
+            text: ybStacked(context) ? text.replaceAll('\u00A0', ' ') : text,
+          ),
           if (overdue != null) ...[
             const TextSpan(text: ' '),
             TextSpan(
@@ -525,11 +552,117 @@ class _Sentence extends StatelessWidget {
   }
 }
 
+/// Tombol ke halaman pengurus PB yang dikabarkan.
+class _OpenOwnPb extends ConsumerStatefulWidget {
+  const _OpenOwnPb(this.notice, {required this.button});
+
+  final PlayerNotice notice;
+  final Widget Function(VoidCallback? open) button;
+
+  @override
+  ConsumerState<_OpenOwnPb> createState() => _OpenOwnPbState();
+}
+
+class _OpenOwnPbState extends ConsumerState<_OpenOwnPb> {
+  bool _opening = false;
+
+  Future<void> _open() async {
+    setState(() => _opening = true);
+    // Yang sedang dibuka di Mode Pengurus bisa PB lain.
+    final error = await ref
+        .read(manageProvider.notifier)
+        .switchPb(widget.notice.pbId);
+    if (!mounted) return;
+    setState(() => _opening = false);
+    if (error == null) {
+      context.push(widget.notice.route);
+    } else {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(error)));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.button(_opening ? null : _open);
+}
+
+/// Menjawab ajakan jadi pengurus. Tombolnya sama dengan jawaban ajakan main.
+class _InviteAnswer extends ConsumerStatefulWidget {
+  const _InviteAnswer({required this.notice});
+
+  final PlayerNotice notice;
+
+  @override
+  ConsumerState<_InviteAnswer> createState() => _InviteAnswerState();
+}
+
+class _InviteAnswerState extends ConsumerState<_InviteAnswer> {
+  /// Jawaban yang sedang dikirim.
+  bool? _sending;
+
+  Future<void> _answer(bool accept) async {
+    // Setelah terjawab kabar ini hilang, jadi semuanya diambil sebelum
+    // menunggu.
+    final messenger = ScaffoldMessenger.of(context);
+    final router = GoRouter.of(context);
+    final manage = ref.read(manageProvider.notifier);
+    final (:pbId, :pbName, from: _, at: _) = widget.notice.invite!;
+    HapticFeedback.lightImpact();
+    setState(() => _sending = accept);
+    var text = accept
+        ? 'Kamu sekarang pengurus $pbName.'
+        : 'Kamu menolak ajakan $pbName.';
+    String? opened;
+    try {
+      opened = await ref
+          .read(managerNewsProvider.notifier)
+          .answer(pbId, accept: accept);
+    } on RequestFailure catch (error) {
+      text = error.message;
+    }
+    if (mounted) setState(() => _sending = null);
+
+    void say(String text, {SnackBarAction? action}) => messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text(text), action: action, persist: false),
+      );
+    say(
+      text,
+      action: opened == null
+          ? null
+          : SnackBarAction(
+              label: 'Buka',
+              onPressed: () async {
+                final error = await manage.switchPb(opened!);
+                error == null ? router.go('/kelola/beranda') : say(error);
+              },
+            ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Row(
+    spacing: 8,
+    children: [
+      for (final (accept, label) in [(true, 'Terima'), (false, 'Tolak')])
+        Expanded(
+          child: _LineButton(
+            label: label,
+            chosen: _sending == accept,
+            onPressed: _sending == null ? () => _answer(accept) : null,
+          ),
+        ),
+    ],
+  );
+}
+
 class _LimeButton extends StatelessWidget {
   const _LimeButton({required this.label, required this.onPressed});
 
   final String label;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) => FilledButton(
@@ -618,6 +751,7 @@ class _AnswerState extends ConsumerState<_Answer> {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
+          persist: false,
           content: Text(
             !sent
                 ? 'Jawabanmu belum terkirim. Periksa koneksi, lalu coba lagi.'

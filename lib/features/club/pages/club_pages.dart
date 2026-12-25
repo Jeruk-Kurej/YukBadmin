@@ -7,6 +7,7 @@ import '../../../core/data/load_state.dart';
 import '../../../app/theme.dart';
 import '../../../core/widgets/fit_text.dart' show ybCompact;
 import '../../../core/widgets/mascot.dart';
+import '../../../core/widgets/shared.dart';
 import '../../../core/widgets/ticket.dart';
 import '../../../core/widgets/yb_brand.dart'
     show YbCollapsingTitle, YbNightHeader, YbNightLayout, YbNightTextButton;
@@ -56,7 +57,7 @@ List<ClubAction> clubActions(Membership m, DateTime now) {
     if (owed == 0 && waiting > 0)
       (
         label: '$waiting bukti menunggu dicek',
-        icon: Icons.hourglass_empty,
+        icon: Icons.hourglass_empty_rounded,
         todo: false,
         stage: DueStage.onTime,
       ),
@@ -195,75 +196,89 @@ class _ClubCard extends StatelessWidget {
 
     return Semantics(
       button: true,
-      child: YbTicket(
-        stubWidth: 78,
-        onTap: () => context.push('/pb-ku/${pb.id}'),
-        dashColor: next == null ? YbColors.accent.withValues(alpha: 0.6) : null,
-        stub: next == null
-            ? const TicketEmptyStub()
-            : TicketDateStub(date: next.start),
-        body: Stack(
-          children: [
-            const Positioned.fill(child: TicketPrintFrame()),
-            if (mascot)
-              const Positioned(
-                right: 12,
-                bottom: -30,
-                child: Mascot(
-                  pose: MascotPose.sapa,
-                  height: 112,
-                  outline: true,
-                ),
-              ),
-            ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 116),
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(18, 18, mascot ? 104 : 18, 18),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      pb.name,
-                      style: YbText.display(size: 19, color: YbColors.onNight),
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
+      child: YbSharedSource(
+        builder: (context, tag) => YbTicket(
+          stubWidth: 78,
+          onTap: () => context.push('/pb-ku/${pb.id}', extra: tag),
+          dashColor: next == null
+              ? YbColors.accent.withValues(alpha: 0.6)
+              : null,
+          stub: next == null
+              ? const TicketEmptyStub()
+              : TicketDateStub(date: next.start),
+          body: YbShared(
+            tag: tag,
+            radius: YbTicket.bodyRadius,
+            back: ColoredBox(color: YbColors.night),
+            over: Stack(
+              children: [
+                const Positioned.fill(child: TicketPrintFrame()),
+                if (mascot)
+                  const Positioned(
+                    right: 12,
+                    bottom: -30,
+                    child: Mascot(
+                      pose: MascotPose.sapa,
+                      height: 112,
+                      outline: true,
                     ),
-                    const SizedBox(height: 4),
-                    if (start == null)
-                      Text(
-                        'Jadwal belum keluar',
-                        style: YbText.body(size: 14, color: soft),
-                      )
-                    else ...[
-                      Text(
-                        'Main jam ${two(start.hour)}.${two(start.minute)}',
-                        style: YbText.body(
-                          size: 14,
-                          weight: FontWeight.w600,
-                          color: YbColors.onNight,
+                  ),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 116),
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(18, 18, mascot ? 104 : 18, 18),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        YbSharedMark(
+                          child: Text(
+                            pb.name,
+                            style: YbText.display(
+                              size: 19,
+                              color: YbColors.onNight,
+                            ),
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
-                      ),
-                      Text(
-                        'di ${next!.venue}',
-                        style: YbText.body(size: 14, color: soft),
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
-                    if (actions.isNotEmpty) ...[
-                      const SizedBox(height: 10),
-                      for (final (i, action) in actions.indexed)
-                        Padding(
-                          padding: EdgeInsets.only(top: i == 0 ? 0 : 8),
-                          child: _ActionLabel(action, first: i == 0),
-                        ),
-                    ],
-                  ],
+                        const SizedBox(height: 4),
+                        if (start == null)
+                          Text(
+                            'Jadwal belum keluar',
+                            style: YbText.body(size: 14, color: soft),
+                          )
+                        else ...[
+                          Text(
+                            'Main jam ${two(start.hour)}.${two(start.minute)}',
+                            style: YbText.body(
+                              size: 14,
+                              weight: FontWeight.w600,
+                              color: YbColors.onNight,
+                            ),
+                          ),
+                          Text(
+                            'di ${next!.venue}',
+                            style: YbText.body(size: 14, color: soft),
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                        if (actions.isNotEmpty) ...[
+                          const SizedBox(height: 10),
+                          for (final (i, action) in actions.indexed)
+                            Padding(
+                              padding: EdgeInsets.only(top: i == 0 ? 0 : 8),
+                              child: _ActionLabel(action, first: i == 0),
+                            ),
+                        ],
+                      ],
+                    ),
+                  ),
                 ),
-              ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -321,9 +336,13 @@ class _ActionLabel extends StatelessWidget {
 
 /// P19 Halaman PB untuk member: jadwal, konfirmasi ikut, dan Iuranku.
 class ClubDetailPage extends ConsumerWidget {
-  const ClubDetailPage({super.key, required this.pbId});
+  const ClubDetailPage({super.key, required this.pbId, this.heroTag});
 
   final String pbId;
+
+  /// Penanda tiket yang dibuka (lihat [YbShared]). Dipakai lagi saat kepala
+  /// halaman ini membesar menjadi foto di Profil PB.
+  final String? heroTag;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -342,17 +361,22 @@ class ClubDetailPage extends ConsumerWidget {
         child: ListView(
           padding: EdgeInsets.only(bottom: ybScrollBottom(context)),
           children: [
-            YbNightHeader(
-              title: title,
-              large: of != null,
-              photo: of?.photoPaths.firstOrNull,
-              trailing: of == null
-                  ? null
-                  : YbNightTextButton(
-                      label: 'Profil PB',
-                      onPressed: () => context.push('/pb/$pbId'),
-                    ),
-            ),
+            if (of == null)
+              YbNightHeader(title: title)
+            else
+              YbSharedSource(
+                tag: heroTag,
+                builder: (context, tag) => YbNightHeader(
+                  tag: tag,
+                  title: title,
+                  large: true,
+                  photo: of.photoPaths.firstOrNull,
+                  trailing: YbNightTextButton(
+                    label: 'Profil PB',
+                    onPressed: () => context.push('/pb/$pbId', extra: tag),
+                  ),
+                ),
+              ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Column(

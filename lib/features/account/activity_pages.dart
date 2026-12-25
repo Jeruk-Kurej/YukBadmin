@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
+import '../../core/widgets/fit_text.dart' show ybFitSize, ybWithText;
 import '../../core/widgets/yb_brand.dart';
 import '../../core/widgets/yb_widgets.dart';
 import '../club/pages/membership_empty.dart';
@@ -230,7 +231,7 @@ class _DueRow extends StatelessWidget {
   Widget _content(BuildContext context, BoxConstraints box) {
     // Layar kecil berhuruf besar: nominal dan statusnya turun ke bawah nama
     // PB, supaya nama itu tidak terjepit.
-    final stacked = box.maxWidth < MediaQuery.textScalerOf(context).scale(270);
+    final stacked = box.maxWidth < ybWithText(context, 270);
     final state = entry.state;
     final name = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -319,35 +320,50 @@ class _DateBlock extends StatelessWidget {
 
   final DateTime date;
 
+  static const _width = 48.0;
+
   @override
-  Widget build(BuildContext context) => Semantics(
-    label: formatDate(date),
-    excludeSemantics: true,
-    child: Container(
-      width: 48,
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      decoration: BoxDecoration(
-        color: YbColors.primarySoft,
-        borderRadius: BorderRadius.circular(YbRadius.sm),
-      ),
-      child: Column(
-        children: [
-          Text(
-            dayShort[date.weekday]!.toUpperCase(),
-            style: YbText.body(
-              size: 11,
-              weight: FontWeight.w700,
-              color: YbColors.primaryDark,
+  Widget build(BuildContext context) {
+    final day = YbText.body(
+      size: 11,
+      weight: FontWeight.w700,
+      color: YbColors.primaryDark,
+    );
+    // Kotaknya selebar itu saja, jadi harinya mengecil kalau huruf HP besar.
+    // Dihitung dari semua hari supaya sama besar di setiap baris.
+    final daySize = ybFitSize(
+      context,
+      dayShort.values.map((d) => d.toUpperCase()),
+      day,
+      _width - 6,
+      min: 11,
+    );
+    return Semantics(
+      label: formatDate(date),
+      excludeSemantics: true,
+      child: Container(
+        width: _width,
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        decoration: BoxDecoration(
+          color: YbColors.primarySoft,
+          borderRadius: BorderRadius.circular(YbRadius.sm),
+        ),
+        child: Column(
+          children: [
+            Text(
+              dayShort[date.weekday]!.toUpperCase(),
+              style: day.copyWith(fontSize: daySize),
+              textScaler: TextScaler.noScaling,
             ),
-          ),
-          Text(
-            '${date.day}',
-            style: YbText.score(size: 20, color: YbColors.primaryDark),
-          ),
-        ],
+            Text(
+              '${date.day}',
+              style: YbText.score(size: 20, color: YbColors.primaryDark),
+            ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _InfoNote extends StatelessWidget {
