@@ -304,6 +304,8 @@ class _EmailSignInPageState extends ConsumerState<EmailSignInPage> {
                                 decoration: const InputDecoration(
                                   hintText: 'Nama lengkap',
                                 ),
+                                autovalidateMode:
+                                    AutovalidateMode.onUserInteractionIfError,
                                 validator: (v) => (v ?? '').trim().length < 2
                                     ? 'Isi namamu, minimal 2 huruf.'
                                     : null,
@@ -331,6 +333,8 @@ class _EmailSignInPageState extends ConsumerState<EmailSignInPage> {
                                 hintText: 'nama@email.com',
                                 errorMaxLines: 3,
                               ),
+                              autovalidateMode:
+                                  AutovalidateMode.onUserInteractionIfError,
                               validator: (v) =>
                                   _emailPattern.hasMatch((v ?? '').trim())
                                   ? null
@@ -375,6 +379,8 @@ class _EmailSignInPageState extends ConsumerState<EmailSignInPage> {
                                   ),
                                 ),
                               ),
+                              autovalidateMode:
+                                  AutovalidateMode.onUserInteractionIfError,
                               validator: (v) {
                                 final value = v ?? '';
                                 if (!_newAccount) {

@@ -699,6 +699,7 @@ class _NameSheetState extends ConsumerState<_NameSheet> {
                     textInputAction: TextInputAction.done,
                     maxLength: 80,
                     decoration: const InputDecoration(counterText: ''),
+                    autovalidateMode: AutovalidateMode.onUserInteractionIfError,
                     validator: (v) => nameError(v ?? ''),
                     onFieldSubmitted: (_) => _save(),
                   ),
