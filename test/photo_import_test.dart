@@ -9,6 +9,8 @@ import 'package:yukbadmin/features/manage/state/manage_providers.dart';
 import 'package:yukbadmin/features/pb/data/pb_models.dart';
 import 'package:yukbadmin/features/pb/state/providers.dart';
 import 'package:yukbadmin/main.dart';
+import 'package:yukbadmin/features/pb_plus/pb_plus_models.dart';
+import 'package:yukbadmin/features/pb_plus/pb_plus_providers.dart';
 
 /// Picker palsu: tidak membuka kamera, langsung memberi path contoh.
 class _FakePicker implements PhotoPicker {
@@ -32,7 +34,7 @@ class _FakeReader implements PhotoNoteReader {
   String? lastPath;
 
   @override
-  Future<List<ImportRow>> read(String photoPath) async {
+  Future<List<ImportRow>> read(String photoPath, {String? pbId}) async {
     lastPath = photoPath;
     if (error != null) throw PhotoNoteException(error!);
     return rows;
@@ -143,6 +145,7 @@ void main() {
       WidgetTester tester, {
       PhotoNoteReader? reader,
       PhotoPicker? picker,
+      PbPlusStatus? status,
       Size size = const Size(390, 844),
     }) async {
       tester.view.physicalSize = size;
@@ -152,6 +155,8 @@ void main() {
         ProviderScope(
           overrides: [
             photoNoteReaderProvider.overrideWithValue(reader),
+            if (status != null)
+              pbPlusStatusProvider.overrideWith((ref) async => status),
             photoPickerProvider.overrideWithValue(picker ?? _FakePicker()),
           ],
           child: const YukBadminApp(),
@@ -192,6 +197,56 @@ void main() {
       expect(find.text('Periksa hasil'), findsOneWidget);
       expect(find.text('Semua 2'), findsOneWidget);
       expect(find.text('Perlu dicek 1'), findsOneWidget);
+    });
+
+    PbPlusStatus plan({bool plus = false, int used = 0}) => PbPlusStatus(
+      plus: plus,
+      activeMembers: 0,
+      config: PbPlusConfig.fallback,
+      notesUsed: used,
+    );
+
+    testWidgets('PB Gratis melihat sisa foto percobaannya', (tester) async {
+      await start(tester, reader: _FakeReader(), status: plan(used: 2));
+      await tester.tap(find.text('Foto'));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('Sisa 3 dari 5 foto percobaan'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('jatah habis: diarahkan ke PB Plus atau tempel teks', (
+      tester,
+    ) async {
+      await start(
+        tester,
+        reader: _FakeReader(),
+        status: plan(used: 5),
+        size: const Size(320, 640),
+      );
+      await tester.tap(find.text('Foto'));
+      await tester.pumpAndSettle();
+      expect(find.text('Foto percobaanmu sudah habis'), findsOneWidget);
+      expect(find.text('Kamera'), findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.ensureVisible(find.text('Lihat PB Plus'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Lihat PB Plus'));
+      await tester.pumpAndSettle();
+      expect(find.text('Foto catatan dibaca AI'), findsOneWidget);
+    });
+
+    testWidgets('PB Plus tidak melihat hitungan percobaan', (tester) async {
+      await start(
+        tester,
+        reader: _FakeReader(),
+        status: plan(plus: true, used: 40),
+      );
+      await tester.tap(find.text('Foto'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('percobaan'), findsNothing);
+      expect(find.text('Kamera'), findsOneWidget);
     });
 
     testWidgets('galat dari server dan hasil kosong ditampilkan', (

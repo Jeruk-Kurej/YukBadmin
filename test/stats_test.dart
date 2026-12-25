@@ -328,7 +328,10 @@ void main() {
       WidgetTester tester,
       _FakeStats? repo, {
       Size size = const Size(390, 844),
+      double text = 1,
     }) async {
+      tester.platformDispatcher.textScaleFactorTestValue = text;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -360,6 +363,43 @@ void main() {
       await tester.pumpAndSettle();
       return c;
     }
+
+    testWidgets('Basic melihat angka dasar, sisanya ada di Plus', (
+      tester,
+    ) async {
+      final repo = _FakeStats()
+        ..stats0 = const ShopStats(
+          level: StatsLevel.basic,
+          impressions: 120,
+          taps: 34,
+          contacts: 6,
+        );
+      await open(tester, repo, size: const Size(320, 640), text: 1.3);
+      expect(find.text('kali produkmu tampil di layar'), findsOneWidget);
+      final locked = find.text('Statistik lengkap ada di Plus');
+      for (var i = 0; i < 10 && locked.evaluate().isEmpty; i++) {
+        await tester.drag(find.byType(Scrollable).last, const Offset(0, -200));
+        await tester.pumpAndSettle();
+      }
+      expect(locked, findsOneWidget);
+      expect(find.text('Peminat'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Plus lengkap, nama peminat ada di Pro', (tester) async {
+      final repo = _FakeStats()
+        ..stats0 = ShopStats(
+          level: StatsLevel.plus,
+          impressions: filled.impressions,
+          taps: filled.taps,
+          contacts: filled.contacts,
+          topProducts: filled.topProducts,
+        );
+      await open(tester, repo, size: const Size(390, 1600));
+      expect(find.text('Raket Uji A'), findsOneWidget);
+      expect(find.text('Nama peminat ada di Pro'), findsOneWidget);
+      expect(find.text('Peminat'), findsNothing);
+    });
 
     testWidgets('menampilkan angka, produk teratas, sumber, dan peminat', (
       tester,

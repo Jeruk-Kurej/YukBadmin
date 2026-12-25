@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -22,6 +24,8 @@ import 'package:yukbadmin/features/shop/pages/shop_paywall.dart';
 import 'package:yukbadmin/features/shop/pages/shop_plan_page.dart';
 import 'package:yukbadmin/features/shop/pages/subscription_card.dart';
 import 'package:yukbadmin/main.dart';
+import 'package:yukbadmin/features/moderation/data/moderation.dart';
+import 'package:yukbadmin/features/moderation/state/moderation_providers.dart';
 
 final _now = DateTime(2026, 12, 2, 10);
 
@@ -114,68 +118,23 @@ void main() {
       expect(latestPaidOffer([_offer(ShopPlan.plus)]), isNull);
     });
 
-    group('pengingat masa coba', () {
+    group('pengingat paket', () {
       final now = DateTime(2026, 12, 10);
-      ShopOffer paid(ShopPlan plan, int discount) => _offer(
-        plan,
-        discount: discount,
-      ).copyWith(status: OfferStatus.lunas, paidAt: now);
-      final trial = paid(ShopPlan.plus, 49000);
-      final paidPlus = paid(ShopPlan.plus, 0);
-      final khususRp0 = paid(ShopPlan.khusus, 0);
 
-      test('muncul di sisa 7 hari masa coba', () {
-        expect(
-          trialEndingSoon(
-            subscribedUntil: now.add(const Duration(days: 7)),
-            latestPaid: trial,
-            now: now,
-          ),
-          isTrue,
-        );
-        expect(
-          trialEndingSoon(
-            subscribedUntil: now.add(const Duration(days: 8)),
-            latestPaid: trial,
-            now: now,
-          ),
-          isFalse,
-        );
+      test('muncul di sisa 7 hari dan setelah habis', () {
+        bool at(int days) => planEndingSoon(now.add(Duration(days: days)), now);
+        expect(at(8), isFalse);
+        expect(at(7), isTrue);
+        expect(at(-3), isTrue);
+        expect(planEndingSoon(null, now), isFalse);
       });
 
-      test('tidak muncul untuk masa coba lewat atau paket berbayar', () {
-        expect(
-          trialEndingSoon(
-            subscribedUntil: now.subtract(const Duration(days: 1)),
-            latestPaid: trial,
-            now: now,
-          ),
-          isFalse,
-        );
-        expect(
-          trialEndingSoon(
-            subscribedUntil: now.add(const Duration(days: 3)),
-            latestPaid: paidPlus,
-            now: now,
-          ),
-          isFalse,
-        );
-        expect(
-          trialEndingSoon(
-            subscribedUntil: now.add(const Duration(days: 3)),
-            latestPaid: khususRp0,
-            now: now,
-          ),
-          isFalse,
-        );
-        expect(
-          trialEndingSoon(
-            subscribedUntil: now.add(const Duration(days: 3)),
-            latestPaid: null,
-            now: now,
-          ),
-          isFalse,
-        );
+      test('paket biasa bisa diperpanjang sendiri, harga khusus tidak', () {
+        ShopOffer paid(ShopPlan plan) =>
+            _offer(plan).copyWith(status: OfferStatus.lunas, paidAt: now);
+        expect(renewablePlan([paid(ShopPlan.pro)]), ShopPlan.pro);
+        expect(renewablePlan([paid(ShopPlan.khusus)]), isNull);
+        expect(renewablePlan([_offer(ShopPlan.pro)]), isNull);
       });
 
       test('pengingat yang ditutup muncul lagi di masa coba berikutnya', () {
@@ -567,7 +526,7 @@ void main() {
       for (final headline in [
         'Produkmu tampil di depan pemain',
         'Pajang sampai 25 produk',
-        'Lihat siapa yang tertarik',
+        'Tahu produk mana yang dilirik',
       ]) {
         expect(find.text(headline), findsOneWidget);
         expect(tester.takeException(), isNull);
@@ -660,13 +619,14 @@ void main() {
       }
 
       await open();
-      const text = 'Masa coba Plus berakhir 2 Jan';
+      const text = 'Masa coba Plus berakhir 2 Januari 2027';
       expect(find.text(text), findsOneWidget);
-      await tester.tap(find.text('Lihat paket'));
+      await tester.tap(find.text('Perpanjang'));
       await tester.pumpAndSettle();
       expect(find.byType(ShopPlanPage), findsOneWidget);
-      expect(find.text(text), findsOneWidget);
-      expect(find.text('Lihat paket'), findsNothing);
+      expect(find.text('Perpanjang Plus'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Tutup pengingat'));
       await tester.pumpAndSettle();
       expect(find.text(text), findsNothing);
@@ -694,9 +654,14 @@ void main() {
       }
 
       Future<void> openSheet(WidgetTester tester) async {
-        await tester.ensureVisible(find.text('Minta ganti paket'));
+        final ask = find.text('Minta ganti paket');
+        for (var i = 0; i < 20 && ask.evaluate().isEmpty; i++) {
+          await tester.drag(find.byType(ListView).last, const Offset(0, -300));
+          await tester.pumpAndSettle();
+        }
+        await tester.ensureVisible(ask);
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Minta ganti paket'));
+        await tester.tap(ask);
         await tester.pumpAndSettle();
       }
 
@@ -920,7 +885,7 @@ void main() {
       expect(c.read(ownShopProvider).shop!.reviewNote, 'Alamat kurang lengkap');
     });
 
-    testWidgets('admin menurunkan toko lalu menayangkannya lagi', (
+    testWidgets('admin menonaktifkan toko dengan alasan, lalu mengaktifkan', (
       tester,
     ) async {
       final c = await start(tester, admin: true);
@@ -930,36 +895,109 @@ void main() {
       await tester.tap(find.text('Aktif'));
       await tester.pumpAndSettle();
       expect(find.textContaining('Aktif sampai'), findsWidgets);
+      unawaited(c.read(routerProvider).push('/admin/toko/${target.id}'));
+      await tester.pumpAndSettle();
 
-      final row = find.widgetWithText(YbListRow, target.name);
-      await tester.tap(
-        find.descendant(of: row, matching: find.text('Turunkan')),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('Turunkan ${target.name}?'), findsOneWidget);
-      await tester.tap(find.text('Turunkan').last);
-      await tester.pumpAndSettle();
+      Future<void> tap(Finder f) async {
+        for (var i = 0; i < 20 && f.evaluate().isEmpty; i++) {
+          await tester.drag(find.byType(ListView).last, const Offset(0, -300));
+          await tester.pumpAndSettle();
+        }
+        await tester.ensureVisible(f);
+        await tester.pumpAndSettle();
+        await tester.tap(f);
+        await tester.pumpAndSettle();
+      }
+
+      await tap(find.text('Nonaktifkan toko'));
+      await tap(find.text('Dugaan penipuan'));
+      await tap(find.text('Nonaktifkan'));
       expect(c.read(hiddenShopsProvider), contains(target.id));
-      expect(find.textContaining('Diturunkan'), findsOneWidget);
-
-      await tester.tap(
-        find.descendant(of: row, matching: find.text('Tayangkan')),
-      );
+      await tester.drag(find.byType(ListView).last, const Offset(0, 5000));
       await tester.pumpAndSettle();
+      expect(find.text('Sedang nonaktif'), findsOneWidget);
+      expect(find.text('Dugaan penipuan'), findsOneWidget);
+
+      await tap(find.text('Aktifkan lagi'));
+      await tap(find.text('Aktifkan'));
       expect(c.read(hiddenShopsProvider), isNot(contains(target.id)));
     });
 
-    testWidgets('toko yang diturunkan melihat kartu Bantuan', (tester) async {
+    testWidgets('toko nonaktif melihat alasannya dan minta ditinjau', (
+      tester,
+    ) async {
       final c = await start(tester);
       await c.read(ownShopProvider.notifier).register(_shop());
       c
           .read(ownShopProvider.notifier)
           .localSendOffer(_offer(ShopPlan.basic, discount: 49000), _now);
-      await c.read(hiddenShopsProvider.notifier).setHidden('toko-uji', true);
+      await c
+          .read(moderationDeskProvider)
+          .suspend(
+            ModerationTarget.toko,
+            'toko-uji',
+            SuspendReason.spam,
+            'Produknya dobel.',
+          );
       c.read(routerProvider).go('/toko-saya/paket');
       await tester.pumpAndSettle();
-      expect(find.text('Toko diturunkan'), findsOneWidget);
-      expect(find.text('Buka Bantuan'), findsOneWidget);
+      expect(find.text('Toko ini dinonaktifkan'), findsOneWidget);
+      expect(find.text('Produknya dobel.'), findsOneWidget);
+      expect(find.text('Ajukan tinjau ulang'), findsOneWidget);
+    });
+
+    testWidgets('perpanjang paket yang sama langsung bayar', (tester) async {
+      final c = await start(tester);
+      final shop = c.read(ownShopProvider.notifier);
+      await shop.register(_shop());
+      final offer = _offer(ShopPlan.plus);
+      shop
+        ..localSendOffer(offer, _now)
+        ..activateOffer(offer, _now);
+      c.read(routerProvider).go('/toko-saya/paket');
+      await tester.pumpAndSettle();
+      expect(find.text('Perpanjang Plus'), findsOneWidget);
+      await tester.tap(find.text('3 bulan'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Bayar Rp147.000'));
+      await tester.pumpAndSettle();
+      expect(
+        c.read(ownShopProvider).shop!.subscribedUntil,
+        DateTime(2027, 4, 2, 10),
+      );
+    });
+
+    testWidgets('hapus toko: bisa dibatalkan, akun tetap ada', (tester) async {
+      final c = await start(tester);
+      await c.read(ownShopProvider.notifier).register(_shop());
+      c.read(ownShopProvider.notifier).saveProduct(_grip);
+      final name = c.read(ownShopProvider).shop!.name;
+      c.read(routerProvider).go('/toko-saya/akun');
+      await tester.pumpAndSettle();
+      unawaited(c.read(routerProvider).push('/toko-saya/hapus'));
+      await tester.pumpAndSettle();
+      final button = find.widgetWithText(OutlinedButton, 'Hapus toko');
+      for (var i = 0; i < 20 && button.evaluate().isEmpty; i++) {
+        await tester.drag(find.byType(ListView).last, const Offset(0, -300));
+        await tester.pumpAndSettle();
+      }
+      await tester.ensureVisible(find.byType(TextField));
+      await tester.enterText(find.byType(TextField), name);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(button);
+      await tester.pumpAndSettle();
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(
+        c.read(ownShopProvider).shop!.deleteAt,
+        _now.add(const Duration(days: 7)),
+      );
+      expect(find.text('Toko ini akan dihapus'), findsOneWidget);
+      await tester.tap(find.text('Batalkan penghapusan'));
+      await tester.pumpAndSettle();
+      expect(c.read(ownShopProvider).shop!.deleteAt, isNull);
+      expect(c.read(ownShopProvider).products, hasLength(1));
+      expect(c.read(sessionProvider), isNotNull);
     });
 
     testWidgets('layar kecil dan teks besar: kartu langganan dan tab Toko', (
