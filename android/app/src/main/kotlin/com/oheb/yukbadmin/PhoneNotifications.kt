@@ -14,6 +14,9 @@ object PhoneNotifications {
     /** Penanda di Intent bahwa app dibuka dengan mengetuk notifikasi. */
     const val EXTRA_OPENED = "yukbadmin_notifikasi"
 
+    /** Topik notifikasi yang diketuk, menentukan halaman yang dibuka. */
+    const val EXTRA_TOPIC = "yukbadmin_topik"
+
     /** Awalan topik pengingat iuran dari server. */
     private const val DUES_TOPIC = "iuran|"
 
@@ -31,6 +34,7 @@ object PhoneNotifications {
         id: Int = 0,
         tag: String? = null,
         mood: Mood? = null,
+        topic: String? = tag,
     ) {
         val compat = NotificationManagerCompat.from(context)
         // Izin notifikasi belum diberikan, atau dimatikan di pengaturan HP.
@@ -51,7 +55,7 @@ object PhoneNotifications {
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setDefaults(NotificationCompat.DEFAULT_ALL)
             .setAutoCancel(true)
-            .setContentIntent(openApp(context))
+            .setContentIntent(openApp(context, topic))
         mood?.let { picture(context, it) }?.let(builder::setLargeIcon)
         manager(context).notify(tag, id, builder.build())
     }
@@ -68,11 +72,13 @@ object PhoneNotifications {
      * Menuju layar aslinya, bukan salah satu ikon: ikon yang menyala saat
      * notifikasi dibuat bisa sudah dimatikan waktu notifikasinya diketuk.
      */
-    private fun openApp(context: Context): PendingIntent = PendingIntent.getActivity(
+    private fun openApp(context: Context, topic: String?): PendingIntent = PendingIntent.getActivity(
         context,
-        0,
+        // Tiap topik punya Intent sendiri, supaya tidak saling menimpa.
+        topic.hashCode(),
         Intent(context, AppActivity::class.java)
             .putExtra(EXTRA_OPENED, true)
+            .putExtra(EXTRA_TOPIC, topic)
             .addFlags(
                 Intent.FLAG_ACTIVITY_NEW_TASK or
                     Intent.FLAG_ACTIVITY_CLEAR_TOP or
