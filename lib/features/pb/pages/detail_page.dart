@@ -4,11 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/widgets/motion.dart';
+import '../../../core/widgets/shared.dart';
 import '../../../app/platform.dart';
 import '../../../app/theme.dart';
-import '../../../core/widgets/fit_text.dart' show YbFitText;
-import '../../../core/widgets/yb_brand.dart' show YbCollapsingTitle;
+import '../../../core/widgets/fit_text.dart' show YbFitText, ybStacked;
+import '../../../core/widgets/yb_brand.dart'
+    show YbCollapsingTitle, YbSheetEdge;
 import '../../../core/widgets/yb_widgets.dart';
 import '../data/pb_models.dart';
 import '../state/providers.dart';
@@ -93,7 +94,7 @@ class _NotFound extends StatelessWidget {
   @override
   Widget build(BuildContext context) => _Placeholder(
     child: YbEmptyState(
-      icon: Icons.search_off,
+      icon: Icons.search_off_rounded,
       title: 'PB ini tidak ditemukan',
       message: 'Mungkin sudah dihapus pengurusnya. Coba cari PB lain.',
       actionLabel: 'Cari PB',
@@ -108,14 +109,13 @@ class _Detail extends StatefulWidget {
   final Pb pb;
   final String? heroTag;
 
+  static const heroHeight = 380.0;
+
   @override
   State<_Detail> createState() => _DetailState();
 }
 
 class _DetailState extends State<_Detail> {
-  static const _heroHeight = 380.0;
-  static const _sheetRadius = 28.0;
-
   /// True setelah gambar hero tergulir habis, sehingga status bar berada di
   /// atas latar terang dan ikonnya harus gelap.
   var _collapsed = false;
@@ -127,17 +127,11 @@ class _DetailState extends State<_Detail> {
     // Tinggi maksimum dan minimum SliverAppBar sama-sama sudah memuat
     // padding status bar, jadi jarak gulir sampai menciut tidak bergantung
     // padanya.
-    final threshold = _heroHeight - 100;
+    const threshold = _Detail.heroHeight - 100;
     final collapsed = n.metrics.pixels > threshold;
     if (collapsed != _collapsed) setState(() => _collapsed = collapsed);
     return false;
   }
-
-  /// Tinggi bilah judul ringkas, sama dengan hitungan [YbCollapsingTitle].
-  static double _barHeight(BuildContext context) => math.max(
-    ybIos ? 44.0 : 56.0,
-    MediaQuery.textScalerOf(context).scale(17) * 1.4 + 8,
-  );
 
   Future<void> _openMaps(BuildContext context) async {
     final query = Uri.encodeComponent('${pb.venue}, ${pb.district}, Surabaya');
@@ -163,7 +157,7 @@ class _DetailState extends State<_Detail> {
           // muncul setelah hero tergulir.
           YbCollapsingTitle(
             title: pb.name,
-            threshold: _heroHeight - 100,
+            threshold: _Detail.heroHeight - 100,
             darkTop: true,
             child: NotificationListener<ScrollNotification>(
               onNotification: _onScroll,
@@ -171,28 +165,8 @@ class _DetailState extends State<_Detail> {
                 slivers: [
                   SliverToBoxAdapter(
                     child: SizedBox(
-                      height: _heroHeight,
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          _Hero(pb: pb, heroTag: widget.heroTag),
-                          // Lembar terang bersudut melengkung di atas hero.
-                          Positioned(
-                            left: 0,
-                            right: 0,
-                            bottom: 0,
-                            child: Container(
-                              height: _sheetRadius,
-                              decoration: BoxDecoration(
-                                color: YbColors.bg,
-                                borderRadius: const BorderRadius.vertical(
-                                  top: Radius.circular(_sheetRadius),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
+                      height: _Detail.heroHeight,
+                      child: _Hero(pb: pb, heroTag: widget.heroTag),
                     ),
                   ),
                   SliverPadding(
@@ -276,22 +250,7 @@ class _DetailState extends State<_Detail> {
           // Tombol kembali dan simpan tetap di tempat, di atas hero maupun
           // bilah judul. Tingginya sama dengan bilah judul supaya sejajar
           // dengan nama PB.
-          Positioned(
-            top: MediaQuery.paddingOf(context).top,
-            left: 16,
-            right: 16,
-            child: SizedBox(
-              height: _barHeight(context),
-              child: Row(
-                children: [
-                  const YbBackButton(),
-                  const Spacer(),
-                  _ManagerEdit(pb: pb, onNight: !_collapsed),
-                  SaveStar(pb: pb, onNight: !_collapsed),
-                ],
-              ),
-            ),
-          ),
+          _Buttons(pb: pb, onNight: !_collapsed),
         ],
       ),
       bottomNavigationBar: DecoratedBox(
@@ -306,6 +265,36 @@ class _DetailState extends State<_Detail> {
       ),
     );
   }
+}
+
+/// Tombol kembali, ubah, dan simpan di atas hero.
+class _Buttons extends StatelessWidget {
+  const _Buttons({required this.pb, required this.onNight});
+
+  final Pb pb;
+  final bool onNight;
+
+  @override
+  Widget build(BuildContext context) => Positioned(
+    top: MediaQuery.paddingOf(context).top,
+    left: 16,
+    right: 16,
+    child: SizedBox(
+      // Sama dengan tinggi bilah judul ringkas di [YbCollapsingTitle].
+      height: math.max(
+        ybIos ? 44.0 : 56.0,
+        MediaQuery.textScalerOf(context).scale(17) * 1.4 + 8,
+      ),
+      child: Row(
+        children: [
+          const YbBackButton(),
+          const Spacer(),
+          _ManagerEdit(pb: pb, onNight: onNight),
+          SaveStar(pb: pb, onNight: onNight),
+        ],
+      ),
+    ),
+  );
 }
 
 /// Tombol Ubah untuk pengurus PB ini: membuka Profil PB (foto sampul,
@@ -370,80 +359,83 @@ class _Hero extends StatelessWidget {
       pb.district,
       if (pb.foundedYear != null) 'sejak ${pb.foundedYear}',
     ].join(' · ');
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        YbShared(
-          tag: heroTag,
-          child: PbCover(pb: pb, showLamps: false),
-        ),
-        const PbCoverShade(),
-        if (pb.photoPaths.isNotEmpty)
-          Positioned.fill(
-            child: ZoomablePhoto(
+    final cover = PbCover(pb: pb, showLamps: false);
+    return YbShared(
+      tag: heroTag,
+      picture: pb.photoPaths.isEmpty
+          ? cover
+          : ZoomablePhoto(
               key: const ValueKey('sampul-pb'),
               paths: pb.photoPaths,
               label: 'Perbesar foto ${pb.name}',
-              child: const SizedBox.expand(),
+              child: cover,
             ),
+      shades: [pbCoverShade()],
+      sheet: const YbSheetEdge(),
+      above: Stack(children: [_Buttons(pb: pb, onNight: true)]),
+      over: Stack(
+        fit: StackFit.expand,
+        children: [
+          Positioned(
+            right: 16,
+            top: top,
+            child: PbLevelBadge(range: pb.levelRange, size: 40),
           ),
-        Positioned(
-          right: 16,
-          top: top,
-          child: PbLevelBadge(range: pb.levelRange, size: 40),
-        ),
-        Positioned(
-          left: 16,
-          right: 16,
-          // Di atas lembar terang melengkung setinggi 28.
-          bottom: 44,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (tag != null) ...[
-                PbHighlightTag(tag),
-                const SizedBox(height: 10),
-              ],
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  if (pb.logoPath != null) ...[
-                    YbAvatar(
-                      initialsOf(pb.name),
-                      size: 44,
-                      photoPath: pb.logoPath,
-                      zoomable: true,
+          Positioned(
+            left: 16,
+            right: 16,
+            // Di atas lembar terang melengkung setinggi 28.
+            bottom: 44,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (tag != null) ...[
+                  PbHighlightTag(tag),
+                  const SizedBox(height: 10),
+                ],
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    if (pb.logoPath != null) ...[
+                      YbAvatar(
+                        initialsOf(pb.name),
+                        size: 44,
+                        photoPath: pb.logoPath,
+                        zoomable: true,
+                      ),
+                      const SizedBox(width: 10),
+                    ],
+                    Flexible(
+                      child: YbSharedMark(
+                        child: YbFitText(
+                          pb.name,
+                          style: YbText.hero(size: 32, color: YbColors.onNight),
+                          minSize: 20,
+                          maxLines: 2,
+                        ),
+                      ),
                     ),
-                    const SizedBox(width: 10),
                   ],
-                  Expanded(
-                    child: YbFitText(
-                      pb.name,
-                      style: YbText.hero(size: 32, color: YbColors.onNight),
-                      minSize: 20,
-                      maxLines: 2,
-                    ),
+                ),
+                if (pb.isPlus(DateTime.now())) ...[
+                  const SizedBox(height: 6),
+                  const Align(
+                    alignment: Alignment.centerLeft,
+                    child: PlusBadge(),
                   ),
                 ],
-              ),
-              if (pb.isPlus(DateTime.now())) ...[
-                const SizedBox(height: 6),
-                const Align(
-                  alignment: Alignment.centerLeft,
-                  child: PlusBadge(),
+                const SizedBox(height: 4),
+                Text(
+                  place,
+                  style: YbText.body(size: 14, color: YbColors.onNight),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ],
-              const SizedBox(height: 4),
-              Text(
-                place,
-                style: YbText.body(size: 14, color: YbColors.onNight),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -456,62 +448,19 @@ class _ScoreStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Widget number(String text) =>
+        Text(text, style: YbText.score(size: 26), softWrap: false);
     return YbCard(
       look: YbCardLook.edged,
       padding: const EdgeInsets.symmetric(vertical: 14),
-      child: IntrinsicHeight(
-        child: Row(
-          children: [
-            _Stat(
-              value: '${pb.memberCount}/${pb.quota}',
-              label: 'tempat terisi',
-            ),
-            VerticalDivider(width: 1, color: YbColors.line),
-            _Stat(
-              value: formatRupiahShort(pb.feePerSession).replaceFirst('Rp', ''),
-              label: 'per sesi',
-            ),
-            VerticalDivider(width: 1, color: YbColors.line),
-            _Stat(value: '${pb.sessions.length}×', label: 'per minggu'),
-          ],
+      child: YbStatRow([
+        (number('${pb.memberCount}/${pb.quota}'), 'tempat terisi'),
+        (
+          number(formatRupiahShort(pb.feePerSession).replaceFirst('Rp', '')),
+          'per sesi',
         ),
-      ),
-    );
-  }
-}
-
-class _Stat extends StatelessWidget {
-  const _Stat({required this.value, required this.label});
-
-  final String value;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        child: Column(
-          children: [
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                value,
-                style: YbText.score(size: 26),
-                softWrap: false,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              style: YbText.body(size: 13, color: YbColors.muted),
-              textAlign: TextAlign.center,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
-        ),
-      ),
+        (number('${pb.sessions.length}×'), 'per minggu'),
+      ]),
     );
   }
 }
@@ -776,31 +725,39 @@ class _AcceptsCard extends StatelessWidget {
       for (final t in MemberType.values)
         if (pb.memberTypes.contains(t)) t,
     ];
+    final cells = [
+      for (final type in types)
+        Padding(
+          padding: const EdgeInsets.all(14),
+          child: _TitledText(
+            title: types.length == 1
+                ? 'Khusus ${type.label.toLowerCase()}'
+                : type.label,
+            text: _meaning(type),
+          ),
+        ),
+    ];
     return _EdgedBox(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final (i, type) in types.indexed) ...[
-                  if (i > 0) VerticalDivider(width: 1, color: YbColors.line),
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: _TitledText(
-                        title: types.length == 1
-                            ? 'Khusus ${type.label.toLowerCase()}'
-                            : type.label,
-                        text: _meaning(type),
-                      ),
-                    ),
-                  ),
+          if (ybStacked(context))
+            for (final (i, cell) in cells.indexed) ...[
+              if (i > 0) Divider(height: 1, color: YbColors.line),
+              cell,
+            ]
+          else
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final (i, cell) in cells.indexed) ...[
+                    if (i > 0) VerticalDivider(width: 1, color: YbColors.line),
+                    Expanded(child: cell),
+                  ],
                 ],
-              ],
+              ),
             ),
-          ),
           if (pb.levelTest) ...[
             Divider(height: 1, color: YbColors.line),
             const Padding(

@@ -211,7 +211,9 @@ class _MemberDemo extends StatelessWidget {
             YbTag(
               paid ? 'Tanpa batas' : 'Penuh',
               tone: paid ? YbTagTone.success : YbTagTone.error,
-              icon: paid ? Icons.all_inclusive_rounded : Icons.lock_outline,
+              icon: paid
+                  ? Icons.all_inclusive_rounded
+                  : Icons.lock_outline_rounded,
             ),
           ],
         ),

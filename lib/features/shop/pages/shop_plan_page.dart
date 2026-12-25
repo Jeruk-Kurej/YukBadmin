@@ -6,12 +6,14 @@ import '../../../app/theme.dart';
 import '../../../core/data/local_store.dart';
 import '../../../core/widgets/covers.dart';
 import '../../../core/widgets/discard_guard.dart';
+import '../../../core/widgets/select_mark.dart';
 import '../../../core/widgets/yb_brand.dart' show YbNightHeader, YbNightLayout;
 import '../../../core/widgets/yb_widgets.dart';
 import '../../competition/data/competition_models.dart' show shortDate;
 import '../../gear/data/gear_models.dart';
 import '../../gear/state/gear_providers.dart';
-import '../../manage/pages/manage_widgets.dart' show confirmDestructive;
+import '../../manage/pages/manage_widgets.dart'
+    show FieldError, LabeledField, confirmDestructive;
 import '../../manage/state/manage_providers.dart' show nowProvider;
 import '../../pb/state/providers.dart' show accountCacheKey;
 import '../data/shop_offer.dart';
@@ -83,7 +85,11 @@ class ShopPlanRow extends ConsumerWidget {
               children: [
                 const YbTag('Aktifkan', tone: YbTagTone.accent),
                 const SizedBox(width: 6),
-                Icon(Icons.chevron_right, color: YbColors.muted, size: 22),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  color: YbColors.muted,
+                  size: 22,
+                ),
               ],
             )
           : null,
@@ -689,7 +695,11 @@ class _PlanRow extends StatelessWidget {
             width: 22,
             child: onTap == null
                 ? null
-                : Icon(Icons.chevron_right, color: YbColors.muted, size: 22),
+                : Icon(
+                    Icons.chevron_right_rounded,
+                    color: YbColors.muted,
+                    size: 22,
+                  ),
           ),
         ],
       ),
@@ -786,25 +796,21 @@ class _PlanRequestSheetState extends State<_PlanRequestSheet> {
                 ),
                 const SizedBox(height: 10),
               ],
-              if (_error case final error?) ...[
-                const SizedBox(height: 6),
-                Text(
-                  error,
-                  style: YbText.body(size: 13, color: YbColors.error),
-                ),
-              ],
-              const SizedBox(height: 16),
-              TextField(
-                controller: _note,
-                onChanged: (_) => setState(() {}),
-                maxLines: 2,
-                maxLength: 300,
-                decoration: const InputDecoration(
-                  labelText: 'Catatan untuk tim (opsional)',
-                  hintText: 'Misal: butuh lebih banyak produk tampil.',
+              if (_error case final error?) FieldError(error),
+              const SizedBox(height: 8),
+              LabeledField(
+                label: 'Catatan untuk tim',
+                optional: true,
+                child: TextField(
+                  controller: _note,
+                  onChanged: (_) => setState(() {}),
+                  maxLines: 2,
+                  maxLength: 300,
+                  decoration: const InputDecoration(
+                    hintText: 'Misal: butuh lebih banyak produk tampil.',
+                  ),
                 ),
               ),
-              const SizedBox(height: 8),
               FilledButton(
                 onPressed: _submit,
                 child: const Text('Kirim permintaan'),
@@ -891,12 +897,7 @@ class _PlanOption extends StatelessWidget {
                       ),
                     ),
                     if (!isCurrent)
-                      Icon(
-                        selected
-                            ? Icons.check_circle_rounded
-                            : Icons.circle_outlined,
-                        color: selected ? YbColors.primary : YbColors.muted,
-                      ),
+                      SelectMark(selected: selected, single: true, size: 24),
                   ],
                 ),
                 const SizedBox(height: 8),

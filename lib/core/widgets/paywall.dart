@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/platform.dart';
 import '../../app/theme.dart';
+import 'fit_text.dart' show YbFitLabel, ybStacked;
 import 'mascot.dart';
 import 'motion.dart';
 import 'nav_area.dart';
@@ -129,6 +130,16 @@ class _YbPaywallState extends ConsumerState<YbPaywall>
     final scene = widget.scenes[_scene];
     final height = MediaQuery.sizeOf(context).height;
     final soft = YbColors.onNight.withValues(alpha: 0.75);
+    // Huruf HP sangat besar: isinya digulir dan maskotnya mengalah, supaya
+    // penjelasannya tidak terpotong.
+    final stacked = ybStacked(context);
+    Widget caption(PaywallScene scene, {int? maxLines}) => Text(
+      scene.caption,
+      key: ValueKey(scene.caption),
+      maxLines: maxLines,
+      overflow: maxLines == null ? null : TextOverflow.ellipsis,
+      style: YbText.body(size: 14, color: soft),
+    );
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: ybOverlay(lightStatus: true, lightNav: true),
       child: YbNavTint(
@@ -177,88 +188,63 @@ class _YbPaywallState extends ConsumerState<YbPaywall>
                         setState(() => _scene = i);
                         _start();
                       },
-                      itemBuilder: (context, i) => Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          const SizedBox(height: 12),
-                          Semantics(
-                            header: true,
-                            child: Text(
-                              widget.scenes[i].headline,
-                              textAlign: TextAlign.center,
-                              maxLines: 3,
-                              overflow: TextOverflow.ellipsis,
-                              style: YbText.display(
-                                size: height < 700 ? 22 : 28,
-                                color: YbColors.onNight,
-                              ),
+                      itemBuilder: (context, i) {
+                        final headline = Semantics(
+                          header: true,
+                          child: Text(
+                            widget.scenes[i].headline,
+                            textAlign: TextAlign.center,
+                            maxLines: stacked ? null : 3,
+                            overflow: stacked ? null : TextOverflow.ellipsis,
+                            style: YbText.display(
+                              size: height < 700 ? 22 : 28,
+                              color: YbColors.onNight,
                             ),
                           ),
-                          const SizedBox(height: 12),
-                          Expanded(
-                            child: Center(
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: SizedBox(
-                                  width: 320,
-                                  child: AnimatedBuilder(
-                                    animation: _play,
-                                    builder: (context, _) {
-                                      // Adegan yang sedang digeser masuk tetap
-                                      // pada keadaan awalnya.
-                                      final v = i == _scene ? _play.value : 0.0;
-                                      final paid = v >= _switchAt;
-                                      final t = paid
-                                          ? Curves.easeOutCubic.transform(
-                                              (v - _switchAt) / (1 - _switchAt),
-                                            )
-                                          : 0.0;
-                                      return Column(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          _Compare(
-                                            free: widget.freeLabel,
-                                            paid: widget.paidLabel,
-                                            on: paid,
-                                          ),
-                                          const SizedBox(height: 12),
-                                          widget.scenes[i].demo(paid, t),
-                                        ],
-                                      );
-                                    },
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
+                        );
+                        if (stacked) {
+                          return ListView(
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            children: [
+                              headline,
+                              const SizedBox(height: 16),
+                              _demo(i),
+                              const SizedBox(height: 16),
+                              caption(widget.scenes[i]),
+                            ],
+                          );
+                        }
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const SizedBox(height: 12),
+                            headline,
+                            const SizedBox(height: 12),
+                            Expanded(child: Center(child: _demo(i))),
+                          ],
+                        );
+                      },
                     ),
                   ),
-                  // Maskot menunjuk ke contoh dan menjelaskannya.
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Mascot(
-                        pose: scene.pose,
-                        height: (height * 0.19).clamp(84, 170),
-                        playKey: _scene,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: AnimatedSwitcher(
-                          duration: YbMotion.of(context, YbMotion.enter),
-                          child: Text(
-                            scene.caption,
-                            key: ValueKey(_scene),
-                            maxLines: 6,
-                            overflow: TextOverflow.ellipsis,
-                            style: YbText.body(size: 14, color: soft),
+                  if (!stacked)
+                    // Maskot menunjuk ke contoh dan menjelaskannya.
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Mascot(
+                          pose: scene.pose,
+                          height: (height * 0.19).clamp(84, 170),
+                          playKey: _scene,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: AnimatedSwitcher(
+                            duration: YbMotion.of(context, YbMotion.enter),
+                            child: caption(scene, maxLines: 6),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
+                      ],
+                    ),
                   const SizedBox(height: 8),
                   ExcludeSemantics(
                     child: Row(
@@ -305,6 +291,37 @@ class _YbPaywallState extends ConsumerState<YbPaywall>
       ),
     );
   }
+
+  /// Contoh adegan ke-[i], mengecil kalau tempatnya sempit.
+  Widget _demo(int i) => FittedBox(
+    fit: BoxFit.scaleDown,
+    child: SizedBox(
+      width: 320,
+      child: AnimatedBuilder(
+        animation: _play,
+        builder: (context, _) {
+          // Adegan yang sedang digeser masuk tetap pada keadaan awalnya.
+          final v = i == _scene ? _play.value : 0.0;
+          final paid = v >= _switchAt;
+          final t = paid
+              ? Curves.easeOutCubic.transform((v - _switchAt) / (1 - _switchAt))
+              : 0.0;
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _Compare(
+                free: widget.freeLabel,
+                paid: widget.paidLabel,
+                on: paid,
+              ),
+              const SizedBox(height: 12),
+              widget.scenes[i].demo(paid, t),
+            ],
+          );
+        },
+      ),
+    ),
+  );
 }
 
 /// Penanda "tanpa paket" dan "dengan paket". Sorotannya bergeser saat contoh
@@ -321,12 +338,9 @@ class _Compare extends StatelessWidget {
     final duration = YbMotion.of(context, const Duration(milliseconds: 320));
     Widget label(String text, bool active) => Expanded(
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 7),
-        child: Text(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+        child: YbFitLabel(
           text,
-          textAlign: TextAlign.center,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
           style: YbText.body(
             size: 13,
             weight: FontWeight.w700,

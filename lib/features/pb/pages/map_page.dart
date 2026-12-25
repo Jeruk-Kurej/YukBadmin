@@ -5,7 +5,10 @@ import 'package:latlong2/latlong.dart' show LatLng;
 
 import '../../../app/platform.dart';
 import '../../../app/theme.dart';
+import '../../../core/widgets/motion.dart' show YbMotion;
 import '../../../core/widgets/photo.dart';
+import '../../../core/widgets/tab_back.dart' show YbFresh, YbFreshRow;
+import '../../../core/widgets/yb_brand.dart' show YbSheetCorners;
 import '../../../core/widgets/yb_widgets.dart';
 import '../data/pb_models.dart';
 import '../state/providers.dart';
@@ -134,6 +137,12 @@ class _PbMapViewState extends ConsumerState<PbMapView> {
               child: Stack(
                 children: [
                   _buildMap(located, shown, selected),
+                  const Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    child: YbSheetCorners(),
+                  ),
                   if (located.isEmpty)
                     _Message(
                       child: YbEmptyState(
@@ -160,12 +169,12 @@ class _PbMapViewState extends ConsumerState<PbMapView> {
                       child: Center(
                         child: _moved
                             ? _FloatingPill(
-                                icon: Icons.search,
+                                icon: Icons.search_rounded,
                                 label: 'Cari di area ini',
                                 onTap: _searchThisArea,
                               )
                             : _FloatingPill(
-                                icon: Icons.close,
+                                icon: Icons.close_rounded,
                                 label: '${shown.length} PB di area ini',
                                 tooltip: 'Tampilkan semua area',
                                 onTap: () => _resetArea(located),
@@ -181,11 +190,11 @@ class _PbMapViewState extends ConsumerState<PbMapView> {
                         onPressed: () => _resetArea(located),
                         style: IconButton.styleFrom(
                           backgroundColor: YbColors.surface,
-                          side: BorderSide(color: YbColors.line),
+                          side: BorderSide(color: YbDepth.popEdge, width: 1.5),
                           fixedSize: Size.square(ybMinTap),
                         ),
                         icon: Icon(
-                          Icons.zoom_out_map,
+                          Icons.zoom_out_map_rounded,
                           size: 20,
                           color: YbColors.ink,
                         ),
@@ -214,7 +223,7 @@ class _PbMapViewState extends ConsumerState<PbMapView> {
 
   Widget _buildMap(List<Pb> located, List<Pb> shown, Pb? selected) {
     final tilesEnabled = ref.watch(mapTilesEnabledProvider);
-    return FlutterMap(
+    final map = FlutterMap(
       mapController: _map,
       options: MapOptions(
         initialCenter: _fallbackCenter,
@@ -274,6 +283,9 @@ class _PbMapViewState extends ConsumerState<PbMapView> {
         ),
       ],
     );
+    // Petanya sendiri bisa ditekan (menutup kartu PB), jadi diberi nama untuk
+    // pembaca layar. Pin di dalamnya tetap terbaca satu per satu.
+    return Semantics(container: true, label: 'Peta PB', child: map);
   }
 }
 
@@ -313,7 +325,7 @@ class _PbPin extends StatelessWidget {
           path: pb.logoPath ?? pb.photoPaths.firstOrNull,
           thumb: true,
           fallback: Icon(
-            Icons.sports_tennis,
+            Icons.sports_tennis_rounded,
             size: selected ? 24 : 18,
             color: selected ? YbColors.onPrimary : YbColors.accent,
           ),
@@ -331,38 +343,60 @@ class _PbPin extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: selected
-            ? Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    constraints: const BoxConstraints(maxWidth: 200),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: YbColors.night,
-                      borderRadius: BorderRadius.circular(YbRadius.sm),
-                    ),
-                    child: Text(
-                      pb.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: YbText.body(
-                        size: 12,
-                        color: Colors.white,
-                        weight: FontWeight.w700,
+            ? _Grow(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      constraints: const BoxConstraints(maxWidth: 200),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: YbColors.night,
+                        borderRadius: BorderRadius.circular(YbRadius.sm),
+                      ),
+                      child: Text(
+                        pb.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: YbText.body(
+                          size: 12,
+                          color: Colors.white,
+                          weight: FontWeight.w700,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 6),
-                  dot,
-                ],
+                    const SizedBox(height: 6),
+                    dot,
+                  ],
+                ),
               )
             : Center(child: dot),
       ),
     );
   }
+}
+
+/// Pin yang baru dipilih membesar dari ukuran pin biasa.
+class _Grow extends StatelessWidget {
+  const _Grow({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(begin: 0.8, end: 1),
+    duration: YbMotion.of(context, YbMotion.enter),
+    curve: YbMotion.curve,
+    child: child,
+    builder: (_, scale, child) => Transform.scale(
+      scale: scale,
+      alignment: Alignment.bottomCenter,
+      child: child,
+    ),
+  );
 }
 
 /// Tombol pil yang mengambang di atas peta.
@@ -383,8 +417,9 @@ class _FloatingPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final pill = Material(
       color: YbColors.surface,
-      shape: StadiumBorder(side: BorderSide(color: YbColors.line)),
-      elevation: 2,
+      shape: StadiumBorder(
+        side: BorderSide(color: YbDepth.popEdge, width: 1.5),
+      ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
@@ -433,9 +468,15 @@ class _BottomPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (selected == null && hint == null && !tilesFailed) {
-      return const SizedBox.shrink();
-    }
+    return YbFresh(
+      on: selected?.id,
+      child: selected == null && hint == null && !tilesFailed
+          ? const SizedBox.shrink()
+          : YbFreshRow(child: _content()),
+    );
+  }
+
+  Widget _content() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       child: Column(
@@ -445,7 +486,11 @@ class _BottomPanel extends StatelessWidget {
           if (tilesFailed) ...[
             Row(
               children: [
-                Icon(Icons.wifi_off, size: 16, color: YbColors.primaryDark),
+                Icon(
+                  Icons.wifi_off_rounded,
+                  size: 16,
+                  color: YbColors.primaryDark,
+                ),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(

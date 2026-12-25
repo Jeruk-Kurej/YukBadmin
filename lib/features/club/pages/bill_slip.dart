@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../../app/theme.dart';
 import '../../../core/widgets/comic.dart';
-import '../../../core/widgets/fit_text.dart' show YbOneLine;
+import '../../../core/widgets/fit_text.dart' show YbOneLine, ybStacked;
 import '../../../core/widgets/motion.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../../manage/data/manage_models.dart';
@@ -468,30 +468,41 @@ class AmountLine extends StatelessWidget {
   final int? amount;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, box) => Row(
-      crossAxisAlignment: CrossAxisAlignment.baseline,
-      textBaseline: TextBaseline.alphabetic,
-      children: [
-        Expanded(
-          child: Text(
-            title,
-            style: YbText.body(size: 16, weight: FontWeight.w600),
-          ),
-        ),
-        if (amount case final amount?) ...[
-          const SizedBox(width: 12),
-          ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: box.maxWidth * 0.5),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(formatRupiah(amount), style: YbText.score(size: 22)),
+  Widget build(BuildContext context) {
+    final name = Text(
+      title,
+      style: YbText.body(size: 16, weight: FontWeight.w600),
+    );
+    final money = switch (amount) {
+      null => null,
+      final amount => FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(formatRupiah(amount), style: YbText.score(size: 22)),
+      ),
+    };
+    if (ybStacked(context)) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [name, ?money],
+      );
+    }
+    return LayoutBuilder(
+      builder: (context, box) => Row(
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
+        children: [
+          Expanded(child: name),
+          if (money != null) ...[
+            const SizedBox(width: 12),
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: box.maxWidth * 0.5),
+              child: money,
             ),
-          ),
+          ],
         ],
-      ],
-    ),
-  );
+      ),
+    );
+  }
 }
 
 /// Ke mana mentransfer. Nomor rekeningnya besar, karena itu yang disalin.
@@ -582,9 +593,11 @@ Future<void> showProofSent(BuildContext context, String pbName) =>
       context: context,
       useRootNavigator: true,
       isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
       builder: (context) => SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 24, 16, 16),
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,

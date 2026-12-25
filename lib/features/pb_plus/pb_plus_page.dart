@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
 import '../../core/data/supabase_config.dart';
+import '../../core/widgets/select_mark.dart';
 import '../../core/widgets/yb_brand.dart'
     show YbCollapsingTitle, YbNightBar, YbSheetHeader;
 import '../../core/widgets/yb_widgets.dart';
@@ -621,13 +622,7 @@ class _PeriodPicker extends StatelessWidget {
                         style: YbText.body(size: 15, weight: FontWeight.w600),
                       ),
                     ),
-                    Icon(
-                      on
-                          ? Icons.radio_button_checked_rounded
-                          : Icons.radio_button_off_rounded,
-                      size: 22,
-                      color: on ? YbColors.ink : YbColors.control,
-                    ),
+                    SelectMark(selected: on, single: true, size: 22),
                   ],
                 ),
                 const SizedBox(height: 6),

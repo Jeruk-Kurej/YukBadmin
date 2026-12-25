@@ -7,13 +7,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme.dart';
+import '../../../core/widgets/select_mark.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../../pb/data/join_request.dart';
 import '../../pb/data/pb_models.dart';
 import '../../pb/state/join_request_providers.dart';
 import '../data/manage_models.dart';
 import '../state/manage_providers.dart';
-import 'manage_controls.dart';
 import 'manage_widgets.dart' show confirmDestructive;
 
 /// Catatan member yang mungkin sama dengan pengirim permintaan: nomor
@@ -118,6 +118,7 @@ Future<void> showAcceptJoinSheet(BuildContext context, JoinRequest r) =>
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       useRootNavigator: true,
       showDragHandle: true,
       builder: (_) => _AcceptSheet(request: r),

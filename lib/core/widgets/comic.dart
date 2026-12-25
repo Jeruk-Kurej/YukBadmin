@@ -67,7 +67,9 @@ void paintPrintDots(
   const gap = 12.0;
   const row = gap * 0.82;
   final start = size.height * from;
-  final rows = ((size.height - start) / row).floor();
+  // Tidak dibulatkan, supaya ukurannya tidak melompat selama panelnya berubah
+  // tinggi.
+  final rows = (size.height - start) / row;
   if (rows < 1) return;
   final paint = Paint()
     ..color = color
@@ -82,6 +84,35 @@ void paintPrintDots(
         Offset(x, start + r * row),
     ], paint..strokeWidth = radius * 2);
   }
+}
+
+/// Titik cetak di sudut kanan atas kartu limau, mengecil menjauhi sudutnya.
+class YbCornerDots extends CustomPainter {
+  const YbCornerDots();
+
+  static const _reach = 104.0;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const gap = 12.0;
+    const row = gap * 0.82;
+    final corner = Offset(size.width, 0);
+    // Satu bentuk untuk semua titik, jadi digambar sekali jalan.
+    final dots = Path();
+    for (var r = 0; r * row < _reach; r++) {
+      for (var x = r.isOdd ? 2.0 : 4 - gap / 2; x < _reach; x += gap) {
+        final dot = corner + Offset(-x, r * row + 4);
+        final radius = (1 - (dot - corner).distance / _reach) * gap * 0.44;
+        if (radius > 0.7) {
+          dots.addOval(Rect.fromCircle(center: dot, radius: radius));
+        }
+      }
+    }
+    canvas.drawPath(dots, Paint()..color = YbBrand.limeDot);
+  }
+
+  @override
+  bool shouldRepaint(YbCornerDots old) => false;
 }
 
 /// Panel dua warna dengan sekat putih miring: limau bertitik cetak di kiri,

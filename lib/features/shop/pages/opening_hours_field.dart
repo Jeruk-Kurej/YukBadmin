@@ -90,6 +90,7 @@ class _OpeningHoursFieldState extends State<OpeningHoursField> {
       children: [
         if (perDay)
           YbGroup(
+            look: YbCardLook.soft,
             children: [
               for (final (i, day) in _value.days.indexed)
                 _DayRow(
@@ -103,18 +104,16 @@ class _OpeningHoursFieldState extends State<OpeningHoursField> {
           )
         else ...[
           // Tujuh hari dalam satu baris, seperti pengulangan alarm.
-          Row(
+          YbEqualChips(
             children: [
-              for (final (i, day) in _value.days.indexed) ...[
-                if (i > 0) const SizedBox(width: 4),
-                Expanded(
-                  child: _DayToggle(
-                    label: dayNames[i].substring(0, 3),
-                    selected: day != null,
-                    onTap: () => _toggle(i, day == null),
-                  ),
+              for (final (i, day) in _value.days.indexed)
+                YbChoiceChip(
+                  round: true,
+                  label: dayNames[i].substring(0, 3),
+                  semanticLabel: dayNames[i],
+                  selected: day != null,
+                  onTap: () => _toggle(i, day == null),
                 ),
-              ],
             ],
           ),
           if (open.isNotEmpty) ...[
@@ -165,57 +164,6 @@ class _OpeningHoursFieldState extends State<OpeningHoursField> {
   }
 }
 
-/// Tombol satu hari: terisi limau kalau toko buka hari itu.
-class _DayToggle extends StatelessWidget {
-  const _DayToggle({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: label,
-      excludeSemantics: true,
-      onTap: onTap,
-      child: Material(
-        color: selected ? YbColors.accent : YbColors.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(YbRadius.sm),
-          side: BorderSide(color: selected ? YbDepth.popEdge : YbColors.line),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: SizedBox(
-            height: ybIos ? 46 : ybMinTap,
-            child: Center(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  label,
-                  style: YbText.body(
-                    size: 13,
-                    weight: FontWeight.w700,
-                    color: selected ? YbColors.onAccent : YbColors.ink,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// Kotak jam berlabel untuk jam yang berlaku di semua hari buka.
 class _SharedTime extends StatelessWidget {
   const _SharedTime({
@@ -232,6 +180,7 @@ class _SharedTime extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return YbCard(
+      look: YbCardLook.soft,
       onTap: onTap,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       child: Column(

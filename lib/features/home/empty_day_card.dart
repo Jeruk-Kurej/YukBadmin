@@ -79,7 +79,7 @@ class EmptyDayCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Icon(Icons.chevron_right, color: YbColors.ink),
+                  Icon(Icons.chevron_right_rounded, color: YbColors.ink),
                 ],
               ),
             ),

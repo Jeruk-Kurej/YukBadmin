@@ -2,12 +2,56 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+/// Skala huruf app. Isi mengikuti ukuran huruf HP sepenuhnya, sedangkan judul
+/// hanya bertambah sebanyak isinya: kalau isi 17 menjadi 34, judul 32 menjadi
+/// 49, bukan 64. Huruf bawaan iPhone dan Android 14 juga begitu. Tanpa ini,
+/// judul yang sudah besar patah di tengah kata.
+class YbTextScaler extends TextScaler {
+  const YbTextScaler(this.phone);
+
+  /// Skala dari pengaturan HP.
+  final TextScaler phone;
+
+  static const _body = 17.0;
+
+  @override
+  double scale(double fontSize) {
+    final wanted = phone.scale(fontSize);
+    final added = phone.scale(_body) - _body;
+    return fontSize <= _body || added <= 0
+        ? wanted
+        : math.min(wanted, fontSize + added);
+  }
+
+  @override
+  // ignore: deprecated_member_use
+  double get textScaleFactor => phone.textScaleFactor;
+
+  @override
+  bool operator ==(Object other) =>
+      other is YbTextScaler && other.phone == phone;
+
+  @override
+  int get hashCode => phone.hashCode;
+}
+
+/// [size] yang ikut membesar bersama tulisan isi, untuk lebar kolom atau
+/// tinggi kotak yang memuat tulisan. Jangan memakai `textScaler.scale(180)`:
+/// itu dianggap huruf berukuran 180, yang hampir tidak dibesarkan.
+double ybWithText(BuildContext context, double size) =>
+    size * MediaQuery.textScalerOf(context).scale(15) / 15;
+
 /// Layar kecil, atau huruf HP yang dibesarkan, sampai isi baris tidak muat
 /// berdampingan. Isi sampingnya lalu turun ke bawah tulisan.
-bool ybCompact(BuildContext context) =>
+bool ybCompact(BuildContext context) => _room(context) < 280;
+
+/// Huruf HP yang dibesarkan sekitar dua kali. Kolom dan tombol yang biasanya
+/// bersebelahan disusun ke bawah, supaya katanya tidak patah.
+bool ybStacked(BuildContext context) => _room(context) < 220;
+
+double _room(BuildContext context) =>
     MediaQuery.sizeOf(context).width /
-        MediaQuery.textScalerOf(context).scale(1) <
-    280;
+    MediaQuery.textScalerOf(context).scale(1);
 
 /// Ukuran huruf (piksel layar, sudah mengikuti ukuran teks HP) yang membuat
 /// semua [texts] muat dalam [width], paling kecil [min].
@@ -42,6 +86,30 @@ double ybFitSize(
     painter.dispose();
   }
   return math.min(size, math.max(min, size * ratio));
+}
+
+/// Lebar kata terpanjang di [texts], dalam piksel layar dan mengikuti ukuran
+/// teks HP. Untuk memilih antara berdampingan dan bersusun, supaya tidak ada
+/// kata yang patah di tengah.
+double ybWordWidth(
+  BuildContext context,
+  Iterable<String> texts,
+  TextStyle style,
+) {
+  final real = DefaultTextStyle.of(context).style.merge(style);
+  final painter = TextPainter(
+    textDirection: Directionality.of(context),
+    textScaler: MediaQuery.textScalerOf(context),
+  );
+  var widest = 0.0;
+  for (final text in texts) {
+    painter
+      ..text = TextSpan(text: text, style: real)
+      ..layout();
+    widest = math.max(widest, painter.minIntrinsicWidth);
+  }
+  painter.dispose();
+  return widest;
 }
 
 /// Ukuran huruf (piksel layar) yang membuat seluruh [text] muat dalam
@@ -109,6 +177,7 @@ class YbFitText extends StatelessWidget {
     required this.minSize,
     this.maxLines = 1,
     this.textAlign,
+    this.semanticsLabel,
   });
 
   final String text;
@@ -116,6 +185,9 @@ class YbFitText extends StatelessWidget {
   final double minSize;
   final int maxLines;
   final TextAlign? textAlign;
+
+  /// Yang dibaca pembaca layar, kalau beda dari [text].
+  final String? semanticsLabel;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -140,6 +212,7 @@ class YbFitText extends StatelessWidget {
       }
       return Text(
         text,
+        semanticsLabel: semanticsLabel,
         style: style.copyWith(fontSize: size),
         textScaler: TextScaler.noScaling,
         maxLines: maxLines,
