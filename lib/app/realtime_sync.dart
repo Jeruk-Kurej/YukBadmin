@@ -12,6 +12,7 @@ import '../features/content/state/content_providers.dart';
 import '../features/gear/state/gear_providers.dart';
 import '../features/manage/state/manage_providers.dart';
 import '../features/manage/state/manager_invites.dart';
+import '../features/moderation/state/moderation_providers.dart';
 import '../features/payment/payment_log.dart';
 import '../features/pb/state/join_request_providers.dart';
 import '../features/pb/state/providers.dart';
@@ -108,6 +109,7 @@ final realtimeSyncProvider = Provider<void>((ref) {
       ref.read(membershipProvider.notifier).reload();
       // Undangan pengurus dikabarkan lewat baris member orangnya.
       ref.read(managerNewsProvider.notifier).refresh();
+      ref.invalidate(moderationProvider);
     }, own ? realtimeOwnDebounce : realtimeDebounce);
   }
 
@@ -119,12 +121,19 @@ final realtimeSyncProvider = Provider<void>((ref) {
         club();
       case 'members' || 'session_events' || 'rsvps' || 'attendance' || 'dues':
         club();
+        // PB yang baru dinonaktifkan, dihapus, atau aktif lagi dikabarkan lewat
+        // baris membernya.
+        if (table == 'members') {
+          later('pb', () => ref.invalidate(pbDownloadProvider));
+        }
       case 'competitions':
         later('lomba', () => ref.read(competitionsProvider.notifier).reload());
       case 'shops':
         later('toko', () {
           ref.read(ownShopProvider.notifier).reloadFromServer();
-          ref.invalidate(allShopsProvider);
+          ref
+            ..invalidate(allShopsProvider)
+            ..invalidate(moderationProvider);
         });
       case 'payments':
         later('bayar', () => ref.invalidate(paymentLogProvider));

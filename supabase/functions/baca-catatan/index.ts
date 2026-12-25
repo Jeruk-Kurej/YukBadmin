@@ -81,6 +81,49 @@ async function isSignedIn(req: Request): Promise<boolean> {
   }
 }
 
+// Memakai satu jatah foto PB ini (claim_note_scan). Pesan penolakannya sudah
+// dalam Bahasa Indonesia dan aman ditampilkan.
+async function claimScan(req: Request, pbId: string | null): Promise<{ id: number } | Response> {
+  const url = Deno.env.get("SUPABASE_URL");
+  const key = req.headers.get("apikey") ?? Deno.env.get("SUPABASE_ANON_KEY") ?? "";
+  try {
+    const res = await fetch(`${url}/rest/v1/rpc/claim_note_scan`, {
+      method: "POST",
+      headers: {
+        Authorization: req.headers.get("Authorization") ?? "",
+        apikey: key,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ p_pb: pbId }),
+    });
+    const body = await res.json();
+    if (res.ok) return { id: Number(body) };
+    if (body?.code === "P0001" || body?.code === "42501") {
+      return fail(403, String(body.message));
+    }
+    console.error("Jatah foto gagal dicek", body);
+  } catch (error) {
+    console.error("Jatah foto gagal dicek", error);
+  }
+  return fail(503, "Jatah fotomu belum bisa dicek. Coba lagi.");
+}
+
+// Foto gagal dibaca: jatahnya dikembalikan.
+async function releaseScan(id: number): Promise<void> {
+  const url = Deno.env.get("SUPABASE_URL");
+  const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  try {
+    const res = await fetch(`${url}/rest/v1/rpc/release_note_scan`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}`, apikey: key, "Content-Type": "application/json" },
+      body: JSON.stringify({ p_id: id }),
+    });
+    if (!res.ok) console.error("Jatah foto gagal dikembalikan", await res.text());
+  } catch (error) {
+    console.error("Jatah foto gagal dikembalikan", error);
+  }
+}
+
 const apiKey = Deno.env.get("GEMINI_API_KEY");
 const ai = apiKey ? new GoogleGenAI({ apiKey }) : null;
 
@@ -96,10 +139,12 @@ Deno.serve(async (req) => {
 
   let image: string;
   let mediaType: string;
+  let pbId: string | null;
   try {
     const body = await req.json();
     image = String(body.image ?? "");
     mediaType = String(body.mediaType ?? "image/jpeg");
+    pbId = typeof body.pbId === "string" ? body.pbId : null;
   } catch {
     return fail(400, "Isi permintaan tidak bisa dibaca.");
   }
@@ -112,6 +157,23 @@ Deno.serve(async (req) => {
     return fail(413, "Foto terlalu besar. Maksimal 5 MB.");
   }
 
+  const claim = await claimScan(req, pbId);
+  if (claim instanceof Response) return claim;
+  const { response, read } = await readNote(ai, image, mediaType);
+  if (!read) await releaseScan(claim.id);
+  return response;
+});
+
+/// `read` false kalau tidak ada nama yang terbaca, apa pun sebabnya.
+async function readNote(
+  ai: GoogleGenAI,
+  image: string,
+  mediaType: string,
+): Promise<{ response: Response; read: boolean }> {
+  const failed = (status: number, message: string) => ({
+    response: fail(status, message),
+    read: false,
+  });
   try {
     const response = await ai.models.generateContent({
       model: MODEL,
@@ -127,31 +189,32 @@ Deno.serve(async (req) => {
     });
 
     if (response.promptFeedback?.blockReason) {
-      return fail(422, "Foto ini tidak bisa dibaca. Coba foto lain atau tempel teksnya.");
+      return failed(422, "Foto ini tidak bisa dibaca. Coba foto lain atau tempel teksnya.");
     }
     const finish = response.candidates?.[0]?.finishReason;
     if (finish === FinishReason.MAX_TOKENS) {
-      return fail(422, "Catatannya terlalu panjang. Foto sebagian demi sebagian.");
+      return failed(422, "Catatannya terlalu panjang. Foto sebagian demi sebagian.");
     }
     if (finish && finish !== FinishReason.STOP) {
-      return fail(422, "Foto ini tidak bisa dibaca. Coba foto lain atau tempel teksnya.");
+      return failed(422, "Foto ini tidak bisa dibaca. Coba foto lain atau tempel teksnya.");
     }
     const parsed = JSON.parse(response.text ?? "") as { rows?: unknown[] };
-    return json({ rows: parsed.rows ?? [] });
+    const rows = parsed.rows ?? [];
+    return { response: json({ rows }), read: rows.length > 0 };
   } catch (error) {
     if (error instanceof ApiError) {
       if (error.status === 429) {
-        return fail(429, "Batas pemakaian gratis hari ini tercapai. Coba lagi nanti atau tempel teksnya.");
+        return failed(429, "Batas pemakaian gratis hari ini tercapai. Coba lagi nanti atau tempel teksnya.");
       }
       if (error.status === 400) {
-        return fail(400, "Foto tidak bisa diproses. Coba foto lain.");
+        return failed(400, "Foto tidak bisa diproses. Coba foto lain.");
       }
       if (error.status === 401 || error.status === 403) {
         console.error("GEMINI_API_KEY salah atau tidak punya akses");
-        return fail(503, "Layanan baca foto belum siap. Hubungi tim YukBadmin.");
+        return failed(503, "Layanan baca foto belum siap. Hubungi tim YukBadmin.");
       }
     }
     console.error(error);
-    return fail(502, "Gagal membaca foto. Coba lagi.");
+    return failed(502, "Gagal membaca foto. Coba lagi.");
   }
-});
+}

@@ -9,6 +9,7 @@ import '../../../core/data/supabase_config.dart';
 import '../data/pb_codec.dart';
 import '../data/pb_models.dart';
 import '../../manage/state/manage_providers.dart';
+import '../../moderation/state/moderation_providers.dart';
 import '../data/pb_repository.dart';
 import '../data/supabase_pb_repository.dart';
 
@@ -87,7 +88,10 @@ final pbDownloadProvider = AsyncNotifierProvider<PbDownloadNotifier, List<Pb>>(
 /// PB sendiri diambil dari data pengurus (paling baru di HP ini) dan
 /// salinannya dari server tidak ikut, supaya tidak tampil dua kali.
 final pbListProvider = FutureProvider<List<Pb>>((ref) async {
-  final own = ref.watch(manageProvider.select((s) => s.pb));
+  final own = ref.watch(managedPbProvider);
+  final local = ref.watch(supabaseClientProvider) == null
+      ? ref.watch(localModerationsProvider)
+      : null;
   // Galatnya diteruskan sekarang juga. `.future` menunggu sampai semua
   // percobaan ulang selesai, sekitar setengah menit tanpa kabar.
   final failure = ref.watch(
@@ -99,7 +103,11 @@ final pbListProvider = FutureProvider<List<Pb>>((ref) async {
     Error.throwWithStackTrace(error, stack);
   }
   final list = await ref.watch(pbDownloadProvider.future);
-  return [?own, ...list.where((pb) => pb.id != own?.id)];
+  return [
+    ?own,
+    for (final pb in list)
+      if (pb.id != own?.id) local?.apply(pb) ?? pb,
+  ];
 });
 
 /// "Coba lagi" untuk daftar PB.
@@ -486,5 +494,8 @@ final nearbyPbProvider = Provider<AsyncValue<List<Pb>>>((ref) {
   return ref
       .watch(pbListProvider)
       .orFailed
-      .whenData((list) => list.where((pb) => pb.area == prefs.area).toList());
+      .whenData(
+        (list) =>
+            list.where((pb) => pb.isOpen && pb.area == prefs.area).toList(),
+      );
 });

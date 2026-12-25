@@ -278,6 +278,22 @@ class ManageNotifier extends Notifier<ManageState> {
       });
     }
     _seq = _maxSeq(restored);
+    if (client == null) {
+      // Dengan server, PB yang masa batalnya habis dihapus di sana.
+      Future.microtask(() {
+        if (!ref.mounted) return;
+        final now = ref.read(nowProvider)();
+        // Tidak membaca myPbsProvider: provider itu bergantung pada yang ini.
+        final ids = {
+          ?state.pb?.id,
+          for (final p in ref.read(managedPbsProvider)) p.id,
+        };
+        for (final id in ids) {
+          final at = localState(id)?.pb?.deleteAt;
+          if (at != null && !at.isAfter(now)) dropPb(id);
+        }
+      });
+    }
     return restored;
   }
 
@@ -343,6 +359,17 @@ class ManageNotifier extends Notifier<ManageState> {
       _replaceWithoutSync(next ?? const ManageState());
     }
     _setManaged(left);
+  }
+
+  /// Menandai PB [pbId] sedang dihapus, atau batal dihapus kalau [at] null.
+  /// Kolomnya tidak ikut dikirim: server sudah lebih dulu mengubahnya.
+  void setClosing(String pbId, DateTime? at) {
+    final data = localState(pbId);
+    if (data?.pb == null) return;
+    final next = data!.copyWith(
+      pb: copyPb(data.pb!, deleteAt: at, clearDeleteAt: at == null),
+    );
+    state.pb?.id == pbId ? _replaceWithoutSync(next) : _stash(next);
   }
 
   void _stash(ManageState current) {
@@ -807,6 +834,83 @@ class ManageNotifier extends Notifier<ManageState> {
             e.dues.isEmpty)
           e,
     ];
+  }
+
+  /// Sesi berikutnya di seri yang sama yang masih boleh ikut diubah: yang
+  /// kehadirannya belum dicatat.
+  List<SessionEvent> editableLater(SessionEvent event) {
+    final series = seriesOf(event.id);
+    if (series == null) return const [];
+    return [
+      for (final e in state.events)
+        if (seriesOf(e.id) == series &&
+            e.start.isAfter(event.start) &&
+            !e.attendanceSaved)
+          e,
+    ];
+  }
+
+  /// Mengubah sesi tanpa menghapus jawaban ikut dan iurannya. Setelah
+  /// kehadiran dicatat, tanggal dan jamnya tidak berubah lagi.
+  ///
+  /// [withLater] menerapkan bagian yang diubah saja ke sesi berikutnya di seri
+  /// yang sama; tanggalnya bergeser sebanyak hari yang sama.
+  void editEvent(
+    String eventId, {
+    required String title,
+    required DateTime start,
+    required int durationMinutes,
+    required String venue,
+    required int? quota,
+    bool withLater = false,
+  }) {
+    final old = state.eventById(eventId);
+    if (old == null) return;
+    final name = title.trim();
+    final place = venue.trim();
+    final moved = !old.attendanceSaved && start != old.start;
+    final resized =
+        !old.attendanceSaved && durationMinutes != old.durationMinutes;
+    // Dihitung per tanggal, bukan per jam, supaya tidak meleset saat ada
+    // pergantian jam musim panas.
+    final days = DateTime.utc(start.year, start.month, start.day)
+        .difference(
+          DateTime.utc(old.start.year, old.start.month, old.start.day),
+        )
+        .inDays;
+    final fee = state.pb?.feePerSession ?? 0;
+    final now = ref.read(nowProvider)();
+    // Server menandainya sendiri dengan syarat yang sama.
+    final news = moved || resized || place != old.venue;
+
+    SessionEvent apply(SessionEvent e) {
+      final next = e.copyWith(
+        changedAt: news && e.start.isAfter(now) ? now : null,
+        title: name == old.title ? null : name,
+        venue: place == old.venue ? null : place,
+        durationMinutes: resized ? durationMinutes : null,
+        start: moved
+            ? DateTime(
+                e.start.year,
+                e.start.month,
+                e.start.day + days,
+                start.hour,
+                start.minute,
+              )
+            : null,
+      );
+      return quota == old.quota
+          ? next
+          : next.withQuota(quota, state.duesSystem, fee);
+    }
+
+    final ids = {
+      eventId,
+      if (withLater) ...editableLater(old).map((e) => e.id),
+    };
+    state = state.copyWith(
+      events: [for (final e in state.events) ids.contains(e.id) ? apply(e) : e],
+    );
   }
 
   /// Mengganti kuota pemain sesi. Kalau bertambah, antrean terdepan masuk.
@@ -1369,6 +1473,9 @@ Pb copyPb(
   double? longitude,
   bool clearLocation = false,
   DateTime? plusUntil,
+  DateTime? suspendedAt,
+  DateTime? deleteAt,
+  bool clearDeleteAt = false,
 }) => Pb(
   id: id ?? pb.id,
   name: name ?? pb.name,
@@ -1396,4 +1503,6 @@ Pb copyPb(
   photoPaths: photoPaths ?? pb.photoPaths,
   paymentInfo: clearPaymentInfo ? null : (paymentInfo ?? pb.paymentInfo),
   plusUntil: plusUntil ?? pb.plusUntil,
+  suspendedAt: suspendedAt ?? pb.suspendedAt,
+  deleteAt: clearDeleteAt ? null : (deleteAt ?? pb.deleteAt),
 );

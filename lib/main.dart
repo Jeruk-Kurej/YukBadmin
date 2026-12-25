@@ -26,6 +26,11 @@ import 'features/account/state/phone_alerts.dart';
 import 'features/account/state/push_registration.dart';
 import 'features/auth/intro_page.dart' show introEnabledProvider;
 import 'features/auth/signing_in.dart';
+import 'features/account/data/push_target.dart';
+import 'features/admin/state/admin_providers.dart' show isAdminProvider;
+import 'features/gear/state/gear_providers.dart' show ownShopProvider;
+import 'features/manage/state/manage_providers.dart'
+    show managedPbsProvider, manageProvider;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -117,10 +122,28 @@ class _YukBadminAppState extends ConsumerState<YukBadminApp>
     super.dispose();
   }
 
-  /// Notifikasi HP diketuk: buka halaman Notifikasi.
-  void _openNotices() {
+  /// Notifikasi HP diketuk: buka halaman yang dikabarkan. Kalau halamannya
+  /// tidak bisa dibuka akun ini, buka Notifikasi.
+  Future<void> _openNotices() async {
     if (!mounted) return;
-    ref.read(routerProvider).push('/notifikasi');
+    final (:route, :pbId) = pushTarget(LocalPhoneNotifier.openedTopic);
+    LocalPhoneNotifier.openedTopic = null;
+    var open = true;
+    if (route.startsWith('/admin')) {
+      try {
+        open = await ref.read(isAdminProvider.future);
+      } on Object {
+        open = false;
+      }
+    } else if (route.startsWith('/toko-saya')) {
+      open = ref.read(ownShopProvider).hasShop;
+    } else if (pbId != null) {
+      open =
+          ref.read(managedPbsProvider).any((p) => p.id == pbId) &&
+          await ref.read(manageProvider.notifier).switchPb(pbId) == null;
+    }
+    if (!mounted) return;
+    ref.read(routerProvider).push(open ? route : '/notifikasi');
   }
 
   Brightness get _wanted => resolveBrightness(

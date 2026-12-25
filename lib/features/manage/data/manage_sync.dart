@@ -598,6 +598,8 @@ Future<ManageState> loadManage(SupabaseClient client, String pbId) async {
       logoPath: pb.logoPath,
       photoPaths: pb.photoPaths,
       paymentInfo: paymentInfo,
+      suspendedAt: pb.suspendedAt,
+      deleteAt: pb.deleteAt,
     ),
     duesSystem: duesSystemFromRow(pbRow['dues_system']),
     members: [for (final m in members) memberFromRow(m)],
@@ -695,6 +697,7 @@ SessionEvent eventFromRow(Map<String, dynamic> r) {
         ),
     },
     createdAt: _time(r['created_at']),
+    changedAt: _time(r['schedule_changed_at']),
   );
 }
 

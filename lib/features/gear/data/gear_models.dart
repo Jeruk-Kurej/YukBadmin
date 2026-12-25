@@ -213,7 +213,12 @@ class Shop {
     this.planRequest,
     this.planRequestNote,
     this.planRequestedAt,
+    this.deleteAt,
   });
+
+  /// Dihapus pemiliknya: kapan terhapus permanen. Sebelum itu masih bisa
+  /// dibatalkan.
+  final DateTime? deleteAt;
 
   /// Paket yang diminta pemilik toko lewat "Minta ganti paket". Null kalau
   /// tidak ada permintaan. Dikosongkan saat admin mengirim penawaran.
@@ -244,7 +249,10 @@ class Shop {
   /// Produk toko tampil ke pemain hanya kalau langganan aktif dan tidak
   /// diturunkan.
   bool isListed(DateTime now) =>
-      status == ShopStatus.aktif && !hidden && isSubscribed(now);
+      status == ShopStatus.aktif &&
+      !hidden &&
+      deleteAt == null &&
+      isSubscribed(now);
 
   bool isSubscribed(DateTime now) =>
       subscribedUntil != null && subscribedUntil!.isAfter(now);
@@ -307,6 +315,8 @@ class Shop {
     String? planRequestNote,
     DateTime? planRequestedAt,
     bool clearPlanRequest = false,
+    DateTime? deleteAt,
+    bool clearDeleteAt = false,
   }) => Shop(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -331,5 +341,6 @@ class Shop {
     planRequestedAt: clearPlanRequest
         ? null
         : (planRequestedAt ?? this.planRequestedAt),
+    deleteAt: clearDeleteAt ? null : (deleteAt ?? this.deleteAt),
   );
 }

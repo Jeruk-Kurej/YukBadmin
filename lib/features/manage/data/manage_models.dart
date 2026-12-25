@@ -44,11 +44,13 @@ bool sessionExists(
   required String title,
   required DateTime start,
   required int minutes,
+  Set<String> except = const {},
 }) {
   final end = start.add(Duration(minutes: minutes));
   final name = title.trim().toLowerCase();
   return events.any(
     (e) =>
+        !except.contains(e.id) &&
         e.title.trim().toLowerCase() == name &&
         e.start.isBefore(end) &&
         e.end.isAfter(start),
@@ -479,6 +481,10 @@ class Refund {
   final bool rejected;
   final DateTime? doneAt;
 
+  /// Uangnya masih menunggu pengurus.
+  bool get pending =>
+      status == RefundStatus.perlu || status == RefundStatus.diajukan;
+
   Refund copyWith({
     RefundStatus? status,
     String? reason,
@@ -777,6 +783,7 @@ class SessionEvent {
     this.waitlist = const [],
     this.promoted = const {},
     this.createdAt,
+    this.changedAt,
   });
 
   final String id;
@@ -820,6 +827,9 @@ class SessionEvent {
   /// Kapan sesinya dibuat pengurus. Null untuk data lama yang belum
   /// mencatatnya.
   final DateTime? createdAt;
+
+  /// Kapan jadwalnya (tanggal, jam, atau tempat) terakhir diubah pengurus.
+  final DateTime? changedAt;
 
   /// Kuota terisi penuh.
   bool get isFull => quota != null && goingCount >= quota!;
@@ -1088,6 +1098,10 @@ class SessionEvent {
       '${t.hour.toString().padLeft(2, '0')}.${t.minute.toString().padLeft(2, '0')}';
 
   SessionEvent copyWith({
+    String? title,
+    DateTime? start,
+    int? durationMinutes,
+    String? venue,
     Set<String>? attendees,
     Map<String, Due>? dues,
     bool? attendanceSaved,
@@ -1099,12 +1113,13 @@ class SessionEvent {
     int? Function()? quota,
     List<String>? waitlist,
     Set<String>? promoted,
+    DateTime? changedAt,
   }) => SessionEvent(
     id: id,
-    title: title,
-    start: start,
-    durationMinutes: durationMinutes,
-    venue: venue,
+    title: title ?? this.title,
+    start: start ?? this.start,
+    durationMinutes: durationMinutes ?? this.durationMinutes,
+    venue: venue ?? this.venue,
     attendees: attendees ?? this.attendees,
     dues: dues ?? this.dues,
     attendanceSaved: attendanceSaved ?? this.attendanceSaved,
@@ -1117,6 +1132,7 @@ class SessionEvent {
     waitlist: waitlist ?? this.waitlist,
     promoted: promoted ?? this.promoted,
     createdAt: createdAt,
+    changedAt: changedAt ?? this.changedAt,
   );
 }
 

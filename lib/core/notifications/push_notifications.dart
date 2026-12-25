@@ -47,7 +47,8 @@ class FirebasePushService implements PushService {
     try {
       await Firebase.initializeApp();
       final service = FirebasePushService._();
-      void opened(RemoteMessage _) => LocalPhoneNotifier.onOpened.value++;
+      void opened(RemoteMessage m) =>
+          LocalPhoneNotifier.opened(m.data['topic'] as String?);
       FirebaseMessaging.onMessageOpenedApp.listen(opened);
       // App yang tadinya tertutup dibuka dari notifikasi.
       if (await service._fcm.getInitialMessage() case final message?) {
