@@ -1,10 +1,14 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:yukbadmin/app/router.dart';
 import 'package:yukbadmin/app/theme.dart';
 import 'package:yukbadmin/core/widgets/yb_brand.dart';
+import 'package:yukbadmin/core/widgets/yb_widgets.dart';
 import 'package:yukbadmin/features/admin/state/admin_providers.dart';
 import 'package:yukbadmin/features/pb/state/providers.dart';
 import 'package:yukbadmin/main.dart';
@@ -23,7 +27,82 @@ Widget _app(Widget page) {
   return MaterialApp.router(theme: buildYbTheme(), routerConfig: router);
 }
 
+/// Halaman berkepala gelap yang isinya [child], digambar 3 piksel per titik
+/// seperti iPhone. Hasilnya warna piksel di tengah layar, dari atas ke bawah,
+/// dan letak batas kepala dengan isinya.
+Future<(List<Color>, double)> _column(
+  WidgetTester tester,
+  Widget child, {
+  double headerExtra = 0,
+}) async {
+  tester.view.devicePixelRatio = 3;
+  tester.view.physicalSize = const Size(1206, 2622);
+  addTearDown(tester.view.reset);
+  final key = GlobalKey();
+  await tester.pumpWidget(
+    MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: buildYbTheme(),
+      home: RepaintBoundary(
+        key: key,
+        child: Scaffold(
+          body: YbNightLayout(
+            header: YbNightHeader(
+              title: 'Judul',
+              back: false,
+              bottom: SizedBox(height: 20 + headerExtra),
+            ),
+            body: ListView(padding: EdgeInsets.zero, children: [child]),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+  final edge = tester.getBottomLeft(find.byType(YbNightHeader)).dy;
+  final colors = await tester.runAsync(() async {
+    final image =
+        await (key.currentContext!.findRenderObject()! as RenderRepaintBoundary)
+            .toImage(pixelRatio: 3);
+    final data = (await image.toByteData(format: ui.ImageByteFormat.rawRgba))!;
+    final x = image.width ~/ 2;
+    return [
+      for (var y = 0; y < image.height; y++)
+        Color(0xFF000000 | data.getUint32((y * image.width + x) * 4) >> 8),
+    ];
+  });
+  return (colors!, edge);
+}
+
 void main() {
+  testWidgets('garis atas kartu pertama tidak tertutup kepala halaman', (
+    tester,
+  ) async {
+    final (colors, edge) = await _column(
+      tester,
+      const YbGroup(children: [SizedBox(height: 80)]),
+    );
+    final top = (edge * 3).round();
+    // Garis tepinya 1,5 titik: 4 piksel penuh di layar iPhone.
+    for (var y = top; y < top + 4; y++) {
+      expect(colors[y], YbDepth.popEdge, reason: 'piksel ${y - top}');
+    }
+  });
+
+  testWidgets('tidak ada garis gelap di batas kepala dan isi', (tester) async {
+    for (final extra in [0.0, 0.17, 0.4, 0.5, 0.81]) {
+      final (colors, edge) = await _column(
+        tester,
+        const SizedBox(height: 80),
+        headerExtra: extra,
+      );
+      final y = (edge * 3).round();
+      for (var i = y - 6; i < y + 6; i++) {
+        expect(colors[i], YbColors.bg, reason: 'tinggi +$extra, piksel $i');
+      }
+    }
+  });
+
   testWidgets(
     'YbNightHeader dengan back menampilkan judul dan tombol Kembali',
     (tester) async {
