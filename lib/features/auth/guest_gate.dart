@@ -24,6 +24,7 @@ Future<bool> requireLogin(
     useRootNavigator: true,
     showDragHandle: true,
     isScrollControlled: true,
+    useSafeArea: true,
     builder: (sheet) =>
         _LoginSheet(reason: reason, outer: context, destination: destination),
   );

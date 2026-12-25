@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,6 +7,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
 import '../../core/widgets/discard_guard.dart';
+import '../../core/widgets/fit_text.dart' show ybWordWidth;
 import '../../core/widgets/yb_widgets.dart';
 import '../manage/pages/manage_widgets.dart' show YbFormHeader;
 import '../pb/data/pb_models.dart';
@@ -77,6 +80,15 @@ class _PreferencesPageState extends ConsumerState<PreferencesPage> {
       DiscardGuard(dirty: _dirty, child: _page(context));
 
   Widget _page(BuildContext context) {
+    final groupStyle = YbText.body(
+      size: 14,
+      weight: FontWeight.w600,
+      color: YbColors.muted,
+    );
+    final groupWidth = math.max(
+      104.0,
+      ybWordWidth(context, [for (final g in levelGroups) g.$1], groupStyle) + 8,
+    );
     return Scaffold(
       body: SafeArea(
         // Bar aksi putih di bawah diteruskan sampai tepi layar.
@@ -110,15 +122,8 @@ class _PreferencesPageState extends ConsumerState<PreferencesPage> {
                     Row(
                       children: [
                         SizedBox(
-                          width: 104,
-                          child: Text(
-                            group,
-                            style: YbText.body(
-                              size: 14,
-                              weight: FontWeight.w600,
-                              color: YbColors.muted,
-                            ),
-                          ),
+                          width: groupWidth,
+                          child: Text(group, style: groupStyle),
                         ),
                         Expanded(
                           child: Wrap(
@@ -129,6 +134,7 @@ class _PreferencesPageState extends ConsumerState<PreferencesPage> {
                                 YbChoiceChip(
                                   round: true,
                                   label: level.label,
+                                  semanticLabel: 'Level ${level.label}',
                                   selected: _level == level,
                                   onTap: () => setState(() => _level = level),
                                 ),
@@ -181,6 +187,7 @@ class _PreferencesPageState extends ConsumerState<PreferencesPage> {
                         YbChoiceChip(
                           round: true,
                           label: day.value,
+                          semanticLabel: dayNames[day.key],
                           selected: _draft.weekdays.contains(day.key),
                           onTap: () => setState(() {
                             final days = {..._draft.weekdays};

@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:yukbadmin/core/widgets/pull_down.dart';
 import 'package:yukbadmin/features/account/help_page.dart';
 import 'package:yukbadmin/features/content/widgets/article_body.dart';
+import 'package:yukbadmin/features/content/data/article_text.dart';
 
 void main() {
   test('isi artikel dipecah jadi paragraf dan poin berisi istilah', () {
@@ -34,7 +35,8 @@ void main() {
       ),
     );
     expect(find.textContaining('- Head heavy'), findsNothing);
-    expect(find.textContaining('Head heavy: berat.'), findsOneWidget);
+    expect(find.text('Head heavy'), findsOneWidget);
+    expect(find.textContaining('Berat.'), findsOneWidget);
   });
 
   testWidgets('Bantuan: membuka pertanyaan lain menutup yang sebelumnya', (

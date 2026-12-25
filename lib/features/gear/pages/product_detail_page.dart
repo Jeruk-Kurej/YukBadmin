@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/data/load_state.dart';
 import '../../../core/widgets/fit_text.dart';
-import '../../../core/widgets/motion.dart';
+import '../../../core/widgets/shared.dart';
 import '../../../app/theme.dart';
 import '../../../core/widgets/yb_brand.dart'
     show YbCollapsingTitle, YbNightHeader, YbNightLayout;
@@ -67,7 +67,7 @@ class MissingGear extends ConsumerWidget {
               gearLoadState(ref, title: title, sources: sources) ??
                   YbEmptyState(
                     look: YbCardLook.edged,
-                    icon: Icons.search_off,
+                    icon: Icons.search_off_rounded,
                     title: '$title tidak ditemukan',
                     message: 'Mungkin sudah dihapus tokonya.',
                     actionLabel: 'Lihat perlengkapan lain',
@@ -93,14 +93,23 @@ class ShopTile extends ConsumerWidget {
     final status = shop.openingHours?.statusAt(ref.watch(nowProvider)());
     return YbGroup(
       children: [
-        YbListRow(
-          leading: YbAvatar(shop.initials, size: 40, photoPath: shop.logoPath),
-          title: shop.name,
-          subtitle: status == null
-              ? shop.address
-              : '${status.text}\n${shop.address}',
-          subtitleMaxLines: null,
-          onTap: () => context.push('/toko/${shop.id}'),
+        YbSharedSource(
+          builder: (context, tag) => YbListRow(
+            leading: YbShared.custom(
+              tag: tag,
+              child: YbAvatar(
+                shop.initials,
+                size: 40,
+                photoPath: shop.logoPath,
+              ),
+            ),
+            title: shop.name,
+            subtitle: status == null
+                ? shop.address
+                : '${status.text}\n${shop.address}',
+            subtitleMaxLines: null,
+            onTap: () => context.push('/toko/${shop.id}', extra: tag),
+          ),
         ),
       ],
     );
@@ -193,7 +202,17 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
                             Positioned.fill(
                               child: YbShared(
                                 tag: widget.heroTag,
-                                flight: ProductImage(product: product),
+                                picture: ProductImage(product: product),
+                                above: Stack(
+                                  children: [
+                                    _back(top),
+                                    if (product.photoPaths.length > 1)
+                                      PhotoCarousel.counter(
+                                        0,
+                                        product.photoPaths.length,
+                                      ),
+                                  ],
+                                ),
                                 child: PhotoCarousel(
                                   paths: product.photoPaths,
                                   semanticLabel: 'Foto ${product.name}',
@@ -336,7 +355,7 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
                                 );
                               },
                               icon: const Icon(
-                                Icons.chat_bubble_outline,
+                                Icons.chat_bubble_outline_rounded,
                                 size: 20,
                               ),
                               label: YbFitLabel(
@@ -350,12 +369,15 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
                       ),
               ),
             ),
-            Positioned(left: 16, top: top + 8, child: const YbBackButton()),
+            _back(top),
           ],
         ),
       ),
     );
   }
+
+  static Widget _back(double top) =>
+      Positioned(left: 16, top: top + 8, child: const YbBackButton());
 }
 
 class _SpecRow extends StatelessWidget {
@@ -367,25 +389,31 @@ class _SpecRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final stacked = ybStacked(context);
+    final name = Text(label, style: YbText.body(color: YbColors.muted));
+    final content = Text(
+      value,
+      textAlign: stacked ? TextAlign.start : TextAlign.end,
+      style: YbText.body(weight: FontWeight.w700),
+    );
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 10),
       decoration: BoxDecoration(
         border: last ? null : Border(bottom: BorderSide(color: YbColors.line)),
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: YbText.body(color: YbColors.muted)),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Text(
-              value,
-              textAlign: TextAlign.end,
-              style: YbText.body(weight: FontWeight.w700),
+      child: stacked
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [name, content],
+            )
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                name,
+                const SizedBox(width: 16),
+                Expanded(child: content),
+              ],
             ),
-          ),
-        ],
-      ),
     );
   }
 }

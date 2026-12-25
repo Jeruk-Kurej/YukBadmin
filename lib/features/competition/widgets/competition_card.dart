@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
 import '../../../core/widgets/photo.dart' show YbPhoto;
+import '../../../core/widgets/shared.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../../manage/state/manage_providers.dart' show nowProvider;
 import '../data/competition_models.dart';
@@ -81,18 +82,19 @@ class CompetitionCard extends ConsumerWidget {
       child: details,
     );
     final poster = c.posterPath;
-    final card = poster == null
+    final date = FlipDigits(
+      '${c.startDate.day}',
+      width: 54,
+      caption: monthAbbr(c.startDate),
+    );
+    Widget card(BuildContext context, String tag) => poster == null
         ? YbCard(
             look: YbCardLook.edged,
-            onTap: () => context.push('/info-lomba/${c.id}'),
+            onTap: () => context.push('/info-lomba/${c.id}', extra: tag),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                FlipDigits(
-                  '${c.startDate.day}',
-                  width: 54,
-                  caption: monthAbbr(c.startDate),
-                ),
+                YbShared.custom(tag: tag, child: date),
                 const SizedBox(width: 12),
                 Expanded(child: details),
               ],
@@ -102,33 +104,28 @@ class CompetitionCard extends ConsumerWidget {
         // biasanya berada), kotak tanggal menempel di pojoknya.
         : YbCard(
             look: YbCardLook.edged,
-            onTap: () => context.push('/info-lomba/${c.id}'),
+            onTap: () => context.push('/info-lomba/${c.id}', extra: tag),
             padding: EdgeInsets.zero,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 SizedBox(
                   height: 160,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      ExcludeSemantics(
-                        child: YbPhoto(
-                          path: poster,
-                          alignment: Alignment.topCenter,
-                          fallback: ColoredBox(color: YbColors.primarySoft),
-                        ),
+                  child: YbShared(
+                    tag: tag,
+                    radius: const BorderRadius.vertical(
+                      top: Radius.circular(YbRadius.lg),
+                    ),
+                    picture: ExcludeSemantics(
+                      child: YbPhoto(
+                        path: poster,
+                        alignment: Alignment.topCenter,
+                        fallback: ColoredBox(color: YbColors.primarySoft),
                       ),
-                      Positioned(
-                        left: 12,
-                        top: 12,
-                        child: FlipDigits(
-                          '${c.startDate.day}',
-                          width: 54,
-                          caption: monthAbbr(c.startDate),
-                        ),
-                      ),
-                    ],
+                    ),
+                    over: Stack(
+                      children: [Positioned(left: 12, top: 12, child: date)],
+                    ),
                   ),
                 ),
                 if (width == null)
@@ -138,7 +135,10 @@ class CompetitionCard extends ConsumerWidget {
               ],
             ),
           );
-    return width == null ? card : SizedBox(width: width, child: card);
+    return SizedBox(
+      width: width,
+      child: YbSharedSource(builder: card),
+    );
   }
 }
 
