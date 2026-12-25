@@ -288,6 +288,18 @@ Label status di baris daftar diisi lewat `tag`, bukan `trailing`, supaya ikut tu
 - **Serahkan PB** ada di halaman Pengurus PB, di bawah tabel hak, dan hanya tampil untuk pemilik. Pilihannya memakai lembar yang sama (`showSuccessorSheet`). Pengurus undangan melihat "Berhenti jadi pengurus" di tempat itu.
 - **Pemilik baru** mendapat kabar di Notifikasi, dan kotak "Kamu pemilik baru PB ini" paling atas di beranda pengurus sampai nomor WhatsApp-nya diisi. "Isi sekarang" langsung membuka Profil PB di bagian "Iuran dan kontak", dengan nomornya sudah terisi dari daftar member tetapi baru tampil setelah disimpan. Selama kosong, tombol WhatsApp di PB itu menampilkan pesan, bukan membuka percakapan kosong.
 
+### Hapus dan nonaktif PB, toko, dan lomba (25 Desember 2026)
+
+- **Menghapus PB atau toko punya halaman sendiri**, berisi apa yang hilang dan kapan. Tombolnya bergaris merah di akhir isi, seperti Hapus akun. Setelahnya tampil kartu "sedang dihapus" dengan tanggal lengkap dan tombol batal, sampai 7 hari habis.
+- **Nonaktif oleh admin** selalu menyebut alasannya di kartu paling atas, dengan tombol minta tinjau ulang di dalam app. Tidak ada tautan WhatsApp ke admin.
+- **Lomba yang sudah lewat** dipisah di bagian "Riwayat", dan tertulis kapan terhapus sendiri.
+
+### Fitur yang ada di paket lebih tinggi (25 Desember 2026)
+
+- **Beri tahu di tempatnya**, di akhir isi, bukan lewat kotak yang tiba-tiba muncul. Satu kartu bertepi tegas, daftar pendek berikon gembok, dan satu tombol ke halaman paket.
+- **Sisa jatah ditulis sebelum dipakai** ("Sisa 3 dari 5 foto percobaan"). Kalau habis, jalan gratisnya tetap disebut.
+- **Batas pengaman ditulis apa adanya** di halaman paket, bukan disembunyikan di balik kata "Bebas".
+
 ### Undangan pengurus (25 Desember 2026)
 
 - **Semuanya di dalam app**, tanpa WhatsApp. Pemilik memilih dari member yang punya akun, masing-masing dengan tombol "Undang" sendiri. Lembarnya tetap terbuka dan barisnya tidak bergeser, supaya beberapa orang bisa diundang sekaligus.

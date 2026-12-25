@@ -23,6 +23,7 @@ import '../../manage/state/manage_providers.dart' show manageProvider;
 import '../../manage/pages/manage_widgets.dart' show openExternal;
 import '../../../core/widgets/photo.dart';
 import '../../pb_plus/pb_plus_widgets.dart' show PlusBadge;
+import '../../moderation/pages/pb_actions.dart' show ReportPbRow;
 
 /// P8 dan P9 Detail PB, digabung jadi satu halaman gulir.
 class PbDetailPage extends ConsumerWidget {
@@ -240,6 +241,7 @@ class _DetailState extends State<_Detail> {
                             ),
                           ],
                         ),
+                        ReportPbRow(pb),
                       ],
                     ),
                   ),

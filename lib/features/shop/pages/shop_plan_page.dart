@@ -14,8 +14,12 @@ import '../../gear/data/gear_models.dart';
 import '../../gear/state/gear_providers.dart';
 import '../../manage/pages/manage_widgets.dart'
     show FieldError, LabeledField, confirmDestructive;
+import '../../manage/data/manage_models.dart' show formatLongDate;
 import '../../manage/state/manage_providers.dart' show nowProvider;
+import '../../moderation/pages/close_shop_page.dart' show ShopStanding;
 import '../../pb/state/providers.dart' show accountCacheKey;
+import '../../payment/payment.dart' show PaymentKind;
+import '../../payment/purchase_channel.dart';
 import '../data/shop_offer.dart';
 import 'subscription_card.dart';
 
@@ -28,8 +32,7 @@ import 'subscription_card.dart';
 ) {
   final shop = own.shop;
   if (shop == null) return (text: 'Belum aktif', needsAction: false);
-  final open = own.openOffer;
-  if (open != null && open.isPayable(now)) {
+  if (own.teamOffer(now) != null) {
     return (text: 'Penawaran menunggu dibayar', needsAction: true);
   }
   if (shop.status == ShopStatus.ditolak) {
@@ -42,7 +45,7 @@ import 'subscription_card.dart';
     return (text: 'Belum aktif', needsAction: false);
   }
   if (!shop.isSubscribed(now)) {
-    return (text: 'Masa kerja sama berakhir', needsAction: true);
+    return (text: 'Paket sudah habis', needsAction: true);
   }
   final paid = latestPaidOffer(own.offers);
   final label = paid?.plan.label ?? 'Paket aktif';
@@ -62,7 +65,9 @@ import 'subscription_card.dart';
 bool showShopPaywall(OwnShopState own, DateTime now) {
   final shop = own.shop;
   if (shop == null || shop.status == ShopStatus.ditolak) return false;
-  if (own.openOffer?.isPayable(now) ?? false) return false;
+  if (own.teamOffer(now) != null) return false;
+  // Yang paketnya habis tinggal memperpanjang.
+  if (renewablePlan(own.offers) != null) return false;
   return !shop.isSubscribed(now);
 }
 
@@ -135,7 +140,7 @@ class ShopPlanPage extends ConsumerWidget {
               if (shop == null)
                 const ShopUnavailable()
               else ...[
-                const TrialReminder(showLink: false),
+                const ShopStanding(),
                 if (shop.status == ShopStatus.menungguTinjauan &&
                     own.offers.isEmpty) ...[
                   const YbEmptyState(
@@ -149,7 +154,9 @@ class ShopPlanPage extends ConsumerWidget {
                   const SizedBox(height: 28),
                 ] else
                   const ShopSubscriptionCard(),
-                if (shop.status != ShopStatus.ditolak && !shop.hidden)
+                if (shop.status != ShopStatus.ditolak &&
+                    !hidden &&
+                    shop.deleteAt == null)
                   const _PlanRequest(),
               ],
             ],
@@ -200,7 +207,7 @@ class _RunningPlan extends StatelessWidget {
         if (until != null) ...[
           const SizedBox(height: 4),
           Text(
-            'Berlaku sampai ${shortDate(until)}'
+            'Berlaku sampai ${formatLongDate(until)}'
             '${left > 0 ? ' · $left\u00A0hari\u00A0lagi' : ''}',
             textAlign: TextAlign.start,
             style: YbText.body(color: soft),
@@ -413,13 +420,10 @@ final trialReminderDismissedProvider =
       TrialReminderDismissed.new,
     );
 
-/// Pengingat bahwa masa coba toko akan berakhir. Tampil di tab Produk (dengan
-/// tautan Lihat paket) dan di halaman Paket toko.
-class TrialReminder extends ConsumerWidget {
-  const TrialReminder({super.key, this.showLink = true});
-
-  /// Tautan "Lihat paket"; tidak perlu di halaman Paket sendiri.
-  final bool showLink;
+/// Pengingat di tab Produk bahwa paket atau masa coba toko tinggal 7 hari
+/// atau sudah habis. Yang sudah habis tidak bisa ditutup.
+class PlanReminder extends ConsumerWidget {
+  const PlanReminder({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -427,12 +431,20 @@ class TrialReminder extends ConsumerWidget {
     final until = own.shop?.subscribedUntil;
     final paid = latestPaidOffer(own.offers);
     final now = ref.watch(nowProvider)();
-    if (until == null ||
+    if (paid == null ||
         own.shop?.status != ShopStatus.aktif ||
-        !trialEndingSoon(subscribedUntil: until, latestPaid: paid, now: now) ||
-        ref.watch(trialReminderDismissedProvider(until))) {
+        own.shop!.hidden ||
+        own.shop!.deleteAt != null ||
+        !planEndingSoon(until, now)) {
       return const SizedBox.shrink();
     }
+    final over = !until!.isAfter(now);
+    if (!over && ref.watch(trialReminderDismissedProvider(until))) {
+      return const SizedBox.shrink();
+    }
+    final name = isTrialOffer(paid)
+        ? 'Masa coba ${paid.plan.label}'
+        : 'Paket ${paid.plan.label}';
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Material(
@@ -457,36 +469,46 @@ class TrialReminder extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Masa coba ${paid!.plan.label} berakhir '
-                      '${shortDate(until)}',
+                      over
+                          ? '$name sudah habis'
+                          : '$name berakhir ${formatLongDate(until)}',
                       style: YbText.body(size: 15, weight: FontWeight.w600),
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Setelah itu produkmu tidak tampil. Minta ganti paket, '
-                      'lalu tim YukBadmin mengirim penawaran supaya produkmu '
-                      'tetap tampil di Perlengkapan.',
+                      over
+                          ? 'Produkmu tersimpan, tapi tidak tampil ke pemain.'
+                          : 'Setelah itu produkmu tidak tampil ke pemain.',
                       style: YbText.body(size: 13, color: YbColors.muted),
                     ),
-                    if (showLink)
-                      TextButton(
-                        style: TextButton.styleFrom(
-                          padding: EdgeInsets.zero,
-                          minimumSize: const Size(0, 44),
-                        ),
-                        onPressed: () => context.push('/toko-saya/paket'),
-                        child: const Text('Lihat paket'),
+                    TextButton(
+                      style: TextButton.styleFrom(
+                        padding: EdgeInsets.zero,
+                        minimumSize: const Size(0, 44),
                       ),
+                      onPressed: () => context.push('/toko-saya/paket'),
+                      child: Text(
+                        ref.watch(
+                                  purchaseChannelProvider(
+                                    PaymentKind.penawaranToko,
+                                  ),
+                                ) ==
+                                PurchaseChannel.inApp
+                            ? 'Perpanjang'
+                            : 'Lihat paket',
+                      ),
+                    ),
                   ],
                 ),
               ),
-              IconButton(
-                tooltip: 'Tutup pengingat',
-                icon: Icon(Icons.close_rounded, color: YbColors.muted),
-                onPressed: () => ref
-                    .read(trialReminderDismissedProvider(until).notifier)
-                    .dismiss(),
-              ),
+              if (!over)
+                IconButton(
+                  tooltip: 'Tutup pengingat',
+                  icon: Icon(Icons.close_rounded, color: YbColors.muted),
+                  onPressed: () => ref
+                      .read(trialReminderDismissedProvider(until).notifier)
+                      .dismiss(),
+                ),
             ],
           ),
         ),
@@ -615,7 +637,7 @@ class _PlanRequestState extends ConsumerState<_PlanRequest> {
       children: [
         // Selagi ada penawaran yang menunggu dibayar, daftar paket tidak
         // ditampilkan supaya tidak berebut perhatian.
-        if (!(own.openOffer?.isPayable(now) ?? false)) ...[
+        if (own.teamOffer(now) == null) ...[
           YbSectionTitle(active ? 'Butuh tempat lebih?' : 'Pilihan paket'),
           const SizedBox(height: 10),
           YbGroup(
@@ -693,6 +715,10 @@ class _PlanRow extends StatelessWidget {
                 Text(
                   '${plan.maxProducts} produk · '
                   '${formatRupiahShort(plan.monthlyPrice)} per bulan',
+                  style: YbText.body(size: 14, color: YbColors.muted),
+                ),
+                Text(
+                  plan.stats,
                   style: YbText.body(size: 14, color: YbColors.muted),
                 ),
               ],
@@ -833,8 +859,7 @@ class _PlanRequestSheetState extends State<_PlanRequestSheet> {
   }
 }
 
-/// Kartu satu paket. Yang membedakan paket hanya jumlah produk dan harga, jadi
-/// keduanya dibuat besar, ditambah deretan kotak pembanding dan selisihnya dari
+/// Kartu satu paket. Jumlah produk dan harganya dibuat besar, ditambah deretan kotak pembanding dan selisihnya dari
 /// paket yang sedang berlaku.
 class _PlanOption extends StatelessWidget {
   const _PlanOption({
@@ -931,6 +956,8 @@ class _PlanOption extends StatelessWidget {
                   plan.maxProducts,
                   color: selected ? YbColors.primary : YbColors.control,
                 ),
+                const SizedBox(height: 8),
+                Text(plan.stats, style: YbText.body(size: 14)),
                 if (_difference case final difference?) ...[
                   const SizedBox(height: 8),
                   Text(

@@ -23,6 +23,8 @@ import 'bill_slip.dart' show DueStageLook;
 import 'club_view.dart';
 import 'membership_empty.dart';
 import 'session_ticket.dart' show TicketDateStub, TicketEmptyStub;
+import '../../moderation/pages/moderation_widgets.dart' show ClosingCard;
+import '../../moderation/pages/pb_actions.dart';
 
 /// Satu hal yang perlu diketahui member di kartu PB-ku. `todo`: perlu
 /// dikerjakan. `stage`: seberapa lewat batas bayarnya, untuk warna pilnya.
@@ -413,6 +415,20 @@ class ClubDetailPage extends ConsumerWidget {
               ),
             ])
           : body(pb.name, of: pb, [
+              if (pb.deleteAt case final at?)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 20),
+                  child: ClosingCard(
+                    what: 'PB ini',
+                    deleteAt: at,
+                    message: 'Catatan iuranmu bisa dilihat sampai saat itu.',
+                  ),
+                )
+              else if (closedPbText(pb) case final text?)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 20),
+                  child: YbStatusText(text, tone: YbTagTone.warning, size: 14),
+                ),
               ClubMemberView(
                 pb: pb,
                 memberId: membership.memberId,
@@ -430,6 +446,7 @@ class ClubDetailPage extends ConsumerWidget {
                 system: membership.duesSystem,
                 paymentInfo: membership.paymentInfo,
               ),
+              LeavePbRow(pb: pb, membership: membership),
             ]),
     );
   }

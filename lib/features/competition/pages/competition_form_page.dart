@@ -19,6 +19,8 @@ import '../../../core/data/photo_upload.dart';
 import '../../../core/widgets/photo.dart' show PhotoField, YbPhoto;
 import '../data/competition_models.dart';
 import '../state/competition_providers.dart';
+import 'competition_review.dart' show deleteCompetition;
+import '../../../core/widgets/delete_button.dart' show YbDeleteButton;
 
 /// Kota lomba dari lokasi peta. Wilayah Surabaya (misalnya "Surabaya
 /// Timur") disingkat jadi "Surabaya".
@@ -290,6 +292,13 @@ class _CompetitionFormPageState extends ConsumerState<CompetitionFormPage> {
       );
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _delete(Competition current) async {
+    if (await deleteCompetition(context, ref, current, mine: false) &&
+        mounted) {
+      context.pop();
     }
   }
 
@@ -681,7 +690,18 @@ class _CompetitionFormPageState extends ConsumerState<CompetitionFormPage> {
     return Scaffold(
       body: _editing
           ? YbNightLayout(
-              header: const YbNightHeader(title: 'Ubah lomba'),
+              header: YbNightHeader(
+                title: 'Ubah lomba',
+                trailing: !widget.admin || current == null
+                    ? null
+                    : YbNightIconButton(
+                        icon: YbDeleteButton.icon,
+                        tooltip: 'Hapus lomba',
+                        onPressed: () {
+                          if (!_busy) _delete(current);
+                        },
+                      ),
+              ),
               body: content,
             )
           : YbCollapsingTitle(title: title, back: true, child: content),

@@ -2,15 +2,18 @@
 /// (`admin_send_offer`); nilai di sini untuk tampilan dan mode lokal, jadi
 /// samakan kalau harga berubah.
 enum ShopPlan {
-  basic('Basic', 29000, 5),
-  plus('Plus', 49000, 10),
-  pro('Pro', 99000, 25),
-  khusus('Kesepakatan khusus', 0, 0);
+  basic('Basic', 29000, 5, 'Statistik dasar'),
+  plus('Plus', 49000, 10, 'Statistik lengkap'),
+  pro('Pro', 99000, 25, 'Statistik lengkap dan nama peminat'),
+  khusus('Kesepakatan khusus', 0, 0, '');
 
-  const ShopPlan(this.label, this.monthlyPrice, this.maxProducts);
+  const ShopPlan(this.label, this.monthlyPrice, this.maxProducts, this.stats);
   final String label;
   final int monthlyPrice;
   final int maxProducts;
+
+  /// Statistik pengunjung yang didapat (lihat `StatsLevel`).
+  final String stats;
 }
 
 /// Lama langganan yang bisa ditawarkan.
@@ -43,6 +46,7 @@ class ShopOffer {
     this.note,
     this.status = OfferStatus.dikirim,
     this.paidAt,
+    this.selfRenewal = false,
   });
 
   /// Lama penawaran boleh dibayar.
@@ -60,6 +64,9 @@ class ShopOffer {
   final OfferStatus status;
   final DateTime createdAt;
   final DateTime? paidAt;
+
+  /// Dibuat toko sendiri lewat Perpanjang, bukan penawaran tim.
+  final bool selfRenewal;
 
   bool isExpired(DateTime now) =>
       status == OfferStatus.dikirim && now.difference(createdAt) > payWindow;
@@ -80,6 +87,7 @@ class ShopOffer {
     note: note,
     status: status ?? this.status,
     paidAt: paidAt ?? this.paidAt,
+    selfRenewal: selfRenewal,
   );
 }
 
@@ -102,17 +110,17 @@ bool isTrialOffer(ShopOffer offer) =>
     offer.plan == ShopPlan.plus &&
     offer.months == 1;
 
-/// Masa coba akan berakhir: penawaran lunas terakhir adalah masa coba, masa
-/// berlakunya belum lewat, dan sisanya 7 hari atau kurang.
-bool trialEndingSoon({
-  required DateTime? subscribedUntil,
-  required ShopOffer? latestPaid,
-  required DateTime now,
-}) {
-  if (subscribedUntil == null || latestPaid == null) return false;
-  if (!isTrialOffer(latestPaid) || !subscribedUntil.isAfter(now)) return false;
-  return subscribedUntil.difference(now) <= const Duration(days: 7);
+/// Paket yang bisa diperpanjang sendiri dengan harga yang sama. Null untuk
+/// kesepakatan khusus dan toko yang belum pernah aktif. Sama dengan
+/// `renew_shop_plan` di server.
+ShopPlan? renewablePlan(List<ShopOffer> offers) {
+  final plan = latestPaidOffer(offers)?.plan;
+  return plan == ShopPlan.khusus ? null : plan;
 }
+
+/// Paket habis dalam 7 hari atau sudah habis: waktunya diingatkan.
+bool planEndingSoon(DateTime? until, DateTime now) =>
+    until != null && until.difference(now) <= const Duration(days: 7);
 
 /// Total tagihan: harga per bulan × lama − potongan, tidak kurang dari 0.
 int offerTotal(int monthlyPrice, int months, int discount) {
@@ -133,6 +141,7 @@ Map<String, Object?> shopOfferToJson(ShopOffer o) => {
   'status': o.status.name,
   'createdAt': o.createdAt.toIso8601String(),
   'paidAt': o.paidAt?.toIso8601String(),
+  'selfRenewal': o.selfRenewal,
 };
 
 ShopOffer shopOfferFromJson(Object? json) {
@@ -150,6 +159,7 @@ ShopOffer shopOfferFromJson(Object? json) {
     status: OfferStatus.values.byName(m['status']! as String),
     createdAt: DateTime.parse(m['createdAt']! as String),
     paidAt: m['paidAt'] == null ? null : DateTime.parse(m['paidAt']! as String),
+    selfRenewal: (m['selfRenewal'] as bool?) ?? false,
   );
 }
 
@@ -169,4 +179,5 @@ ShopOffer shopOfferFromRow(Map<String, dynamic> r) => ShopOffer(
   paidAt: r['paid_at'] == null
       ? null
       : DateTime.parse(r['paid_at'] as String).toLocal(),
+  selfRenewal: (r['self_renewal'] as bool?) ?? false,
 );

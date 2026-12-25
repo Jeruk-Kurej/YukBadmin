@@ -34,6 +34,8 @@ Map<String, Object?> pbToJson(Pb pb) => {
   'photoPaths': pb.photoPaths,
   'paymentInfo': pb.paymentInfo,
   'plusUntil': pb.plusUntil?.toIso8601String(),
+  'suspendedAt': pb.suspendedAt?.toIso8601String(),
+  'deleteAt': pb.deleteAt?.toIso8601String(),
 };
 
 Pb pbFromJson(Object? json) {
@@ -75,11 +77,13 @@ Pb pbFromJson(Object? json) {
     logoPath: m['logoPath'] as String?,
     photoPaths: [for (final p in (m['photoPaths'] as List?) ?? []) p as String],
     paymentInfo: m['paymentInfo'] as String?,
-    plusUntil: m['plusUntil'] == null
-        ? null
-        : DateTime.parse(m['plusUntil']! as String),
+    plusUntil: _time(m['plusUntil']),
+    suspendedAt: _time(m['suspendedAt']),
+    deleteAt: _time(m['deleteAt']),
   );
 }
+
+DateTime? _time(Object? v) => v == null ? null : DateTime.parse(v as String);
 
 Map<String, Object?> _sessionToJson(PbSession s) => {
   'weekday': s.weekday,

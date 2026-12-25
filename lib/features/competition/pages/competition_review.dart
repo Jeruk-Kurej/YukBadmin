@@ -12,6 +12,8 @@ import '../../manage/state/manage_providers.dart' show nowProvider;
 import '../data/competition_models.dart';
 import '../state/competition_providers.dart';
 import 'competition_pages.dart' show PromoPayCard;
+import '../../../core/widgets/delete_button.dart' show YbDeleteButton;
+import '../../manage/data/manage_models.dart' show formatLongDate;
 
 void _say(BuildContext context, String message) =>
     ScaffoldMessenger.of(context)
@@ -51,6 +53,87 @@ Future<void> resubmitCompetition(
     if (context.mounted) {
       _say(context, 'Gagal mengajukan lagi. Periksa koneksi, lalu coba lagi.');
     }
+  }
+}
+
+/// Bertanya dulu, lalu menghapus lomba. True kalau jadi terhapus. [mine] false
+/// berarti admin yang menghapus lomba orang lain.
+Future<bool> deleteCompetition(
+  BuildContext context,
+  WidgetRef ref,
+  Competition c, {
+  required bool mine,
+}) async {
+  final live = c.isPublic(ref.read(nowProvider)());
+  final ok = await confirmDestructive(
+    context,
+    title: 'Hapus lomba?',
+    message: [
+      live
+          ? '${c.title} langsung hilang dari Info lomba dan Beranda pemain.'
+          : '${c.title} hilang dari riwayat.',
+      if (live && c.promoted) 'Uang promosinya tidak kembali.',
+      if (!mine) 'Penyelenggaranya juga tidak bisa melihatnya lagi.',
+      'Ini tidak bisa dibatalkan.',
+    ].join(' '),
+    confirmLabel: 'Hapus',
+  );
+  if (!ok || !context.mounted) return false;
+  final messenger = ScaffoldMessenger.of(context);
+  try {
+    await ref.read(competitionsProvider.notifier).delete(c.id);
+    messenger.showSnackBar(
+      SnackBar(content: Text('${c.title} sudah dihapus.')),
+    );
+    return true;
+  } on Object {
+    messenger.showSnackBar(
+      const SnackBar(
+        content: Text('Gagal menghapus. Periksa koneksi, lalu coba lagi.'),
+      ),
+    );
+    return false;
+  }
+}
+
+/// "Hapus lomba" di detail, dengan tanggal terhapus sendiri untuk riwayat.
+class DeleteCompetitionRow extends ConsumerWidget {
+  const DeleteCompetitionRow({
+    super.key,
+    required this.competition,
+    required this.mine,
+  });
+
+  final Competition competition;
+  final bool mine;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final at = competition.removeAt(ref.watch(nowProvider)());
+    return YbGroup(
+      children: [
+        YbListRow(
+          icon: YbDeleteButton.icon,
+          iconTone: YbTagTone.error,
+          title: 'Hapus lomba',
+          subtitle: at == null
+              ? 'Hilang untuk selamanya.'
+              : 'Terhapus sendiri ${formatLongDate(at)}.',
+          onTap: () async {
+            final router = GoRouter.of(context);
+            if (!await deleteCompetition(
+              context,
+              ref,
+              competition,
+              mine: mine,
+            )) {
+              return;
+            }
+            router.canPop() ? router.pop() : router.go('/info-lomba');
+          },
+        ),
+      ],
+    );
   }
 }
 

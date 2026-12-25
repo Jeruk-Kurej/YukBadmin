@@ -142,6 +142,8 @@ class Pb {
     this.photoPaths = const [],
     this.paymentInfo,
     this.plusUntil,
+    this.suspendedAt,
+    this.deleteAt,
   });
 
   final String id;
@@ -190,6 +192,16 @@ class Pb {
   /// PB Plus berlaku sampai kapan. Null berarti PB Gratis. Hanya server yang
   /// mengisinya (lewat pembayaran).
   final DateTime? plusUntil;
+
+  /// Dinonaktifkan admin sejak kapan. Hanya server yang mengisinya.
+  final DateTime? suspendedAt;
+
+  /// Dihapus pemiliknya: kapan terhapus permanen. Sebelum itu masih bisa
+  /// dibatalkan. Hanya server yang mengisinya.
+  final DateTime? deleteAt;
+
+  /// Tampil ke pemain dan bisa menerima member.
+  bool get isOpen => suspendedAt == null && deleteAt == null;
 
   /// Sedang memakai PB Plus pada [now].
   bool isPlus(DateTime now) => plusUntil != null && plusUntil!.isAfter(now);
@@ -254,6 +266,7 @@ class PbFilter {
       (weekdaysOnly || weekendOnly || weekday != null ? 1 : 0);
 
   bool matches(Pb pb) {
+    if (!pb.isOpen) return false;
     final q = query.trim().toLowerCase();
     if (q.isNotEmpty) {
       final haystack = '${pb.name} ${pb.venue} ${pb.district} ${pb.area}'

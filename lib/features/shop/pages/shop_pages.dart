@@ -16,7 +16,7 @@ import '../../gear/state/gear_providers.dart';
 import '../../manage/pages/manage_widgets.dart';
 import '../../manage/state/manage_providers.dart' show SyncStatus;
 import 'shop_form.dart';
-import 'shop_plan_page.dart' show ShopPlanRow, ShopUnavailable, TrialReminder;
+import 'shop_plan_page.dart' show ShopPlanRow, ShopUnavailable, PlanReminder;
 import 'shop_stats_page.dart' show ShopStatsRow;
 import '../../../core/widgets/covers.dart';
 import '../../../core/widgets/discard_guard.dart';
@@ -24,6 +24,7 @@ import '../../../core/widgets/fit_text.dart' show ybWithText;
 import '../../../core/widgets/photo.dart';
 import '../../../core/widgets/pull_down.dart';
 import '../../../core/widgets/yb_brand.dart';
+import '../../moderation/pages/close_shop_page.dart' show ShopStanding;
 
 /// Kerangka dua tab toko: Profil dan Produk.
 class ShopShell extends StatelessWidget {
@@ -232,7 +233,8 @@ class _ShopProductsPageState extends ConsumerState<ShopProductsPage> {
         child: ListView(
           padding: EdgeInsets.fromLTRB(16, 0, 16, ybScrollBottom(context)),
           children: [
-            const TrialReminder(),
+            const ShopStanding(),
+            const PlanReminder(),
             const YbGroup(
               look: YbCardLook.edged,
               children: [ShopPlanRow(), ShopStatsRow()],

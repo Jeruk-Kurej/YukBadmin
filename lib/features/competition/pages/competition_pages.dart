@@ -317,6 +317,10 @@ class CompetitionDetailPage extends ConsumerWidget {
             'pendaftaran atau biaya lomba.',
             style: YbText.body(size: 13, color: YbColors.muted),
           ),
+          if (mine || isAdmin) ...[
+            const SizedBox(height: 24),
+            DeleteCompetitionRow(competition: c, mine: mine),
+          ],
         ],
       );
     }
@@ -329,17 +333,22 @@ class CompetitionDetailPage extends ConsumerWidget {
           bar: bar,
           // Builder: jarak bawah dibaca di bawah YbGlassBottomLayout.
           body: Builder(
-            builder: (context) => ListView(
+            // Bukan ListView: kepala yang tergulir dibuang olehnya, lalu pembaca
+            // layar galat saat isinya berubah di belakang formulir.
+            builder: (context) => SingleChildScrollView(
               padding: EdgeInsets.only(bottom: ybScrollBottom(context)),
-              children: [
-                header,
-                SafeArea(
-                  top: false,
-                  bottom: false,
-                  minimum: const EdgeInsets.symmetric(horizontal: 16),
-                  child: body,
-                ),
-              ],
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  header,
+                  SafeArea(
+                    top: false,
+                    bottom: false,
+                    minimum: const EdgeInsets.symmetric(horizontal: 16),
+                    child: body,
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -517,6 +526,32 @@ class MyCompetitionsPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(myCompetitionsProvider);
     final list = async.value ?? const <Competition>[];
+    final now = ref.watch(nowProvider)();
+    final running = [
+      for (final c in list)
+        if (!c.isPast(now)) c,
+    ];
+    final past = [
+      for (final c in list)
+        if (c.isPast(now)) c,
+    ];
+    Widget rows(List<Competition> list) => YbGroup(
+      children: [
+        for (final c in list)
+          YbListRow(
+            leading: FlipDigits(
+              '${c.startDate.day}',
+              width: 46,
+              caption: monthAbbr(c.startDate),
+            ),
+            title: c.title,
+            subtitle: competitionDateRange(c.startDate, c.endDate),
+            footer: _PromoStatus(c),
+            chevron: true,
+            onTap: () => context.push('/info-lomba/${c.id}'),
+          ),
+      ],
+    );
     return Scaffold(
       body: YbNightLayout(
         header: const YbNightHeader(
@@ -541,29 +576,26 @@ class MyCompetitionsPage extends ConsumerWidget {
               else if (list.isEmpty)
                 const _PromoGuide()
               else ...[
-                YbGroup(
-                  children: [
-                    for (final c in list)
-                      YbListRow(
-                        leading: FlipDigits(
-                          '${c.startDate.day}',
-                          width: 46,
-                          caption: monthAbbr(c.startDate),
-                        ),
-                        title: c.title,
-                        subtitle: competitionDateRange(c.startDate, c.endDate),
-                        footer: _PromoStatus(c),
-                        chevron: true,
-                        onTap: () => context.push('/info-lomba/${c.id}'),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 16),
+                if (running.isNotEmpty) ...[
+                  rows(running),
+                  const SizedBox(height: 16),
+                ],
                 OutlinedButton.icon(
                   onPressed: () => context.push('/info-lomba/promosi'),
                   icon: const Icon(Icons.add_rounded),
                   label: const Text('Promosikan lomba lain'),
                 ),
+                if (past.isNotEmpty) ...[
+                  const SizedBox(height: 28),
+                  const YbSectionTitle('Riwayat'),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Terhapus sendiri setelah 30 hari.',
+                    style: YbText.body(size: 14, color: YbColors.muted),
+                  ),
+                  const SizedBox(height: 12),
+                  rows(past),
+                ],
               ],
             ],
           ),

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
 import '../../../core/widgets/yb_widgets.dart';
@@ -13,7 +12,8 @@ import '../../payment/payment.dart';
 import '../../payment/payment_log.dart';
 import '../../payment/pending_payments.dart';
 import '../../payment/purchase_channel.dart';
-import '../data/shop_backend.dart' show shopBackendProvider;
+import '../data/shop_backend.dart'
+    show ShopBackendException, shopBackendProvider;
 import '../data/shop_offer.dart';
 
 /// Gerbang bayar penawaran toko: Midtrans kalau toko tersimpan di Supabase
@@ -218,6 +218,75 @@ class _ShopSubscriptionCardState extends ConsumerState<ShopSubscriptionCard> {
     ),
   );
 
+  int _months = 1;
+
+  Future<void> _renew() => _run(() async {
+    try {
+      final offer = await ref.read(ownShopProvider.notifier).renewPlan(_months);
+      if (mounted) await _pay(offer);
+    } on ShopBackendException catch (e) {
+      if (mounted) _say(e.message);
+    }
+  }, 'Pembayaran gagal dimulai. Periksa koneksi, lalu coba lagi.');
+
+  /// Perpanjang paket yang sama: pilih lama, langsung bayar.
+  Widget _renewCard(
+    OwnShopState own,
+    ShopPlan plan, {
+    required bool subscribed,
+    required bool demo,
+  }) {
+    ref.watch(pendingPaymentsProvider);
+    // Halaman bayarnya sudah pernah dibuka: tinggal dilanjutkan.
+    final started = switch (own.openOffer) {
+      final o?
+          when o.selfRenewal &&
+              ref
+                  .read(pendingPaymentsProvider.notifier)
+                  .has(PaymentKind.penawaranToko, o.id) =>
+        o,
+      _ => null,
+    };
+    return _card(
+      icon: subscribed ? Icons.autorenew_rounded : Icons.error_outline_rounded,
+      color: subscribed ? YbColors.primary : YbColors.warning,
+      highlight: !subscribed,
+      title: subscribed ? 'Perpanjang ${plan.label}' : 'Paketmu sudah habis',
+      message: subscribed
+          ? 'Ditambahkan ke sisa paketmu.'
+          : 'Produkmu tersimpan. Perpanjang supaya tampil lagi.',
+      children: [
+        const SizedBox(height: 14),
+        YbSegmented<int>(
+          options: [for (final m in offerMonths) (m, '$m bulan', null)],
+          selected: _months,
+          onChanged: (m) => setState(() => _months = m),
+        ),
+        const SizedBox(height: 14),
+        FilledButton(
+          onPressed: _busy ? null : _renew,
+          child: Text(
+            'Bayar ${formatRupiah(offerTotal(plan.monthlyPrice, _months, 0))}',
+          ),
+        ),
+        if (started != null) ...[
+          const SizedBox(height: 8),
+          OutlinedButton(
+            onPressed: _busy ? null : () => _check(started),
+            child: const Text('Sudah bayar? Cek status'),
+          ),
+        ],
+        if (demo) ...[
+          const SizedBox(height: 8),
+          Text(
+            'Mode demo: pembayaran disimulasikan, tanpa uang sungguhan.',
+            style: YbText.body(size: 12, color: YbColors.muted),
+          ),
+        ],
+      ],
+    );
+  }
+
   List<Widget> _offerActions(ShopOffer offer, bool demo) {
     ref.watch(pendingPaymentsProvider);
     // Rilis App Store di iOS: tanpa tombol beli dan tanpa menyebut tempat
@@ -298,49 +367,37 @@ class _ShopSubscriptionCardState extends ConsumerState<ShopSubscriptionCard> {
     final offer = own.openOffer;
     final payable = offer != null && offer.isPayable(now);
 
-    if (hidden) {
-      return _card(
-        icon: Icons.visibility_off_outlined,
-        color: YbColors.muted,
-        title: 'Toko diturunkan',
-        message:
-            'Produkmu tidak tampil ke pemain. Hubungi tim YukBadmin lewat '
-            'Bantuan.',
-        children: [
-          const SizedBox(height: 12),
-          OutlinedButton(
-            onPressed: () => context.push('/bantuan'),
-            child: const Text('Buka Bantuan'),
-          ),
-        ],
-      );
-    }
+    // Alasan nonaktif dan masa hapus tampil lewat [ShopStanding].
+    if (hidden || shop.deleteAt != null) return const SizedBox.shrink();
 
     if (shop.status == ShopStatus.aktif) {
-      if (shop.isSubscribed(now)) {
-        if (!payable) return const SizedBox.shrink();
+      final subscribed = shop.isSubscribed(now);
+      if (own.teamOffer(now) case final offer?) {
         return _card(
           icon: Icons.local_offer_outlined,
           color: YbColors.success,
-          title: 'Penawaran perpanjangan',
-          message: 'Dikirim tim YukBadmin. Paketmu yang sekarang tetap jalan.',
+          title: subscribed ? 'Penawaran perpanjangan' : 'Paketmu sudah habis',
+          message: subscribed
+              ? 'Dikirim tim YukBadmin. Paketmu yang sekarang tetap jalan.'
+              : 'Produkmu tersimpan. Bayar penawaran ini supaya tampil lagi.',
           children: _offerActions(offer, demo),
         );
       }
+      final plan = renewablePlan(own.offers);
+      final canBuy =
+          ref.watch(purchaseChannelProvider(PaymentKind.penawaranToko)) ==
+          PurchaseChannel.inApp;
+      if (plan != null && canBuy) {
+        return _renewCard(own, plan, subscribed: subscribed, demo: demo);
+      }
+      if (subscribed) return const SizedBox.shrink();
       return _card(
         icon: Icons.error_outline_rounded,
         color: YbColors.warning,
-        title: 'Masa kerja sama berakhir',
-        message:
-            'Produkmu tidak tampil di Perlengkapan. Hubungi tim YukBadmin '
-            'lewat WhatsApp untuk penawaran perpanjangan.',
-        children: [
-          if (payable) ...[
-            const SizedBox(height: 12),
-            Text('Penawaran perpanjangan', style: YbText.display(size: 15)),
-            ..._offerActions(offer, demo),
-          ],
-        ],
+        title: 'Paketmu sudah habis',
+        message: canBuy
+            ? 'Produkmu tersimpan, tapi tidak tampil. Pilih paket di bawah.'
+            : 'Produkmu tersimpan, tapi tidak tampil ke pemain.',
       );
     }
 

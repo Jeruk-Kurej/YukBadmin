@@ -40,10 +40,10 @@ class ShopPaywallPage extends StatelessWidget {
         demo: (paid, t) => _SlotsDemo(paid: paid, t: t),
       ),
       PaywallScene(
-        headline: 'Lihat siapa yang tertarik',
+        headline: 'Tahu produk mana yang dilirik',
         caption:
-            'Tayangan, tekan produk, dan kontak WhatsApp 30 hari terakhir '
-            'terkumpul di satu tempat.',
+            'Berapa kali produkmu dilihat, dibuka, dan ditanyakan dalam 30 hari '
+            'terakhir, langsung terhitung.',
         pose: MascotPose.jelasin,
         demo: (paid, t) => _StatsDemo(paid: paid, t: t),
       ),

@@ -197,6 +197,7 @@ class _NoticeCardViewState extends State<_NoticeCardView> {
             NoticeKind.newOwner,
             NoticeKind.managerInvite,
             NoticeKind.managerAnswer,
+            NoticeKind.pbSuspended,
           }.contains(card.latest.kind)
           ? '/pb/${card.pbId}'
           : '/pb-ku/${card.pbId}',
@@ -488,6 +489,23 @@ class _NoticeRow extends StatelessWidget {
             n,
             button: (open) =>
                 _LineButton(label: 'Ajak member lain', onPressed: open),
+          ),
+        ],
+      ),
+      NoticeKind.reschedule || NoticeKind.pbClosing => _Rows(
+        gap: 12,
+        children: [
+          _Sentence(n, now),
+          _LineButton(label: 'Lihat jadwal', onPressed: open),
+        ],
+      ),
+      NoticeKind.pbSuspended => _Rows(
+        gap: 12,
+        children: [
+          _Sentence(n, now),
+          _OpenOwnPb(
+            n,
+            button: (open) => _LimeButton(label: n.action!, onPressed: open),
           ),
         ],
       ),
