@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
 
 import '../../../app/theme.dart';
+import '../../../core/widgets/delete_button.dart';
 import '../../../core/widgets/photo.dart';
 import '../../pb/state/providers.dart' show mapTilesEnabledProvider;
 
@@ -119,10 +120,9 @@ class _LocationPickerState extends ConsumerState<LocationPicker> {
               ),
             ),
             if (point != null && widget.clearable)
-              TextButton(
-                style: TextButton.styleFrom(minimumSize: const Size(44, 44)),
+              YbDeleteButton(
+                tooltip: 'Hapus titik',
                 onPressed: () => widget.onChanged(null),
-                child: const Text('Hapus titik'),
               ),
           ],
         ),

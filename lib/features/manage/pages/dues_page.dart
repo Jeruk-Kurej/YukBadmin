@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/data/photo_upload.dart';
 import '../../../core/data/supabase_config.dart';
+import '../../../core/widgets/delete_button.dart';
 import '../../../core/widgets/fit_text.dart' show ybCompact;
 import '../../../core/widgets/action_sheet.dart';
 import '../../../core/widgets/motion.dart';
@@ -277,15 +278,6 @@ class SessionDuesPage extends ConsumerStatefulWidget {
 
 class _SessionDuesPageState extends ConsumerState<SessionDuesPage>
     with ReminderClock {
-  /// Bilah tombol bawah, diukur supaya pesan singkat muncul di atasnya.
-  final _bar = GlobalKey();
-  double _barHeight = 0;
-
-  void _measureBar() {
-    final height = mounted ? _bar.currentContext?.size?.height ?? 0 : 0.0;
-    if (mounted && height != _barHeight) setState(() => _barHeight = height);
-  }
-
   Future<void> _editAmount(
     BuildContext context,
     SessionEvent event,
@@ -301,26 +293,31 @@ class _SessionDuesPageState extends ConsumerState<SessionDuesPage>
           title: Text('Iuran ${member.name}', style: YbText.display(size: 18)),
           content: Form(
             key: formKey,
-            child: TextFormField(
-              controller: controller,
-              autofocus: true,
-              keyboardType: TextInputType.number,
-              inputFormatters: [RupiahInputFormatter()],
-              decoration: rupiahDecoration(
-                helper: 'Termasuk shuttlecock yang dipakai, kalau ada.',
+            child: Semantics(
+              label: 'Nominal iuran',
+              child: TextFormField(
+                controller: controller,
+                autofocus: true,
+                keyboardType: TextInputType.number,
+                inputFormatters: [RupiahInputFormatter()],
+                decoration: rupiahDecoration(
+                  helper: 'Termasuk shuttlecock yang dipakai, kalau ada.',
+                ),
+                validator: (v) {
+                  final value = parseRupiah(v ?? '');
+                  if (value == null) return 'Isi nominal iuran.';
+                  if (value > 5000000) {
+                    return 'Nominal terlalu besar, cek lagi.';
+                  }
+                  return null;
+                },
               ),
-              validator: (v) {
-                final value = parseRupiah(v ?? '');
-                if (value == null) return 'Isi nominal iuran.';
-                if (value > 5000000) return 'Nominal terlalu besar, cek lagi.';
-                return null;
-              },
             ),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: Text('Batal', style: YbText.body(weight: FontWeight.w700)),
+              child: const Text('Batal'),
             ),
             TextButton(
               onPressed: () {
@@ -328,13 +325,7 @@ class _SessionDuesPageState extends ConsumerState<SessionDuesPage>
                   Navigator.of(context).pop(parseRupiah(controller.text));
                 }
               },
-              child: Text(
-                'Simpan',
-                style: YbText.body(
-                  color: YbColors.primary,
-                  weight: FontWeight.w700,
-                ),
-              ),
+              child: const Text('Simpan'),
             ),
           ],
         ),
@@ -360,8 +351,12 @@ class _SessionDuesPageState extends ConsumerState<SessionDuesPage>
           ? 'Sisanya ${formatRupiah(due.remaining)}. Dibayar dengan apa?'
           : '${formatRupiah(due.amount)}. Dibayar dengan apa?',
       actions: [
-        (label: 'Tunai', value: PayMethod.tunai),
-        (label: 'Transfer, lampirkan bukti', value: PayMethod.transfer),
+        (label: 'Tunai', icon: Icons.payments_outlined, value: PayMethod.tunai),
+        (
+          label: 'Transfer, lampirkan bukti',
+          icon: Icons.receipt_long_outlined,
+          value: PayMethod.transfer,
+        ),
       ],
     );
     if (method == null || !context.mounted) return;
@@ -408,27 +403,13 @@ class _SessionDuesPageState extends ConsumerState<SessionDuesPage>
     }
     if (!context.mounted) return;
     // Salah pencet bisa langsung dibatalkan dari snackbar.
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text('${member.name} ditandai lunas'),
-          duration: const Duration(seconds: 4),
-          // Tanpa ini, pesan bertombol tidak pernah hilang sendiri.
-          persist: false,
-          action: SnackBarAction(
-            label: 'Batalkan',
-            textColor: YbColors.accent,
-            onPressed: () {
-              if (previous == null) {
-                notifier.removeDue(event.id, member.id);
-              } else {
-                notifier.setDue(event.id, member.id, previous);
-              }
-            },
-          ),
-        ),
-      );
+    showYbUndo(
+      ScaffoldMessenger.of(context),
+      '${member.name} ditandai lunas',
+      () => previous == null
+          ? notifier.removeDue(event.id, member.id)
+          : notifier.setDue(event.id, member.id, previous),
+    );
   }
 
   Future<void> _unmarkPaid(
@@ -542,227 +523,211 @@ class _SessionDuesPageState extends ConsumerState<SessionDuesPage>
       group.add(r);
     }
     final hasServer = ref.watch(supabaseClientProvider) != null;
-    WidgetsBinding.instance.addPostFrameCallback((_) => _measureBar());
-    // Pesan singkat mengambang di atas bilah tombol, bukan menimpanya. Jarak
-    // aman di bawah layar sudah dihitung Scaffold.
-    final theme = Theme.of(context);
-    final barAbove = _barHeight == 0
-        ? 0.0
-        : _barHeight - MediaQuery.viewPaddingOf(context).bottom;
-
-    return Theme(
-      data: theme.copyWith(
-        snackBarTheme: theme.snackBarTheme.copyWith(
-          insetPadding: EdgeInsets.fromLTRB(24, 0, 24, 12 + barAbove),
+    return Scaffold(
+      body: YbNightLayout(
+        header: YbNightHeader(
+          title: 'Iuran sesi',
+          bottom: Text(sessionHeadline(event, now)),
         ),
-      ),
-      child: Scaffold(
-        body: YbNightLayout(
-          header: YbNightHeader(
-            title: 'Iuran sesi',
-            bottom: Text(sessionHeadline(event, now)),
-          ),
-          body: SafeArea(
-            bottom: false,
-            child: YbGlassBottomLayout(
-              // Builder: jarak bawah dibaca di bawah YbGlassBottomLayout.
-              body: Builder(
-                // Bukan ListView: kelompok yang tergulir jauh akan dibuang dan
-                // lupa sedang di halaman berapa.
-                builder: (context) => SingleChildScrollView(
-                  padding: EdgeInsets.fromLTRB(
-                    16,
-                    12,
-                    16,
-                    ybScrollBottom(context, 20),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (state.members.isEmpty)
-                        YbEmptyState(
-                          look: YbCardLook.edged,
-                          icon: Icons.people_outline,
-                          title: 'Belum ada member',
-                          message: 'Tambah member dulu, lalu catat iurannya di sini.',
-                          actionLabel: 'Tambah member',
-                          onAction: () => context.push('/member/baru'),
-                        )
-                      else if (!event.attendanceSaved && rows.isEmpty) ...[
-                        YbEmptyState(
-                          look: YbCardLook.edged,
-                          icon: Icons.fact_check_outlined,
-                          title: 'Kehadiran belum dicatat',
-                          message: sys.timing == DuesTiming.sebelum
-                              ? 'Yang harus bayar muncul setelah member menjawab ikut atau kamu mencatat siapa yang hadir.'
-                              : 'Yang harus bayar baru diketahui setelah kamu mencatat siapa yang hadir.',
-                          actionLabel: 'Catat kehadiran',
-                          onAction: () => context.pushReplacement(
-                            '/sesi/${event.id}/kehadiran',
+        body: SafeArea(
+          bottom: false,
+          child: YbGlassBottomLayout(
+            // Builder: jarak bawah dibaca di bawah YbGlassBottomLayout.
+            body: Builder(
+              // Bukan ListView: kelompok yang tergulir jauh akan dibuang dan
+              // lupa sedang di halaman berapa.
+              builder: (context) => SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(
+                  16,
+                  12,
+                  16,
+                  ybScrollBottom(context, 20),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (state.members.isEmpty)
+                      YbEmptyState(
+                        look: YbCardLook.edged,
+                        icon: Icons.people_outline_rounded,
+                        title: 'Belum ada member',
+                        message:
+                            'Tambah member dulu, lalu catat iurannya di sini.',
+                        actionLabel: 'Tambah member',
+                        onAction: () => context.push('/member/baru'),
+                      )
+                    else if (!event.attendanceSaved && rows.isEmpty) ...[
+                      YbEmptyState(
+                        look: YbCardLook.edged,
+                        icon: Icons.fact_check_outlined,
+                        title: 'Kehadiran belum dicatat',
+                        message: sys.timing == DuesTiming.sebelum
+                            ? 'Yang harus bayar muncul setelah member menjawab ikut atau kamu mencatat siapa yang hadir.'
+                            : 'Yang harus bayar baru diketahui setelah kamu mencatat siapa yang hadir.',
+                        actionLabel: 'Catat kehadiran',
+                        onAction: () => context.pushReplacement(
+                          '/sesi/${event.id}/kehadiran',
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      YbGroup(children: [_noteRow(context, event)]),
+                    ] else ...[
+                      if (!event.attendanceSaved) ...[
+                        Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: YbColors.warningSoft,
+                            borderRadius: BorderRadius.circular(YbRadius.lg),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Text(
+                                'Kehadiran belum dicatat',
+                                style: YbText.body(weight: FontWeight.w700),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Di sini baru yang sudah punya tagihan. Setelah sesi, catat kehadiran supaya yang datang tanpa bayar bisa ditagih.',
+                                style: YbText.label(color: YbColors.ink),
+                              ),
+                              const SizedBox(height: 10),
+                              OutlinedButton(
+                                onPressed: () => context.pushReplacement(
+                                  '/sesi/${event.id}/kehadiran',
+                                ),
+                                child: const Text('Catat kehadiran'),
+                              ),
+                            ],
                           ),
                         ),
                         const SizedBox(height: 14),
-                        YbGroup(children: [_noteRow(context, event)]),
-                      ] else ...[
-                        if (!event.attendanceSaved) ...[
-                          Container(
-                            padding: const EdgeInsets.all(16),
-                            decoration: BoxDecoration(
-                              color: YbColors.warningSoft,
-                              borderRadius: BorderRadius.circular(YbRadius.lg),
+                      ],
+                      _DuesSummary(
+                        collected: event.collected,
+                        outstanding: event.outstanding,
+                      ),
+                      const SizedBox(height: 10),
+                      YbGroup(
+                        children: [
+                          if (sys.timing == DuesTiming.perOrang &&
+                              event.attendanceSaved)
+                            YbListRow(
+                              icon: Icons.edit_note_rounded,
+                              title: event.billsSent
+                                  ? 'Ubah pemakaian'
+                                  : 'Catat pemakaian',
+                              subtitle: event.billsSent
+                                  ? 'Tagihan sudah dikirim ke pemain'
+                                  : 'Match dan shuttlecock tiap pemain, lalu kirim tagihan',
+                              onTap: () =>
+                                  context.push('/sesi/${event.id}/pemakaian'),
                             ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                Text(
-                                  'Kehadiran belum dicatat',
-                                  style: YbText.body(weight: FontWeight.w700),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  'Di sini baru yang sudah punya tagihan. Setelah sesi, catat kehadiran supaya yang datang tanpa bayar bisa ditagih.',
-                                  style: YbText.label(color: YbColors.ink),
-                                ),
-                                const SizedBox(height: 10),
-                                OutlinedButton(
-                                  onPressed: () => context.pushReplacement(
-                                    '/sesi/${event.id}/kehadiran',
-                                  ),
-                                  child: const Text('Catat kehadiran'),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 14),
+                          _noteRow(context, event),
                         ],
-                        _DuesSummary(
-                          collected: event.collected,
-                          outstanding: event.outstanding,
-                        ),
+                      ),
+                      if (sys.timing == DuesTiming.setelahTetap &&
+                          event.attendanceSaved &&
+                          event.unbilledAttendees.isNotEmpty) ...[
                         const SizedBox(height: 10),
-                        YbGroup(
-                          children: [
-                            if (sys.timing == DuesTiming.perOrang &&
-                                event.attendanceSaved)
-                              YbListRow(
-                                icon: Icons.edit_note_rounded,
-                                title: event.billsSent
-                                    ? 'Ubah pemakaian'
-                                    : 'Catat pemakaian',
-                                subtitle: event.billsSent
-                                    ? 'Tagihan sudah dikirim ke pemain'
-                                    : 'Match dan shuttlecock tiap pemain, lalu kirim tagihan',
-                                onTap: () =>
-                                    context.push('/sesi/${event.id}/pemakaian'),
-                              ),
-                            _noteRow(context, event),
-                          ],
-                        ),
-                        if (sys.timing == DuesTiming.setelahTetap &&
-                            event.attendanceSaved &&
-                            event.unbilledAttendees.isNotEmpty) ...[
-                          const SizedBox(height: 10),
-                          FilledButton.icon(
-                            onPressed: () => ref
-                                .read(manageProvider.notifier)
-                                .billAttendees(event.id),
-                            icon: const Icon(
-                              Icons.receipt_long_outlined,
-                              size: 20,
-                            ),
-                            label: Text(
-                              'Tagih ${event.unbilledAttendees.length} yang hadir',
-                            ),
+                        FilledButton.icon(
+                          onPressed: () => ref
+                              .read(manageProvider.notifier)
+                              .billAttendees(event.id),
+                          icon: const Icon(
+                            Icons.receipt_long_outlined,
+                            size: 20,
                           ),
-                        ],
-                        if (rows.isNotEmpty) ...[
+                          label: Text(
+                            'Tagih ${event.unbilledAttendees.length} yang hadir',
+                          ),
+                        ),
+                      ],
+                      if (rows.isNotEmpty) ...[
+                        const SizedBox(height: 14),
+                        Text(
+                          'Tekan nominal untuk mengubahnya per orang.',
+                          style: YbText.label(),
+                        ),
+                      ],
+                      for (final (title, group) in [
+                        ('Belum bayar', unpaid),
+                        ('Batal ikut', cancelled),
+                        ('Tanpa iuran', free),
+                        ('Sudah beres', settled),
+                      ])
+                        if (group.isNotEmpty) ...[
                           const SizedBox(height: 14),
                           Text(
-                            'Tekan nominal untuk mengubahnya per orang.',
-                            style: YbText.label(),
+                            '$title (${group.length})',
+                            style: YbText.display(size: 17),
+                          ),
+                          const SizedBox(height: 8),
+                          YbPagedGroup<(Member, Due)>(
+                            // Kelompok lain bisa muncul atau hilang di atasnya;
+                            // halamannya tidak boleh tertukar.
+                            key: ValueKey(title),
+                            items: group,
+                            itemBuilder: (row) {
+                              final (member, due) = row;
+                              final recorded = event.dues.containsKey(
+                                member.id,
+                              );
+                              return _DueRow(
+                                member: member,
+                                due: due,
+                                now: now,
+                                ended: event.end,
+                                late: due.remindable
+                                    ? state.duesSystem
+                                          .deadlineOf(event, due)
+                                          .lateDays(now)
+                                    : null,
+                                hasServer: hasServer,
+                                onRemind: recorded && due.remindable
+                                    ? () => _remind(context, event, member, due)
+                                    : null,
+                                onEditAmount: () =>
+                                    _editAmount(context, event, member, due),
+                                onPay: due.free
+                                    ? null
+                                    : () => _pay(context, event, member, due),
+                                onUnpay: () =>
+                                    _unmarkPaid(context, event, member, due),
+                                onCheck: () => showProofReviewSheet(
+                                  context,
+                                  event: event,
+                                  member: member,
+                                ),
+                              );
+                            },
                           ),
                         ],
-                        for (final (title, group) in [
-                          ('Belum bayar', unpaid),
-                          ('Batal ikut', cancelled),
-                          ('Tanpa iuran', free),
-                          ('Sudah beres', settled),
-                        ])
-                          if (group.isNotEmpty) ...[
-                            const SizedBox(height: 14),
-                            Text(
-                              '$title (${group.length})',
-                              style: YbText.display(size: 17),
-                            ),
-                            const SizedBox(height: 8),
-                            YbPagedGroup<(Member, Due)>(
-                              // Kelompok lain bisa muncul atau hilang di atasnya;
-                              // halamannya tidak boleh tertukar.
-                              key: ValueKey(title),
-                              items: group,
-                              itemBuilder: (row) {
-                                final (member, due) = row;
-                                final recorded = event.dues.containsKey(
-                                  member.id,
-                                );
-                                return _DueRow(
-                                  member: member,
-                                  due: due,
-                                  now: now,
-                                  ended: event.end,
-                                  late: due.remindable
-                                      ? state.duesSystem
-                                            .deadlineOf(event, due)
-                                            .lateDays(now)
-                                      : null,
-                                  hasServer: hasServer,
-                                  onRemind: recorded && due.remindable
-                                      ? () =>
-                                            _remind(context, event, member, due)
-                                      : null,
-                                  onEditAmount: () =>
-                                      _editAmount(context, event, member, due),
-                                  onPay: due.free
-                                      ? null
-                                      : () => _pay(context, event, member, due),
-                                  onUnpay: () =>
-                                      _unmarkPaid(context, event, member, due),
-                                  onCheck: () => showProofReviewSheet(
-                                    context,
-                                    event: event,
-                                    member: member,
-                                  ),
-                                );
-                              },
-                            ),
-                          ],
-                      ],
                     ],
-                  ),
+                  ],
                 ),
               ),
-              bar: event.remindableCount == 0
-                  ? null
-                  : BottomActionBar(
-                      key: _bar,
-                      children: [
-                        Expanded(
-                          child: FilledButton.icon(
-                            onPressed: () =>
-                                showReminderSheet(context, eventId: event.id),
-                            icon: const Icon(
-                              Icons.notifications_active_outlined,
-                              size: 20,
-                            ),
-                            label: Text(
-                              'Ingatkan semua (${event.remindableCount})',
-                              textAlign: TextAlign.center,
-                            ),
+            ),
+            bar: event.remindableCount == 0
+                ? null
+                : BottomActionBar(
+                    children: [
+                      Expanded(
+                        child: FilledButton.icon(
+                          onPressed: () =>
+                              showReminderSheet(context, eventId: event.id),
+                          icon: const Icon(
+                            Icons.notifications_active_outlined,
+                            size: 20,
+                          ),
+                          label: Text(
+                            'Ingatkan semua (${event.remindableCount})',
+                            textAlign: TextAlign.center,
                           ),
                         ),
-                      ],
-                    ),
-            ),
+                      ),
+                    ],
+                  ),
           ),
         ),
       ),
@@ -896,18 +861,7 @@ class _DueRow extends StatelessWidget {
           for (final line in details) Text(line, style: YbText.label()),
           if (buttons.isNotEmpty) ...[
             const SizedBox(height: 10),
-            // Tombol sebaris selalu sama lebar dan sama tinggi.
-            IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final (i, button) in buttons.indexed) ...[
-                    if (i > 0) const SizedBox(width: 8),
-                    Expanded(child: button),
-                  ],
-                ],
-              ),
-            ),
+            YbButtonRow(buttons),
           ],
         ],
       ),
@@ -1034,6 +988,7 @@ Future<void> showProofReviewSheet(
 }) => showModalBottomSheet<void>(
   context: context,
   isScrollControlled: true,
+  useSafeArea: true,
   useRootNavigator: true,
   showDragHandle: true,
   builder: (_) => _ProofReviewSheet(eventId: event.id, memberId: member.id),
@@ -1124,25 +1079,11 @@ class _ProofReviewSheetState extends ConsumerState<_ProofReviewSheet> {
     final notifier = ref.read(manageProvider.notifier);
     final messenger = ScaffoldMessenger.of(context);
     Navigator.of(context).pop();
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(message),
-          duration: const Duration(seconds: 4),
-          // Tanpa ini, pesan bertombol tidak pernah hilang sendiri.
-          persist: false,
-          action: SnackBarAction(
-            label: 'Batalkan',
-            textColor: YbColors.accent,
-            onPressed: () {
-              for (final (e, previous) in transfer) {
-                notifier.setDue(e.id, member.id, previous);
-              }
-            },
-          ),
-        ),
-      );
+    showYbUndo(messenger, message, () {
+      for (final (e, previous) in transfer) {
+        notifier.setDue(e.id, member.id, previous);
+      }
+    });
   }
 
   void _reject(Member member, List<(SessionEvent, Due)> transfer) {
@@ -1284,16 +1225,19 @@ class _ProofReviewSheetState extends ConsumerState<_ProofReviewSheet> {
                     : 'Uang yang masuk',
               ),
               const SizedBox(height: 8),
-              TextField(
-                controller: _money,
-                autofocus: true,
-                keyboardType: TextInputType.number,
-                inputFormatters: [RupiahInputFormatter()],
-                onChanged: (_) => setState(() => _moneyError = null),
-                onSubmitted: (_) => _short(member, transfer, owed),
-                decoration: rupiahDecoration().copyWith(
-                  errorText: _moneyError,
-                  errorMaxLines: 3,
+              Semantics(
+                label: 'Uang yang masuk',
+                child: TextField(
+                  controller: _money,
+                  autofocus: true,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [RupiahInputFormatter()],
+                  onChanged: (_) => setState(() => _moneyError = null),
+                  onSubmitted: (_) => _short(member, transfer, owed),
+                  decoration: rupiahDecoration().copyWith(
+                    errorText: _moneyError,
+                    errorMaxLines: 3,
+                  ),
                 ),
               ),
               if (parseRupiah(_money.text) case final money?
@@ -1342,16 +1286,19 @@ class _ProofReviewSheetState extends ConsumerState<_ProofReviewSheet> {
                 ],
               ),
               const SizedBox(height: 10),
-              TextField(
-                controller: _reason,
-                minLines: 1,
-                maxLines: 3,
-                textCapitalization: TextCapitalization.sentences,
-                onChanged: (_) => setState(() => _reasonError = null),
-                decoration: InputDecoration(
-                  hintText: 'Atau tulis alasan sendiri',
-                  errorText: _reasonError,
-                  errorMaxLines: 2,
+              Semantics(
+                label: 'Alasan lain',
+                child: TextField(
+                  controller: _reason,
+                  minLines: 1,
+                  maxLines: 3,
+                  textCapitalization: TextCapitalization.sentences,
+                  onChanged: (_) => setState(() => _reasonError = null),
+                  decoration: InputDecoration(
+                    hintText: 'Atau tulis alasan sendiri',
+                    errorText: _reasonError,
+                    errorMaxLines: 2,
+                  ),
                 ),
               ),
               const SizedBox(height: 12),
@@ -1439,13 +1386,22 @@ class _ProofPhotos extends StatelessWidget {
         label: paths.length > 1
             ? 'Perbesar bukti transfer ke-${i + 1}'
             : 'Perbesar bukti transfer',
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () => showPhotoViewer(context, paths, initialIndex: i),
-          child: YbPhoto(
-            path: paths[i],
-            fit: BoxFit.contain,
-            fallback: const PhotoPlaceholder(icon: Icons.receipt_long_outlined),
+        child: Builder(
+          builder: (context) => GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => showPhotoViewer(
+              context,
+              paths,
+              initialIndex: i,
+              place: const PhotoPlace(whole: true),
+            ),
+            child: YbPhoto(
+              path: paths[i],
+              fit: BoxFit.contain,
+              fallback: const PhotoPlaceholder(
+                icon: Icons.receipt_long_outlined,
+              ),
+            ),
           ),
         ),
       ),

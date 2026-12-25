@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/widgets/action_sheet.dart';
 import '../../../core/widgets/date_picker.dart';
+import '../../../core/widgets/delete_button.dart';
 import '../../../core/widgets/discard_guard.dart';
 import '../../../core/widgets/motion.dart';
 import '../../../core/widgets/pull_down.dart';
@@ -16,6 +17,7 @@ import '../../../app/theme.dart';
 import '../../../app/tours.dart';
 import '../../../core/widgets/fit_text.dart';
 import '../../../core/widgets/yb_brand.dart';
+import '../../../core/widgets/select_mark.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../../pb/data/pb_models.dart' show dayNames, dayShort;
 import '../data/manage_models.dart';
@@ -180,8 +182,12 @@ class _SessionCard extends ConsumerWidget {
           : message,
       destructive: true,
       actions: [
-        (label: 'Hapus sesi ini saja', value: false),
-        (label: 'Hapus ini dan ${later.length} sesi berikutnya', value: true),
+        (label: 'Hapus sesi ini saja', icon: YbDeleteButton.icon, value: false),
+        (
+          label: 'Hapus ini dan ${later.length} sesi berikutnya',
+          icon: Icons.delete_sweep_outlined,
+          value: true,
+        ),
       ],
     );
     if (withLater == null) return;
@@ -250,64 +256,53 @@ class _SessionCard extends ConsumerWidget {
                   ],
                 ),
               ),
-              IconButton(
+              YbDeleteButton(
                 tooltip: 'Hapus sesi',
+                quiet: true,
                 onPressed: () => _delete(context, ref),
-                icon: Icon(
-                  Icons.delete_outline_rounded,
-                  size: 20,
-                  color: YbColors.muted,
-                ),
               ),
             ],
           ),
           const SizedBox(height: 12),
           Padding(
             padding: const EdgeInsets.only(right: 8),
-            child: Row(
-              children: [
-                Expanded(
-                  // Tombol penuh hanya untuk yang memang sudah waktunya
-                  // dicatat, supaya kartu yang lain tidak ikut menonjol.
-                  child: upcoming || event.attendanceSaved
-                      ? OutlinedButton(
-                          key: attendanceKey,
-                          style: OutlinedButton.styleFrom(
-                            minimumSize: const Size(0, 44),
-                            padding: const EdgeInsets.symmetric(horizontal: 8),
-                          ),
-                          onPressed: openAttendance,
-                          child: attendance,
-                        )
-                      : FilledButton(
-                          key: attendanceKey,
-                          style: FilledButton.styleFrom(
-                            minimumSize: const Size(0, 44),
-                            // Bantalan bawaan terlalu lebar untuk setengah
-                            // kartu.
-                            padding: const EdgeInsets.symmetric(horizontal: 8),
-                          ),
-                          onPressed: openAttendance,
-                          child: attendance,
-                        ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => context.push(
-                      perOrang && event.attendanceSaved && !event.billsSent
-                          ? '/sesi/${event.id}/pemakaian'
-                          : '/sesi/${event.id}/iuran',
-                    ),
-                    child: YbFitLabel(
-                      perOrang && event.attendanceSaved && !event.billsSent
-                          ? 'Pemakaian'
-                          : 'Iuran',
-                    ),
+            child: YbButtonRow([
+              // Tombol penuh hanya untuk yang memang sudah waktunya dicatat,
+              // supaya kartu yang lain tidak ikut menonjol.
+              if (upcoming || event.attendanceSaved)
+                OutlinedButton(
+                  key: attendanceKey,
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 44),
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
                   ),
+                  onPressed: openAttendance,
+                  child: attendance,
+                )
+              else
+                FilledButton(
+                  key: attendanceKey,
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(0, 44),
+                    // Bantalan bawaan terlalu lebar untuk setengah kartu.
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                  ),
+                  onPressed: openAttendance,
+                  child: attendance,
                 ),
-              ],
-            ),
+              OutlinedButton(
+                onPressed: () => context.push(
+                  perOrang && event.attendanceSaved && !event.billsSent
+                      ? '/sesi/${event.id}/pemakaian'
+                      : '/sesi/${event.id}/iuran',
+                ),
+                child: YbFitLabel(
+                  perOrang && event.attendanceSaved && !event.billsSent
+                      ? 'Pemakaian'
+                      : 'Iuran',
+                ),
+              ),
+            ]),
           ),
         ],
       ),
@@ -368,25 +363,28 @@ class _QuotaLink extends ConsumerWidget {
           title: Text('Kuota pemain', style: YbText.display(size: 18)),
           content: Form(
             key: formKey,
-            child: TextFormField(
-              controller: controller,
-              autofocus: true,
-              keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              decoration: const InputDecoration(
-                hintText: 'Misal: 16. Kosongkan kalau tanpa batas',
-                helperText:
-                    'Kalau ditambah, daftar tunggu otomatis masuk. Yang sudah '
-                    'ikut tidak dikeluarkan walaupun kuota dikurangi.',
-                helperMaxLines: 3,
+            child: Semantics(
+              label: 'Kuota pemain',
+              child: TextFormField(
+                controller: controller,
+                autofocus: true,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                decoration: const InputDecoration(
+                  hintText: 'Misal: 16',
+                  helperText:
+                      'Kosongkan kalau tanpa batas. Kalau ditambah, daftar '
+                      'tunggu otomatis masuk. Yang sudah ikut tidak dikeluarkan.',
+                  helperMaxLines: 6,
+                ),
+                validator: quotaError,
               ),
-              validator: quotaError,
             ),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: Text('Batal', style: YbText.body(weight: FontWeight.w700)),
+              child: const Text('Batal'),
             ),
             TextButton(
               onPressed: () {
@@ -395,13 +393,7 @@ class _QuotaLink extends ConsumerWidget {
                       .pop((quota: parseQuota(controller.text)));
                 }
               },
-              child: Text(
-                'Simpan',
-                style: YbText.body(
-                  color: YbColors.primary,
-                  weight: FontWeight.w700,
-                ),
-              ),
+              child: const Text('Simpan'),
             ),
           ],
         ),
@@ -599,17 +591,20 @@ class _CreateSessionSheetState extends ConsumerState<_CreateSessionSheet> {
           children: [
             SizedBox(
               width: 80,
-              child: TextFormField(
-                key: const Key('jarak'),
-                controller: _every,
-                textAlign: TextAlign.center,
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                onChanged: (_) => setState(() {}),
-                validator: (v) {
-                  final n = int.tryParse(v ?? '') ?? 0;
-                  return n >= 1 && n <= 30 ? null : 'Isi 1–30';
-                },
+              child: Semantics(
+                label: 'Jarak pengulangan',
+                child: TextFormField(
+                  key: const Key('jarak'),
+                  controller: _every,
+                  textAlign: TextAlign.center,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  onChanged: (_) => setState(() {}),
+                  validator: (v) {
+                    final n = int.tryParse(v ?? '') ?? 0;
+                    return n >= 1 && n <= 30 ? null : 'Isi 1–30';
+                  },
+                ),
               ),
             ),
             const SizedBox(width: 10),
@@ -628,13 +623,13 @@ class _CreateSessionSheetState extends ConsumerState<_CreateSessionSheet> {
       if (_unit == RepeatUnit.week)
         LabeledField(
           label: 'Pada hari',
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 8,
+          child: YbEqualChips(
             children: [
               for (final day in dayNames.keys)
                 YbChoiceChip(
+                  round: true,
                   label: dayShort[day]!,
+                  semanticLabel: dayNames[day],
                   selected: _chosenDays.contains(day),
                   onTap: () => _edit(() {
                     final next = {..._chosenDays};
@@ -1018,26 +1013,36 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                     if (state.members.isEmpty)
                       YbEmptyState(
                         look: YbCardLook.edged,
-                        icon: Icons.people_outline,
+                        icon: Icons.people_outline_rounded,
                         title: 'Belum ada member untuk dicatat',
                         message: 'Tambah member dulu, lalu kembali ke sini untuk mencatat siapa yang hadir.',
                         actionLabel: 'Tambah member',
                         onAction: () => context.push('/member/baru'),
                       )
                     else ...[
-                      Container(
+                      YbCard(
+                        look: YbCardLook.board,
                         padding: const EdgeInsets.symmetric(vertical: 12),
-                        decoration: YbDepth.surface(raised: false),
-                        child: IntrinsicHeight(
-                          child: Row(
-                            children: [
-                              _Count('${_present.length}', 'Dicek hadir'),
-                              VerticalDivider(width: 1, color: YbColors.line),
-                              _Count('${event.goingCount}', 'Bilang ikut'),
-                              VerticalDivider(width: 1, color: YbColors.line),
-                              _Count('${state.members.length}', 'Member'),
-                            ],
-                          ),
+                        child: YbStatRow(
+                          [
+                            for (final (count, label, color) in [
+                              (_present.length, 'Dicek hadir', YbColors.accent),
+                              (event.goingCount, 'Bilang ikut', null),
+                              (state.members.length, 'Member', null),
+                            ])
+                              (
+                                Text(
+                                  '$count',
+                                  style: YbText.score(
+                                    size: 26,
+                                    color: color ?? YbColors.onNight,
+                                  ),
+                                ),
+                                label,
+                              ),
+                          ],
+                          labelColor: YbColors.onNight.withValues(alpha: 0.75),
+                          line: YbColors.onNight.withValues(alpha: 0.16),
                         ),
                       ),
                       const SizedBox(height: 10),
@@ -1266,24 +1271,3 @@ class _AttendanceRow extends StatelessWidget {
 }
 
 /// Satu angka di kartu ringkasan kehadiran.
-class _Count extends StatelessWidget {
-  const _Count(this.value, this.label);
-
-  final String value;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) => Expanded(
-    child: Column(
-      children: [
-        Text(value, style: YbText.display(size: 22)),
-        Text(
-          label,
-          style: YbText.body(size: 13, color: YbColors.muted),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-      ],
-    ),
-  );
-}

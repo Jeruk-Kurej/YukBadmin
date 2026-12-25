@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
+import '../../../core/widgets/delete_button.dart';
 import '../../../core/widgets/discard_guard.dart';
 import '../../../core/widgets/yb_brand.dart';
 import '../../../core/widgets/yb_widgets.dart';
@@ -61,6 +62,7 @@ class _ImportPageState extends ConsumerState<ImportPage> {
       context: context,
       useRootNavigator: true,
       isScrollControlled: true,
+      useSafeArea: true,
       showDragHandle: true,
       builder: (_) => TextControllerScope(
         initialText: row.name,
@@ -81,20 +83,21 @@ class _ImportPageState extends ConsumerState<ImportPage> {
                   const SizedBox(height: 6),
                   Text('Catatan asli: ${row.source}', style: YbText.label()),
                   const SizedBox(height: 14),
-                  TextField(
-                    controller: controller,
-                    autofocus: true,
-                    textCapitalization: TextCapitalization.words,
-                    onChanged: (_) {
-                      if (nameError != null) setSheet(() => nameError = null);
-                    },
-                    decoration: InputDecoration(
-                      labelText: 'Nama member',
-                      errorText: nameError,
-                      errorMaxLines: 2,
+                  LabeledField(
+                    label: 'Nama member',
+                    child: TextField(
+                      controller: controller,
+                      autofocus: true,
+                      textCapitalization: TextCapitalization.words,
+                      onChanged: (_) {
+                        if (nameError != null) setSheet(() => nameError = null);
+                      },
+                      decoration: InputDecoration(
+                        errorText: nameError,
+                        errorMaxLines: 2,
+                      ),
                     ),
                   ),
-                  const SizedBox(height: 12),
                   Wrap(
                     spacing: 8,
                     children: [
@@ -265,6 +268,7 @@ class _ImportPageState extends ConsumerState<ImportPage> {
               )
             else ...[
               YbGroup(
+                look: YbCardLook.soft,
                 children: [
                   for (final (i, row) in ybPageSlice(shown, _page, _pageSize))
                     _ImportRowCard(
@@ -368,10 +372,10 @@ class _ImportRowCard extends StatelessWidget {
             onPressed: onEdit,
             icon: const Icon(Icons.edit_outlined, size: 20),
           ),
-          IconButton(
+          YbDeleteButton(
             tooltip: 'Buang ${row.name}',
+            quiet: true,
             onPressed: onRemove,
-            icon: Icon(Icons.close_rounded, size: 20, color: YbColors.muted),
           ),
         ],
       ),

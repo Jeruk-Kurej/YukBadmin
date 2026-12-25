@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
-import '../../../core/widgets/fit_text.dart' show YbFitText;
+import '../../../core/widgets/delete_button.dart';
+import '../../../core/widgets/fit_text.dart'
+    show YbFitText, ybStacked, ybWithText;
 import '../../../core/widgets/motion.dart';
 import '../../../core/widgets/yb_brand.dart';
 import '../../../core/widgets/yb_widgets.dart';
@@ -59,6 +61,25 @@ class UsagePage extends ConsumerWidget {
     final perMatch = sys.usageMode == UsageMode.perMatch;
     final date =
         '${dayNames[event.start.weekday]}, ${event.start.day} ${monthNames[event.start.month - 1].substring(0, 3)}';
+    final sum = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          'Total ${players.length} pemain',
+          style: YbText.body(size: 13, color: YbColors.muted),
+        ),
+        Text(formatRupiah(total), style: YbText.display(size: 22)),
+      ],
+    );
+    final bills = FilledButton(
+      style: FilledButton.styleFrom(minimumSize: const Size(150, 52)),
+      // Belum ada yang diisi, jadi belum ada tagihannya.
+      onPressed: total == 0
+          ? null
+          : () => context.push('/sesi/$eventId/tagihan'),
+      child: const Text('Lihat tagihan'),
+    );
 
     return Scaffold(
       // Bar bawah kaca: isi lewat di baliknya.
@@ -126,35 +147,18 @@ class UsagePage extends ConsumerWidget {
       bottomNavigationBar: players.isEmpty
           ? null
           : BottomActionBar(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        'Total ${players.length} pemain',
-                        style: YbText.body(size: 13, color: YbColors.muted),
+              children: ybStacked(context)
+                  ? [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          mainAxisSize: MainAxisSize.min,
+                          spacing: 10,
+                          children: [sum, bills],
+                        ),
                       ),
-                      Text(
-                        formatRupiah(total),
-                        style: YbText.display(size: 22),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 12),
-                FilledButton(
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size(150, 52),
-                  ),
-                  // Belum ada yang diisi, jadi belum ada tagihannya.
-                  onPressed: total == 0
-                      ? null
-                      : () => context.push('/sesi/$eventId/tagihan'),
-                  child: const Text('Lihat tagihan'),
-                ),
-              ],
+                    ]
+                  : [Expanded(child: sum), const SizedBox(width: 12), bills],
             ),
     );
   }
@@ -336,8 +340,7 @@ abstract final class _UsageColumns {
 
   /// Cukup lebar untuk nama dan dua penghitung bersebelahan.
   static bool fits(BuildContext context, double max) =>
-      max - width * 2 - pad.horizontal >=
-      MediaQuery.textScalerOf(context).scale(88);
+      max - width * 2 - pad.horizontal >= ybWithText(context, 88);
 }
 
 /// Nama kolom daftar pemakaian, sekali saja di atas.
@@ -414,7 +417,7 @@ class _Stepper extends StatelessWidget {
             ),
           ),
         btn(
-          Icons.remove,
+          Icons.remove_rounded,
           'Kurangi $label',
           value > 0 ? () => onChanged(value - 1) : null,
         ),
@@ -432,7 +435,7 @@ class _Stepper extends StatelessWidget {
             ),
           ),
         ),
-        btn(Icons.add, 'Tambah $label', () => onChanged(value + 1)),
+        btn(Icons.add_rounded, 'Tambah $label', () => onChanged(value + 1)),
       ],
     );
   }
@@ -502,7 +505,7 @@ class _MatchList extends ConsumerWidget {
             if (m == null || m.players.isEmpty) return;
             notifier.setMatches(event.id, [...event.matches, m]);
           },
-          icon: const Icon(Icons.add, size: 20),
+          icon: const Icon(Icons.add_rounded, size: 20),
           label: const Text('Tambah match'),
         ),
       ],
@@ -518,6 +521,8 @@ Future<MatchRecord?> _editMatch(
   context: context,
   useRootNavigator: true,
   isScrollControlled: true,
+  useSafeArea: true,
+  showDragHandle: true,
   builder: (_) => _MatchSheet(players: players, initial: initial),
 );
 
@@ -572,7 +577,7 @@ class _MatchSheetState extends State<_MatchSheet> {
       child: Padding(
         padding: EdgeInsets.fromLTRB(
           16,
-          20,
+          0,
           16,
           16 + MediaQuery.viewInsetsOf(context).bottom,
         ),
@@ -636,13 +641,14 @@ class _MatchSheetState extends State<_MatchSheet> {
                 children: [
                   if (widget.initial.players.isNotEmpty) ...[
                     Expanded(
-                      child: OutlinedButton(
+                      child: OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(
                           foregroundColor: YbColors.error,
                           minimumSize: const Size(0, 52),
                         ),
                         onPressed: _remove,
-                        child: const Text('Hapus match'),
+                        icon: const Icon(YbDeleteButton.icon, size: 20),
+                        label: const Text('Hapus match'),
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -751,7 +757,7 @@ class BillSummaryPage extends ConsumerWidget {
                   const YbTag(
                     'Tagihan sudah dikirim',
                     tone: YbTagTone.success,
-                    icon: Icons.check,
+                    icon: Icons.check_rounded,
                   ),
                 ],
               ],
