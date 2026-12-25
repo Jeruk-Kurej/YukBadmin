@@ -421,9 +421,6 @@ class YbSheetEdge extends StatelessWidget {
       borderRadius: const BorderRadius.vertical(
         top: Radius.circular(YbSheetHeader.radius),
       ),
-      // Tinggi kepala sering pecahan piksel; tanpa ini ada garis gelap tipis
-      // di batasnya dengan isi halaman.
-      boxShadow: [BoxShadow(color: YbColors.bg, offset: const Offset(0, 1))],
     ),
   );
 }
