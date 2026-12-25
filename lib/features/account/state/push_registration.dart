@@ -182,6 +182,7 @@ class PushRegistrationNotifier extends Notifier<bool> {
         id: message.topic.hashCode & 0x7fffffff,
         title: message.title,
         body: message.body,
+        topic: message.topic,
       );
 }
 

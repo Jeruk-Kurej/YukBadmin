@@ -193,8 +193,7 @@ Future<void> _deliver(Ref ref, List<PhoneAlert> current) async {
   if (notifier == null) return;
   final byServer = ref.read(pushRegistrationProvider);
   for (final a in fresh) {
-    // Pengingat iuran, kabar kurang bayar, PB yang diteruskan, dan kabar
-    // pengurus sudah dikirim server, jangan muncul dua kali.
+    // Kabar yang sudah dikirim server jangan muncul dua kali.
     if (byServer &&
         const [
           NoticeKind.reminder,
@@ -202,6 +201,9 @@ Future<void> _deliver(Ref ref, List<PhoneAlert> current) async {
           NoticeKind.newOwner,
           NoticeKind.managerInvite,
           NoticeKind.managerAnswer,
+          NoticeKind.reschedule,
+          NoticeKind.pbClosing,
+          NoticeKind.pbSuspended,
         ].any((k) => a.key.startsWith('${k.name}|'))) {
       continue;
     }
@@ -209,6 +211,7 @@ Future<void> _deliver(Ref ref, List<PhoneAlert> current) async {
       id: a.key.hashCode & 0x7fffffff,
       title: a.title,
       body: a.body,
+      topic: a.key,
     );
   }
 }
