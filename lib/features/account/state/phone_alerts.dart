@@ -95,7 +95,7 @@ PhoneAlert? shopReportAlert(String shopId, ShopStats stats, DateTime now) {
   final month = '${now.year}-${now.month.toString().padLeft(2, '0')}';
   return (
     key: 'laporan-bulanan|$shopId|$month',
-    title: 'Laporan Statistik Pengunjung',
+    title: 'Laporan statistik pengunjung',
     body: monthlyReportText(stats),
   );
 }
@@ -193,12 +193,15 @@ Future<void> _deliver(Ref ref, List<PhoneAlert> current) async {
   if (notifier == null) return;
   final byServer = ref.read(pushRegistrationProvider);
   for (final a in fresh) {
-    // Pengingat iuran dan kabar kurang bayar sudah dikirim server, jangan
-    // muncul dua kali.
+    // Pengingat iuran, kabar kurang bayar, PB yang diteruskan, dan kabar
+    // pengurus sudah dikirim server, jangan muncul dua kali.
     if (byServer &&
         const [
           NoticeKind.reminder,
           NoticeKind.short,
+          NoticeKind.newOwner,
+          NoticeKind.managerInvite,
+          NoticeKind.managerAnswer,
         ].any((k) => a.key.startsWith('${k.name}|'))) {
       continue;
     }

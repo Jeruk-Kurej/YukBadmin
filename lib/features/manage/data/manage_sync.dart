@@ -463,17 +463,36 @@ Future<void> _match(
 
 /// Satu PB yang diurus akun ini, untuk pemilih PB.
 class ManagedPb {
-  const ManagedPb({required this.id, required this.name, required this.owner});
+  const ManagedPb({
+    required this.id,
+    required this.name,
+    required this.owner,
+    this.newOwner = false,
+    this.synced = false,
+  });
 
   final String id;
   final String name;
 
-  /// Pemilik (yang mendaftarkan PB), bukan pengurus undangan.
+  /// Pemilik PB, bukan pengurus undangan.
   final bool owner;
+
+  /// Pemilik yang baru menerima PB ini dan belum mengisi nomor WhatsApp-nya.
+  final bool newOwner;
+
+  /// Pernah datang dari server. PB yang baru didaftarkan di HP ini dan belum
+  /// tentu diterima server: false.
+  final bool synced;
 
   String get roleLabel => owner ? 'Pemilik' : 'Pengurus';
 
-  Map<String, Object?> toJson() => {'id': id, 'name': name, 'owner': owner};
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'name': name,
+    'owner': owner,
+    'newOwner': newOwner,
+    'synced': synced,
+  };
 
   static ManagedPb fromJson(Object? json) {
     final m = json! as Map<String, Object?>;
@@ -481,6 +500,8 @@ class ManagedPb {
       id: m['id']! as String,
       name: m['name']! as String,
       owner: m['owner']! as bool,
+      newOwner: (m['newOwner'] as bool?) ?? false,
+      synced: (m['synced'] as bool?) ?? false,
     );
   }
 }
@@ -491,7 +512,7 @@ Future<List<ManagedPb>> loadManagedPbs(SupabaseClient client) async {
   if (uid == null) return const [];
   final rows = await client
       .from('pb_managers')
-      .select('pb_id, role, pbs(name)')
+      .select('pb_id, role, pbs(name, manager_whatsapp)')
       .eq('user_id', uid)
       .eq('status', 'aktif');
   return [
@@ -500,6 +521,10 @@ Future<List<ManagedPb>> loadManagedPbs(SupabaseClient client) async {
         id: r['pb_id'] as String,
         name: (r['pbs'] as Map?)?['name'] as String? ?? 'PB',
         owner: r['role'] == 'pemilik',
+        newOwner:
+            r['role'] == 'pemilik' &&
+            (r['pbs'] as Map?)?['manager_whatsapp'] == '',
+        synced: true,
       ),
   ]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
 }
@@ -582,6 +607,9 @@ Future<ManageState> loadManage(SupabaseClient client, String pbId) async {
           name: c['name'] as String,
           whatsapp: (c['whatsapp'] as String?) ?? '',
           status: CoManagerStatus.values.byName(c['status'] as String),
+          account: c['user_id'] as String?,
+          invitedAt: _time(c['created_at']),
+          answeredAt: _time(c['answered_at']),
         ),
     ],
   );

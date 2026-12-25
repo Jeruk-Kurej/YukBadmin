@@ -22,6 +22,10 @@ String formatDate(DateTime d) =>
 /// "Rabu, 18 November 2026", untuk tagihan dan riwayatnya.
 String formatFullDate(DateTime d) => '${formatDate(d)} ${d.year}';
 
+/// "18 November 2026"
+String formatLongDate(DateTime d) =>
+    '${d.day} ${monthNames[d.month - 1]} ${d.year}';
+
 /// Selisih tanggal, tanpa melihat jamnya: dari Senin malam ke Selasa pagi
 /// sudah 1 hari.
 int calendarDays(DateTime from, DateTime to) => DateTime.utc(
@@ -104,6 +108,7 @@ class Member {
     String? photoPath,
     bool clearPhoto = false,
     String? account,
+    bool clearAccount = false,
   }) => Member(
     id: id,
     name: name ?? this.name,
@@ -111,7 +116,7 @@ class Member {
     level: clearLevel ? null : (level ?? this.level),
     whatsapp: clearWhatsapp ? null : (whatsapp ?? this.whatsapp),
     photoPath: clearPhoto ? null : (photoPath ?? this.photoPath),
-    account: account ?? this.account,
+    account: clearAccount ? null : (account ?? this.account),
   );
 }
 
@@ -1094,17 +1099,45 @@ class CoManager {
     required this.id,
     required this.name,
     required this.whatsapp,
+    this.account,
     this.status = CoManagerStatus.diundang,
+    this.invitedAt,
+    this.answeredAt,
   });
 
   final String id;
   final String name;
 
-  /// Nomor ternormalisasi (62...).
+  /// Nomor ternormalisasi (62...). Kosong kalau tidak diisi.
   final String whatsapp;
+
+  /// Akunnya (lihat [Member.account]). Null untuk undangan lama yang hanya
+  /// berisi nomor WhatsApp dan tidak bisa dijawab di app.
+  final String? account;
   final CoManagerStatus status;
+  final DateTime? invitedAt;
+
+  /// Kapan undangannya dijawab.
+  final DateTime? answeredAt;
 
   String get initials => initialsOf(name);
+  bool get active => status == CoManagerStatus.aktif;
+
+  /// Undangannya belum dijawab.
+  bool get pending => !active && answeredAt == null;
+
+  /// Undangannya ditolak. Tetap tercatat supaya pemilik PB tahu.
+  bool get declined => !active && answeredAt != null;
+
+  CoManager answered(DateTime at, {required bool accept}) => CoManager(
+    id: id,
+    name: name,
+    whatsapp: whatsapp,
+    account: account,
+    status: accept ? CoManagerStatus.aktif : status,
+    invitedAt: invitedAt,
+    answeredAt: at,
+  );
 }
 
 /// Semua data PB yang dikelola pengguna.
@@ -1125,8 +1158,12 @@ class ManageState {
   final List<Member> members;
   final List<SessionEvent> events;
 
-  /// Pengurus selain pemilik. Pemilik adalah pengguna yang mendaftarkan PB.
+  /// Pengurus selain pemilik, termasuk yang baru diundang. Pemilik adalah
+  /// pengguna yang mendaftarkan PB.
   final List<CoManager> coManagers;
+
+  /// Yang benar-benar ikut mengurus.
+  int get helpers => coManagers.where((c) => c.active).length;
 
   /// Bukti transfer yang menunggu dicek, di semua sesi.
   int get proofsToCheck => events.fold(0, (sum, e) => sum + e.proofsToCheck);

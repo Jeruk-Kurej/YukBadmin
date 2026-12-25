@@ -87,6 +87,35 @@ abstract final class CacheKeys {
   static const pushAccount = 'v1.pushAccount';
   static const pushAddress = 'v1.pushAddress';
   static const trialReminderDismissed = 'v1.trialReminderDismissed';
+  static const joinStatus = 'v1.joinStatus';
+  static const accountId = 'v1.accountId';
+
+  /// Yang disimpan per akun (lihat `accountCacheKey`). Semuanya dibuang saat
+  /// akunnya dihapus.
+  static const perAccount = [
+    preferences,
+    saved,
+    contacted,
+    joinStatus,
+    membership,
+    seenPromotions,
+    shownAlerts,
+    avatar,
+    profilePublic,
+    shareInterest,
+    look,
+    playerTourSeen,
+    guideSeen,
+    manage,
+    manageStash,
+    manageQueue,
+    managedPbs,
+    pbPlusLimitSince,
+    pbPlusHintsClosed,
+    ownShop,
+    trialReminderDismissed,
+    accountId,
+  ];
 }
 
 /// Membaca nilai JSON dari cache. Data rusak atau versi lama diabaikan

@@ -1,5 +1,6 @@
 import '../../club/data/club_models.dart';
 import '../../manage/data/manage_models.dart';
+import '../../manage/data/manager_invite.dart';
 import '../../pb/data/pb_models.dart' show dayNames, dayShort;
 import '../../../core/widgets/yb_widgets.dart' show formatRupiah;
 
@@ -77,6 +78,8 @@ class PlayerNotice {
     this.due,
     this.deadline,
     this.dues = const [],
+    this.invite,
+    this.answer,
     DateTime? arrived,
     this.arrivalKnown = true,
     String? route,
@@ -117,6 +120,16 @@ class PlayerNotice {
   /// Semua iuran dalam satu transfer yang kurang. Kosong untuk kabar lain.
   final List<Due> dues;
 
+  /// Undangan jadi pengurus untuk akun ini.
+  final ManagerInvite? invite;
+
+  /// Jawaban atas undangan dari PB milik akun ini.
+  final InviteAnswer? answer;
+
+  /// Nama PB di kabar pengurus. PB-nya belum tentu ada di daftar yang sudah
+  /// dimuat.
+  String? get pbName => invite?.pbName ?? answer?.pbName;
+
   /// Yang masih harus dibayar menurut kabar ini.
   int get amount => dues.isEmpty
       ? due?.remaining ?? 0
@@ -125,21 +138,83 @@ class PlayerNotice {
   bool get needsAction => action != null;
 }
 
-enum NoticeKind { session, rejected, short, unpaid, reminder, paid, followUp }
+enum NoticeKind {
+  session,
+  rejected,
+  short,
+  unpaid,
+  reminder,
+  paid,
+  followUp,
+  newOwner,
+  managerInvite,
+  managerAnswer,
+}
 
 /// Notifikasi pemain dari data PB-ku: sesi 2 hari ke depan yang belum
 /// dijawab, bukti yang ditolak, transfer yang kurang, iuran belum dibayar, dan iuran yang baru
 /// tercatat lunas (7 hari terakhir). [followUps] berisi PB yang sudah
 /// dihubungi tapi masih menunggu balasan pengurus lebih dari 2 hari.
+/// [inherited] berisi PB yang baru diteruskan ke akun ini dan belum diisi
+/// nomor WhatsApp-nya. [managers] berisi undangan jadi pengurus dan
+/// jawabannya; judul dan isinya sama dengan notifikasi HP dari server
+/// (`20261225100000_undangan_pengurus.sql`).
 List<PlayerNotice> playerNotices(
   List<Membership> memberships,
   DateTime now,
   Map<String, String> pbNames, {
   List<(String, DateTime)> followUps = const [],
+  List<({String id, String name})> inherited = const [],
+  ManagerNews managers = const ManagerNews(),
 }) {
   // Jam HP bisa sedikit tertinggal dari server.
   DateTime notLater(DateTime t) => t.isAfter(now) ? now : t;
   final out = <PlayerNotice>[
+    for (final pb in inherited)
+      PlayerNotice(
+        pbId: pb.id,
+        title: 'Kamu sekarang pemilik ${pb.name}',
+        message:
+            'Isi nomor WhatsApp dan cara bayarnya supaya member bisa '
+            'menghubungimu.',
+        // Server tidak mencatat kapan PB-nya diteruskan. Waktunya tetap, supaya
+        // di HP dikabarkan sekali saja.
+        time: DateTime(2026),
+        arrived: now,
+        arrivalKnown: false,
+        kind: NoticeKind.newOwner,
+        action: 'Isi sekarang',
+        route: '/kelola/profil',
+      ),
+    for (final i in managers.invites)
+      PlayerNotice(
+        pbId: i.pbId,
+        title: 'Kamu diajak jadi pengurus 🏸',
+        message:
+            '${i.from.isEmpty ? 'Pemilik' : i.from} mengajakmu ikut mengurus '
+            '${i.pbName}. Buka app untuk menjawab.',
+        time: i.at,
+        arrived: notLater(i.at),
+        kind: NoticeKind.managerInvite,
+        action: 'Jawab sekarang',
+        invite: i,
+        route: '/kelola/beranda',
+      ),
+    for (final a in managers.answers)
+      PlayerNotice(
+        pbId: a.pbId,
+        title: a.accepted
+            ? '${a.name} sekarang pengurus 🎉'
+            : '${a.name} belum bisa jadi pengurus',
+        message: a.accepted
+            ? 'Sekarang kalian mengurus ${a.pbName} bersama.'
+            : 'Kamu bisa mengajak member lain di ${a.pbName}.',
+        time: a.at,
+        arrived: notLater(a.at),
+        kind: NoticeKind.managerAnswer,
+        answer: a,
+        route: '/kelola/pengurus',
+      ),
     for (final (pbId, since) in followUps)
       PlayerNotice(
         pbId: pbId,
@@ -365,6 +440,24 @@ String? noticeAge(PlayerNotice n, DateTime now) {
       (text: text, overdue: null);
 
   final e = n.event;
+  if (n.kind == NoticeKind.newOwner) {
+    return plain(
+      'PB ini diteruskan ke kamu, jadi sekarang kamu pemiliknya. ${n.message}',
+    );
+  }
+  if (n.invite case final invite?) {
+    return plain(
+      '${invite.from.isEmpty ? 'Pemilik PB' : invite.from} mengajakmu jadi '
+      'pengurus. Mau bantu atur jadwal dan iurannya?',
+    );
+  }
+  if (n.answer case final answer?) {
+    return plain(
+      answer.accepted
+          ? '${answer.name} sekarang ikut mengurus PB ini.'
+          : '${answer.name} belum bisa jadi pengurus.',
+    );
+  }
   if (e == null) {
     final days = now.difference(n.time).inDays;
     return plain(
@@ -402,7 +495,10 @@ String? noticeAge(PlayerNotice n, DateTime now) {
       return plain(
         'Iuran ${formatRupiah(n.due!.amount)} untuk $session sudah lunas.',
       );
-    case NoticeKind.followUp:
+    case NoticeKind.followUp ||
+        NoticeKind.newOwner ||
+        NoticeKind.managerInvite ||
+        NoticeKind.managerAnswer:
       return plain(n.message);
   }
 }
@@ -465,6 +561,9 @@ String noticeContents(Iterable<PlayerNotice> notices) {
       ({NoticeKind.session}, 'ajakan main'),
       ({NoticeKind.paid}, 'iuran lunas'),
       ({NoticeKind.followUp}, 'PB belum membalas'),
+      ({NoticeKind.newOwner}, 'serah terima PB'),
+      ({NoticeKind.managerInvite}, 'ajakan jadi pengurus'),
+      ({NoticeKind.managerAnswer}, 'jawaban ajakan'),
     ])
       // Angka dan kata pertamanya tidak terpisah baris.
       if (count(kinds) case final n when n > 0) '$n\u00A0$label',
