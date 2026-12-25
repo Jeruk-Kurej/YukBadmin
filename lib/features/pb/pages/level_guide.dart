@@ -108,7 +108,7 @@ class LevelHelpButton extends StatelessWidget {
         foregroundColor: YbColors.primaryDark,
       ),
       onPressed: () => showLevelGuide(context),
-      icon: const Icon(Icons.help_outline, size: 18),
+      icon: const Icon(Icons.help_outline_rounded, size: 18),
       label: Text(
         label,
         style: YbText.body(
@@ -227,9 +227,9 @@ class _RangeExample extends StatelessWidget {
             children: [
               TextSpan(
                 text: 'D–B',
-                style: TextStyle(
+                style: YbText.body(
+                  weight: FontWeight.w700,
                   color: YbColors.accent,
-                  fontWeight: FontWeight.w700,
                 ),
               ),
               const TextSpan(
