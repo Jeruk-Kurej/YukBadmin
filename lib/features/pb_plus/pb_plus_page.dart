@@ -11,6 +11,7 @@ import '../../core/widgets/yb_brand.dart'
     show YbCollapsingTitle, YbNightBar, YbSheetHeader;
 import '../../core/widgets/yb_widgets.dart';
 import '../competition/data/competition_models.dart' show shortDate;
+import '../manage/data/manage_models.dart' show formatLongDate;
 import '../manage/pages/manage_widgets.dart'
     show BottomActionBar, YbGlassBottomLayout;
 import '../manage/state/manage_providers.dart';
@@ -287,7 +288,7 @@ class _PlanHeader extends StatelessWidget {
               s.plus
                   ? s.planUntil == null
                         ? 'Aktif'
-                        : 'Berlaku sampai ${shortDate(s.planUntil!)}'
+                        : 'Berlaku sampai ${formatLongDate(s.planUntil!)}'
                               '${left == null ? '' : ' · $left hari lagi'}'
                   : 'Member aktif ${s.activeMembers} dari ${s.memberLimit}',
               style: YbText.body(
@@ -387,11 +388,16 @@ class _PlanTable extends StatelessWidget {
     final rows = <_PlanRow>[
       (label: 'Member aktif', free: '${c.memberLimit}', plus: 'Tanpa batas'),
       (label: 'Pengurus', free: '${c.managersFree}', plus: '${c.managersPlus}'),
+      (
+        label: 'Foto catatan dibaca AI',
+        free: '${c.notesFree} foto',
+        plus: 'Bebas',
+      ),
       (label: 'Laporan kas bulanan', free: null, plus: _yes),
-      (label: 'Rekap kehadiran', free: null, plus: _yes),
+      (label: 'Rekap kehadiran 90 hari', free: null, plus: _yes),
       (label: 'Salin laporan ke Excel', free: null, plus: _yes),
-      (label: 'Kabar iuran telat', free: null, plus: _yes),
-      (label: 'Label di kartu PB', free: null, plus: _yes),
+      (label: 'Kabar iuran belum dibayar', free: null, plus: _yes),
+      (label: 'Label PB Plus di samping nama', free: null, plus: _yes),
     ];
     final onLane = YbColors.onNight.withValues(alpha: 0.18);
     return YbCard(
@@ -506,6 +512,16 @@ class _PlanTable extends StatelessWidget {
     ),
   );
 
+  Widget _planText(String text, bool onNight) => Text(
+    text,
+    textAlign: TextAlign.center,
+    style: YbText.body(
+      size: 14,
+      weight: FontWeight.w700,
+      color: onNight ? YbColors.onNight : YbColors.ink,
+    ),
+  );
+
   Widget _planValue(String? value, double width, {bool onNight = false}) =>
       SizedBox(
         width: width,
@@ -523,15 +539,12 @@ class _PlanTable extends StatelessWidget {
                 size: 22,
                 color: onNight ? YbColors.accent : YbColors.ink,
               ),
-              final text => Text(
-                text,
-                textAlign: TextAlign.center,
-                style: YbText.body(
-                  size: 14,
-                  weight: FontWeight.w700,
-                  color: onNight ? YbColors.onNight : YbColors.ink,
-                ),
+              // Satu kata mengecil, tidak patah, saat huruf HP dibesarkan.
+              final text when !text.contains(' ') => FittedBox(
+                fit: BoxFit.scaleDown,
+                child: _planText(text, onNight),
               ),
+              final text => _planText(text, onNight),
             },
           ),
         ),
@@ -554,6 +567,15 @@ class _PlanNotes extends StatelessWidget {
           'Dua-duanya bisa mencatat kehadiran dan iuran, mengirim pengingat '
           'otomatis ke member, dan tampil di Cari PB.',
           style: YbText.body(size: 14),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          status.plus
+              ? 'Foto AI dijaga sampai ${c.notesPlus} foto per bulan supaya '
+                    'tidak disalahgunakan.'
+              : '${c.notesFree} foto AI di PB Gratis untuk mencoba, sekali '
+                    'saja. Di PB Plus sampai ${c.notesPlus} foto per bulan.',
+          style: YbText.body(size: 14, color: YbColors.muted),
         ),
         if (!status.plus) ...[
           const SizedBox(height: 8),

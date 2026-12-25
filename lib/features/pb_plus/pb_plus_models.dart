@@ -12,6 +12,8 @@ class PbPlusConfig {
     this.graceDays = 30,
     this.managersFree = 1,
     this.managersPlus = 5,
+    this.notesFree = 5,
+    this.notesPlus = 100,
   });
 
   static const fallback = PbPlusConfig();
@@ -26,6 +28,11 @@ class PbPlusConfig {
   final int graceDays;
   final int managersFree;
   final int managersPlus;
+
+  /// Foto catatan yang dibaca AI: percobaan sekali saja untuk PB Gratis, dan
+  /// batas pengaman per bulan untuk PB Plus.
+  final int notesFree;
+  final int notesPlus;
 
   /// Berapa bulan gratis kalau membayar setahun dibanding bulanan.
   int get yearFreeMonths {
@@ -44,6 +51,8 @@ class PbPlusConfig {
       graceDays: m['grace_days'] ?? d.graceDays,
       managersFree: m['managers_free'] ?? d.managersFree,
       managersPlus: m['managers_plus'] ?? d.managersPlus,
+      notesFree: m['notes_free'] ?? d.notesFree,
+      notesPlus: m['notes_plus'] ?? d.notesPlus,
     );
   }
 }
@@ -58,6 +67,7 @@ class PbPlusStatus {
     this.planUntil,
     this.graceUntil,
     this.blocked = false,
+    this.notesUsed = 0,
   });
 
   final bool plus;
@@ -72,6 +82,15 @@ class PbPlusStatus {
 
   /// Member baru sedang ditahan (batas tercapai dan masa tenggang habis).
   final bool blocked;
+
+  /// Foto catatan yang sudah dibaca AI: sejak awal untuk PB Gratis, bulan ini
+  /// untuk PB Plus.
+  final int notesUsed;
+
+  int get notesLeft {
+    final left = (plus ? config.notesPlus : config.notesFree) - notesUsed;
+    return left < 0 ? 0 : left;
+  }
 
   int get memberLimit => config.memberLimit;
 
@@ -109,6 +128,7 @@ class PbPlusStatus {
       activeMembers: j['active_members'] as int,
       graceUntil: time(j['grace_until']),
       blocked: j['blocked'] as bool,
+      notesUsed: (j['notes_used'] as int?) ?? 0,
       config: PbPlusConfig(
         priceMonth: j['price_month'] as int,
         priceYear: j['price_year'] as int,
@@ -116,6 +136,8 @@ class PbPlusStatus {
         managersFree: j['managers_free'] as int,
         managersPlus: j['managers_plus'] as int,
         graceDays: PbPlusConfig.fallback.graceDays,
+        notesFree: (j['notes_free'] as int?) ?? PbPlusConfig.fallback.notesFree,
+        notesPlus: (j['notes_plus'] as int?) ?? PbPlusConfig.fallback.notesPlus,
       ),
     );
   }

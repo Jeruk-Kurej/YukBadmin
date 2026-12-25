@@ -48,6 +48,18 @@ class WeekStat {
   final int contacts;
 }
 
+/// Seberapa lengkap statistiknya, mengikuti paket toko (`shop_stats_level`).
+enum StatsLevel {
+  /// Dilihat, dibuka, dan tekan WhatsApp.
+  basic,
+
+  /// Ditambah produk teratas, per minggu, dan asal pengunjung.
+  plus,
+
+  /// Ditambah nama peminat yang mengizinkan.
+  pro,
+}
+
 /// Ringkasan 30 hari terakhir untuk satu toko, hasil `shop_stats`.
 class ShopStats {
   const ShopStats({
@@ -57,8 +69,10 @@ class ShopStats {
     this.topProducts = const [],
     this.weekly = const [],
     this.sources = const {},
+    this.level = StatsLevel.pro,
   });
 
+  final StatsLevel level;
   final int impressions;
   final int taps;
   final int contacts;
@@ -83,6 +97,10 @@ class ShopStats {
       if (source != null) sources[source] = n(r['taps']);
     }
     return ShopStats(
+      level: StatsLevel.values.firstWhere(
+        (l) => l.name == json['level'],
+        orElse: () => StatsLevel.pro,
+      ),
       impressions: n(json['impressions']),
       taps: n(json['taps']),
       contacts: n(json['contacts']),

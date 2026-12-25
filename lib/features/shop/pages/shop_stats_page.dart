@@ -152,12 +152,71 @@ class _StatsContent extends ConsumerWidget {
           ),
           const SizedBox(height: 28),
         ],
-        const YbSectionTitle('Peminat'),
-        const SizedBox(height: 4),
-        _Interested(shopId: shopId),
+        switch (stats.level) {
+          StatsLevel.basic => _MoreStats(
+            title: 'Statistik lengkap ada di Plus',
+            points: const [
+              'Produk yang paling sering dibuka',
+              'Grafik per minggu',
+              'Pengunjung datang dari mana',
+            ],
+          ),
+          StatsLevel.plus => _MoreStats(
+            title: 'Nama peminat ada di Pro',
+            points: const ['Pemain yang mengizinkan namanya dilihat toko'],
+          ),
+          StatsLevel.pro => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const YbSectionTitle('Peminat'),
+              const SizedBox(height: 4),
+              _Interested(shopId: shopId),
+            ],
+          ),
+        },
       ],
     );
   }
+}
+
+/// Statistik yang ada di paket berikutnya, dengan jalan ke halaman Paket toko.
+class _MoreStats extends StatelessWidget {
+  const _MoreStats({required this.title, required this.points});
+
+  final String title;
+  final List<String> points;
+
+  @override
+  Widget build(BuildContext context) => YbCard(
+    look: YbCardLook.edged,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(title, style: YbText.display(size: 18)),
+        for (final p in points)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  Icons.lock_outline_rounded,
+                  size: 18,
+                  color: YbColors.muted,
+                ),
+                const SizedBox(width: 8),
+                Expanded(child: Text(p, style: YbText.body(size: 14))),
+              ],
+            ),
+          ),
+        const SizedBox(height: 14),
+        OutlinedButton(
+          onPressed: () => context.push('/toko-saya/paket'),
+          child: const Text('Lihat paket toko'),
+        ),
+      ],
+    ),
+  );
 }
 
 /// "1.280"
@@ -202,6 +261,7 @@ class _Funnel extends StatelessWidget {
                       ),
                     ),
                   ),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
