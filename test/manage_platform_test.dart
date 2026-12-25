@@ -213,13 +213,13 @@ void main() {
       semantics.dispose();
     }, variant: _both);
 
-    testWidgets('kuota sesi: area sentuh cukup dan ada aksi tekan', (
+    testWidgets('ubah sesi: area sentuh cukup dan ada aksi tekan', (
       tester,
     ) async {
       final semantics = tester.ensureSemantics();
       await start(tester);
       final node = tester.getSemantics(
-        find.bySemanticsLabel(RegExp('kuota pemain')).first,
+        find.bySemanticsLabel(RegExp('Ubah sesi')).first,
       );
       expect(node.rect.height, greaterThanOrEqualTo(ybMinTap));
       expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);

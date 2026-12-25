@@ -1,3 +1,5 @@
+import 'dart:async' show unawaited;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,6 +15,7 @@ import 'package:yukbadmin/features/payment/purchase_channel.dart';
 import 'package:yukbadmin/main.dart';
 import 'package:yukbadmin/core/data/local_store.dart';
 import 'package:yukbadmin/features/competition/data/competition_models.dart';
+import 'package:yukbadmin/features/competition/data/competition_repository.dart';
 import 'package:yukbadmin/features/competition/state/competition_providers.dart';
 import 'package:yukbadmin/features/manage/state/manage_providers.dart';
 import 'package:yukbadmin/features/pb/state/providers.dart';
@@ -696,6 +699,168 @@ void main() {
       }
       c.read(routerProvider).go('/admin/lomba');
       await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('hapus dan riwayat lomba', () {
+    Competition lomba(
+      String id,
+      CompetitionStatus status, {
+      DateTime? end,
+      DateTime? updatedAt,
+      bool promoted = false,
+    }) => Competition(
+      id: id,
+      title: 'Lomba $id',
+      organizer: 'Panitia Uji',
+      city: 'Surabaya',
+      venue: 'GOR Uji',
+      startDate: end ?? DateTime(2027, 1, 20),
+      endDate: end ?? DateTime(2027, 1, 20),
+      registrationDeadline: end ?? DateTime(2027, 1, 10),
+      categories: 'Ganda putra',
+      entryFee: 0,
+      contactWhatsapp: '6281234567890',
+      status: status,
+      promoted: promoted,
+      createdBy: 'bryan@contoh.id',
+      createdAt: DateTime(2026, 9),
+      updatedAt: updatedAt,
+    );
+
+    test('riwayat terhapus 30 hari setelah berhenti', () {
+      final batal = lomba(
+        'a',
+        CompetitionStatus.dibatalkan,
+        updatedAt: DateTime(2026, 11, 20),
+      );
+      expect(batal.removeAt(_now), DateTime(2026, 12, 20));
+      expect(lomba('b', CompetitionStatus.tayang).removeAt(_now), isNull);
+      expect(
+        lomba(
+          'c',
+          CompetitionStatus.tayang,
+          end: DateTime(2026, 11, 30),
+        ).removeAt(_now),
+        DateTime(2026, 12, 31),
+      );
+      expect(
+        lomba(
+          'd',
+          CompetitionStatus.menungguBayar,
+        ).copyWith(approvedAt: DateTime(2026, 11, 20)).removeAt(_now),
+        DateTime(2026, 12, 27),
+      );
+    });
+
+    test('yang lewat 30 hari dibuang, yang lain tetap', () async {
+      final repo = LocalCompetitionRepository(MemoryLocalStore(), () => _now);
+      final lama = await repo.save(lomba('x', CompetitionStatus.ditolak));
+      expect((await repo.fetchAll()).any((c) => c.id == lama.id), isTrue);
+      final nanti = LocalCompetitionRepository(
+        repo.store,
+        () => _now.add(const Duration(days: 31)),
+      );
+      expect((await nanti.fetchAll()).any((c) => c.id == lama.id), isFalse);
+    });
+
+    Future<ProviderContainer> open(
+      WidgetTester tester,
+      String route,
+      List<Competition> list, {
+      bool admin = false,
+      Size size = const Size(390, 844),
+      double text = 1,
+    }) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = text;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            nowProvider.overrideWithValue(() => _now),
+            if (admin) isAdminProvider.overrideWith((ref) async => true),
+          ],
+          child: const YukBadminApp(),
+        ),
+      );
+      final c = ProviderScope.containerOf(
+        tester.element(find.byType(YukBadminApp)),
+      );
+      c.read(sessionProvider.notifier).signInDemo();
+      await tester.pumpAndSettle();
+      await c.read(competitionsProvider.future);
+      for (final l in list) {
+        await c.read(competitionsProvider.notifier).save(l);
+      }
+      c.read(routerProvider).go(route);
+      await tester.pumpAndSettle();
+      return c;
+    }
+
+    Future<void> tap(WidgetTester tester, Finder f) async {
+      for (var i = 0; i < 20 && f.evaluate().isEmpty; i++) {
+        await tester.drag(find.byType(Scrollable).last, const Offset(0, -250));
+        await tester.pumpAndSettle();
+      }
+      await tester.ensureVisible(f);
+      await tester.pumpAndSettle();
+      await tester.tap(f);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('pembuat diberi tahu uang promosi tidak kembali', (
+      tester,
+    ) async {
+      final c = await open(tester, '/info-lomba/x', [
+        lomba('x', CompetitionStatus.tayang, promoted: true),
+      ]);
+      await tap(tester, find.text('Hapus lomba'));
+      expect(
+        find.textContaining('Uang promosinya tidak kembali.'),
+        findsOneWidget,
+      );
+      await tap(tester, find.text('Hapus'));
+      expect(c.read(competitionByIdProvider('x')).value, isNull);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('admin menghapus dari formulir ubah', (tester) async {
+      final c = await open(tester, '/admin/lomba', [
+        lomba('x', CompetitionStatus.tayang),
+      ], admin: true);
+      unawaited(c.read(routerProvider).push('/admin/lomba/x'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Hapus lomba'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Hapus'));
+      await tester.pumpAndSettle();
+      expect(c.read(competitionByIdProvider('x')).value, isNull);
+    });
+
+    testWidgets('Lombaku memisahkan riwayat, muat di layar kecil', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        '/lombaku',
+        [
+          lomba('jalan', CompetitionStatus.menungguTinjauan),
+          lomba('batal', CompetitionStatus.dibatalkan),
+        ],
+        size: const Size(320, 640),
+        text: 1.3,
+      );
+      await tap(tester, find.text('Lomba batal'));
+      final sendiri = find.textContaining('Terhapus sendiri 1 Januari 2027');
+      for (var i = 0; i < 20 && sendiri.evaluate().isEmpty; i++) {
+        await tester.drag(find.byType(Scrollable).last, const Offset(0, -250));
+        await tester.pumpAndSettle();
+      }
+      expect(sendiri, findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

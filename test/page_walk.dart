@@ -255,7 +255,7 @@ class PageWalk {
             .first
             .id;
     final id = switch (path) {
-      '/pb-ku/:pbId' || '/pb/:id' => 'pb-smash-surabaya',
+      '/pb-ku/:pbId' || '/pb/:id' || '/admin/pb/:id' => 'pb-smash-surabaya',
       '/produk/:id' => await product(),
       '/toko/:id' || '/admin/toko/:id' => (await tester.runAsync(
         () => c.read(shopsProvider.future),
@@ -309,6 +309,7 @@ class PageWalk {
     '/toko-saya/produk',
     '/toko-saya/akun',
     '/admin/konten',
+    '/admin/pb',
     '/admin/lomba',
     '/admin/toko',
     '/admin/akun',

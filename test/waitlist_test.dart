@@ -261,12 +261,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Konfirmasi: 1/1 ikut · 1 menunggu'), findsOneWidget);
 
-      await tap(tester, find.text('Kuota 1 · Ubah'));
-      await tester.enterText(find.byType(TextFormField), '0');
-      await tap(tester, find.text('Simpan'));
+      await tap(tester, find.text('Ubah sesi'));
+      await tester.enterText(find.byType(TextFormField).last, '0');
+      await tap(tester, find.text('Simpan perubahan'));
       expect(find.text('Isi angka minimal 1, atau kosongkan.'), findsOneWidget);
-      await tester.enterText(find.byType(TextFormField), '2');
-      await tap(tester, find.text('Simpan'));
+      await tester.enterText(find.byType(TextFormField).last, '2');
+      await tap(tester, find.text('Simpan perubahan'));
       final e = c.read(manageProvider).events.single;
       expect(e.quota, 2);
       expect(e.rsvps[budi.id], Rsvp.ikut);
