@@ -159,6 +159,7 @@ class ShopFieldsState extends ConsumerState<ShopFields> {
               decoration: const InputDecoration(
                 hintText: 'Misal: Toko Gesit Sport',
               ),
+              autovalidateMode: AutovalidateMode.onUserInteractionIfError,
               validator: (v) => (v ?? '').trim().length < 3
                   ? 'Isi nama toko, minimal 3 huruf.'
                   : null,
@@ -177,6 +178,7 @@ class ShopFieldsState extends ConsumerState<ShopFields> {
               decoration: const InputDecoration(
                 hintText: 'Misal: 0821 5555 0101',
               ),
+              autovalidateMode: AutovalidateMode.onUserInteractionIfError,
               validator: (v) => normalizeWhatsapp(v ?? '') == null
                   ? 'Isi nomor ponsel yang benar, misalnya 0821 5555 0101.'
                   : null,
@@ -186,6 +188,7 @@ class ShopFieldsState extends ConsumerState<ShopFields> {
             label: 'Lokasi toko',
             child: FormField<PbLocation>(
               initialValue: _location,
+              autovalidateMode: AutovalidateMode.onUserInteractionIfError,
               validator: (_) => _location == null || _location!.district.isEmpty
                   ? 'Cari lokasi toko atau tempel link Google Maps, lalu pilih hasilnya.'
                   : null,
@@ -216,6 +219,7 @@ class ShopFieldsState extends ConsumerState<ShopFields> {
               decoration: const InputDecoration(
                 hintText: 'Misal: Jl. Raya Nginden No. 12, Surabaya',
               ),
+              autovalidateMode: AutovalidateMode.onUserInteractionIfError,
               validator: (v) => (v ?? '').trim().length < 10
                   ? 'Isi alamat lengkap, termasuk nama jalan dan nomor.'
                   : null,
@@ -234,6 +238,7 @@ class ShopFieldsState extends ConsumerState<ShopFields> {
           const SizedBox(height: 10),
           FormField<OpeningHours>(
             initialValue: _hours,
+            autovalidateMode: AutovalidateMode.onUserInteractionIfError,
             validator: (_) => _hours.error,
             builder: (field) => OpeningHoursField(
               value: _hours,

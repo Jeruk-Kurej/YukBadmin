@@ -176,17 +176,21 @@ class YbShared extends StatelessWidget {
   Widget _still() {
     if (child != null) return child!;
     final height = pictureHeight;
+    // Gambar dan latarnya berhenti sedikit di atas tepi bawah lembar. Tinggi
+    // kepala sering pecahan piksel; tanpa ini ada garis gelap tipis di
+    // batasnya dengan isi halaman.
+    final under = sheet == null ? 0.0 : 1.0;
     return Stack(
       // Tingginya mengikuti tulisan, atau mengikuti tempatnya kalau sudah pasti.
       fit: over == null ? StackFit.expand : StackFit.passthrough,
       children: [
-        if (back != null) Positioned.fill(child: back!),
+        if (back != null) Positioned.fill(bottom: under, child: back!),
         if (picture != null)
           Positioned(
             left: 0,
             right: 0,
             top: 0,
-            bottom: height == null ? 0 : null,
+            bottom: height == null ? under : null,
             height: height,
             child: YbShaded(
               shades: shades,
