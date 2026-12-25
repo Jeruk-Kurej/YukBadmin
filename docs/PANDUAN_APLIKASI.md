@@ -232,6 +232,7 @@ Di Beranda berupa kartu yang digeser; "Lihat semua" membuka daftar dua kolom (sa
   2. Status "Menunggu tinjauan" (belum ada tombol bayar).
   3. Admin menyetujui atau menolak dengan alasan. Yang ditolak bisa diperbaiki lalu diajukan ulang.
   4. Setelah disetujui, penyelenggara membayar **Rp25.000** dalam 7 hari, atau lewat batas dan kedaluwarsa.
+- **Hapus lomba**: pembuatnya atau admin. Lomba yang selesai, batal, ditolak, atau diturunkan pindah ke "Riwayat" di Lombaku dan terhapus sendiri setelah 30 hari.
   5. Setelah lunas, lomba tayang di Info lomba dan Beranda.
 - Validasi contoh: "Isi nama lombanya.", "Pilih tanggal mulai.", "Tambahkan poster supaya tim bisa meninjau lombamu.", tanggal selesai tidak boleh sebelum mulai.
 - **Lombaku** (Akun, mode Pemain dan Pengurus): status semua lomba yang pernah dipromosikan.
@@ -276,7 +277,7 @@ Hero berbusur dengan nama PB dan panel angka; sorotan yang perlu ditindak (bukti
 - Daftar member dengan avatar, level, jenis (tetap atau insidental).
 - Tambah member: nama, nomor WhatsApp (ganda ditolak), level, jenis, foto. Pengurus yang ikut main bisa tercatat sebagai member.
 - Detail member: riwayat hadir dan iuran, ubah, hapus dengan konfirmasi.
-- **Impor catatan** (`/impor`): tempel teks dari chat atau Sheets, atau foto catatan (dibaca Gemini). Hasil diperiksa pengurus dalam daftar berkelompok dengan ikon peringatan sebelum disimpan; ada "Ulangi dari awal".
+- **Impor catatan** (`/impor`): tempel teks dari chat atau Sheets, atau foto catatan (dibaca Gemini). PB Gratis dapat 5 foto percobaan, sekali saja; PB Plus bebas, dijaga 100 foto per bulan. Jatah yang sama dipakai Catat dari foto di Iuran sesi, dan foto yang gagal dibaca tidak dihitung. Hasil diperiksa pengurus dalam daftar berkelompok dengan ikon peringatan sebelum disimpan; ada "Ulangi dari awal".
 
 ### 7.4 Jadwal (`/kelola/jadwal`)
 
@@ -299,6 +300,8 @@ Keputusan produk: **iuran dicatat per sesi per orang**, nominal diisi pengurus. 
 
 - **Profil PB** (`/kelola/profil`): semua isian pendaftaran, foto sampai 6 (foto pertama jadi sampul), cara bayar iuran. Juga bisa diubah langsung dari Detail PB.
 - **Pengurus PB** (`/kelola/pengurus`): pemilik dan pengurus lain. Pemilik mengundang member yang punya akun lewat notifikasi app; orangnya menjawab Terima atau Tolak di Notifikasi, dan pemilik mendapat kabar jawabannya. Undangan bisa dibatalkan, pengurus bisa dikeluarkan, dan pengurus undangan bisa berhenti sendiri. Pemilik bisa **menyerahkan PB** ke pengurus atau member lain tanpa menghapus akunnya. Pemilik barunya diminta mengisi nomor WhatsApp dan cara bayar sendiri.
+- **Hapus PB**: hanya pemilik. PB langsung hilang dari Cari PB, lalu terhapus permanen setelah 7 hari. Selama itu bisa dibatalkan.
+- **PB dinonaktifkan admin**: pengurus melihat alasannya dan bisa meminta tinjau ulang dari dalam app. Datanya tetap utuh.
 - **Lihat sebagai member** (`/kelola/lihat-member`): mencoba sisi member PB sendiri.
 
 ### 7.7 Sinkron
@@ -339,11 +342,11 @@ Masalah: toko perlu satu tempat untuk melihat paketnya, membayar penawaran, dan 
 
 **Harga paket** (per bulan, server menentukan harga di `admin_send_offer`):
 
-| Paket | Harga | Produk tampil |
-|---|---|---|
-| Basic | Rp29.000 | 5 |
-| Plus | Rp49.000 | 10 |
-| Pro | Rp99.000 | 25 |
+| Paket | Harga | Produk tampil | Statistik pengunjung |
+|---|---|---|---|
+| Basic | Rp29.000 | 5 | Dilihat, dibuka, tekan WhatsApp |
+| Plus | Rp49.000 | 10 | Ditambah produk teratas, grafik per minggu, asal pengunjung |
+| Pro | Rp99.000 | 25 | Ditambah nama peminat yang mengizinkan |
 | Kesepakatan khusus | diisi admin | diisi admin |
 
 Lama 1, 3, atau 6 bulan; potongan dan catatan opsional; total = harga × lama − potongan. Total Rp0 langsung mengaktifkan toko.
@@ -393,7 +396,11 @@ Segmen Tinjau, Tayang, Menunggu, Turun, Selesai. Tinjau berisi antrean pengajuan
 - Detail toko: data toko, produk, kotak permintaan ganti paket, **Chat via WhatsApp**, **Kirim penawaran** (atau "Kirim penawaran perpanjangan" untuk toko aktif), **Tolak pengajuan** dengan alasan, riwayat penawaran.
 - **Lembar Kirim penawaran**: pintasan "Masa coba 30 hari", pilihan paket, harga dan batas untuk Khusus (wajib diisi), lama, potongan (tidak boleh lebih dari total), catatan, pratinjau total ("Gratis" kalau 0).
 
-### 9.4 Ringkasan dan Riwayat pembayaran (Akun admin, `/admin/pembayaran`)
+### 9.4 PB (`/admin/pb`, `/admin/pb/:id`)
+
+Daftar semua PB dengan laporan dari pemain. Admin bisa menonaktifkan PB dengan alasan, mengaktifkannya lagi, dan menjawab permintaan tinjau ulang. Admin tidak bisa menghapus PB.
+
+### 9.5 Ringkasan dan Riwayat pembayaran (Akun admin, `/admin/pembayaran`)
 
 Kartu "Ringkasan <bulan>": pemasukan bulan ini (promosi lomba dan paket toko), rincian per jenis, jumlah toko tampil, lomba tayang, dan lomba menunggu bayar. Riwayat pembayaran berisi semua pembayaran dengan nominal dan status (Lunas, Menunggu, Gagal, Kedaluwarsa). Pembayaran mode lokal diberi label "demo".
 
@@ -417,7 +424,7 @@ Rincian lengkap ada di dokumen model bisnis ("Model Bisnis YukBadmin: Freemium P
 |---|---|---|
 | Paket toko | Basic Rp29.000, Plus Rp49.000, Pro Rp99.000 per bulan; masa coba 30 hari sampai Plus | Sudah |
 | Promosi lomba | Rp25.000 per lomba | Sudah |
-| PB Plus (freemium PB: batas 35 member aktif untuk PB Gratis, Program 20 PB Pertama) | lihat dokumen model bisnis | Belum, direncanakan sebagai "Rencana 2" |
+| PB Plus (PB Gratis: 35 member aktif, 1 pengurus, dan 5 foto catatan percobaan) | Rp49.000 per bulan atau Rp490.000 per tahun | Sudah |
 
 **Alur bayar (Midtrans Snap Sandbox):**
 1. App memanggil Edge Function `buat-pembayaran` (jenis `promosi_lomba`, `penawaran_toko`, atau `langganan_toko` versi lama). Server menghitung harga, bukan app.
@@ -442,7 +449,7 @@ Rincian lengkap ada di dokumen model bisnis ("Model Bisnis YukBadmin: Freemium P
 - **Storage**: `pb-media`, `toko-media`, `profil-media`, `lomba-media`, `artikel-media`.
 - **Edge Functions**: `baca-catatan` (Gemini), `buat-pembayaran`, `cek-pembayaran`, `notifikasi-midtrans`, `kirim-notifikasi` (Firebase). Secret `GEMINI_API_KEY`, `MIDTRANS_SERVER_KEY`, dan `FIREBASE_SERVICE_ACCOUNT` hanya di Supabase.
 - **Realtime**: `lib/app/realtime_sync.dart` mendengarkan `join_requests`, `members`, `session_events`, `rsvps`, `attendance`, `dues`, `competitions`, `shops`, `payments`, `articles`. Perubahan beruntun digabung dengan jeda 400 ms.
-- **Migrasi** di `supabase/migrations/`, dijalankan berurutan di SQL Editor oleh Hanzelius. Terakhir: `20261225090000_hapus_akun.sql` (belum dijalankan).
+- **Migrasi** di `supabase/migrations/`, dijalankan berurutan di SQL Editor oleh Hanzelius. Terakhir: `20261226100000_isi_langganan.sql`. Semuanya sudah dijalankan di server (25 Desember 2026).
 - **Pop up akun Google (Android)**: isi `GOOGLE_WEB_CLIENT_ID` di `env/dev.json` dengan client ID jenis Web, lalu buat OAuth client jenis Android di Google Cloud (package `com.oheb.yukbadmin` dan SHA-1 kunci di laptop yang membuat APK). Tanpa itu, login Google tetap lewat browser. iOS masih lewat browser.
 - **Auth**: Google (OAuth consent masih "Testing", test user ditambahkan manual) dan email. Redirect `com.oheb.yukbadmin://login-callback`.
 - Detail setup: `docs/SUPABASE.md`.
@@ -504,7 +511,7 @@ Acuan lengkap di `docs/DESIGN.md` dan Figma file `tHtwD5zOj78nGucjBPecnc`, halam
 - Lupa kata sandi belum jalan penuh.
 
 **Belum dikerjakan:**
-- Rencana 2 "PB Plus": halaman Paket PB, PB Plus di server, batas 35 member aktif dengan masa tenggang 30 hari, pengingat 30 dari 35, pratinjau fitur Plus, Program 20 PB Pertama, notifikasi masa gratis hampir habis.
+- Kerja sama toko dan PB ("Toko mitra PB"): aturannya masih menunggu keputusan tim.
 - Uji Midtrans Sandbox untuk penawaran toko dari HP, dan uji alur Paket toko di simulator iOS dan Android (termasuk sakelar rilis App Store).
 - Temuan kecil Paket toko:
   - semua penawaran Rp0 Basic/Plus/Pro dianggap masa coba;
