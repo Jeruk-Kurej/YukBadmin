@@ -174,7 +174,11 @@ class _AlwaysHint extends StatelessWidget {
           children: [
             Padding(
               padding: const EdgeInsets.only(top: 2),
-              child: Icon(Icons.lock_outline, size: 20, color: YbColors.error),
+              child: Icon(
+                Icons.lock_outline_rounded,
+                size: 20,
+                color: YbColors.error,
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(

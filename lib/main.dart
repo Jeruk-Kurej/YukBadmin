@@ -13,6 +13,7 @@ import 'app/router.dart';
 import 'app/smash_splash.dart';
 import 'app/theme.dart';
 import 'app/theme_mode.dart';
+import 'core/widgets/fit_text.dart';
 import 'core/widgets/idle_motion.dart';
 import 'core/data/local_store.dart';
 import 'core/data/supabase_config.dart';
@@ -211,6 +212,7 @@ class _YukBadminAppState extends ConsumerState<YukBadminApp>
           // "Kurangi Gerakan" di iPhone dilaporkan terpisah dari "hapus
           // animasi" di Android. Keduanya mematikan animasi app.
           data: media.copyWith(
+            textScaler: YbTextScaler(media.textScaler),
             disableAnimations:
                 media.disableAnimations ||
                 WidgetsBinding

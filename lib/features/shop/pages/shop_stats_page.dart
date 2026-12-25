@@ -16,7 +16,7 @@ import '../data/stats_models.dart';
 import '../state/stats_providers.dart';
 import 'shop_plan_page.dart' show ShopUnavailable;
 
-/// Baris "Statistik Pengunjung" yang membuka halaman statistik toko.
+/// Baris "Statistik pengunjung" yang membuka halaman statistik toko.
 class ShopStatsRow extends StatelessWidget {
   const ShopStatsRow({super.key});
 
@@ -24,7 +24,7 @@ class ShopStatsRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return YbListRow(
       icon: Icons.insights_outlined,
-      title: 'Statistik Pengunjung',
+      title: 'Statistik pengunjung',
       subtitle: 'Berapa kali produkmu dilihat, dibuka, dan ditanyakan',
       onTap: () => context.push('/toko-saya/statistik'),
     );
@@ -46,7 +46,7 @@ class ShopStatsPage extends ConsumerWidget {
     return Scaffold(
       body: YbNightLayout(
         header: YbNightHeader(
-          title: 'Statistik Pengunjung',
+          title: 'Statistik pengunjung',
           bottom: stats == null || stats.isEmpty
               ? const Text('30 hari terakhir')
               : _Funnel(stats: stats),
@@ -178,9 +178,7 @@ class _Funnel extends StatelessWidget {
       (stats.contacts, 'kali tombol WhatsApp ditekan'),
     ];
     final top = steps.fold(1, (m, s) => s.$1 > m ? s.$1 : m);
-    final number = MediaQuery.textScalerOf(context)
-        .scale(76)
-        .clamp(76.0, 104.0);
+    final number = ybWithText(context, 76).clamp(76.0, 104.0);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -495,7 +493,7 @@ class _Interested extends ConsumerWidget {
           if (list.isEmpty)
             const YbEmptyState(
               look: YbCardLook.edged,
-              icon: Icons.people_outline,
+              icon: Icons.people_outline_rounded,
               title: 'Belum ada peminat yang terlihat',
               message:
                   'Belum ada pemain yang mengizinkan namanya dilihat toko.',

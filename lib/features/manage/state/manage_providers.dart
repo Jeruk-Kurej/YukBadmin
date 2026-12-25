@@ -9,6 +9,7 @@ import '../../../core/data/local_store.dart';
 import '../../../core/data/supabase_config.dart';
 import '../../../core/widgets/photo.dart'
     show photoDocumentsDir, resolvePhotoPath, storagePrefix;
+import '../data/ask_server.dart' show RequestFailure;
 import '../data/manage_sync.dart';
 import '../data/manage_codec.dart';
 
@@ -166,12 +167,17 @@ final myPbsProvider = Provider<List<ManagedPb>>((ref) {
   final active = ref.watch(manageProvider.select((s) => s.pb));
   if (active == null) return saved;
   final known = saved.any((p) => p.id == active.id);
+  ManagedPb latest({required bool owner, bool synced = false}) => ManagedPb(
+    id: active.id,
+    name: active.name,
+    owner: owner,
+    newOwner: owner && active.manager.whatsapp.isEmpty,
+    synced: synced,
+  );
   return [
     for (final p in saved)
-      p.id == active.id
-          ? ManagedPb(id: p.id, name: active.name, owner: p.owner)
-          : p,
-    if (!known) ManagedPb(id: active.id, name: active.name, owner: true),
+      p.id == active.id ? latest(owner: p.owner, synced: p.synced) : p,
+    if (!known) latest(owner: true),
   ];
 });
 
@@ -297,6 +303,48 @@ class ManageNotifier extends Notifier<ManageState> {
     <String, Object?>{},
   );
 
+  /// Mengganti daftar PB yang diurus akun ini. Simpanan PB yang keluar dari
+  /// daftar ikut dibuang.
+  void _setManaged(List<ManagedPb> pbs) {
+    final ids = {for (final p in pbs) p.id};
+    final lost = ref.read(managedPbsProvider).any((p) => !ids.contains(p.id));
+    ref.read(managedPbsProvider.notifier).replace(pbs);
+    if (!lost) return;
+    final stash = _readStash()..removeWhere((id, _) => !ids.contains(id));
+    writeCached(
+      ref.read(localStoreProvider),
+      _stashKey,
+      stash.isEmpty ? null : stash,
+    );
+  }
+
+  /// Data PB [pbId] di HP ini, sedang dibuka atau tidak.
+  ManageState? localState(String pbId) {
+    if (state.pb?.id == pbId) return state;
+    final raw = _readStash()[pbId];
+    if (raw == null) return null;
+    try {
+      return manageStateFromJson(raw);
+    } on Object catch (error) {
+      debugPrint('Cache PB tidak terbaca: $error');
+      return null;
+    }
+  }
+
+  /// Melepas PB yang bukan lagi milik akun ini, misalnya karena sudah
+  /// diserahkan. Hanya di HP ini; tidak ada yang dikirim ke server.
+  void dropPb(String pbId) {
+    final left = [
+      for (final p in ref.read(managedPbsProvider))
+        if (p.id != pbId) p,
+    ];
+    if (state.pb?.id == pbId) {
+      final next = left.map((p) => localState(p.id)).nonNulls.firstOrNull;
+      _replaceWithoutSync(next ?? const ManageState());
+    }
+    _setManaged(left);
+  }
+
   void _stash(ManageState current) {
     final pb = current.pb;
     if (pb == null) return;
@@ -319,15 +367,7 @@ class ManageNotifier extends Notifier<ManageState> {
   Future<String?> switchPb(String pbId) async {
     if (state.pb?.id == pbId) return null;
     final client = ref.read(supabaseClientProvider);
-    ManageState? cached;
-    final raw = _readStash()[pbId];
-    if (raw != null) {
-      try {
-        cached = manageStateFromJson(raw);
-      } on Object catch (error) {
-        debugPrint('Cache PB tidak terbaca: $error');
-      }
-    }
+    final cached = localState(pbId);
     var next = cached;
     if (client != null) {
       await pushPending();
@@ -387,8 +427,16 @@ class ManageNotifier extends Notifier<ManageState> {
       // Ada perubahan baru selagi memuat: data yang datang sudah basi.
       if (_changes != changes) return unawaited(reloadFromServer());
       ref.read(manageLoadErrorProvider.notifier).set(null);
-      if (remote == null) return;
-      ref.read(managedPbsProvider.notifier).replace(pbs);
+      if (remote == null) {
+        // Akun ini tidak mengurus PB mana pun lagi, misalnya PB-nya diserahkan
+        // dari HP lain. PB yang belum pernah diterima server dibiarkan, supaya
+        // yang sudah diisi tidak hilang.
+        for (final p in ref.read(managedPbsProvider)) {
+          if (p.synced) dropPb(p.id);
+        }
+        return;
+      }
+      _setManaged(pbs);
       _replaceWithoutSync(remote);
       // Foto PB yang belum sampai ke server tidak boleh hilang saat data
       // server dimuat: dipasang lagi, lalu dikirim seperti perubahan biasa.
@@ -491,6 +539,21 @@ class ManageNotifier extends Notifier<ManageState> {
     return ref.mounted &&
         _pending.isEmpty &&
         ref.read(syncStatusProvider) != SyncStatus.ditolak;
+  }
+
+  /// Mengirim semua yang tertahan sebelum PB-nya berpindah tangan atau dilepas:
+  /// sesudahnya akun ini tidak boleh lagi mengubahnya. [RequestFailure] kalau
+  /// masih ada yang belum sampai ke server.
+  Future<void> flush() async {
+    await pushPending();
+    await _uploadPhotos().timeout(syncTimeout, onTimeout: () {});
+    // Alamat foto yang baru terunggah juga harus sampai.
+    await pushPending();
+    if (ref.mounted && _pending.isEmpty) return;
+    throw const RequestFailure(
+      'Masih ada perubahan PB yang belum terkirim. Sambungkan internet, '
+      'lalu coba lagi.',
+    );
   }
 
   Future<void> _pushQueue() async {
@@ -658,9 +721,14 @@ class ManageNotifier extends Notifier<ManageState> {
   /// Menghapus member beserta kehadiran, konfirmasi, pemakaian, dan tagihannya.
   /// Iuran yang sudah dibayar atau sedang dikembalikan tetap disimpan supaya
   /// catatan uang tidak berubah. Daftar match lama dibiarkan agar pembagian
-  /// shuttlecock pemain lain tetap sama.
+  /// shuttlecock pemain lain tetap sama. Undangan jadi pengurusnya ikut batal.
   void removeMember(String memberId) {
+    final account = state.memberById(memberId)?.account;
     state = state.copyWith(
+      coManagers: [
+        for (final c in state.coManagers)
+          if (c.active || account == null || c.account != account) c,
+      ],
       events: [
         for (final e in state.events)
           e
@@ -1146,17 +1214,27 @@ class ManageNotifier extends Notifier<ManageState> {
     state = state.copyWith(pb: copyPb(pb, plusUntil: until));
   }
 
-  /// Mencatat undangan pengurus baru. Undangannya sendiri dikirim lewat
-  /// WhatsApp; status berubah jadi aktif setelah diterima (butuh server).
-  CoManager inviteCoManager({required String name, required String whatsapp}) {
-    final manager = CoManager(
-      id: _id('p'),
-      name: name.trim(),
-      whatsapp: whatsapp,
-    );
-    state = state.copyWith(coManagers: [...state.coManagers, manager]);
-    return manager;
-  }
+  /// Mencatat undangan pengurus yang sudah dikirim ke [member], dengan [id] dari
+  /// server. Yang pernah menolak tidak lagi tercatat, seperti di server.
+  void recordInvite(Member member, {String? id}) => _replaceWithoutSync(
+    state.copyWith(
+      coManagers: [
+        for (final c in state.coManagers)
+          if (c.active ||
+              (c.pending &&
+                  c.account != member.account &&
+                  (c.account != null || c.whatsapp != member.whatsapp)))
+            c,
+        CoManager(
+          id: id ?? _id('p'),
+          name: member.name,
+          whatsapp: member.whatsapp ?? '',
+          account: member.account,
+          invitedAt: ref.read(nowProvider)(),
+        ),
+      ],
+    ),
+  );
 
   void removeCoManager(String id) => state = state.copyWith(
     coManagers: state.coManagers.where((c) => c.id != id).toList(),

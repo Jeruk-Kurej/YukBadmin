@@ -11,6 +11,7 @@ import '../features/competition/state/competition_providers.dart';
 import '../features/content/state/content_providers.dart';
 import '../features/gear/state/gear_providers.dart';
 import '../features/manage/state/manage_providers.dart';
+import '../features/manage/state/manager_invites.dart';
 import '../features/payment/payment_log.dart';
 import '../features/pb/state/join_request_providers.dart';
 import '../features/pb/state/providers.dart';
@@ -105,6 +106,8 @@ final realtimeSyncProvider = Provider<void>((ref) {
       seen = manage.changes;
       manage.reloadFromServer();
       ref.read(membershipProvider.notifier).reload();
+      // Undangan pengurus dikabarkan lewat baris member orangnya.
+      ref.read(managerNewsProvider.notifier).refresh();
     }, own ? realtimeOwnDebounce : realtimeDebounce);
   }
 

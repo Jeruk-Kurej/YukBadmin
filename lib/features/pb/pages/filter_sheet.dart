@@ -12,6 +12,7 @@ Future<void> showFilterSheet(BuildContext context) =>
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       // Sheet menutupi tab bar, bukan muncul di atasnya.
       useRootNavigator: true,
       showDragHandle: true,
@@ -80,51 +81,47 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                     child: LevelHeading(),
                   ),
                   // Tujuh kotak level sama lebar dalam satu baris.
-                  Row(
+                  YbEqualChips(
+                    letters: 1,
                     children: [
-                      for (final (i, level) in Level.values.indexed) ...[
-                        if (i > 0) const SizedBox(width: 6),
-                        Expanded(
-                          child: YbChoiceChip(
-                            round: true,
-                            label: level.label,
-                            selected: _draft.levels.contains(level),
-                            onTap: () => setState(
-                              () => _draft = _draft.copyWith(
-                                levels: _toggled(_draft.levels, level),
-                              ),
+                      for (final level in Level.values)
+                        YbChoiceChip(
+                          round: true,
+                          label: level.label,
+                          semanticLabel: 'Level ${level.label}',
+                          selected: _draft.levels.contains(level),
+                          onTap: () => setState(
+                            () => _draft = _draft.copyWith(
+                              levels: _toggled(_draft.levels, level),
                             ),
                           ),
                         ),
-                      ],
                     ],
                   ),
                   const SizedBox(height: 20),
                   _label('Jenis member'),
                   const SizedBox(height: 8),
-                  Row(
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
                     children: [
-                      for (final (i, type) in <MemberType?>[
+                      for (final type in <MemberType?>[
                         null,
                         ...MemberType.values,
-                      ].indexed) ...[
-                        if (i > 0) const SizedBox(width: 8),
-                        Expanded(
-                          child: YbChoiceChip(
-                            label: switch (type) {
-                              null => 'Semua',
-                              MemberType.tetap => 'Tetap',
-                              MemberType.insidental => 'Insidental',
-                            },
-                            selected: _draft.memberType == type,
-                            onTap: () => setState(
-                              () => _draft = type == null
-                                  ? _draft.copyWith(clearMemberType: true)
-                                  : _draft.copyWith(memberType: type),
-                            ),
+                      ])
+                        YbChoiceChip(
+                          label: switch (type) {
+                            null => 'Semua',
+                            MemberType.tetap => 'Tetap',
+                            MemberType.insidental => 'Insidental',
+                          },
+                          selected: _draft.memberType == type,
+                          onTap: () => setState(
+                            () => _draft = type == null
+                                ? _draft.copyWith(clearMemberType: true)
+                                : _draft.copyWith(memberType: type),
                           ),
                         ),
-                      ],
                     ],
                   ),
                   const SizedBox(height: 20),

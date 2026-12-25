@@ -38,6 +38,10 @@ void main() {
 
     c.read(routerProvider).go('/cari/peta');
     await tester.pumpAndSettle();
-    expect(icons(), Brightness.dark, reason: 'peta berlatar terang');
+    expect(icons(), Brightness.light, reason: 'Peta PB berkepala gelap');
+
+    c.read(routerProvider).go('/preferensi/ubah');
+    await tester.pumpAndSettle();
+    expect(icons(), Brightness.dark, reason: 'formulir berlatar terang');
   });
 }

@@ -16,6 +16,9 @@ Map<String, Object?> manageStateToJson(ManageState s) => {
         'name': c.name,
         'whatsapp': c.whatsapp,
         'status': c.status.name,
+        'account': c.account,
+        'invitedAt': c.invitedAt?.toIso8601String(),
+        'answeredAt': c.answeredAt?.toIso8601String(),
       },
   ],
 };
@@ -37,6 +40,9 @@ ManageState manageStateFromJson(Object? json) {
             name: c['name']! as String,
             whatsapp: c['whatsapp']! as String,
             status: CoManagerStatus.values.byName(c['status']! as String),
+            account: c['account'] as String?,
+            invitedAt: DateTime.tryParse('${c['invitedAt']}'),
+            answeredAt: DateTime.tryParse('${c['answeredAt']}'),
           ),
     ],
   );
