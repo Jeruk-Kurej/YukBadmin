@@ -373,7 +373,11 @@ final preferencesProvider =
 
 class FilterNotifier extends Notifier<PbFilter> {
   @override
-  PbFilter build() => const PbFilter();
+  PbFilter build() {
+    // Akun berganti: saringan akun sebelumnya tidak ikut terbawa.
+    ref.watch(sessionProvider.select((s) => s?.email));
+    return const PbFilter();
+  }
 
   void set(PbFilter filter) => state = filter;
   void setQuery(String query) => state = state.copyWith(query: query);
@@ -384,13 +388,19 @@ final filterProvider = NotifierProvider<FilterNotifier, PbFilter>(
   FilterNotifier.new,
 );
 
-/// PB yang lolos filter aktif.
+/// PB yang lolos filter aktif, yang paling cocok dengan preferensi pemain
+/// lebih dulu. Yang sama cocoknya tetap di urutan semula.
 final filteredPbProvider = Provider<AsyncValue<List<Pb>>>((ref) {
   final filter = ref.watch(filterProvider);
-  return ref
-      .watch(pbListProvider)
-      .orFailed
-      .whenData((list) => list.where(filter.matches).toList());
+  final prefs = ref.watch(preferencesProvider);
+  return ref.watch(pbListProvider).orFailed.whenData((list) {
+    final byScore = <int, List<Pb>>{};
+    for (final pb in list.where(filter.matches)) {
+      byScore.putIfAbsent(prefs.scoreFor(pb), () => []).add(pb);
+    }
+    final scores = byScore.keys.toList()..sort((a, b) => b.compareTo(a));
+    return [for (final score in scores) ...byScore[score]!];
+  });
 });
 
 class SavedNotifier extends Notifier<Set<String>> {
@@ -477,14 +487,4 @@ final nearbyPbProvider = Provider<AsyncValue<List<Pb>>>((ref) {
       .watch(pbListProvider)
       .orFailed
       .whenData((list) => list.where((pb) => pb.area == prefs.area).toList());
-});
-
-/// PB dengan skor kecocokan tertinggi terhadap preferensi pemain.
-final recommendedPbProvider = Provider<AsyncValue<List<Pb>>>((ref) {
-  final prefs = ref.watch(preferencesProvider);
-  return ref.watch(pbListProvider).orFailed.whenData((list) {
-    final scored = [...list]
-      ..sort((a, b) => prefs.scoreFor(b).compareTo(prefs.scoreFor(a)));
-    return scored.where((pb) => pb.openForNewMembers).take(3).toList();
-  });
 });

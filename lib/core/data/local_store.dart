@@ -79,6 +79,7 @@ abstract final class CacheKeys {
   static const competitions = 'v1.competitions';
   static const hiddenShops = 'v1.hiddenShops';
   static const payments = 'v1.payments';
+  static const pendingPayments = 'v1.pendingPayments';
   static const avatar = 'v1.avatar';
   static const introSeen = 'v1.introSeen';
   static const seenPromotions = 'v1.seenPromotions';
@@ -114,6 +115,7 @@ abstract final class CacheKeys {
     pbPlusHintsClosed,
     ownShop,
     trialReminderDismissed,
+    pendingPayments,
     accountId,
   ];
 }

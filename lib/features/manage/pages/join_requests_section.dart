@@ -14,7 +14,7 @@ import '../../pb/data/pb_models.dart';
 import '../../pb/state/join_request_providers.dart';
 import '../data/manage_models.dart';
 import '../state/manage_providers.dart';
-import 'manage_widgets.dart' show confirmDestructive;
+import 'manage_widgets.dart' show FieldError, confirmDestructive;
 
 /// Catatan member yang mungkin sama dengan pengirim permintaan: nomor
 /// WhatsApp sama lebih dulu, lalu nama depan sama. Hanya member yang belum
@@ -100,19 +100,17 @@ class JoinRequestsSection extends ConsumerWidget {
     await remove(() async {
       try {
         await requests.decline(r);
-      } on Object {
-        if (context.mounted) _failed(context);
+      } on Object catch (error) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(joinRequestError(error))));
+        }
+        // Bisa jadi pengurus lain sudah memutuskan lebih dulu.
+        await requests.refresh();
       }
     });
   }
 }
-
-void _failed(BuildContext context) => ScaffoldMessenger.of(context)
-    .showSnackBar(
-      const SnackBar(
-        content: Text('Belum tersimpan. Periksa koneksi lalu coba lagi.'),
-      ),
-    );
 
 Future<void> showAcceptJoinSheet(BuildContext context, JoinRequest r) =>
     showModalBottomSheet<void>(
@@ -143,11 +141,19 @@ class _AcceptSheetState extends ConsumerState<_AcceptSheet> {
   static const _pageSize = 10;
   int _page = 0;
 
+  /// Alasan gagal, ditulis di lembar ini karena snackbar tertutup lembarnya.
+  String? _error;
+
   Future<void> _accept() async {
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
     // Menautkan ke catatan yang sudah ada tidak menambah member.
-    if (_existing == null && !await ensureCanAddMembers(context, ref)) return;
+    final allowed =
+        _existing != null || await ensureCanAddMembers(context, ref);
     if (!mounted) return;
-    setState(() => _saving = true);
+    if (!allowed) return setState(() => _saving = false);
     try {
       await ref
           .read(joinRequestsProvider.notifier)
@@ -163,10 +169,12 @@ class _AcceptSheetState extends ConsumerState<_AcceptSheet> {
           ),
         ),
       );
-    } on Object {
+    } on Object catch (error) {
       if (!mounted) return;
-      setState(() => _saving = false);
-      _failed(context);
+      setState(() {
+        _saving = false;
+        _error = joinRequestError(error);
+      });
     }
   }
 
@@ -295,6 +303,7 @@ class _AcceptSheetState extends ConsumerState<_AcceptSheet> {
               ),
             ],
             const SizedBox(height: 16),
+            if (_error != null) FieldError(_error!),
             FilledButton(
               onPressed: _saving ? null : _accept,
               child: Text(_saving ? 'Menyimpan…' : 'Terima'),

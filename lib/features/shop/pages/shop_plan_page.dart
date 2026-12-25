@@ -35,6 +35,9 @@ import 'subscription_card.dart';
   if (shop.status == ShopStatus.ditolak) {
     return (text: 'Pengajuan ditolak, ajukan ulang', needsAction: true);
   }
+  if (shop.status == ShopStatus.menungguTinjauan) {
+    return (text: 'Pengajuan sedang ditinjau', needsAction: false);
+  }
   if (shop.status != ShopStatus.aktif) {
     return (text: 'Belum aktif', needsAction: false);
   }
@@ -78,8 +81,9 @@ class ShopPlanRow extends ConsumerWidget {
       iconTone: summary.needsAction ? YbTagTone.warning : YbTagTone.primarySoft,
       title: 'Paket toko',
       subtitle: summary.text,
-      // Toko yang belum berlangganan ditandai dulu sebelum ditekan.
-      trailing: intro
+      // Toko yang belum berlangganan ditandai dulu sebelum ditekan. Selama
+      // pengajuannya ditinjau belum ada yang bisa diaktifkan.
+      trailing: intro && own.shop?.status != ShopStatus.menungguTinjauan
           ? Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -133,7 +137,7 @@ class ShopPlanPage extends ConsumerWidget {
               else ...[
                 const TrialReminder(showLink: false),
                 if (shop.status == ShopStatus.menungguTinjauan &&
-                    own.offers.isEmpty)
+                    own.offers.isEmpty) ...[
                   const YbEmptyState(
                     look: YbCardLook.edged,
                     icon: Icons.local_offer_outlined,
@@ -141,8 +145,9 @@ class ShopPlanPage extends ConsumerWidget {
                     message:
                         'Belum ada penawaran. Tim YukBadmin akan menghubungimu '
                         'lewat WhatsApp.',
-                  )
-                else
+                  ),
+                  const SizedBox(height: 28),
+                ] else
                   const ShopSubscriptionCard(),
                 if (shop.status != ShopStatus.ditolak && !shop.hidden)
                   const _PlanRequest(),
@@ -168,7 +173,10 @@ class _RunningPlan extends StatelessWidget {
     final shop = own.shop!;
     final paid = latestPaidOffer(own.offers);
     final until = shop.subscribedUntil;
-    final left = until?.difference(now).inDays ?? 0;
+    // Dibulatkan ke atas, sama dengan hitungan PB Plus.
+    final left = until == null
+        ? 0
+        : (until.difference(now).inHours / 24).ceil();
     final shown = own.products.take(shop.maxProducts).toList();
     final stored = own.products.length - shown.length;
     final soft = YbColors.onNight.withValues(alpha: 0.82);
@@ -599,7 +607,9 @@ class _PlanRequestState extends ConsumerState<_PlanRequest> {
       );
     }
     final active = shop.status == ShopStatus.aktif && shop.isSubscribed(now);
-    final current = active ? latestPaidOffer(own.offers)?.plan : null;
+    final paid = active ? latestPaidOffer(own.offers) : null;
+    // Masa coba belum dibayar, jadi paket yang sama masih bisa diminta.
+    final current = paid == null || isTrialOffer(paid) ? null : paid.plan;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -626,7 +636,7 @@ class _PlanRequestState extends ConsumerState<_PlanRequest> {
         OutlinedButton.icon(
           onPressed: _busy ? null : () => _ask(current),
           icon: const Icon(Icons.swap_horiz_rounded, size: 20),
-          label: const Text('Minta ganti paket'),
+          label: Text(active ? 'Minta ganti paket' : 'Minta paket'),
         ),
         const SizedBox(height: 8),
         Text(

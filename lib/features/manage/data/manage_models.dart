@@ -26,6 +26,35 @@ String formatFullDate(DateTime d) => '${formatDate(d)} ${d.year}';
 String formatLongDate(DateTime d) =>
     '${d.day} ${monthNames[d.month - 1]} ${d.year}';
 
+/// Kehadiran dicatat mulai hari sesinya. Sebelum itu belum ada yang datang,
+/// dan menyimpannya langsung menerbitkan tagihan.
+bool attendanceOpen(SessionEvent e, DateTime now) =>
+    e.attendanceSaved || calendarDays(now, e.start) <= 0;
+
+/// Tulisan tombol menuju halaman kehadiran.
+String attendanceAction(SessionEvent e, DateTime now) => e.attendanceSaved
+    ? 'Ubah kehadiran'
+    : attendanceOpen(e, now)
+    ? 'Catat kehadiran'
+    : 'Lihat konfirmasi';
+
+/// Sudah ada sesi bernama sama yang jamnya bertabrakan.
+bool sessionExists(
+  List<SessionEvent> events, {
+  required String title,
+  required DateTime start,
+  required int minutes,
+}) {
+  final end = start.add(Duration(minutes: minutes));
+  final name = title.trim().toLowerCase();
+  return events.any(
+    (e) =>
+        e.title.trim().toLowerCase() == name &&
+        e.start.isBefore(end) &&
+        e.end.isAfter(start),
+  );
+}
+
 /// Selisih tanggal, tanpa melihat jamnya: dari Senin malam ke Selasa pagi
 /// sudah 1 hari.
 int calendarDays(DateTime from, DateTime to) => DateTime.utc(

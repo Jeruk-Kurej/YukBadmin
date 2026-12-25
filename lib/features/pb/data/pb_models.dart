@@ -228,6 +228,9 @@ class PbFilter {
   });
 
   static const feeFloor = 0;
+
+  /// Ujung kanan saringan harga. Di sini berarti tanpa batas atas, supaya PB
+  /// yang lebih mahal tetap muncul.
   static const feeCeiling = 300000;
 
   final String query;
@@ -261,7 +264,8 @@ class PbFilter {
     if (memberType != null && !pb.memberTypes.contains(memberType)) {
       return false;
     }
-    if (pb.feePerSession < minFee || pb.feePerSession > maxFee) return false;
+    if (pb.feePerSession < minFee) return false;
+    if (maxFee < feeCeiling && pb.feePerSession > maxFee) return false;
     if (dayParts.isNotEmpty &&
         !pb.sessions.any((s) => dayParts.contains(s.dayPart))) {
       return false;

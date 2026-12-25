@@ -154,9 +154,12 @@ class MembershipNotifier extends Notifier<List<Membership>> {
   }
 
   /// Batal mendadak: mengajukan pengembalian ke pengurus dengan alasan.
-  void requestRefund(String pbId, String eventId, String reason) {
-    if (_sendRemote((r) => r.requestRefund(eventId, reason)) != null) return;
+  /// Hasilnya false kalau gagal terkirim.
+  Future<bool> requestRefund(String pbId, String eventId, String reason) async {
+    final sent = _sendRemote((r) => r.requestRefund(eventId, reason));
+    if (sent != null) return sent;
     _updateEvent(pbId, eventId, (e, me) => e.requestRefund(me, reason));
+    return true;
   }
 
   /// Mengirim satu bukti transfer untuk satu atau beberapa iuran yang belum

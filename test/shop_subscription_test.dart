@@ -531,8 +531,9 @@ void main() {
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Paket toko'));
       await tester.pumpAndSettle();
-      expect(find.text('Belum aktif'), findsOneWidget);
-      expect(find.text('Aktifkan'), findsOneWidget);
+      expect(find.text('Pengajuan sedang ditinjau'), findsOneWidget);
+      // Belum ada yang bisa diaktifkan selama pengajuannya ditinjau.
+      expect(find.text('Aktifkan'), findsNothing);
       await tester.tap(find.text('Paket toko'));
       await tester.pumpAndSettle();
       // Belum berlangganan: paywall dulu, baru halaman Paket toko.

@@ -263,6 +263,7 @@ void main() {
       WidgetTester tester, {
       Size size = const Size(390, 844),
       bool withPb = false,
+      DateTime? now,
     }) async {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
@@ -270,7 +271,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            nowProvider.overrideWithValue(() => _now),
+            nowProvider.overrideWithValue(() => now ?? _now),
             photoPickerProvider.overrideWithValue(_FakePicker()),
           ],
           child: const YukBadminApp(),
@@ -420,7 +421,12 @@ void main() {
     testWidgets(
       'pengurus melihat konfirmasi, memeriksa bukti, menolak, lalu menyetujui',
       (tester) async {
-        final c = await start(tester, withPb: true);
+        // Di hari sesinya, karena kehadiran baru bisa dicatat hari itu.
+        final c = await start(
+          tester,
+          withPb: true,
+          now: DateTime(2026, 11, 18, 10),
+        );
         final andi = c
             .read(manageProvider.notifier)
             .addMember(name: 'Andi Pratama', type: MemberType.tetap);

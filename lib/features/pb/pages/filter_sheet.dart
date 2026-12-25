@@ -129,7 +129,8 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                     children: [
                       Expanded(child: _label('Biaya per sesi')),
                       Text(
-                        '${formatRupiahShort(_draft.minFee)} – ${formatRupiahShort(_draft.maxFee)}',
+                        '${formatRupiahShort(_draft.minFee)} – ${formatRupiahShort(_draft.maxFee)}'
+                        '${_draft.maxFee < PbFilter.feeCeiling ? '' : '+'}',
                         style: YbText.body(size: 14, weight: FontWeight.w700),
                       ),
                     ],

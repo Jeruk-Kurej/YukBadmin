@@ -234,7 +234,7 @@ Di Beranda berupa kartu yang digeser; "Lihat semua" membuka daftar dua kolom (sa
   4. Setelah disetujui, penyelenggara membayar **Rp25.000** dalam 7 hari, atau lewat batas dan kedaluwarsa.
   5. Setelah lunas, lomba tayang di Info lomba dan Beranda.
 - Validasi contoh: "Isi nama lombanya.", "Pilih tanggal mulai.", "Tambahkan poster supaya tim bisa meninjau lombamu.", tanggal selesai tidak boleh sebelum mulai.
-- **Lombaku** (Akun): status semua lomba yang pernah dipromosikan.
+- **Lombaku** (Akun, mode Pemain dan Pengurus): status semua lomba yang pernah dipromosikan.
 - Lomba yang belum dibayar atau diturunkan hanya bisa dibuka pembuatnya dan admin.
 
 ### 6.11 Akun (`/akun`)
@@ -368,7 +368,7 @@ Baris "Paket toko" di Akun dan tab Produk memakai ringkasan yang sama: "Belum ak
 
 ### 8.5 Minta ganti paket
 
-1. Toko menekan **"Minta ganti paket"** di halaman Paket (tersedia untuk semua toko kecuali yang ditolak atau diturunkan).
+1. Toko menekan **"Minta ganti paket"** (tertulis "Minta paket" kalau belum punya paket) di halaman Paket (tersedia untuk semua toko kecuali yang ditolak atau diturunkan).
 2. Lembar berisi pilihan Basic, Plus, Pro dengan harga dan batas produk (paket yang sedang berlaku tidak bisa dipilih) dan kolom "Catatan untuk tim (opsional)", maksimal 300 karakter.
 3. "Kirim permintaan" tanpa memilih paket menampilkan "Pilih paket yang kamu inginkan."
 4. Setelah terkirim: kartu "Permintaan ganti ke Plus terkirim. Tim YukBadmin akan menghubungimu." dengan catatan dan tombol "Batalkan permintaan" (dengan konfirmasi). Satu toko hanya punya satu permintaan pada satu waktu.

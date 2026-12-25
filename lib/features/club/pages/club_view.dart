@@ -38,6 +38,7 @@ class ClubMemberView extends ConsumerStatefulWidget {
     required this.onRefundRequest,
     this.system = const DuesSystem(),
     this.showContact = true,
+    this.paymentInfo,
   });
 
   final Pb pb;
@@ -47,10 +48,13 @@ class ClubMemberView extends ConsumerStatefulWidget {
   final DateTime now;
   final DuesSystem system;
 
-  /// Hasil keduanya false kalau gagal terkirim.
+  /// Cara bayar milik keanggotaan ini. Null: dibaca dari [pb].
+  final String? paymentInfo;
+
+  /// Hasil ketiganya false kalau gagal terkirim.
   final Future<bool> Function(String eventId, Rsvp rsvp) onRsvp;
   final Future<bool> Function(List<String> eventIds, String path) onProof;
-  final void Function(String eventId, String reason) onRefundRequest;
+  final Future<bool> Function(String eventId, String reason) onRefundRequest;
 
   /// Di pratinjau pengurus, tombol hubungi pengurus disembunyikan.
   final bool showContact;
@@ -205,14 +209,19 @@ class _ClubMemberViewState extends ConsumerState<ClubMemberView> {
       builder: (_) => const _RefundSheet(),
     );
     if (reason == null || !mounted) return;
-    widget.onRefundRequest(e.id, reason);
-    _say('Pengajuan terkirim ke pengurus');
+    final sent = await widget.onRefundRequest(e.id, reason);
+    if (!mounted) return;
+    _say(
+      sent
+          ? 'Pengajuan terkirim ke pengurus'
+          : 'Pengajuan belum terkirim. Periksa koneksi, lalu coba lagi.',
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final dues = memberDues(widget.events, _me);
-    final ways = paymentWays(_pb.paymentInfo);
+    final ways = paymentWays(widget.paymentInfo ?? _pb.paymentInfo);
     final billFirst = _billFirst ?? dues.unpaid.isNotEmpty;
     final settled = dues.unpaid.isEmpty && dues.open.isEmpty;
     // Tanpa cara transfer, nota sudah punya tombol bertanya sendiri.

@@ -295,13 +295,13 @@ void main() {
       final c = await start(tester, size: const Size(390, 1000));
       c.read(routerProvider).go('/toko-saya/paket');
       await tester.pumpAndSettle();
-      await tapVisible(tester, find.text('Minta ganti paket'));
+      await tapVisible(tester, find.text('Minta paket'));
       await tester.tap(find.byTooltip('Tutup'));
       await tester.pumpAndSettle();
       expect(find.text(question), findsNothing);
       expect(find.text('Kirim permintaan'), findsNothing);
 
-      await tapVisible(tester, find.text('Minta ganti paket'));
+      await tapVisible(tester, find.text('Minta paket'));
       await tapVisible(tester, find.byKey(const Key('paket-plus')));
       // Menekan di luar lembar.
       await tester.tapAt(const Offset(200, 10));
@@ -714,7 +714,7 @@ void main() {
 
     c.read(routerProvider).go('/toko-saya/paket');
     await tester.pumpAndSettle();
-    await tapVisible(tester, find.text('Minta ganti paket'));
+    await tapVisible(tester, find.text('Minta paket'));
     expect(tester.takeException(), isNull);
     await tester.tap(find.byTooltip('Tutup'));
     await tester.pumpAndSettle();

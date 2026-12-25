@@ -893,8 +893,10 @@ class MemberPreviewPage extends ConsumerWidget {
                     }
                     return true;
                   },
-                  onRefundRequest: (eventId, reason) =>
-                      notifier.requestRefund(eventId, member.id, reason),
+                  onRefundRequest: (eventId, reason) async {
+                    notifier.requestRefund(eventId, member.id, reason);
+                    return true;
+                  },
                   system: state.duesSystem,
                 ),
               ],

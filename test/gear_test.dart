@@ -357,7 +357,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Paket toko'), findsOneWidget);
-      expect(find.text('Belum aktif'), findsOneWidget);
+      expect(find.text('Pengajuan sedang ditinjau'), findsOneWidget);
       final applied = ProviderScope.containerOf(
         tester.element(find.byType(YukBadminApp)),
       ).read(ownShopProvider).shop!;

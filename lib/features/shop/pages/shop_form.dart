@@ -285,7 +285,7 @@ class _RegisterShopPageState extends ConsumerState<RegisterShopPage> {
   void _showError(String message) => setState(() => _error = message);
 
   Future<void> _submit() async {
-    if (!_form.currentState!.validate()) return;
+    if (!_form.currentState!.validate()) return showFirstError(_form);
     setState(() {
       _busy = true;
       _error = null;
@@ -294,7 +294,15 @@ class _RegisterShopPageState extends ConsumerState<RegisterShopPage> {
       await ref
           .read(ownShopProvider.notifier)
           .register(_fields.currentState!.read('toko-milikku'));
-      if (mounted) context.go('/toko-saya/produk');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Pengajuan terkirim. Tim YukBadmin menghubungimu lewat WhatsApp.',
+          ),
+        ),
+      );
+      context.go('/toko-saya/produk');
     } on ShopBackendException catch (e) {
       if (mounted) _showError(e.message);
     } on Exception {

@@ -750,7 +750,10 @@ void main() {
                   now: now,
                   onRsvp: (_, _) async => true,
                   onProof: (_, _) async => true,
-                  onRefundRequest: (_, reason) => sent.add(reason),
+                  onRefundRequest: (_, reason) async {
+                    sent.add(reason);
+                    return true;
+                  },
                 ),
               ),
             ),

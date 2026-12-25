@@ -361,6 +361,17 @@ void main() {
       // Catat kehadiran dari tab Jadwal.
       await tester.tap(find.text('Jadwal'));
       await tester.pumpAndSettle();
+      // Sesi pertama belum harinya, jadi dibuat satu untuk hari ini.
+      expect(find.text('Lihat konfirmasi'), findsOneWidget);
+      ProviderScope.containerOf(tester.element(find.byType(YukBadminApp)))
+          .read(manageProvider.notifier)
+          .addEvent(
+            title: 'Latihan sore',
+            start: DateTime.now(),
+            durationMinutes: 120,
+            venue: 'GOR Uji',
+          );
+      await tester.pumpAndSettle();
       await tapVisible(tester, find.text('Catat kehadiran'));
       expect(find.text('Simpan 0 hadir'), findsOneWidget);
       await tester.tap(find.text('Andi Pratama'));

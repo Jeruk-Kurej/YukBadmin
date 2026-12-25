@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -80,7 +81,7 @@ class _ShopProfilePageState extends ConsumerState<ShopProfilePage> {
   bool _dirty = false;
 
   void _save() {
-    if (!_form.currentState!.validate()) return;
+    if (!_form.currentState!.validate()) return showFirstError(_form);
     final shop = ref.read(ownShopProvider).shop!;
     ref
         .read(ownShopProvider.notifier)
@@ -440,7 +441,7 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
   void _save() {
     final valid = _form.currentState!.validate();
     setState(() => _specError = _missingSpec());
-    if (!valid || _specError != null) return;
+    if (!valid || _specError != null) return showFirstError(_form);
     final sizes = _sizes.toList()..sort();
     ref
         .read(ownShopProvider.notifier)
@@ -573,6 +574,9 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
                         child: TextFormField(
                           controller: _name,
                           textCapitalization: TextCapitalization.words,
+                          inputFormatters: [
+                            LengthLimitingTextInputFormatter(80),
+                          ],
                           decoration: const InputDecoration(
                             hintText: 'Misal: Raket Falcon 80',
                           ),
@@ -787,6 +791,7 @@ class _ShopSyncLine extends ConsumerWidget {
     final status = ref.watch(shopSyncStatusProvider);
     if (status == SyncStatus.tersimpan) return const SizedBox.shrink();
     final waiting = status == SyncStatus.mengirim;
+    final error = ref.watch(shopSyncErrorProvider);
     return Padding(
       padding: const EdgeInsets.only(top: 8),
       child: Row(
@@ -801,10 +806,17 @@ class _ShopSyncLine extends ConsumerWidget {
             child: Text(
               waiting
                   ? 'Mengirim perubahan dan foto…'
-                  : 'Perubahan tertunda. Dikirim lagi saat ada koneksi.',
+                  : status == SyncStatus.ditolak && error != null
+                  ? 'Ada perubahan yang belum tersimpan. $error'
+                  : 'Perubahan tertunda. Periksa koneksi, lalu kirim lagi.',
               style: YbText.body(size: 13, color: YbColors.muted),
             ),
           ),
+          if (!waiting)
+            TextButton(
+              onPressed: ref.read(ownShopProvider.notifier).retry,
+              child: const Text('Kirim lagi'),
+            ),
         ],
       ),
     );
@@ -915,6 +927,7 @@ class _StockSwitch extends StatelessWidget {
       label: 'Stok ${p.name}',
       value: label,
       toggled: p.inStock,
+      enabled: true,
       excludeSemantics: true,
       onTap: () => onChanged(!p.inStock),
       // Tulisan di bawah sakelar juga bisa ditekan.

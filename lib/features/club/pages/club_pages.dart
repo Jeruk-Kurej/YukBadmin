@@ -428,6 +428,7 @@ class ClubDetailPage extends ConsumerWidget {
                 onRefundRequest: (eventId, reason) =>
                     notifier.requestRefund(pbId, eventId, reason),
                 system: membership.duesSystem,
+                paymentInfo: membership.paymentInfo,
               ),
             ]),
     );

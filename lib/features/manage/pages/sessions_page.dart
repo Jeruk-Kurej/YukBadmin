@@ -215,9 +215,7 @@ class _SessionCard extends ConsumerWidget {
         : upcoming
         ? 'Belum ada yang menjawab'
         : 'Kehadiran belum dicatat';
-    final attendance = YbFitLabel(
-      event.attendanceSaved ? 'Ubah kehadiran' : 'Catat kehadiran',
-    );
+    final attendance = YbFitLabel(attendanceAction(event, now));
     void openAttendance() => context.push('/sesi/${event.id}/kehadiran');
     final attendanceKey = tourTarget ? TourKeys.firstSessionAttendance : null;
 
@@ -494,8 +492,11 @@ class _CreateSessionSheetState extends ConsumerState<_CreateSessionSheet> {
   );
   final _quota = TextEditingController();
   late DateTime _date = _today.add(const Duration(days: 1));
-  var _start = const TimeOfDay(hour: 19, minute: 0);
-  var _end = const TimeOfDay(hour: 21, minute: 0);
+  late TimeOfDay _start = _usualTimes(_date).$1;
+  late TimeOfDay _end = _usualTimes(_date).$2;
+
+  /// Jamnya sudah dipilih sendiri, jadi tidak ikut berganti dengan tanggal.
+  var _timePicked = false;
   String? _timeError;
   var _rule = RepeatRule.none;
   var _span = _Span.month1;
@@ -503,6 +504,47 @@ class _CreateSessionSheetState extends ConsumerState<_CreateSessionSheet> {
   final _every = TextEditingController(text: '1');
   var _unit = RepeatUnit.week;
   var _days = <int>{};
+
+  /// Jam jadwal rutin PB di hari itu, atau 19.00–21.00 kalau tidak ada.
+  (TimeOfDay, TimeOfDay) _usualTimes(DateTime date) {
+    final usual = ref
+        .read(manageProvider)
+        .pb
+        ?.sessions
+        .where((s) => s.weekday == date.weekday)
+        .firstOrNull;
+    if (usual == null) {
+      return (
+        const TimeOfDay(hour: 19, minute: 0),
+        const TimeOfDay(hour: 21, minute: 0),
+      );
+    }
+    return (
+      TimeOfDay(hour: usual.startHour, minute: usual.startMinute),
+      TimeOfDay(hour: usual.endHour, minute: usual.endMinute),
+    );
+  }
+
+  int get _minutes =>
+      (_end.hour * 60 + _end.minute) - (_start.hour * 60 + _start.minute);
+
+  DateTime _startOn(DateTime d) =>
+      DateTime(d.year, d.month, d.day, _start.hour, _start.minute);
+
+  /// Tanggal yang belum punya sesi bernama dan berjam sama.
+  List<DateTime> _freeDates() {
+    final events = ref.read(manageProvider).events;
+    return [
+      for (final d in _dates)
+        if (!sessionExists(
+          events,
+          title: _title.text,
+          start: _startOn(d),
+          minutes: _minutes,
+        ))
+          d,
+    ];
+  }
 
   /// Hari terpilih untuk pengulangan khusus; bawaannya hari tanggal mulai.
   Set<int> get _chosenDays => _days.isEmpty ? {_date.weekday} : _days;
@@ -669,13 +711,24 @@ class _CreateSessionSheetState extends ConsumerState<_CreateSessionSheet> {
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
           child: Text(
-            'Akan dibuat ${_dates.length} sesi, '
-            '${formatDate(_dates.first)} sampai ${formatDate(_dates.last)}.',
+            _repeatSummary(),
             style: YbText.body(size: 13, color: YbColors.muted),
           ),
         ),
     ],
   ];
+
+  /// Berapa sesi yang akan dibuat, dan tanggal yang dilewati karena sesinya
+  /// sudah ada.
+  String _repeatSummary() {
+    final all = _dates.length;
+    final free = _freeDates();
+    if (free.isEmpty) return 'Semua tanggalnya sudah punya sesi ini.';
+    final skipped = all - free.length;
+    return 'Akan dibuat ${free.length} sesi, '
+        '${formatDate(free.first)} sampai ${formatDate(free.last)}.'
+        '${skipped == 0 ? '' : ' $skipped tanggal dilewati karena sesinya sudah ada.'}';
+  }
 
   DateTime get _today {
     final n = ref.read(nowProvider)();
@@ -699,7 +752,15 @@ class _CreateSessionSheetState extends ConsumerState<_CreateSessionSheet> {
       first: _today.subtract(const Duration(days: 60)),
       last: _today.add(const Duration(days: 365)),
     );
-    if (picked != null && picked != _date) _edit(() => _date = picked);
+    if (picked == null || picked == _date) return;
+    _edit(() {
+      _date = picked;
+      _timeError = null;
+      if (_timePicked) return;
+      final (start, end) = _usualTimes(picked);
+      _start = start;
+      _end = end;
+    });
   }
 
   Future<void> _pickTime({required bool start}) async {
@@ -718,33 +779,33 @@ class _CreateSessionSheetState extends ConsumerState<_CreateSessionSheet> {
       } else {
         _end = picked;
       }
+      _timePicked = true;
       _timeError = null;
     });
   }
 
   /// True kalau sesi tersimpan.
   bool _save() {
-    final minutes =
-        (_end.hour * 60 + _end.minute) - (_start.hour * 60 + _start.minute);
+    final free = _freeDates();
     setState(
-      () => _timeError = minutes > 0
-          ? null
-          : 'Jam selesai harus setelah jam mulai.',
+      () => _timeError = _minutes <= 0
+          ? 'Jam selesai harus setelah jam mulai.'
+          : free.isEmpty && _repeatError == null
+          ? '${_title.text.trim()} di tanggal dan jam itu sudah ada.'
+          : null,
     );
     if (!_form.currentState!.validate() ||
         _timeError != null ||
         _repeatError != null) {
+      showFirstError(_form);
       return false;
     }
     ref
         .read(manageProvider.notifier)
         .addEvents(
           title: _title.text,
-          starts: [
-            for (final d in _dates)
-              DateTime(d.year, d.month, d.day, _start.hour, _start.minute),
-          ],
-          durationMinutes: minutes,
+          starts: [for (final d in free) _startOn(d)],
+          durationMinutes: _minutes,
           venue: _venue.text,
           quota: parseQuota(_quota.text),
         );
@@ -986,6 +1047,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
           );
     final allSelected =
         state.members.isNotEmpty && _present.length == state.members.length;
+    final open = attendanceOpen(event, ref.watch(nowProvider)());
 
     return Scaffold(
       body: YbNightLayout(
@@ -1026,7 +1088,12 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                         child: YbStatRow(
                           [
                             for (final (count, label, color) in [
-                              (_present.length, 'Dicek hadir', YbColors.accent),
+                              if (open)
+                                (
+                                  _present.length,
+                                  'Dicek hadir',
+                                  YbColors.accent,
+                                ),
                               (event.goingCount, 'Bilang ikut', null),
                               (state.members.length, 'Member', null),
                             ])
@@ -1060,7 +1127,11 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text(
-                              _prefilled
+                              !open
+                                  ? 'Kehadiran bisa dicatat mulai '
+                                        '${formatDate(event.start)}. Sekarang '
+                                        'kamu bisa melihat siapa yang ikut.'
+                                  : _prefilled
                                   ? 'Yang bilang ikut sudah dicentang. Hapus centang kalau ternyata tidak datang.'
                                   : 'Tekan nama saat pemain datang.',
                               style: YbText.body(
@@ -1089,20 +1160,25 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                               ),
                             ),
                           ),
-                          TextButton(
-                            onPressed: () => _edit(() {
-                              if (allSelected) {
-                                _present.clear();
-                              } else {
-                                _present.addAll(state.members.map((m) => m.id));
-                              }
-                            }),
-                            child: Text(
-                              allSelected ? 'Kosongkan' : 'Pilih semua',
+                          if (open)
+                            TextButton(
+                              onPressed: () => _edit(() {
+                                if (allSelected) {
+                                  _present.clear();
+                                } else {
+                                  _present.addAll(
+                                    state.members.map((m) => m.id),
+                                  );
+                                }
+                              }),
+                              child: Text(
+                                allSelected ? 'Kosongkan' : 'Pilih semua',
+                              ),
                             ),
-                          ),
                         ],
                       ),
+                      // Tanpa tombol di sampingnya, judul ini menempel ke daftar.
+                      if (!open) const SizedBox(height: 8),
                       if (members.isEmpty)
                         Padding(
                           padding: const EdgeInsets.symmetric(vertical: 20),
@@ -1124,13 +1200,15 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                                 member: m,
                                 rsvp: event.rsvps[m.id],
                                 present: _present.contains(m.id),
-                                onChanged: (v) => _edit(() {
-                                  if (v) {
-                                    _present.add(m.id);
-                                  } else {
-                                    _present.remove(m.id);
-                                  }
-                                }),
+                                onChanged: !open
+                                    ? null
+                                    : (v) => _edit(() {
+                                        if (v) {
+                                          _present.add(m.id);
+                                        } else {
+                                          _present.remove(m.id);
+                                        }
+                                      }),
                               ),
                           ],
                         ),
@@ -1158,7 +1236,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                 ),
               ),
             ),
-            bar: state.members.isEmpty
+            bar: state.members.isEmpty || !open
                 ? null
                 : BottomActionBar(
                     children: [
@@ -1215,10 +1293,13 @@ class _AttendanceRow extends StatelessWidget {
   final Member member;
   final Rsvp? rsvp;
   final bool present;
-  final ValueChanged<bool> onChanged;
+
+  /// Null: belum bisa dicatat, daftarnya hanya dibaca.
+  final ValueChanged<bool>? onChanged;
 
   @override
   Widget build(BuildContext context) {
+    final toggle = onChanged == null ? null : () => onChanged!(!present);
     // Jawabannya di depan: kalau barisnya terpotong, itu yang paling berguna.
     final details = [
       if (rsvp == Rsvp.ikut) 'Bilang ikut',
@@ -1227,20 +1308,24 @@ class _AttendanceRow extends StatelessWidget {
       if (member.level != null) 'Level ${member.level!.label}',
     ].join(' · ');
     return Semantics(
-      checked: present,
+      checked: toggle == null ? null : present,
+      enabled: toggle == null ? null : true,
       label: '${member.name}, $details',
       excludeSemantics: true,
-      onTap: () => onChanged(!present),
+      onTap: toggle,
       child: InkWell(
-        onTap: () => onChanged(!present),
+        onTap: toggle,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(4, 6, 16, 6),
           child: Row(
             children: [
-              SizedBox.square(
-                dimension: 48,
-                child: SelectMark(selected: present),
-              ),
+              if (toggle == null)
+                const SizedBox(width: 12, height: 48)
+              else
+                SizedBox.square(
+                  dimension: 48,
+                  child: SelectMark(selected: present),
+                ),
               YbAvatar(member.initials, photoPath: member.photoPath, size: 40),
               const SizedBox(width: 12),
               Expanded(

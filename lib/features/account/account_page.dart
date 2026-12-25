@@ -292,6 +292,12 @@ class AccountPage extends ConsumerWidget {
                             onTap: () => context.push('/kelola/paket'),
                           ),
                           YbListRow(
+                            icon: Icons.campaign_outlined,
+                            title: 'Lombaku',
+                            subtitle: 'Promosikan lomba dan lihat statusnya',
+                            onTap: () => context.push('/lombaku'),
+                          ),
+                          YbListRow(
                             icon: Icons.visibility_outlined,
                             title: 'Lihat sebagai member',
                             subtitle: 'Coba tampilan member PB-mu',

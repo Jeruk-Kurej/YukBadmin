@@ -21,7 +21,10 @@ class SupabaseMembership {
     if (uid == null) return const [];
     final mine = await client
         .from('members')
-        .select('id, pb_id, type, pbs(fee_per_session, dues_system)')
+        .select(
+          'id, pb_id, type, '
+          'pbs(fee_per_session, dues_system, pb_private(payment_info))',
+        )
         .eq('user_id', uid)
         .isFilter('archived_at', null);
     final events = await inParallel(mine, (m) => _events(m['pb_id'] as String));
@@ -49,6 +52,7 @@ class SupabaseMembership {
           type: MemberType.values.byName(m['type'] as String),
           fee: ((m['pbs'] as Map?)?['fee_per_session'] as int?) ?? 0,
           duesSystem: duesSystemFromRow((m['pbs'] as Map?)?['dues_system']),
+          paymentInfo: paymentInfoFromRow((m['pbs'] as Map?)?['pb_private']),
           events: [for (final e in events[i]) latest[e] ?? e],
         ),
     ];

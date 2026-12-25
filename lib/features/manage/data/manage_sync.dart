@@ -529,6 +529,13 @@ Future<List<ManagedPb>> loadManagedPbs(SupabaseClient client) async {
   ]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
 }
 
+/// Cara bayar dari baris `pb_private` yang ikut diambil bersama PB-nya.
+String? paymentInfoFromRow(Object? private) => switch (private) {
+  final Map<Object?, Object?> row => row['payment_info'] as String?,
+  [final Map<Object?, Object?> row, ...] => row['payment_info'] as String?,
+  _ => null,
+};
+
 /// Data PB [pbId] dari Supabase.
 Future<ManageState> loadManage(SupabaseClient client, String pbId) async {
   // Diambil bersamaan: berjejer berarti menunggu empat kali perjalanan ke
@@ -562,12 +569,7 @@ Future<ManageState> loadManage(SupabaseClient client, String pbId) async {
   final members = loaded[1] as PostgrestList;
   final events = loaded[2] as PostgrestList;
   final managers = loaded[3] as PostgrestList;
-  final private = pbRow['pb_private'];
-  final paymentInfo = private is Map
-      ? private['payment_info'] as String?
-      : (private is List && private.isNotEmpty
-            ? (private.first as Map)['payment_info'] as String?
-            : null);
+  final paymentInfo = paymentInfoFromRow(pbRow['pb_private']);
   final pb = pbFromRow(pbRow);
   return ManageState(
     pb: Pb(

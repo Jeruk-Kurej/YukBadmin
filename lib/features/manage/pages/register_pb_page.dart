@@ -109,7 +109,9 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
 
   void _next() {
     if (_step == 0) {
-      if (!_basicForm.currentState!.validate()) return;
+      if (!_basicForm.currentState!.validate()) {
+        return showFirstError(_basicForm);
+      }
     } else if (_step == 1) {
       final feesOk = _feeForm.currentState!.validate();
       setState(() {
@@ -118,7 +120,9 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
             ? null
             : 'Jam selesai harus setelah jam mulai.';
       });
-      if (!feesOk || _levelError != null || _scheduleError != null) return;
+      if (!feesOk || _levelError != null || _scheduleError != null) {
+        return showFirstError(_feeForm);
+      }
     }
     setState(() => _step++);
   }
@@ -181,14 +185,24 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
   /// Membuat PB hanya dengan profil. Level, jadwal, dan iuran memakai nilai
   /// awal dan bisa dilengkapi nanti dari Kelola PB.
   void _createNow() {
-    if (!_basicForm.currentState!.validate()) return;
+    if (!_basicForm.currentState!.validate()) {
+      return showFirstError(_basicForm);
+    }
     if (_levels.isEmpty) _levels.addAll(Level.values);
     _schedules.removeWhere((s) => !s.valid);
     ref.read(manageProvider.notifier).registerPb(_build());
+    final router = GoRouter.of(context);
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
+      SnackBar(
         content: Text(
-          'PB dibuat. Lengkapi jadwal dan iuran kapan saja dari Kelola PB.',
+          _fee == 0
+              ? 'PB dibuat. Iurannya masih Rp0, lengkapi dulu.'
+              : 'PB dibuat. Periksa lagi jadwal dan iurannya.',
+        ),
+        persist: false,
+        action: SnackBarAction(
+          label: 'Lengkapi',
+          onPressed: () => router.push('/kelola/profil'),
         ),
       ),
     );
@@ -328,7 +342,6 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
     return Form(
       key: _basicForm,
       onChanged: () => _edit(() {}),
-      autovalidateMode: AutovalidateMode.onUserInteraction,
       child: SingleChildScrollView(
         // Bukan ListView: kolom yang belum terlihat harus tetap dibangun
         // supaya ikut divalidasi.
@@ -402,6 +415,7 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
             LabeledField(
               label: 'Nama PB',
               child: TextFormField(
+                autovalidateMode: AutovalidateMode.onUserInteraction,
                 controller: _name,
                 textCapitalization: TextCapitalization.words,
                 textInputAction: TextInputAction.next,
@@ -427,6 +441,7 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
               label: 'Nomor WhatsApp pengurus',
               helper: 'Pemain menghubungi nomor ini untuk bergabung.',
               child: TextFormField(
+                autovalidateMode: AutovalidateMode.onUserInteraction,
                 controller: _whatsapp,
                 keyboardType: TextInputType.phone,
                 inputFormatters: [
@@ -444,6 +459,7 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
               label: 'Tahun berdiri',
               optional: true,
               child: TextFormField(
+                autovalidateMode: AutovalidateMode.onUserInteraction,
                 controller: _foundedYear,
                 keyboardType: TextInputType.number,
                 inputFormatters: [
@@ -465,7 +481,6 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
     return Form(
       key: _feeForm,
       onChanged: () => _edit(() {}),
-      autovalidateMode: AutovalidateMode.onUserInteraction,
       child: SingleChildScrollView(
         // Bukan ListView: kolom yang belum terlihat harus tetap dibangun
         // supaya ikut divalidasi.
@@ -552,6 +567,7 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
               label: 'Iuran per sesi',
               helper: 'Di luar sewa lapangan dan shuttlecock.',
               child: TextFormField(
+                autovalidateMode: AutovalidateMode.onUserInteraction,
                 controller: _sessionFee,
                 keyboardType: TextInputType.number,
                 inputFormatters: [RupiahInputFormatter()],
@@ -573,6 +589,7 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
                 label: 'Iuran bulanan member tetap',
                 optional: true,
                 child: TextFormField(
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
                   controller: _monthlyFee,
                   keyboardType: TextInputType.number,
                   inputFormatters: [RupiahInputFormatter()],

@@ -8,7 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../app/platform.dart';
 import '../../../app/theme.dart';
 import '../../../core/widgets/fit_text.dart';
-import '../../../core/widgets/motion.dart' show YbRollingText;
+import '../../../core/widgets/motion.dart' show YbMotion, YbRollingText;
 import '../../../core/widgets/nav_area.dart' show YbNavArea;
 import '../../../core/widgets/yb_widgets.dart';
 
@@ -448,6 +448,39 @@ class PickerField extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// Menggulir ke galat pertama di [form], supaya tombol simpan tidak terasa
+/// mati saat galatnya di luar layar. Dipanggil setelah galatnya dipasang.
+void showFirstError(GlobalKey<FormState> form) {
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    BuildContext? first;
+    void visit(Element e) {
+      if (first != null) return;
+      final failed =
+          e.widget is FieldError ||
+          (e is StatefulElement &&
+              switch (e.state) {
+                final FormFieldState<Object?> field => field.hasError,
+                _ => false,
+              });
+      if (failed) {
+        first = e;
+      } else {
+        e.visitChildren(visit);
+      }
+    }
+
+    form.currentContext?.visitChildElements(visit);
+    final target = first;
+    if (target == null) return;
+    // Tanpa pesan mengambang: pesan itu menutupi tombol simpan.
+    Scrollable.ensureVisible(
+      target,
+      alignment: 0.3,
+      duration: YbMotion.of(target, YbMotion.enter),
+    );
+  });
 }
 
 /// Pesan galat untuk pilihan yang bukan kolom teks (chip, jadwal).

@@ -22,10 +22,15 @@ final _rupiah = NumberFormat.decimalPattern('id_ID');
 /// "Rp150.000"
 String formatRupiah(int amount) => 'Rp${_rupiah.format(amount)}';
 
-/// "Rp150rb" untuk ruang sempit.
-String formatRupiahShort(int amount) => amount >= 1000 && amount % 1000 == 0
-    ? 'Rp${_rupiah.format(amount ~/ 1000)}rb'
-    : formatRupiah(amount);
+/// "Rp150rb" atau "Rp1,25jt" untuk ruang sempit. Yang tidak bulat ditulis
+/// lengkap.
+String formatRupiahShort(int amount) => switch (amount) {
+  >= 1000000 when amount % 10000 == 0 =>
+    'Rp${_rupiah.format(amount / 1000000)}jt',
+  >= 1000 && < 1000000 when amount % 1000 == 0 =>
+    'Rp${_rupiah.format(amount ~/ 1000)}rb',
+  _ => formatRupiah(amount),
+};
 
 enum YbTagTone {
   primary,

@@ -78,18 +78,25 @@ class Competition {
   /// Waktu admin menyetujui; batas bayar dihitung dari sini.
   final DateTime? approvedAt;
 
-  /// Disetujui tetapi tidak dibayar dalam [payWindow].
+  /// Disetujui tetapi tidak dibayar dalam [payWindow], atau lombanya sudah
+  /// selesai.
   bool isExpired(DateTime now) =>
       status == CompetitionStatus.menungguBayar &&
       approvedAt != null &&
-      now.difference(approvedAt!) > payWindow;
+      (now.difference(approvedAt!) > payWindow || isFinished(now));
 
   /// Masih boleh dibayar sekarang.
   bool isPayable(DateTime now) =>
       status == CompetitionStatus.menungguBayar && !isExpired(now);
 
-  /// Batas akhir bayar, kalau sudah disetujui.
-  DateTime? payDeadline() => approvedAt?.add(payWindow);
+  /// Batas akhir bayar, kalau sudah disetujui. Tidak lewat hari terakhir
+  /// lombanya.
+  DateTime? payDeadline() {
+    final limit = approvedAt?.add(payWindow);
+    return limit != null && limit.isAfter(_day(endDate))
+        ? _day(endDate)
+        : limit;
+  }
 
   final String id;
   final String title;

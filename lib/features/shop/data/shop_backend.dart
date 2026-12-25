@@ -23,7 +23,8 @@ class ShopBackendException implements Exception {
 /// [isLocalPhoto]); foto yang belum terunggah tidak dikirim.
 abstract interface class ShopBackend {
   /// Mengajukan kerja sama: toko dibuat berstatus menunggu tinjauan.
-  /// Mengembalikan id toko.
+  /// Mengembalikan id toko. Jam per hari dan foto tidak ikut; keduanya
+  /// disimpan sesudahnya lewat [saveShop].
   Future<String> apply(Shop shop);
 
   /// Mengajukan ulang setelah ditolak.
@@ -107,7 +108,7 @@ class SupabaseShopBackend implements ShopBackend {
   @override
   Future<String> apply(Shop shop) async {
     try {
-      final id = await client.rpc<String>(
+      return await client.rpc<String>(
         'apply_partner',
         params: {
           'p_name': shop.name,
@@ -119,14 +120,6 @@ class SupabaseShopBackend implements ShopBackend {
           'p_maps_url': shop.mapsUrl,
         },
       );
-      // Jam per hari tidak lewat fungsi pengajuan; disimpan sesudahnya.
-      if (shop.openingHours != null) {
-        await client
-            .from('shops')
-            .update({'opening_hours': shop.openingHours!.toJson()})
-            .eq('id', id);
-      }
-      return id;
     } on PostgrestException catch (e) {
       _fail(e);
     }
@@ -227,21 +220,46 @@ class SupabaseShopBackend implements ShopBackend {
         .from('products')
         .select()
         .eq('shop_id', shop.id)
-        .order('name');
+        // Yang terlama dulu, sama dengan urutan batas paket di server.
+        .order('created_at')
+        .order('id');
     return (shop, [for (final r in rows) productFromRow(r)]);
   }
 
   @override
-  Future<void> saveShop(Shop shop) =>
-      client.from('shops').update(shopToRow(shop)).eq('id', shop.id);
+  Future<void> saveShop(Shop shop) async {
+    try {
+      await client.from('shops').update(shopToRow(shop)).eq('id', shop.id);
+    } on PostgrestException catch (e) {
+      _fail(e);
+    }
+  }
 
   @override
-  Future<void> saveProduct(Product product) =>
-      client.from('products').upsert(productToRow(product));
+  Future<void> saveProduct(Product product) async {
+    final row = productToRow(product);
+    try {
+      // Bukan upsert: server menghitungnya sebagai produk baru, jadi toko yang
+      // pas di batas paket tidak bisa mengubah harga atau stok.
+      final changed = await client
+          .from('products')
+          .update(row)
+          .eq('id', product.id)
+          .select('id');
+      if (changed.isEmpty) await client.from('products').insert(row);
+    } on PostgrestException catch (e) {
+      _fail(e);
+    }
+  }
 
   @override
-  Future<void> deleteProduct(String productId) =>
-      client.from('products').delete().eq('id', productId);
+  Future<void> deleteProduct(String productId) async {
+    try {
+      await client.from('products').delete().eq('id', productId);
+    } on PostgrestException catch (e) {
+      _fail(e);
+    }
+  }
 }
 
 /// Null di mode lokal: toko tersimpan di perangkat saja.

@@ -64,6 +64,10 @@ final pbPlusStatusProvider = FutureProvider.autoDispose<PbPlusStatus?>((
         ),
       ),
     );
+    // Server baru menghitung member dan kehadiran setelah perubahannya sampai.
+    ref.listen(syncStatusProvider, (before, now) {
+      if (before != now && now == SyncStatus.tersimpan) ref.invalidateSelf();
+    });
     final id = key.$1;
     if (id == null) return null;
     final json = await client.rpc('pb_plus_status', params: {'p_pb': id});

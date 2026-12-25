@@ -58,7 +58,8 @@ void main() {
     e = n
         .addEvent(
           title: 'Latihan rutin',
-          start: now.add(const Duration(days: 2)),
+          // Kehadiran dicatat mulai hari sesinya.
+          start: now.add(const Duration(hours: 8)),
           durationMinutes: 120,
           venue: 'GOR Uji',
         )

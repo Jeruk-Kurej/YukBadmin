@@ -225,6 +225,12 @@ class LocalJoinRequestRepository implements JoinRequestRepository {
   }
 }
 
+/// Pesan galat untuk pengguna. Penolakan dari fungsi server sudah berbahasa
+/// Indonesia; sisanya biasanya soal koneksi.
+String joinRequestError(Object error) => error is PostgrestException
+    ? error.message
+    : 'Belum tersimpan. Periksa koneksi lalu coba lagi.';
+
 /// Mode Supabase: tabel `join_requests` dan fungsi terima/tolak/batal.
 class SupabaseJoinRequestRepository implements JoinRequestRepository {
   const SupabaseJoinRequestRepository(this.client);

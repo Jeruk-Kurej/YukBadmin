@@ -118,7 +118,7 @@ void startManagerTour(BuildContext context, WidgetRef ref) {
         location: '/kelola/jadwal',
         targets: [TourKeys.firstSessionAttendance, TourKeys.scheduleCreate],
         title: 'Catat kehadiran',
-        body: 'Di tiap sesi, centang yang datang. Yang hadir otomatis masuk daftar iuran.',
+        body: 'Di hari sesinya, centang yang datang. Yang hadir otomatis masuk daftar iuran.',
       ),
       TourStep(
         location: '/kelola/iuran',

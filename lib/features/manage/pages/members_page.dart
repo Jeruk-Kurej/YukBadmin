@@ -215,6 +215,7 @@ class _MemberFormPageState extends ConsumerState<MemberFormPage> {
   });
 
   final _form = GlobalKey<FormState>();
+  var _saving = false;
   late final Member? _original = widget.memberId == null
       ? null
       : ref.read(manageProvider).memberById(widget.memberId!);
@@ -243,9 +244,18 @@ class _MemberFormPageState extends ConsumerState<MemberFormPage> {
   }
 
   Future<void> _save() async {
-    if (!_form.currentState!.validate()) return;
-    if (_original == null && !await ensureCanAddMembers(context, ref)) return;
-    if (!mounted) return;
+    if (_saving || !_form.currentState!.validate()) return;
+    if (_original == null) {
+      // Pemeriksaan paket bertanya ke server, jadi tombolnya dikunci dulu
+      // supaya tekanan kedua tidak menambah member yang sama.
+      _saving = true;
+      final allowed = await ensureCanAddMembers(context, ref);
+      if (!mounted) return;
+      if (!allowed) {
+        _saving = false;
+        return;
+      }
+    }
     final notifier = ref.read(manageProvider.notifier);
     final number = _whatsapp.text.trim().isEmpty
         ? null

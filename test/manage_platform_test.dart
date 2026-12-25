@@ -173,7 +173,16 @@ void main() {
       c
           .read(manageProvider.notifier)
           .addMember(name: 'Andi', type: MemberType.tetap);
-      final id = c.read(manageProvider).events.first.id;
+      // Kehadiran dicatat mulai hari sesinya.
+      final id = c
+          .read(manageProvider.notifier)
+          .addEvent(
+            title: 'Latihan sore',
+            start: DateTime(2026, 12, 22, 18),
+            durationMinutes: 120,
+            venue: 'GOR Uji',
+          )
+          .id;
       unawaited(c.read(routerProvider).push('/sesi/$id/kehadiran'));
       await tester.pumpAndSettle();
       expect(find.byType(Checkbox), findsNothing);

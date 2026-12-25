@@ -106,7 +106,10 @@ class UsagePage extends ConsumerWidget {
                     icon: Icons.how_to_reg_outlined,
                     title: 'Kehadiran belum dicatat',
                     message: 'Catat siapa yang hadir dulu, lalu pemakaiannya bisa diisi.',
-                    actionLabel: 'Catat kehadiran',
+                    actionLabel: attendanceAction(
+                      event,
+                      ref.watch(nowProvider)(),
+                    ),
                     onAction: () => context.push('/sesi/$eventId/kehadiran'),
                   )
                 else if (perMatch)

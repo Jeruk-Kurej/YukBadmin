@@ -198,6 +198,7 @@ class _CompetitionFormPageState extends ConsumerState<CompetitionFormPage> {
         dates != null ||
         categoryError != null ||
         posterError != null) {
+      showFirstError(_form);
       return;
     }
     // Poster diunggah dulu (mode Supabase) supaya terlihat di HP admin.
@@ -399,7 +400,6 @@ class _CompetitionFormPageState extends ConsumerState<CompetitionFormPage> {
     final fields = Builder(
       builder: (context) => Form(
         key: _form,
-        autovalidateMode: AutovalidateMode.onUserInteraction,
         onChanged: () => _edit(() {}),
         child: SingleChildScrollView(
           padding: EdgeInsets.fromLTRB(16, 12, 16, ybScrollBottom(context, 20)),
@@ -474,6 +474,7 @@ class _CompetitionFormPageState extends ConsumerState<CompetitionFormPage> {
               LabeledField(
                 label: 'Nama lomba',
                 child: TextFormField(
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
                   controller: _title,
                   maxLength: 80,
                   textCapitalization: TextCapitalization.words,
@@ -484,6 +485,7 @@ class _CompetitionFormPageState extends ConsumerState<CompetitionFormPage> {
               LabeledField(
                 label: 'Penyelenggara',
                 child: TextFormField(
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
                   controller: _organizer,
                   maxLength: 80,
                   textCapitalization: TextCapitalization.words,
@@ -567,6 +569,7 @@ class _CompetitionFormPageState extends ConsumerState<CompetitionFormPage> {
                   label: 'Kategori lain',
                   helper: 'Kalau lebih dari satu, pisahkan dengan koma.',
                   child: TextFormField(
+                    autovalidateMode: AutovalidateMode.onUserInteraction,
                     controller: _otherCategory,
                     decoration: const InputDecoration(
                       hintText: 'Misal: Veteran 40+, U-15',
@@ -589,6 +592,7 @@ class _CompetitionFormPageState extends ConsumerState<CompetitionFormPage> {
               LabeledField(
                 label: 'Biaya pendaftaran',
                 child: TextFormField(
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
                   controller: _fee,
                   keyboardType: TextInputType.number,
                   inputFormatters: [RupiahInputFormatter()],
@@ -600,6 +604,7 @@ class _CompetitionFormPageState extends ConsumerState<CompetitionFormPage> {
                 label: 'WhatsApp penyelenggara',
                 helper: 'Pemain menghubungi nomor ini untuk mendaftar.',
                 child: TextFormField(
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
                   controller: _whatsapp,
                   keyboardType: TextInputType.phone,
                   autofillHints: const [AutofillHints.telephoneNumber],
@@ -612,6 +617,7 @@ class _CompetitionFormPageState extends ConsumerState<CompetitionFormPage> {
                 label: 'Tautan pendaftaran',
                 optional: true,
                 child: TextFormField(
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
                   controller: _url,
                   keyboardType: TextInputType.url,
                   autocorrect: false,

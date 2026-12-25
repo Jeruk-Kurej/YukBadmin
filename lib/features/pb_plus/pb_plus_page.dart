@@ -16,6 +16,7 @@ import '../manage/pages/manage_widgets.dart'
 import '../manage/state/manage_providers.dart';
 import '../payment/payment.dart';
 import '../payment/payment_log.dart';
+import '../payment/pending_payments.dart';
 import '../payment/purchase_channel.dart';
 import 'pb_plus_models.dart';
 import 'pb_plus_providers.dart';
@@ -52,15 +53,17 @@ class _PbPlusPageState extends ConsumerState<PbPlusPage> {
   bool _busy = false;
   PbPlusPeriod _period = PbPlusPeriod.bulan;
 
-  /// Halaman Midtrans sudah dibuka dan belum dipastikan lunas.
-  PbPlusPeriod? _waiting;
-
   void _say(String message) =>
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(message)));
 
   Future<void> _pay(PbPlusPeriod period, String pbId) async {
     setState(() => _busy = true);
+    final status = ref.read(pbPlusStatusProvider).value;
+    // Pembayaran sebelumnya sudah masuk, jadi yang ini ditunggu dari awal.
+    if (_extended(period, pbId, status)) {
+      ref.read(pendingPaymentsProvider.notifier).done(period.kind, pbId);
+    }
     try {
       final outcome = await ref
           .read(pbPlusPaymentGatewayProvider)
@@ -74,7 +77,9 @@ class _PbPlusPageState extends ConsumerState<PbPlusPage> {
           ref.invalidate(pbPlusStatusProvider);
           _say('Pembayaran berhasil. PB Plus aktif.');
         case PaymentPending():
-          setState(() => _waiting = period);
+          ref
+              .read(pendingPaymentsProvider.notifier)
+              .start(period.kind, pbId, until: status?.planUntil);
         case PaymentFailed(:final message):
           _say(message);
       }
@@ -85,6 +90,19 @@ class _PbPlusPageState extends ConsumerState<PbPlusPage> {
     }
   }
 
+  /// Pembayarannya sudah masuk: PB Plus berlaku lebih lama dari sebelum
+  /// membayar. Yang memperpanjang sudah Plus sejak awal, jadi status Plus
+  /// saja belum berarti lunas.
+  bool _extended(PbPlusPeriod period, String pbId, PbPlusStatus? status) {
+    final until = status?.planUntil;
+    if (status?.plus != true || until == null) return false;
+    final before = ref
+        .read(pendingPaymentsProvider.notifier)
+        .of(period.kind, pbId)
+        ?.until;
+    return before == null || until.isAfter(before);
+  }
+
   Future<void> _check(PbPlusPeriod period, String pbId) async {
     setState(() => _busy = true);
     try {
@@ -93,8 +111,8 @@ class _PbPlusPageState extends ConsumerState<PbPlusPage> {
       ref.invalidate(pbPlusStatusProvider);
       final status = await ref.read(pbPlusStatusProvider.future);
       if (!mounted) return;
-      if (status?.plus == true) {
-        setState(() => _waiting = null);
+      if (_extended(period, pbId, status)) {
+        ref.read(pendingPaymentsProvider.notifier).done(period.kind, pbId);
         _say('Pembayaran diterima. PB Plus aktif.');
       } else {
         _say(
@@ -120,6 +138,18 @@ class _PbPlusPageState extends ConsumerState<PbPlusPage> {
     final demo = ref.watch(pbPlusPaymentGatewayProvider).isDemo;
 
     final status = pb == null ? null : async.value;
+    final pending = ref.watch(pendingPaymentsProvider);
+    final waiting = pb == null || pending.isEmpty
+        ? null
+        : PbPlusPeriod.values
+              .where(
+                (p) =>
+                    ref
+                        .read(pendingPaymentsProvider.notifier)
+                        .has(p.kind, pb.id) &&
+                    !_extended(p, pb.id, status),
+              )
+              .firstOrNull;
     final Widget body;
     if (pb == null) {
       body = const YbEmptyState(
@@ -154,9 +184,14 @@ class _PbPlusPageState extends ConsumerState<PbPlusPage> {
             const SizedBox(height: 28),
             YbSectionTitle(status.plus ? 'Perpanjang' : 'Naik ke PB Plus'),
             const SizedBox(height: 10),
-            if (_waiting case final waiting?)
+            if (waiting != null)
               _WaitingPayment(
                 onReopen: _busy ? null : () => _pay(waiting, pb.id),
+                onChooseAgain: _busy
+                    ? null
+                    : () => ref
+                          .read(pendingPaymentsProvider.notifier)
+                          .done(waiting.kind, pb.id),
               )
             else
               _PeriodPicker(
@@ -186,7 +221,7 @@ class _PbPlusPageState extends ConsumerState<PbPlusPage> {
               : BottomActionBar(
                   children: [
                     Expanded(
-                      child: switch (_waiting) {
+                      child: switch (waiting) {
                         final waiting? => FilledButton(
                           onPressed: _busy
                               ? null
@@ -656,9 +691,12 @@ class _PeriodPicker extends StatelessWidget {
 
 /// Halaman Midtrans sudah dibuka dan belum dipastikan lunas.
 class _WaitingPayment extends StatelessWidget {
-  const _WaitingPayment({required this.onReopen});
+  const _WaitingPayment({required this.onReopen, required this.onChooseAgain});
 
   final VoidCallback? onReopen;
+
+  /// Kembali memilih lama langganan.
+  final VoidCallback? onChooseAgain;
 
   @override
   Widget build(BuildContext context) => YbCard(
@@ -675,6 +713,11 @@ class _WaitingPayment extends StatelessWidget {
           style: TextButton.styleFrom(padding: EdgeInsets.zero),
           onPressed: onReopen,
           child: const Text('Buka lagi halaman bayar'),
+        ),
+        TextButton(
+          style: TextButton.styleFrom(padding: EdgeInsets.zero),
+          onPressed: onChooseAgain,
+          child: const Text('Pilih ulang'),
         ),
       ],
     ),

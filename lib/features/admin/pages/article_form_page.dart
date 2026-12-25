@@ -6,7 +6,6 @@ import '../../../app/theme.dart';
 import '../../../core/data/photo_upload.dart';
 import '../../../core/widgets/delete_button.dart';
 import '../../../core/widgets/discard_guard.dart';
-import '../../../core/widgets/motion.dart';
 import '../../../core/widgets/photo.dart';
 import '../../../core/widgets/pull_down.dart';
 import '../../../core/widgets/yb_brand.dart';
@@ -169,43 +168,6 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
     return error.startsWith('Isi nama') == forName ? error : null;
   }
 
-  /// Menggulir ke isian pertama yang salah, supaya pesannya terlihat dan
-  /// tidak tertutup tombol bawah.
-  void _showFirstError() {
-    FormFieldState<Object?>? first;
-    void visit(Element e) {
-      if (first != null) return;
-      if (e is StatefulElement) {
-        final state = e.state;
-        if (state is FormFieldState<Object?> && state.hasError) {
-          first = state;
-          return;
-        }
-      }
-      e.visitChildren(visit);
-    }
-
-    _form.currentContext?.visitChildElements(visit);
-    final target = first;
-    final duration = YbMotion.of(context, YbMotion.enter);
-    if (target != null) {
-      Scrollable.ensureVisible(
-        target.context,
-        alignment: 0.3,
-        duration: duration,
-      );
-    } else if (_topicMissing) {
-      // Topik ada di paling atas; gulir ke sana.
-      final position = Scrollable.maybeOf(_form.currentContext!)?.position;
-      if (duration == Duration.zero) {
-        position?.jumpTo(0);
-      } else {
-        position?.animateTo(0, duration: duration, curve: Curves.easeOut);
-      }
-    }
-    // Tanpa pesan mengambang: pesan itu menutupi tombol Simpan.
-  }
-
   /// Isian khusus Tahukah Kamu?.
   List<Widget> _coverField() => [
     LabeledField(
@@ -246,6 +208,7 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
         label: words.title,
         optional: true,
         child: TextFormField(
+          autovalidateMode: AutovalidateMode.onUserInteraction,
           controller: list.title,
           maxLength: 80,
           textCapitalization: TextCapitalization.sentences,
@@ -279,6 +242,7 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
                 LabeledField(
                   label: words.name,
                   child: TextFormField(
+                    autovalidateMode: AutovalidateMode.onUserInteraction,
                     controller: item.name,
                     maxLength: 60,
                     textCapitalization: TextCapitalization.sentences,
@@ -290,6 +254,7 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
                   label: words.text,
                   optional: true,
                   child: TextFormField(
+                    autovalidateMode: AutovalidateMode.onUserInteraction,
                     controller: item.description,
                     maxLength: 160,
                     minLines: 1,
@@ -301,6 +266,7 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
                 FieldLabel('Gambar', optional: _kind == ArticleKind.tips),
                 const SizedBox(height: 8),
                 FormField<String>(
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
                   validator: (_) => articlePictureError(_kind, item.image),
                   builder: (field) => Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -399,7 +365,7 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
     setState(() => _topicMissing = _topic == null);
     final valid = _form.currentState!.validate();
     if (!valid || _topic == null) {
-      _showFirstError();
+      showFirstError(_form);
       return;
     }
     String? opt(TextEditingController c) =>
@@ -566,7 +532,6 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
     final fields = Builder(
       builder: (context) => Form(
         key: _form,
-        autovalidateMode: AutovalidateMode.onUserInteraction,
         onChanged: () => _edit(() {}),
         child: SingleChildScrollView(
           padding: EdgeInsets.fromLTRB(16, 12, 16, ybScrollBottom(context, 20)),
@@ -641,6 +606,7 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
                   label: 'Nama legenda',
                   optional: true,
                   child: TextFormField(
+                    autovalidateMode: AutovalidateMode.onUserInteraction,
                     controller: _personName,
                     decoration: const InputDecoration(
                       hintText: 'Misal: Susy Susanti',
@@ -656,6 +622,7 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
                   label: 'Prestasi',
                   optional: true,
                   child: TextFormField(
+                    autovalidateMode: AutovalidateMode.onUserInteraction,
                     controller: _personRole,
                     decoration: const InputDecoration(
                       hintText: 'Misal: Emas Olimpiade 1992',
@@ -694,6 +661,7 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
                   LabeledField(
                     label: 'Asal foto',
                     child: TextFormField(
+                      autovalidateMode: AutovalidateMode.onUserInteraction,
                       controller: _photoCredit,
                       decoration: const InputDecoration(
                         hintText: 'Misal: Foto: PBSI',
@@ -707,6 +675,7 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
               LabeledField(
                 label: 'Judul',
                 child: TextFormField(
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
                   controller: _title,
                   maxLength: 80,
                   textCapitalization: TextCapitalization.sentences,
@@ -717,6 +686,7 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
               LabeledField(
                 label: 'Ringkasan',
                 child: TextFormField(
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
                   controller: _summary,
                   decoration: const InputDecoration(
                     hintText: 'Satu dua kalimat untuk kartu di Beranda',
@@ -733,6 +703,7 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
                 label: 'Isi',
                 helper: _bodyHelpers[_kind],
                 child: TextFormField(
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
                   controller: _body,
                   decoration: InputDecoration(
                     hintText: _bodyExamples[_kind],
@@ -753,6 +724,7 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
                 optional: true,
                 helper: 'Wajib kalau mengutip atlet, pelatih, atau berita.',
                 child: TextFormField(
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
                   controller: _sourceName,
                   maxLength: 80,
                   textInputAction: TextInputAction.next,
@@ -764,6 +736,7 @@ class _ArticleFormPageState extends ConsumerState<ArticleFormPage> {
                 label: 'Tautan sumber',
                 optional: true,
                 child: TextFormField(
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
                   controller: _sourceUrl,
                   decoration: const InputDecoration(hintText: 'https://'),
                   keyboardType: TextInputType.url,

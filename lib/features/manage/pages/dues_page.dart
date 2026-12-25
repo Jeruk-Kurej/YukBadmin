@@ -564,7 +564,7 @@ class _SessionDuesPageState extends ConsumerState<SessionDuesPage>
                         message: sys.timing == DuesTiming.sebelum
                             ? 'Yang harus bayar muncul setelah member menjawab ikut atau kamu mencatat siapa yang hadir.'
                             : 'Yang harus bayar baru diketahui setelah kamu mencatat siapa yang hadir.',
-                        actionLabel: 'Catat kehadiran',
+                        actionLabel: attendanceAction(event, now),
                         onAction: () => context.pushReplacement(
                           '/sesi/${event.id}/kehadiran',
                         ),
@@ -596,7 +596,7 @@ class _SessionDuesPageState extends ConsumerState<SessionDuesPage>
                                 onPressed: () => context.pushReplacement(
                                   '/sesi/${event.id}/kehadiran',
                                 ),
-                                child: const Text('Catat kehadiran'),
+                                child: Text(attendanceAction(event, now)),
                               ),
                             ],
                           ),

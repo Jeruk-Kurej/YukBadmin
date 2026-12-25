@@ -24,6 +24,7 @@ import '../../manage/state/manage_providers.dart' show nowProvider;
 import '../../payment/payment.dart';
 import '../../payment/purchase_channel.dart';
 import '../../payment/payment_log.dart';
+import '../../payment/pending_payments.dart';
 import '../data/competition_models.dart';
 import '../state/competition_providers.dart';
 import '../widgets/competition_board.dart';
@@ -372,9 +373,6 @@ class PromoPayCard extends ConsumerStatefulWidget {
 class _PromoPayCardState extends ConsumerState<PromoPayCard> {
   bool _busy = false;
 
-  /// Halaman Midtrans sudah dibuka; menunggu notifikasi server.
-  bool _waiting = false;
-
   void _say(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
@@ -393,7 +391,9 @@ class _PromoPayCardState extends ConsumerState<PromoPayCard> {
         await ref.read(competitionsProvider.notifier).confirmPaid(id);
         _say('Pembayaran diterima. Lombamu sudah tayang.');
       case PaymentPending():
-        setState(() => _waiting = true);
+        ref
+            .read(pendingPaymentsProvider.notifier)
+            .start(PaymentKind.promosiLomba, id);
       case PaymentFailed(:final message):
         _say(message);
     }
@@ -410,6 +410,9 @@ class _PromoPayCardState extends ConsumerState<PromoPayCard> {
       ref.invalidate(paymentLogProvider);
       final c = ref.read(competitionByIdProvider(widget.competition.id)).value;
       if (c?.status == CompetitionStatus.tayang) {
+        ref
+            .read(pendingPaymentsProvider.notifier)
+            .done(PaymentKind.promosiLomba, widget.competition.id);
         _say('Pembayaran diterima. Lombamu sudah tayang.');
       } else {
         _say(
@@ -427,6 +430,10 @@ class _PromoPayCardState extends ConsumerState<PromoPayCard> {
   @override
   Widget build(BuildContext context) {
     final demo = ref.watch(paymentGatewayProvider).isDemo;
+    ref.watch(pendingPaymentsProvider);
+    final waiting = ref
+        .read(pendingPaymentsProvider.notifier)
+        .has(PaymentKind.promosiLomba, widget.competition.id);
     final price = formatRupiah(Pricing.competitionPromo);
     // Rilis App Store di iOS: status saja, tanpa tombol beli dan tanpa
     // menyebut tempat bayar lain (lihat purchase_channel.dart).
@@ -466,7 +473,7 @@ class _PromoPayCardState extends ConsumerState<PromoPayCard> {
           Text('Disetujui, tinggal bayar', style: YbText.display(size: 17)),
           const SizedBox(height: 6),
           Text(
-            _waiting
+            waiting
                 ? 'Selesaikan pembayaran di halaman Midtrans, lalu tekan '
                       'Cek status.'
                 : 'Lombamu tampil di Info lomba dan Beranda pemain setelah '
@@ -481,7 +488,7 @@ class _PromoPayCardState extends ConsumerState<PromoPayCard> {
             ),
           ],
           const SizedBox(height: 14),
-          if (_waiting) ...[
+          if (waiting) ...[
             FilledButton(
               onPressed: _busy ? null : _check,
               child: const Text('Cek status'),

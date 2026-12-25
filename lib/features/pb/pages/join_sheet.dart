@@ -104,6 +104,7 @@ class JoinBar extends ConsumerWidget {
                   child: const Icon(
                     Icons.chat_bubble_outline_rounded,
                     size: 22,
+                    semanticLabel: 'Tanya pengurus',
                   ),
                 ),
               ),
@@ -136,7 +137,15 @@ class JoinBar extends ConsumerWidget {
       cancelLabel: 'Tetap menunggu',
     );
     if (!ok) return;
-    await ref.read(joinRequestsProvider.notifier).cancel(r);
+    try {
+      await ref.read(joinRequestsProvider.notifier).cancel(r);
+    } on Object catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(joinRequestError(error))));
+      // Bisa jadi pengurus sudah memutuskan lebih dulu.
+      await ref.read(joinRequestsProvider.notifier).refresh();
+    }
   }
 }
 
@@ -201,7 +210,7 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Permintaan terkirim. Pengurus ${widget.pb.name} akan mencocokkan dengan catatan member-nya.',
+            'Permintaan terkirim. Tunggu pengurus ${widget.pb.name} menerimanya.',
           ),
         ),
       );
@@ -258,12 +267,8 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
               ),
               const SizedBox(height: 12),
               Text(
-                'Aku sudah main di PB ini',
-                style: YbText.body(size: 17, weight: FontWeight.w600),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Kirim permintaan gabung. Pengurus akan mencocokkan dengan catatan member-nya, jadi namamu tidak tercatat dua kali.',
+                'Isi data ini, lalu pengurus menerima atau menghubungimu. '
+                'Yang sudah pernah main di sini juga bisa.',
                 style: YbText.body(size: 14, color: YbColors.muted),
               ),
               const SizedBox(height: 14),
@@ -304,14 +309,14 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
               const Divider(),
               const SizedBox(height: 12),
               Text(
-                'Belum pernah main di sini?',
+                'Masih ragu?',
                 style: YbText.body(size: 15, weight: FontWeight.w600),
               ),
               const SizedBox(height: 4),
               Text(
                 pb.isFull
                     ? '${_fullText(pb)} Tanya pengurus lewat WhatsApp, apa kamu bisa masuk daftar tunggu.'
-                    : 'Tanya pengurus dulu lewat WhatsApp. Pesannya sudah kami siapkan.',
+                    : 'Tanya pengurus lewat WhatsApp. Pesannya sudah kami siapkan.',
                 style: YbText.body(size: 14, color: YbColors.muted),
               ),
               const SizedBox(height: 10),

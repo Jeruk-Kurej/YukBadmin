@@ -26,6 +26,9 @@ class FakeServer {
   /// Alamat tiap perintah hapus, lengkap dengan saringannya.
   final deletes = <Uri>[];
   final bodies = <String, Map<String, dynamic>>{};
+
+  /// Alamat tiap permintaan baca, lengkap dengan kolom yang diminta.
+  final reads = <Uri>[];
   var storageFails = false;
 
   late final client = SupabaseClient(
@@ -74,8 +77,14 @@ class FakeServer {
     if (r.method != 'GET') {
       calls.add('${r.method} $last');
       if (r.method == 'DELETE') deletes.add(r.url);
-      return json(<Object>[]);
+      if (rejected['${r.method} $last'] case (final code, final message)) {
+        return json({'code': code, 'message': message}, 400);
+      }
+      // Mengubah baris yang ada: yang cocok dikembalikan, seperti di server.
+      final changed = r.method == 'PATCH' && tables.containsKey(last);
+      return json(changed ? _rows(r, last) : <Object>[]);
     }
+    reads.add(r.url);
     return json(_rows(r, last));
   }
 

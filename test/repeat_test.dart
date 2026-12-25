@@ -144,7 +144,9 @@ void main() {
     await tap(find.byKey(const Key('ulangi')));
     expect(tester.takeException(), isNull);
     await tap(find.textContaining('Setiap minggu pada hari').last);
-    expect(find.textContaining('Akan dibuat 5 sesi'), findsOneWidget);
+    // Rabu pertama sudah punya Latihan rutin dari jadwal PB, jadi dilewati.
+    expect(find.textContaining('Akan dibuat 4 sesi'), findsOneWidget);
+    expect(find.textContaining('1 tanggal dilewati'), findsOneWidget);
 
     // Khusus tiap hari selama setahun: kebanyakan, tidak bisa disimpan.
     await tap(find.byKey(const Key('ulangi')));
@@ -169,7 +171,7 @@ void main() {
     await tap(find.text('1 bulan').last);
     await tap(find.text('Simpan sesi'));
     final events = c.read(manageProvider).events;
-    expect(events, hasLength(before + 5));
+    expect(events, hasLength(before + 4));
     final series = events.sublist(before);
     expect({for (final e in series) seriesOf(e.id)}, hasLength(1));
     expect(seriesOf(series.first.id), isNotNull);
@@ -177,7 +179,7 @@ void main() {
 
     // Hapus sesi kedua beserta seterusnya: hanya yang pertama tersisa.
     final manage = c.read(manageProvider.notifier);
-    expect(manage.laterInSeries(series[1]), hasLength(3));
+    expect(manage.laterInSeries(series[1]), hasLength(2));
     // Kartu sesi kedua dari seri dicari lewat idnya, karena di layar kecil
     // kartu itu baru dibangun setelah digulir.
     final card = find.byKey(ValueKey(series[1].id));

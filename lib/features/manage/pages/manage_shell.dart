@@ -15,6 +15,7 @@ import '../../../core/widgets/ticket.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../../club/pages/session_ticket.dart' show TicketDateStub;
 import '../../pb/data/pb_models.dart' show dayNames;
+import '../../pb/state/join_request_providers.dart';
 import '../data/manage_models.dart';
 import '../state/manage_providers.dart';
 import 'manage_widgets.dart' show PbNumbers;
@@ -102,6 +103,7 @@ class DashboardPage extends ConsumerWidget {
     final paid = state.paidPercent;
     final refundsToHandle = state.refundsToHandle;
     final loadFailed = ref.watch(manageLoadErrorProvider) != null;
+    final joins = ref.watch(pendingJoinRequestsProvider).length;
 
     return YbCollapsingTitle(
       title: pb.name,
@@ -195,7 +197,11 @@ class DashboardPage extends ConsumerWidget {
                   if (state.members.isEmpty && !loadFailed)
                     _ImportBanner(onTap: () => context.push('/impor'))
                   else if (next != null)
-                    _NextSessionCard(event: next, members: state.members.length)
+                    _NextSessionCard(
+                      event: next,
+                      members: state.members.length,
+                      now: now,
+                    )
                   else if (!loadFailed)
                     YbEmptyState(
                       look: YbCardLook.edged,
@@ -244,6 +250,15 @@ class DashboardPage extends ConsumerWidget {
                     ),
                   ],
                   const PlusHints(),
+                  if (joins > 0) ...[
+                    const SizedBox(height: 14),
+                    _Alert(
+                      icon: Icons.group_add_outlined,
+                      title: '$joins permintaan gabung menunggu',
+                      message: 'Terima atau tolak di tab Member.',
+                      onTap: () => context.go('/kelola/member'),
+                    ),
+                  ],
                   if (state.proofsToCheck > 0) ...[
                     const SizedBox(height: 14),
                     _Alert(
@@ -274,9 +289,14 @@ class DashboardPage extends ConsumerWidget {
 
 /// Kartu sesi berikutnya: titik per member (ikut, tidak ikut, belum jawab).
 class _NextSessionCard extends StatelessWidget {
-  const _NextSessionCard({required this.event, required this.members});
+  const _NextSessionCard({
+    required this.event,
+    required this.members,
+    required this.now,
+  });
 
   final SessionEvent event;
+  final DateTime now;
   final int members;
 
   @override
@@ -370,7 +390,7 @@ class _NextSessionCard extends StatelessWidget {
             const SizedBox(height: 16),
             FilledButton(
               onPressed: () => context.push('/sesi/${event.id}/kehadiran'),
-              child: const YbFitLabel('Catat kehadiran'),
+              child: YbFitLabel(attendanceAction(event, now)),
             ),
           ],
         ),

@@ -68,6 +68,7 @@ class _VenueFieldState extends State<VenueField> {
 
   @override
   Widget build(BuildContext context) => FormField<PbLocation>(
+    autovalidateMode: AutovalidateMode.onUserInteraction,
     initialValue: widget.location,
     validator: (_) =>
         !_searching && widget.location != null ? null : widget.searchError,
@@ -112,6 +113,7 @@ class _VenueFieldState extends State<VenueField> {
           Semantics(
             label: 'Nama tempat',
             child: TextFormField(
+              autovalidateMode: AutovalidateMode.onUserInteraction,
               key: const ValueKey('nama-tempat'),
               controller: widget.name,
               textCapitalization: TextCapitalization.words,

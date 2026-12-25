@@ -13,6 +13,7 @@ class Membership {
     this.events = const [],
     this.fee = 0,
     this.duesSystem = const DuesSystem(),
+    this.paymentInfo,
   });
 
   final String pbId;
@@ -22,6 +23,10 @@ class Membership {
 
   /// Aturan iuran PB ini (cara bayar dan batas pembatalan).
   final DuesSystem duesSystem;
+
+  /// Cara bayar iuran PB ini. Di server hanya member dan pengurus yang boleh
+  /// membacanya, jadi tidak ikut daftar PB yang umum.
+  final String? paymentInfo;
 
   /// Id member di catatan pengurus.
   final String memberId;
@@ -38,6 +43,7 @@ class Membership {
     events: events ?? this.events,
     fee: fee,
     duesSystem: duesSystem,
+    paymentInfo: paymentInfo,
   );
 }
 
@@ -111,6 +117,7 @@ Map<String, Object?> membershipToJson(Membership m) => {
   'events': [for (final e in m.events) eventToJson(e)],
   'fee': m.fee,
   'duesSystem': duesSystemToJson(m.duesSystem),
+  'paymentInfo': m.paymentInfo,
 };
 
 Membership membershipFromJson(Object? json) {
@@ -124,5 +131,6 @@ Membership membershipFromJson(Object? json) {
     duesSystem: m['duesSystem'] == null
         ? const DuesSystem()
         : duesSystemFromJson(m['duesSystem']),
+    paymentInfo: m['paymentInfo'] as String?,
   );
 }

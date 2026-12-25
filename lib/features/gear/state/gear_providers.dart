@@ -66,12 +66,16 @@ class OwnShopState {
 /// Toko milik pengguna. Selalu disimpan di perangkat (cache). Kalau
 /// [shopBackendProvider] ada (mode Supabase), setiap perubahan juga dikirim
 /// ke server: foto diunggah dulu ke `toko-media/<id toko>/`, lalu baris toko
-/// dan produk disimpan. Yang gagal dicoba lagi pada perubahan berikutnya.
+/// dan produk disimpan. Yang gagal dicoba lagi pada perubahan berikutnya dan
+/// tidak menahan perubahan lain.
 class OwnShopNotifier extends Notifier<OwnShopState> {
   var _seq = 0;
   final _dirtyProducts = <String>{};
   final _deletedProducts = <String>{};
   var _shopDirty = false;
+
+  /// Bertambah tiap ada yang terkirim, untuk mengenali data server yang basi.
+  var _sent = 0;
   var _flushing = false;
   var _again = false;
 
@@ -116,28 +120,71 @@ class OwnShopNotifier extends Notifier<OwnShopState> {
   /// saat app dibuka atau setelah membayar langganan.
   Future<void> reloadFromServer() async {
     final backend = _backend;
-    if (backend == null || _pendingChanges) return;
+    if (backend == null) return;
     if (state.shop == null) state = state.copyWith(loading: true);
     try {
-      final remote = await backend.loadMine();
-      if (!ref.mounted || _pendingChanges) return;
-      if (remote == null) {
-        state = const OwnShopState();
-        return;
+      for (var attempt = 0; attempt < 3; attempt++) {
+        final sent = _sent;
+        final remote = await backend.loadMine();
+        if (!ref.mounted) return;
+        if (remote == null) {
+          if (!_pendingChanges) state = const OwnShopState();
+          return;
+        }
+        final offers = await backend.offers(remote.$1.id);
+        if (!ref.mounted) return;
+        // Ada yang terkirim selagi mengunduh: hasil unduhannya sudah basi.
+        if (sent != _sent) continue;
+        state = OwnShopState(
+          shop: _withLocalEdits(remote.$1),
+          products: _withLocalProducts(remote.$2),
+          offers: offers,
+        );
+        break;
       }
-      final offers = await backend.offers(remote.$1.id);
-      if (!ref.mounted || _pendingChanges) return;
-      state = OwnShopState(
-        shop: remote.$1,
-        products: remote.$2,
-        offers: offers,
-      );
+      if (_pendingChanges) unawaited(_flush());
     } on Exception {
       // Tetap memakai cache di perangkat.
     } finally {
       if (ref.mounted && state.loading) state = state.copyWith(loading: false);
     }
   }
+
+  /// Toko dari server dengan isian profil yang belum terkirim. Status, batas
+  /// produk, dan masa berlaku selalu dari server.
+  Shop _withLocalEdits(Shop remote) {
+    final local = state.shop;
+    if (!_shopDirty || local == null) return remote;
+    return _keepStatus(local, remote);
+  }
+
+  /// Produk dari server, dengan yang belum terkirim tetap versi HP ini.
+  List<Product> _withLocalProducts(List<Product> remote) {
+    final waiting = {
+      for (final p in state.products)
+        if (_dirtyProducts.contains(p.id)) p.id: p,
+    };
+    return [
+      for (final p in remote)
+        if (!_deletedProducts.contains(p.id)) waiting.remove(p.id) ?? p,
+      ...waiting.values,
+    ];
+  }
+
+  /// [shop] dengan status kerja sama dari [from], yang tidak diatur lewat
+  /// formulir profil.
+  static Shop _keepStatus(Shop shop, Shop? from) => shop
+      .copyWith(clearPlanRequest: true, clearReviewNote: true)
+      .copyWith(
+        subscribedUntil: from?.subscribedUntil,
+        hidden: from?.hidden,
+        status: from?.status,
+        reviewNote: from?.reviewNote,
+        maxProducts: from?.maxProducts,
+        planRequest: from?.planRequest,
+        planRequestNote: from?.planRequestNote,
+        planRequestedAt: from?.planRequestedAt,
+      );
 
   bool get _pendingChanges =>
       _shopDirty || _dirtyProducts.isNotEmpty || _deletedProducts.isNotEmpty;
@@ -159,8 +206,11 @@ class OwnShopNotifier extends Notifier<OwnShopState> {
     final id = await backend.apply(pending);
     if (!ref.mounted) return;
     state = OwnShopState(shop: pending.copyWith(id: id));
-    // Logo dan sampul diunggah, lalu disimpan ke baris toko.
-    if (isLocalPhoto(shop.logoPath) || isLocalPhoto(shop.coverPath)) {
+    // Jam per hari, logo, dan sampul disimpan setelah tokonya ada. Kalau ini
+    // gagal, pengajuannya tetap terkirim.
+    if (shop.openingHours != null ||
+        isLocalPhoto(shop.logoPath) ||
+        isLocalPhoto(shop.coverPath)) {
       _shopDirty = true;
       unawaited(_flush());
     }
@@ -286,18 +336,7 @@ class OwnShopNotifier extends Notifier<OwnShopState> {
   /// Mengganti profil toko. Langganan dan status turun tetap dari data
   /// sebelumnya (formulir profil tidak memuatnya).
   void updateShop(Shop shop) {
-    state = state.copyWith(
-      shop: shop.copyWith(
-        subscribedUntil: state.shop?.subscribedUntil,
-        hidden: state.shop?.hidden,
-        status: state.shop?.status,
-        reviewNote: state.shop?.reviewNote,
-        maxProducts: state.shop?.maxProducts,
-        planRequest: state.shop?.planRequest,
-        planRequestNote: state.shop?.planRequestNote,
-        planRequestedAt: state.shop?.planRequestedAt,
-      ),
-    );
+    state = state.copyWith(shop: _keepStatus(shop, state.shop));
     _shopDirty = true;
     unawaited(_flush());
   }
@@ -351,7 +390,11 @@ class OwnShopNotifier extends Notifier<OwnShopState> {
 
   void clear() => state = const OwnShopState();
 
-  /// Mengunggah foto lalu mengirim perubahan ke server, berurutan.
+  /// Mengirim lagi yang tertunda atau tadi ditolak.
+  void retry() => unawaited(_flush());
+
+  /// Mengunggah foto lalu mengirim perubahan ke server, berurutan. Yang
+  /// ditolak server dilewati supaya tidak menahan yang lain.
   Future<void> _flush() async {
     final backend = _backend;
     final uploader = ref.read(photoUploaderProvider);
@@ -362,28 +405,56 @@ class OwnShopNotifier extends Notifier<OwnShopState> {
     }
     _flushing = true;
     final status = ref.read(shopSyncStatusProvider.notifier);
+    final error = ref.read(shopSyncErrorProvider.notifier);
     status.set(SyncStatus.mengirim);
+    String? rejected;
+    Future<void> send(
+      Future<void> Function() save,
+      void Function() done,
+    ) async {
+      try {
+        await save();
+        done();
+        _sent++;
+      } on ShopBackendException catch (e) {
+        rejected ??= e.message;
+      }
+    }
+
     try {
       do {
         _again = false;
+        rejected = null;
         await _uploadPhotos(uploader);
         final shop = state.shop;
         if (!ref.mounted || shop == null) return;
         if (_shopDirty) {
-          await backend.saveShop(shop);
-          _shopDirty = false;
+          await send(() => backend.saveShop(shop), () {
+            // Diubah lagi selagi mengirim: dikirim sekali lagi.
+            if (!_again) _shopDirty = false;
+          });
         }
+        // Yang dihapus lebih dulu, supaya tempatnya bisa dipakai produk baru.
         for (final id in [..._deletedProducts]) {
-          await backend.deleteProduct(id);
-          _deletedProducts.remove(id);
+          await send(
+            () => backend.deleteProduct(id),
+            () => _deletedProducts.remove(id),
+          );
         }
         for (final id in [..._dirtyProducts]) {
           final p = state.products.where((x) => x.id == id).firstOrNull;
-          if (p != null) await backend.saveProduct(p);
-          _dirtyProducts.remove(id);
+          if (p == null) {
+            _dirtyProducts.remove(id);
+            continue;
+          }
+          await send(() => backend.saveProduct(p), () {
+            if (!_again) _dirtyProducts.remove(id);
+          });
         }
       } while (_again && ref.mounted);
-      if (ref.mounted) status.set(SyncStatus.tersimpan);
+      if (!ref.mounted) return;
+      error.set(rejected);
+      status.set(rejected == null ? SyncStatus.tersimpan : SyncStatus.ditolak);
     } on Object {
       if (ref.mounted) status.set(SyncStatus.tertunda);
     } finally {
@@ -445,6 +516,18 @@ class OwnShopNotifier extends Notifier<OwnShopState> {
 
 final shopSyncStatusProvider = NotifierProvider<SyncStatusNotifier, SyncStatus>(
   SyncStatusNotifier.new,
+);
+
+/// Alasan server menolak perubahan toko, atau null kalau tidak ada.
+class ShopSyncErrorNotifier extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void set(String? error) => state = error;
+}
+
+final shopSyncErrorProvider = NotifierProvider<ShopSyncErrorNotifier, String?>(
+  ShopSyncErrorNotifier.new,
 );
 
 final ownShopProvider = NotifierProvider<OwnShopNotifier, OwnShopState>(

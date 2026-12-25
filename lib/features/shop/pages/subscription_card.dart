@@ -11,6 +11,7 @@ import '../../manage/pages/manage_widgets.dart' show confirmDestructive;
 import '../../manage/state/manage_providers.dart' show nowProvider;
 import '../../payment/payment.dart';
 import '../../payment/payment_log.dart';
+import '../../payment/pending_payments.dart';
 import '../../payment/purchase_channel.dart';
 import '../data/shop_backend.dart' show shopBackendProvider;
 import '../data/shop_offer.dart';
@@ -106,9 +107,6 @@ class ShopSubscriptionCard extends ConsumerStatefulWidget {
 class _ShopSubscriptionCardState extends ConsumerState<ShopSubscriptionCard> {
   bool _busy = false;
 
-  /// Halaman Midtrans sudah dibuka; menunggu notifikasi server.
-  bool _waiting = false;
-
   void _say(String message) =>
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(message)));
@@ -124,6 +122,10 @@ class _ShopSubscriptionCardState extends ConsumerState<ShopSubscriptionCard> {
     }
   }
 
+  String get _paidMessage => ref.read(ownShopProvider).products.isEmpty
+      ? 'Pembayaran diterima. Tambah produk supaya tampil ke pemain.'
+      : 'Pembayaran diterima. Produkmu sekarang tampil ke pemain.';
+
   Future<void> _check(ShopOffer offer) => _run(() async {
     await ref
         .read(shopPaymentGatewayProvider)
@@ -131,7 +133,10 @@ class _ShopSubscriptionCardState extends ConsumerState<ShopSubscriptionCard> {
     await ref.read(ownShopProvider.notifier).reloadFromServer();
     if (!mounted) return;
     if (ref.read(ownShopProvider).openOffer == null) {
-      setState(() => _waiting = false);
+      ref
+          .read(pendingPaymentsProvider.notifier)
+          .done(PaymentKind.penawaranToko, offer.id);
+      _say(_paidMessage);
     } else if (ref.read(purchaseChannelProvider(PaymentKind.penawaranToko)) ==
         PurchaseChannel.statusOnly) {
       _say('Penawaran ini belum lunas.');
@@ -153,9 +158,11 @@ class _ShopSubscriptionCardState extends ConsumerState<ShopSubscriptionCard> {
         ref
             .read(ownShopProvider.notifier)
             .activateOffer(offer, ref.read(nowProvider)());
-        _say('Pembayaran berhasil. Produkmu sekarang tampil ke pemain.');
+        _say(_paidMessage);
       case PaymentPending():
-        setState(() => _waiting = true);
+        ref
+            .read(pendingPaymentsProvider.notifier)
+            .start(PaymentKind.penawaranToko, offer.id);
       case PaymentFailed(:final message):
         _say(message);
     }
@@ -212,6 +219,7 @@ class _ShopSubscriptionCardState extends ConsumerState<ShopSubscriptionCard> {
   );
 
   List<Widget> _offerActions(ShopOffer offer, bool demo) {
+    ref.watch(pendingPaymentsProvider);
     // Rilis App Store di iOS: tanpa tombol beli dan tanpa menyebut tempat
     // bayar lain (lihat purchase_channel.dart).
     final canBuy =
@@ -246,7 +254,9 @@ class _ShopSubscriptionCardState extends ConsumerState<ShopSubscriptionCard> {
           onPressed: _busy ? null : () => _decline(offer),
           child: const Text('Tolak penawaran'),
         ),
-      ] else if (_waiting) ...[
+      ] else if (ref
+          .read(pendingPaymentsProvider.notifier)
+          .has(PaymentKind.penawaranToko, offer.id)) ...[
         Text(
           'Selesaikan pembayaran di halaman Midtrans, lalu tekan Cek status.',
           style: YbText.body(size: 13, color: YbColors.muted),
