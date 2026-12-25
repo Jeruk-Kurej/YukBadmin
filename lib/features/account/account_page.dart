@@ -8,6 +8,7 @@ import '../../app/theme.dart';
 import '../../app/theme_mode.dart';
 import '../../app/tours.dart';
 import '../../core/widgets/discard_guard.dart';
+import '../../core/widgets/fit_text.dart' show YbFitText;
 import '../../core/widgets/yb_brand.dart';
 import '../../core/widgets/yb_widgets.dart';
 import '../../core/widgets/photo.dart' show YbPhoto, changePhoto;
@@ -24,7 +25,8 @@ import '../pb_plus/pb_plus_providers.dart';
 import '../shop/pages/shop_plan_page.dart' show ShopPlanRow;
 import '../manage/data/manage_models.dart' show DuesSystemLabel;
 import '../manage/pages/pb_picker.dart';
-import '../manage/pages/manage_widgets.dart' show confirmDestructive;
+import '../manage/pages/manage_widgets.dart'
+    show FieldError, LabeledField, confirmDestructive;
 import '../manage/state/manage_providers.dart';
 import '../pb/data/pb_models.dart';
 import '../pb/pages/level_guide.dart';
@@ -82,7 +84,7 @@ class AccountPage extends ConsumerWidget {
         mode: AccountMode.player,
         title: 'Pemain',
         subtitle: 'Cari dan simpan PB',
-        icon: Icons.sports_tennis_outlined,
+        icon: Icons.sports_tennis_rounded,
       ),
       if (manage.hasPb || mode == AccountMode.manager)
         (
@@ -140,7 +142,7 @@ class AccountPage extends ConsumerWidget {
                         ),
                       ),
                       YbNightIconButton(
-                        icon: Icons.help_outline,
+                        icon: Icons.help_outline_rounded,
                         tooltip: 'Bantuan',
                         onPressed: () => context.push('/bantuan'),
                       ),
@@ -231,13 +233,13 @@ class AccountPage extends ConsumerWidget {
                             onTap: () => context.push('/tersimpan'),
                           ),
                           YbListRow(
-                            icon: Icons.tune,
+                            icon: Icons.tune_rounded,
                             title: 'Preferensi main',
                             subtitle: '${prefs.area} · $dayText',
                             onTap: () => context.push('/preferensi/ubah'),
                           ),
                           YbListRow(
-                            icon: Icons.play_circle_outline,
+                            icon: Icons.play_circle_outline_rounded,
                             title: 'Tur aplikasi',
                             subtitle: 'Lihat lagi cara memakai YukBadmin',
                             onTap: () => startPlayerTour(context, ref),
@@ -276,9 +278,9 @@ class AccountPage extends ConsumerWidget {
                           YbListRow(
                             icon: Icons.groups_outlined,
                             title: 'Pengurus PB',
-                            subtitle: manage.coManagers.isEmpty
+                            subtitle: manage.helpers == 0
                                 ? 'Baru kamu sendiri'
-                                : 'Kamu dan ${manage.coManagers.length} pengurus lain',
+                                : 'Kamu dan ${manage.helpers} pengurus lain',
                             onTap: () => context.push('/kelola/pengurus'),
                           ),
                           YbListRow(
@@ -296,7 +298,7 @@ class AccountPage extends ConsumerWidget {
                             onTap: () => context.push('/kelola/lihat-member'),
                           ),
                           YbListRow(
-                            icon: Icons.play_circle_outline,
+                            icon: Icons.play_circle_outline_rounded,
                             title: 'Tur pengurus',
                             subtitle: 'Lihat lagi cara mengelola PB',
                             onTap: () {
@@ -443,7 +445,9 @@ class AccountPage extends ConsumerWidget {
                       (
                         ThemeMode.system,
                         'Sistem',
-                        ybIos ? Icons.phone_iphone : Icons.smartphone,
+                        ybIos
+                            ? Icons.phone_iphone_rounded
+                            : Icons.smartphone_rounded,
                       ),
                       const (
                         ThemeMode.light,
@@ -463,9 +467,9 @@ class AccountPage extends ConsumerWidget {
                     const SizedBox(height: 10),
                     YbSegmented<YbLook>(
                       options: const [
-                        (YbLook.system, 'Sistem', Icons.smartphone),
-                        (YbLook.ios, 'iOS', Icons.phone_iphone),
-                        (YbLook.android, 'Android', Icons.android),
+                        (YbLook.system, 'Sistem', Icons.smartphone_rounded),
+                        (YbLook.ios, 'iOS', Icons.phone_iphone_rounded),
+                        (YbLook.android, 'Android', Icons.android_rounded),
                       ],
                       selected: ref.watch(lookProvider),
                       onChanged: (look) =>
@@ -497,8 +501,19 @@ class AccountPage extends ConsumerWidget {
                       // mulai bersih tanpa menghapus apa pun.
                       ref.read(sessionProvider.notifier).signOut();
                     },
-                    icon: const Icon(Icons.logout, size: 20),
+                    icon: const Icon(Icons.logout_rounded, size: 20),
                     label: const Text('Keluar'),
+                  ),
+                  const SizedBox(height: 8),
+                  // Lebih tenang dari Keluar supaya tidak tertukar. Akunnya
+                  // baru dihapus di halaman berikutnya.
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size.fromHeight(48),
+                      foregroundColor: YbColors.muted,
+                    ),
+                    onPressed: () => context.push('/hapus-akun'),
+                    child: const Text('Hapus akun'),
                   ),
                 ],
               ),
@@ -568,7 +583,12 @@ class _NameBlock extends StatelessWidget {
                 name,
                 style: YbText.display(size: 21, color: YbColors.onNight),
               ),
-              Text(email, style: YbText.body(size: 14, color: soft)),
+              YbFitText(
+                email,
+                style: YbText.body(size: 14, color: soft),
+                minSize: 14,
+                maxLines: 2,
+              ),
               if (mode case final mode?) ...[const SizedBox(height: 8), mode],
             ],
           ),
@@ -579,6 +599,7 @@ class _NameBlock extends StatelessWidget {
           onPressed: () => showModalBottomSheet<void>(
             context: context,
             isScrollControlled: true,
+            useSafeArea: true,
             useRootNavigator: true,
             // Menarik lembar turun menutupnya tanpa bertanya (lihat
             // DiscardGuard).
@@ -661,29 +682,25 @@ class _NameSheetState extends ConsumerState<_NameSheet> {
               children: [
                 Text('Ubah nama', style: YbText.display(size: 20)),
                 const SizedBox(height: 16),
-                TextFormField(
-                  controller: _controller,
-                  autofocus: true,
-                  enabled: !_saving,
-                  textCapitalization: TextCapitalization.words,
-                  autofillHints: const [AutofillHints.name],
-                  textInputAction: TextInputAction.done,
-                  maxLength: 80,
-                  decoration: const InputDecoration(
-                    labelText: 'Namamu',
-                    counterText: '',
+                LabeledField(
+                  label: 'Namamu',
+                  child: TextFormField(
+                    controller: _controller,
+                    autofocus: true,
+                    enabled: !_saving,
+                    textCapitalization: TextCapitalization.words,
+                    autofillHints: const [AutofillHints.name],
+                    textInputAction: TextInputAction.done,
+                    maxLength: 80,
+                    decoration: const InputDecoration(counterText: ''),
+                    validator: (v) => nameError(v ?? ''),
+                    onFieldSubmitted: (_) => _save(),
                   ),
-                  validator: (v) => nameError(v ?? ''),
-                  onFieldSubmitted: (_) => _save(),
                 ),
                 if (_error case final error?) ...[
-                  const SizedBox(height: 6),
-                  Text(
-                    error,
-                    style: YbText.body(size: 13, color: YbColors.error),
-                  ),
+                  FieldError(error),
+                  const SizedBox(height: 12),
                 ],
-                const SizedBox(height: 16),
                 FilledButton(
                   onPressed: _saving ? null : _save,
                   child: const Text('Simpan'),
@@ -732,9 +749,12 @@ class _LevelPanel extends StatelessWidget {
             crossAxisAlignment: WrapCrossAlignment.center,
             spacing: 12,
             children: [
-              Text(
-                'Level ${level.label}',
-                style: YbText.hero(size: 24, color: YbColors.onNight),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 7),
+                child: Text(
+                  'Level ${level.label}',
+                  style: YbText.hero(size: 24, color: YbColors.onNight),
+                ),
               ),
               InkWell(
                 onTap: () => showLevelGuide(context, highlight: level),
@@ -900,7 +920,7 @@ class _ModeSwitch extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(current?.icon ?? Icons.swap_horiz, size: 18),
+                Icon(current?.icon ?? Icons.swap_horiz_rounded, size: 18),
                 const SizedBox(width: 6),
                 Text(
                   current?.title ?? 'Mode',
@@ -1163,12 +1183,14 @@ class _RoleInvite extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
+                            YbFitText(
                               title,
                               style: YbText.display(
                                 size: 16,
                                 color: foreground,
                               ),
+                              minSize: 16,
+                              maxLines: 4,
                             ),
                             const SizedBox(height: 2),
                             Text(
@@ -1269,13 +1291,13 @@ class _GuestAccount extends ConsumerWidget {
               child: YbGroup(
                 children: [
                   YbListRow(
-                    icon: Icons.help_outline,
+                    icon: Icons.help_outline_rounded,
                     title: 'Bantuan',
                     subtitle: 'Pertanyaan yang sering muncul',
                     onTap: () => context.push('/bantuan'),
                   ),
                   YbListRow(
-                    icon: Icons.play_circle_outline,
+                    icon: Icons.play_circle_outline_rounded,
                     title: 'Tur aplikasi',
                     subtitle: 'Lihat cara memakai YukBadmin',
                     onTap: () => startPlayerTour(context, ref),

@@ -482,6 +482,10 @@ class AccountsNotifier extends Notifier<Map<String, LocalAccount>> {
     state = {...state, key: account.copyWith(name: name)};
   }
 
+  /// Menghapus akun. Akun contoh ada lagi saat app dibuka berikutnya.
+  void remove(String email) =>
+      state = {...state}..remove(normalizeEmail(email));
+
   bool preferencesDone(String email) =>
       state[normalizeEmail(email)]?.preferencesDone ?? true;
 

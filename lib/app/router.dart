@@ -7,6 +7,7 @@ import '../features/pb_plus/pb_plus_page.dart';
 import '../features/pb_plus/pb_plus_report_pages.dart';
 import '../features/account/account_page.dart';
 import '../features/account/activity_pages.dart';
+import '../features/account/delete_account_page.dart';
 import '../features/account/notifications_page.dart';
 import '../features/account/help_page.dart';
 import '../features/admin/pages/admin_competitions_page.dart';
@@ -79,6 +80,7 @@ const _guestBlocked = [
   '/notifikasi',
   '/tersimpan',
   '/preferensi',
+  '/hapus-akun',
   '/lombaku',
   '/info-lomba/promosi',
   '/daftar-pb',
@@ -90,6 +92,13 @@ const _guestBlocked = [
 
 /// Rute yang hanya boleh dibuka pengguna yang sudah mendaftarkan toko.
 const _shopPrefix = '/toko-saya';
+
+/// Penanda kartu yang ditekan, supaya kartunya membesar menjadi halamannya
+/// ([YbShared]). Kosong kalau halamannya dibuka dari notifikasi atau tautan.
+String? _cardTag(GoRouterState state) => switch (state.extra) {
+  final String tag => tag,
+  _ => null,
+};
 
 /// Halaman dengan transisi bawaan platform. go_router 18 tidak mengenali
 /// MaterialApp dari Flutter, sehingga tanpa ini semua pindah halaman terjadi
@@ -191,6 +200,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       _Route(path: '/tersimpan', builder: (_, _) => const SavedPage()),
       _Route(path: '/bantuan', builder: (_, _) => const HelpPage()),
+      _Route(path: '/hapus-akun', builder: (_, _) => const DeleteAccountPage()),
       _Route(path: '/riwayat', builder: (_, _) => const TransactionsPage()),
       _Route(path: '/notifikasi', builder: (_, _) => const NotificationsPage()),
       _Route(
@@ -199,8 +209,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         routes: [
           _Route(
             path: ':pbId',
-            builder: (_, state) =>
-                ClubDetailPage(pbId: state.pathParameters['pbId']!),
+            builder: (_, state) => ClubDetailPage(
+              pbId: state.pathParameters['pbId']!,
+              heroTag: _cardTag(state),
+            ),
           ),
         ],
       ),
@@ -208,7 +220,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/pb/:id',
         builder: (_, state) => PbDetailPage(
           pbId: state.pathParameters['id']!,
-          heroTag: state.extra as String?,
+          heroTag: _cardTag(state),
         ),
       ),
       StatefulShellRoute.indexedStack(
@@ -258,13 +270,15 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, state) => ProductDetailPage(
           productId: state.pathParameters['id']!,
           source: StatSource.fromQuery(state.uri.queryParameters['dari']),
-          heroTag: state.extra as String?,
+          heroTag: _cardTag(state),
         ),
       ),
       _Route(
         path: '/toko/:id',
-        builder: (_, state) =>
-            ShopDetailPage(shopId: state.pathParameters['id']!),
+        builder: (_, state) => ShopDetailPage(
+          shopId: state.pathParameters['id']!,
+          heroTag: _cardTag(state),
+        ),
       ),
 
       // Tips dan Edukasi, dilihat pemain.
@@ -279,8 +293,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         routes: [
           _Route(
             path: ':id',
-            builder: (_, state) =>
-                ArticleDetailPage(articleId: state.pathParameters['id']!),
+            builder: (_, state) => ArticleDetailPage(
+              articleId: state.pathParameters['id']!,
+              heroTag: _cardTag(state),
+            ),
           ),
         ],
       ),
@@ -298,6 +314,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: ':id',
             builder: (_, state) => CompetitionDetailPage(
               competitionId: state.pathParameters['id']!,
+              heroTag: _cardTag(state),
             ),
             routes: [
               _Route(
@@ -564,6 +581,14 @@ final routerProvider = Provider<GoRouter>((ref) {
   ref.listen(pendingPreferencesProvider, (_, _) => router.refresh());
   ref.listen(guestProvider, (_, _) => router.refresh());
   ref.listen(isAdminProvider, (_, _) => router.refresh());
+  // PB terakhirnya diserahkan, mungkin dari HP lain, selagi halaman pengurus
+  // terbuka. Tanpa ini yang tersisa layar kosong.
+  ref.listen(manageProvider.select((s) => s.hasPb), (_, hasPb) {
+    if (!hasPb &&
+        _managerPrefixes.any(router.state.matchedLocation.startsWith)) {
+      router.go('/beranda');
+    }
+  });
   // Menyalakan pendengar masuk (termasuk tautan balik Google dan verifikasi).
   ref.read(signInLandingProvider);
   // Tujuan yang ditekan tamu dibuka setelah masuk selesai, di atas Beranda

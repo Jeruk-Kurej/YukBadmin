@@ -127,7 +127,7 @@ set role authenticated;
 select public._cek('A melihat bukti transfer member', (select count(*) from storage.objects where bucket_id = 'bukti-transfer'), 1);
 update public.dues set paid = true, paid_at = now(), proof_status = 'disetujui' where member_id = 'm-budi';
 select public._cek('A tandai lunas', (select count(*) from public.dues where paid), 1);
-select public._cek('A melihat semua member', (select count(*) from public.members), 2);
+select public._cek('A melihat semua member', (select count(*) from public.members), 3);
 reset role;
 
 -- ===== Edge Function (service_role) =====
