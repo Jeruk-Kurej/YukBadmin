@@ -20,6 +20,9 @@ import '../data/manage_models.dart';
 import '../state/manage_providers.dart';
 import 'manage_widgets.dart' show PbNumbers;
 import 'pb_picker.dart';
+import '../../moderation/data/moderation.dart' show ModerationTarget;
+import '../../moderation/pages/moderation_widgets.dart';
+import '../../moderation/state/moderation_providers.dart';
 
 /// Kerangka lima tab pengurus: Beranda, Member, Jadwal, Iuran, Akun.
 class ManageShell extends StatelessWidget {
@@ -104,6 +107,8 @@ class DashboardPage extends ConsumerWidget {
     final refundsToHandle = state.refundsToHandle;
     final loadFailed = ref.watch(manageLoadErrorProvider) != null;
     final joins = ref.watch(pendingJoinRequestsProvider).length;
+    final managed = ref.watch(managedPbProvider);
+    final owner = ref.watch(myPbsProvider).any((p) => p.id == pb.id && p.owner);
 
     return YbCollapsingTitle(
       title: pb.name,
@@ -167,6 +172,29 @@ class DashboardPage extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  if (managed?.suspendedAt != null) ...[
+                    SuspendedCard(
+                      target: ModerationTarget.pb,
+                      id: pb.id,
+                      onFix: () => context.push('/kelola/profil'),
+                    ),
+                    const SizedBox(height: 14),
+                  ],
+                  if (pb.deleteAt case final at?) ...[
+                    ClosingCard(
+                      what: 'PB ini',
+                      deleteAt: at,
+                      message: owner
+                          ? null
+                          : 'Pemiliknya masih bisa membatalkan.',
+                      onCancel: owner
+                          ? () => ref
+                                .read(moderationDeskProvider)
+                                .cancelClosePb(pb.id)
+                          : null,
+                    ),
+                    const SizedBox(height: 14),
+                  ],
                   // Didahulukan dari tur: sebelum diisi, member tidak tahu harus
                   // menghubungi siapa dan membayar ke mana.
                   if (ref

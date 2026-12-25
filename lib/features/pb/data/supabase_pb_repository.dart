@@ -65,11 +65,14 @@ Pb pbFromRow(Map<String, dynamic> r) {
     photoPaths: [
       for (final x in (r['photo_urls'] as List? ?? const [])) x as String,
     ],
-    plusUntil: r['plan_until'] == null
-        ? null
-        : DateTime.parse(r['plan_until'] as String).toLocal(),
+    plusUntil: _at(r['plan_until']),
+    suspendedAt: _at(r['suspended_at']),
+    deleteAt: _at(r['delete_at']),
   );
 }
+
+DateTime? _at(Object? v) =>
+    v == null ? null : DateTime.parse(v as String).toLocal();
 
 PbSession _sessionFromRow(Map<String, dynamic> s) {
   final (sh, sm) = _time(s['start_time'] as String);
