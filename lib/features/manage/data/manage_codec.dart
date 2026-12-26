@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import '../../pb/data/pb_codec.dart';
 import '../../pb/data/pb_models.dart';
 import 'manage_models.dart';
@@ -22,6 +24,27 @@ Map<String, Object?> manageStateToJson(ManageState s) => {
       },
   ],
 };
+
+/// Teks JSON dari [manageStateToJson].
+String manageStateToText(ManageState s) =>
+    jsonWithEvents(manageStateToJson(s.copyWith(events: const [])), s.events);
+
+/// Teks JSON dari [json] dengan [events] sebagai isi 'events'-nya. Teks tiap
+/// sesi diingat, jadi satu sesi berubah tidak membuat HP merangkai ulang
+/// seluruh riwayat.
+String jsonWithEvents(Map<String, Object?> json, List<SessionEvent> events) {
+  final fields = [
+    for (final MapEntry(:key, :value) in json.entries)
+      '${jsonEncode(key)}:'
+          '${key == 'events' ? '[${events.map(_eventText).join(',')}]' : jsonEncode(value)}',
+  ];
+  return '{${fields.join(',')}}';
+}
+
+final _eventTexts = Expando<String>();
+
+String _eventText(SessionEvent e) =>
+    _eventTexts[e] ??= jsonEncode(eventToJson(e));
 
 ManageState manageStateFromJson(Object? json) {
   final m = json! as Map<String, Object?>;
