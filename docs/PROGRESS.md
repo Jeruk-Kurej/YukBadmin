@@ -1,6 +1,30 @@
 # YukBadmin: status dan konteks project
 
-Terakhir diperbarui: 25 Desember 2026, oleh Hanzelius. Sebelumnya oleh Bryan.
+Terakhir diperbarui: 26 Desember 2026, oleh Hanzelius. Sebelumnya oleh Bryan.
+
+## Pembaruan 26 Desember 2026: lebih ringan untuk data besar
+
+Dari pertanyaan Hanzelius: appnya sudah optimal atau belum. Gambarnya sudah ringan sejak 24 Desember. Yang berat adalah datanya, dan makin berat kalau riwayat PB makin panjang. Diukur dengan PB contoh berisi 80 member, 165 sesi, dan sekitar 4.300 iuran. Aturannya ada di `docs/DESIGN.md` §6a.
+
+| Yang dikerjakan | Dulu | Sekarang |
+| --- | --- | --- |
+| Server membaca data PB-ku (pemain) | 1,7 detik | 0,02 detik |
+| Server membaca data PB (pengurus) | 0,8 detik | 0,04 detik |
+| Buka app sebagai pemain dengan 39 sesi | 52 permintaan | 13 permintaan |
+| Satu sesi berubah, di HP pemain | 44 permintaan | 1 permintaan |
+| Satu sesi berubah, di HP pengurus | 2,9 MB data | 18 KB data |
+| Menyimpan kehadiran 27 orang | 55 kiriman | 3 kiriman |
+| Membuat jadwal 36 sesi | 36 kiriman | 1 kiriman |
+| Satu bukti transfer untuk tiga sesi | 3 kali unggah | sekali unggah |
+| Foto | diunduh tiap app dibuka | sekali, lalu disimpan 30 hari |
+| Ukuran APK | 50 MB | 26 MB |
+
+- **Kabar hapus dari PB lain** dulu membuat semua HP memuat ulang datanya. Sekarang diabaikan.
+- **Halaman promosi PB Plus dan toko** berganti adegan satu putaran, lalu berhenti. Dulu bergerak terus selama dibuka.
+- **Riwayat transaksi** hanya membangun bulan yang terlihat, dan menyimpan data ke HP tidak lagi merangkai ulang seluruh riwayat.
+- **Dibetulkan juga:** jumlah yang ikut di PB-ku salah kalau orangnya juga pengurus PB itu, dan PB yang baru ditinggalkan bisa muncul lagi kalau datanya sedang dimuat.
+- **Server:** jalankan `supabase/migrations/20261226110000_lebih_ringan.sql` sebelum membagikan APK yang baru. Penjelasannya di `docs/SUPABASE.md`.
+- **Hasil:** 1.579 tes lolos, `flutter analyze` bersih, dan semua tes SQL lolos di Postgres sementara. APK-nya sudah dipasang menimpa versi lama di emulator Android dan terbuka secepat sebelumnya. Belum dicoba di HP sungguhan atau dengan SQL yang sudah terpasang di server.
 
 ## Pembaruan 25 Desember 2026 (malam): hapus dan nonaktif, ubah sesi, dan isi langganan
 
