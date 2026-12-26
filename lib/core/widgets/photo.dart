@@ -12,6 +12,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../app/platform.dart';
 import '../../app/theme.dart';
+import '../data/photo_cache.dart';
 import '../../features/manage/pages/manage_widgets.dart'
     show confirmDestructive, confirmProceed;
 import 'action_sheet.dart';
@@ -316,9 +317,16 @@ class YbPhoto extends StatelessWidget {
   Widget build(BuildContext context) {
     if (path == null || path!.isEmpty) return fallback;
     final p = path!;
-    if (p.startsWith('http')) return _image(context, NetworkImage(p));
+    if (p.startsWith('http')) {
+      final cache = photoCache;
+      return _image(
+        context,
+        cache == null ? NetworkImage(p) : SavedPhoto(p, cache),
+      );
+    }
     if (p.startsWith(storagePrefix)) {
-      // Berkas di bucket privat (bukti transfer): tautan bertanda tangan.
+      // Berkas di bucket privat (bukti transfer): tautan bertanda tangan, dan
+      // tidak disimpan di HP.
       if (signedPhotoUrl == null) return fallback;
       return FutureBuilder<String?>(
         future: _signedLink(p.substring(storagePrefix.length)),

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -31,7 +33,7 @@ class PaywallScene {
 
 /// Layar penuh penjelasan fitur berbayar: tiap adegan menunjukkan keadaan
 /// sebelum berlangganan, lalu berubah menjadi keadaan sesudahnya. Adegan
-/// berganti sendiri dan bisa digeser.
+/// berganti sendiri satu putaran, dan selalu bisa digeser.
 class YbPaywall extends ConsumerStatefulWidget {
   const YbPaywall({
     super.key,
@@ -71,12 +73,13 @@ class _YbPaywallState extends ConsumerState<YbPaywall>
     duration: const Duration(milliseconds: 2600),
   );
 
-  /// Jeda sebelum pindah adegan. Hanya jalan di app sungguhan, sama seperti
-  /// gerak diam maskot, supaya tes bisa menunggu layar tenang.
-  late final _dwell = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 5200),
-  )..addStatusListener(_next);
+  /// Jeda sebelum pindah adegan. Bukan animasi: selama menunggu tidak ada yang
+  /// bergerak, jadi HP tidak perlu menggambar apa pun.
+  Timer? _dwell;
+
+  /// Berapa kali adegan sudah berganti sendiri. Cukup satu putaran, supaya
+  /// layar yang ditinggal terbuka tidak bergerak terus.
+  var _turns = 0;
 
   late var _scene = widget.initialScene;
   var _started = false;
@@ -86,42 +89,49 @@ class _YbPaywallState extends ConsumerState<YbPaywall>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_started) {
-      // Kurangi Gerakan dinyalakan saat paywall terbuka: berhenti berganti.
-      if (_reduce && (_play.isAnimating || _dwell.isAnimating)) {
-        _dwell.stop();
-        _play.value = 1;
-      }
-      return;
+    // Kurangi Gerakan bisa dinyalakan saat paywall sudah terbuka.
+    if (!_started || _reduce) {
+      _started = true;
+      _start();
+    } else {
+      _wait();
     }
-    _started = true;
-    _start();
   }
 
   void _start() {
     if (_reduce) {
-      _dwell.stop();
       _play.value = 1;
-      return;
+    } else {
+      _play.forward(from: 0);
     }
-    _play.forward(from: 0);
-    if (ref.read(mascotLoopProvider)) _dwell.forward(from: 0);
+    _wait();
   }
 
-  void _next(AnimationStatus status) {
-    if (status != AnimationStatus.completed || !_pages.hasClients) return;
-    _pages.animateToPage(
-      (_scene + 1) % widget.scenes.length,
-      duration: YbMotion.of(context, const Duration(milliseconds: 360)),
-      curve: YbMotion.curve,
-    );
+  /// Menunggu sebelum pindah adegan. Hanya jalan di app sungguhan, sama seperti
+  /// gerak diam maskot, dan tidak selama tertutup layar lain.
+  void _wait() {
+    _dwell?.cancel();
+    if (_reduce ||
+        _turns == widget.scenes.length ||
+        !ref.read(mascotLoopProvider) ||
+        !TickerMode.valuesOf(context).enabled) {
+      return;
+    }
+    _dwell = Timer(const Duration(milliseconds: 5200), () {
+      _turns++;
+      _pages.animateToPage(
+        (_scene + 1) % widget.scenes.length,
+        duration: YbMotion.of(context, const Duration(milliseconds: 360)),
+        curve: YbMotion.curve,
+      );
+    });
   }
 
   @override
   void dispose() {
+    _dwell?.cancel();
     _pages.dispose();
     _play.dispose();
-    _dwell.dispose();
     super.dispose();
   }
 
