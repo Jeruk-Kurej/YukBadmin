@@ -146,7 +146,11 @@ void writeCached(LocalStore store, String key, Object? json) {
     store.remove(key);
     return;
   }
-  final text = jsonEncode(json);
+  writeCachedText(store, key, jsonEncode(json));
+}
+
+/// [writeCached] untuk isi yang sudah berupa teks JSON.
+void writeCachedText(LocalStore store, String key, String text) {
   if (text != store.read(key)) store.write(key, text);
 }
 

@@ -95,7 +95,7 @@ lib/
 supabase/
   migrations/            skema, RLS, fungsi (dijalankan berurutan di SQL Editor)
   functions/             baca-catatan, buat-pembayaran, cek-pembayaran, kirim-notifikasi, notifikasi-midtrans
-test/                    tes unit dan widget (444 tes per 11 Desember 2026)
+test/                    tes unit dan widget (1.579 tes per 26 Desember 2026)
 ```
 
 Tiap fitur dibagi `data/` (model, repository, logika murni), `state/` (provider), dan `pages/` (layar).
@@ -311,6 +311,9 @@ Setiap perubahan dikirim per langkah ke server dengan status "Mengirim", "Tersim
 Supaya ringan di HP lama dan hemat kuota:
 - App yang ditinggal kurang dari semenit hanya memuat ulang data PB dan permintaan gabung, bukan semuanya.
 - Perubahan pengurus yang beruntun digabung: data PB dimuat ulang dan ditulis ke HP sekali saja setelah berhenti mengetuk.
+- Yang dimuat ulang hanya sesi yang berubah, bukan seluruh riwayat PB. Perubahan di PB lain tidak memuat apa pun.
+- Perubahan sejenis dikirim sekaligus: kehadiran 27 orang berikut tagihannya cukup tiga kiriman. Kalau satu baris ditolak, sisanya dikirim satu per satu supaya tetap masuk.
+- Foto PB, produk, dan profil disimpan di HP selama 30 hari (paling banyak 50 MB). Bukti transfer tidak disimpan.
 - Daftar PB terakhir disimpan di HP. Saat app dibuka lagi, Jadwalmu dan Cari PB langsung terisi selagi yang baru diunduh.
 
 ---
@@ -448,8 +451,8 @@ Rincian lengkap ada di dokumen model bisnis ("Model Bisnis YukBadmin: Freemium P
 - **Fungsi penting**: `delete_my_account`, `transfer_pb`, `is_admin`, `apply_partner`, `admin_send_offer`, `admin_reject_shop`, `decline_offer`, `activate_offer`, `request_plan_change`, `mark_payment_paid`.
 - **Storage**: `pb-media`, `toko-media`, `profil-media`, `lomba-media`, `artikel-media`.
 - **Edge Functions**: `baca-catatan` (Gemini), `buat-pembayaran`, `cek-pembayaran`, `notifikasi-midtrans`, `kirim-notifikasi` (Firebase). Secret `GEMINI_API_KEY`, `MIDTRANS_SERVER_KEY`, dan `FIREBASE_SERVICE_ACCOUNT` hanya di Supabase.
-- **Realtime**: `lib/app/realtime_sync.dart` mendengarkan `join_requests`, `members`, `session_events`, `rsvps`, `attendance`, `dues`, `competitions`, `shops`, `payments`, `articles`. Perubahan beruntun digabung dengan jeda 400 ms.
-- **Migrasi** di `supabase/migrations/`, dijalankan berurutan di SQL Editor oleh Hanzelius. Terakhir: `20261226100000_isi_langganan.sql`. Semuanya sudah dijalankan di server (25 Desember 2026).
+- **Realtime**: `lib/app/realtime_sync.dart` mendengarkan `join_requests`, `members`, `session_events`, `rsvps`, `attendance`, `dues`, `competitions`, `shops`, `payments`, `articles`. Perubahan beruntun digabung dengan jeda 400 ms, lalu hanya sesi yang disebut kabarnya yang dibaca ulang. Kabar baris yang dihapus sampai ke semua HP, jadi yang bukan urusan akun itu diabaikan.
+- **Migrasi** di `supabase/migrations/`, dijalankan berurutan di SQL Editor oleh Hanzelius. Terakhir: `20261226110000_lebih_ringan.sql` (26 Desember 2026, belum dijalankan). Yang sebelumnya sudah dijalankan di server.
 - **Pop up akun Google (Android)**: isi `GOOGLE_WEB_CLIENT_ID` di `env/dev.json` dengan client ID jenis Web, lalu buat OAuth client jenis Android di Google Cloud (package `com.oheb.yukbadmin` dan SHA-1 kunci di laptop yang membuat APK). Tanpa itu, login Google tetap lewat browser. iOS masih lewat browser.
 - **Auth**: Google (OAuth consent masih "Testing", test user ditambahkan manual) dan email. Redirect `com.oheb.yukbadmin://login-callback`.
 - Detail setup: `docs/SUPABASE.md`.

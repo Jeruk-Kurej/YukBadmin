@@ -334,6 +334,10 @@ List<SyncOp> diffManage(ManageState before, ManageState after) {
     final keyCols = _keys[table]!;
     final old = a[table]!;
     final now = b[table]!;
+    // Menyusul sesudah semua barisnya, supaya kiriman yang sejenis berdampingan
+    // dan bisa digabung.
+    final methods = <SyncOp>[];
+    final reminders = <SyncOp>[];
     for (final entry in now.entries) {
       final prev = old[entry.key];
       final key = {for (final k in keyCols) k: entry.value[k]};
@@ -362,14 +366,18 @@ List<SyncOp> diffManage(ManageState before, ManageState after) {
       if (table == 'dues') {
         final transferred = entry.value[_methodColumn];
         if (transferred != (prev?[_methodColumn] ?? false)) {
-          upserts.add(
+          methods.add(
             SyncOp(table, SyncKind.update, key, {_methodColumn: transferred}),
           );
         }
-        final reminder = _reminderOp(key, prev, entry.value);
-        if (reminder != null) upserts.add(reminder);
+        if (_reminderOp(key, prev, entry.value) case final op?) {
+          reminders.add(op);
+        }
       }
     }
+    upserts
+      ..addAll(methods)
+      ..addAll(reminders);
     for (final entry in old.entries) {
       if (now.containsKey(entry.key)) continue;
       // pb_private ikut terhapus bersama PB (cascade).
@@ -410,43 +418,144 @@ List<Map<String, Object?>> _sessionRows(Pb pb) => [
     },
 ];
 
-/// Mengirim perubahan ke Supabase berurutan. Melempar galat kalau satu
-/// perubahan gagal; pemanggil menyimpan sisanya untuk dicoba lagi.
-Future<void> pushOps(SupabaseClient client, List<SyncOp> ops) async {
-  for (final op in ops) {
-    if (op.table == 'pb_sessions') {
-      final pbId = op.key['pb_id']! as String;
-      await client.from('pb_sessions').delete().eq('pb_id', pbId);
-      final rows = op.values['rows']! as List;
-      if (rows.isNotEmpty) await client.from('pb_sessions').insert(rows);
-      continue;
+/// Paling banyak baris dalam satu kiriman.
+const maxBatch = 50;
+
+const _batchTables = {
+  'members',
+  'session_events',
+  'attendance',
+  'rsvps',
+  'dues',
+};
+
+/// Dikirim sendiri. Urutan daftar tunggu mengikuti waktu masuknya di server,
+/// dan yang masuk dalam satu kiriman waktunya sama.
+bool _alone(SyncOp op) =>
+    !_batchTables.contains(op.table) ||
+    (op.table == 'rsvps' && op.values['status'] == 'tunggu');
+
+/// Perubahan di depan [queue] yang bisa jalan dalam satu kiriman, supaya
+/// kehadiran 27 orang tidak menjadi puluhan kiriman di sinyal lemah.
+///
+/// Baris baru harus berkolom sama. Yang diubah harus berisi sama dan, seperti
+/// yang dihapus, cukup dibedakan satu kolom kunci: satu sesi untuk banyak
+/// orang, atau satu orang di banyak sesi.
+List<SyncOp> nextBatch(List<SyncOp> queue) {
+  final first = queue.first;
+  final batch = [first];
+  if (_alone(first)) return batch;
+  String? varying;
+  for (final op in queue.skip(1)) {
+    if (batch.length == maxBatch ||
+        op.table != first.table ||
+        op.kind != first.kind ||
+        _alone(op)) {
+      break;
     }
-    switch (op.kind) {
-      case SyncKind.insert:
-        if (op.table == 'pb_private') {
-          // Baris pb_private dibuat otomatis saat PB dibuat.
-          await _match(
-            client.from('pb_private').update({
-              'payment_info': op.values['payment_info'],
-            }),
-            op.key,
-          );
-        } else {
-          try {
-            await client.from(op.table).insert(op.values);
-          } on PostgrestException catch (error) {
-            if (error.code != '23505') rethrow;
-            final values = valuesForExisting(op);
-            if (values.isNotEmpty) {
-              await _match(client.from(op.table).update(values), op.key);
-            }
+    if (op.kind == SyncKind.insert) {
+      if (op.values.length != first.values.length ||
+          !op.values.keys.every(first.values.containsKey)) {
+        break;
+      }
+    } else {
+      final different = [
+        for (final k in op.key.entries)
+          if (k.value != first.key[k.key]) k.key,
+      ];
+      if (different.length != 1 ||
+          different.single != (varying ??= different.single) ||
+          !_same(op.values, first.values)) {
+        break;
+      }
+    }
+    batch.add(op);
+  }
+  return batch;
+}
+
+/// Mengirim perubahan ke Supabase berurutan, yang sejenis digabung (lihat
+/// [nextBatch]). Melempar galat kalau satu kiriman gagal; pemanggil menyimpan
+/// sisanya untuk dicoba lagi.
+Future<void> pushOps(SupabaseClient client, List<SyncOp> ops) async {
+  var rest = ops;
+  while (rest.isNotEmpty) {
+    final batch = nextBatch(rest);
+    await (batch.length == 1
+        ? _pushOne(client, batch.single)
+        : _pushBatch(client, batch));
+    rest = rest.sublist(batch.length);
+  }
+}
+
+Future<void> _pushBatch(SupabaseClient client, List<SyncOp> batch) async {
+  final first = batch.first;
+  final table = client.from(first.table);
+  if (first.kind == SyncKind.insert) {
+    final keys = _keys[first.table]!;
+    String keyOf(Map<String, Object?> row) =>
+        [for (final k in keys) row[k]].join('|');
+    final added = await table
+        .upsert(
+          [for (final op in batch) op.values],
+          onConflict: keys.join(','),
+          ignoreDuplicates: true,
+        )
+        .select(keys.join(','));
+    // Yang tidak dikembalikan sudah ada di server.
+    final fresh = {for (final row in added) keyOf(row)};
+    return pushOps(client, [
+      for (final op in batch)
+        if (!fresh.contains(keyOf(op.key)))
+          if (valuesForExisting(op) case final values when values.isNotEmpty)
+            SyncOp(op.table, SyncKind.update, op.key, values),
+    ]);
+  }
+  var query = first.kind == SyncKind.update
+      ? table.update(first.values)
+      : table.delete();
+  for (final column in first.key.keys) {
+    final values = {for (final op in batch) op.key[column]!};
+    query = values.length == 1
+        ? query.eq(column, values.single)
+        : query.inFilter(column, [...values]);
+  }
+  await query;
+}
+
+Future<void> _pushOne(SupabaseClient client, SyncOp op) async {
+  if (op.table == 'pb_sessions') {
+    final pbId = op.key['pb_id']! as String;
+    await client.from('pb_sessions').delete().eq('pb_id', pbId);
+    final rows = op.values['rows']! as List;
+    if (rows.isNotEmpty) await client.from('pb_sessions').insert(rows);
+    return;
+  }
+  switch (op.kind) {
+    case SyncKind.insert:
+      if (op.table == 'pb_private') {
+        // Baris pb_private dibuat otomatis saat PB dibuat.
+        await _match(
+          client.from('pb_private').update({
+            'payment_info': op.values['payment_info'],
+          }),
+          op.key,
+        );
+      } else {
+        try {
+          await client.from(op.table).insert(op.values);
+        } on PostgrestException catch (error) {
+          if (error.code != '23505') rethrow;
+          final values = valuesForExisting(op);
+          if (values.isNotEmpty) {
+            await _match(client.from(op.table).update(values), op.key);
           }
         }
-      case SyncKind.update:
-        await _match(client.from(op.table).update(op.values), op.key);
-      case SyncKind.delete:
-        await _match(client.from(op.table).delete(), op.key);
-    }
+      }
+    case SyncKind.update:
+      await _match(client.from(op.table).update(op.values), op.key);
+    case SyncKind.delete:
+      await _match(client.from(op.table).delete(), op.key);
   }
 }
 
@@ -536,29 +645,207 @@ String? paymentInfoFromRow(Object? private) => switch (private) {
   _ => null,
 };
 
-/// Data PB [pbId] dari Supabase.
-Future<ManageState> loadManage(SupabaseClient client, String pbId) async {
+/// Batas tunggu memuat data PB. Lebih longgar daripada [syncTimeout], karena
+/// riwayat PB besar butuh waktu di sinyal lemah.
+const loadTimeout = Duration(seconds: 90);
+
+/// Paling banyak sesi yang diminta menurut id-nya. Kalau yang berubah lebih
+/// dari ini, lebih ringan mengunduh semuanya sekali jalan, dan alamat yang
+/// terlalu panjang bisa ditolak server.
+const maxEventIds = 60;
+
+const _eventColumns =
+    '*, attendance(member_id), '
+    'rsvps(member_id, status, queued_at, promoted_at), dues(*)';
+
+/// Baris sesi PB [pbId] beserta kehadiran, jawaban, dan iurannya; semuanya,
+/// atau hanya [ids]. Dengan [memberId], hanya baris milik member itu yang
+/// ikut: pengurus boleh membaca baris semua orang.
+///
+/// [extra] adalah kolom hitungan dari migrasi 20261226110000. Server yang
+/// belum mengenalnya ditanya lagi tanpa kolom itu.
+Future<PostgrestList> eventRows(
+  SupabaseClient client,
+  String pbId, {
+  Set<String>? ids,
+  String? memberId,
+  String extra = 'revision',
+}) async {
+  Future<PostgrestList> ask(String columns) async {
+    var query = client.from('session_events').select(columns).eq('pb_id', pbId);
+    if (ids != null) query = query.inFilter('id', [...ids]);
+    if (memberId != null) {
+      for (final table in const ['attendance', 'rsvps', 'dues']) {
+        query = query.eq('$table.member_id', memberId);
+      }
+    }
+    return query.order('start_at');
+  }
+
+  try {
+    return await ask('$_eventColumns, $extra');
+  } on PostgrestException catch (error) {
+    if (error.code != '42703') rethrow;
+    return ask(_eventColumns);
+  }
+}
+
+/// Penanda versi semua sesi PB [pbId], menurut id sesinya.
+Future<Map<String, String>> eventRevisions(
+  SupabaseClient client,
+  String pbId,
+) async {
+  final rows = await client
+      .from('session_events')
+      .select('id, revision')
+      .eq('pb_id', pbId);
+  return {for (final r in rows) r['id'] as String: r['revision'] as String};
+}
+
+/// Sesi satu PB yang sudah sama dengan server, urut waktu.
+///
+/// [known] adalah sesi yang sudah ada di HP. Yang penanda versinya masih sama
+/// dipakai lagi, supaya satu tanda lunas tidak mengunduh ulang riwayat
+/// setahun. Dengan [only], hanya sesi itu yang ditanyakan ke server.
+Future<List<SessionEvent>> refreshEvents({
+  required List<SessionEvent> known,
+  required Set<String>? only,
+  required Future<Map<String, String>> Function() revisions,
+  required Future<List<SessionEvent>> Function(Set<String>? ids) fetch,
+}) async {
+  if (only != null && only.length <= maxEventIds) {
+    final fresh = await fetch(only);
+    return _byStart([
+      for (final e in known)
+        if (!only.contains(e.id)) e,
+      ...fresh,
+    ]);
+  }
+  final have = {
+    for (final e in known)
+      if (e.revision != null) e.id: e,
+  };
+  if (have.isEmpty) return fetch(null);
+  // Versinya ditanyakan sebelum sesinya. Kalau dibalik, perubahan di sela
+  // keduanya tercatat sebagai sudah diunduh.
+  final latest = await revisions();
+  final changed = {
+    for (final r in latest.entries)
+      if (have[r.key]?.revision != r.value) r.key,
+  };
+  if (changed.length > maxEventIds) return fetch(null);
+  final fresh = changed.isEmpty ? const <SessionEvent>[] : await fetch(changed);
+  return _byStart([
+    for (final id in latest.keys)
+      if (!changed.contains(id)) have[id]!,
+    ...fresh,
+  ]);
+}
+
+List<SessionEvent> _byStart(List<SessionEvent> events) => events
+  ..sort((a, b) {
+    final order = a.start.compareTo(b.start);
+    return order == 0 ? a.id.compareTo(b.id) : order;
+  });
+
+/// Sesi PB [pbId] untuk pengurusnya. Lihat [refreshEvents].
+Future<List<SessionEvent>> loadEvents(
+  SupabaseClient client,
+  String pbId, {
+  List<SessionEvent> known = const [],
+  Set<String>? only,
+}) => refreshEvents(
+  known: known,
+  only: only,
+  revisions: () => eventRevisions(client, pbId),
+  fetch: (ids) async => [
+    for (final r in await eventRows(client, pbId, ids: ids)) eventFromRow(r),
+  ],
+);
+
+PostgrestFilterBuilder<PostgrestList> _pbQuery(
+  SupabaseClient client,
+  String pbId,
+) => client
+    .from('pbs')
+    .select('*, pb_sessions(*), pb_private(payment_info)')
+    .eq('id', pbId);
+
+Pb _managedPb(PostgrestMap row, int memberCount) {
+  final pb = pbFromRow(row);
+  return Pb(
+    id: pb.id,
+    name: pb.name,
+    venue: pb.venue,
+    district: pb.district,
+    area: pb.area,
+    memberCount: memberCount,
+    quota: pb.quota,
+    minLevel: pb.minLevel,
+    maxLevel: pb.maxLevel,
+    memberTypes: pb.memberTypes,
+    feePerSession: pb.feePerSession,
+    monthlyFee: pb.monthlyFee,
+    sessions: pb.sessions,
+    about: pb.about,
+    rules: pb.rules,
+    manager: pb.manager,
+    openForNewMembers: pb.openForNewMembers,
+    artSeed: pb.artSeed,
+    latitude: pb.latitude,
+    longitude: pb.longitude,
+    foundedYear: pb.foundedYear,
+    levelTest: pb.levelTest,
+    logoPath: pb.logoPath,
+    photoPaths: pb.photoPaths,
+    paymentInfo: paymentInfoFromRow(row['pb_private']),
+    suspendedAt: pb.suspendedAt,
+    deleteAt: pb.deleteAt,
+  );
+}
+
+/// [local] dengan sesi [events] dan profil PB yang terbaru. Null kalau PB-nya
+/// sudah tidak ada.
+///
+/// Profilnya ikut dibaca karena server tidak mengabarkan perubahannya,
+/// sedangkan tarif dan aturan iurannya dipakai saat membuat tagihan.
+Future<ManageState?> refreshManage(
+  SupabaseClient client,
+  ManageState local,
+  Set<String> events,
+) async {
+  final pbId = local.pb!.id;
+  final loaded = await Future.wait<Object?>([
+    _pbQuery(client, pbId).maybeSingle(),
+    loadEvents(client, pbId, known: local.events, only: events),
+  ]);
+  final row = loaded[0] as PostgrestMap?;
+  if (row == null) return null;
+  return local.copyWith(
+    pb: _managedPb(row, local.members.length),
+    duesSystem: duesSystemFromRow(row['dues_system']),
+    events: loaded[1]! as List<SessionEvent>,
+  );
+}
+
+/// Data PB [pbId] dari Supabase. Sesi di [known] yang belum berubah tidak
+/// diunduh lagi.
+Future<ManageState> loadManage(
+  SupabaseClient client,
+  String pbId, {
+  List<SessionEvent> known = const [],
+}) async {
   // Diambil bersamaan: berjejer berarti menunggu empat kali perjalanan ke
   // server.
   final loaded = await Future.wait<Object>([
-    client
-        .from('pbs')
-        .select('*, pb_sessions(*), pb_private(payment_info)')
-        .eq('id', pbId)
-        .single(),
+    _pbQuery(client, pbId).single(),
     client
         .from('members')
         .select()
         .eq('pb_id', pbId)
         .isFilter('archived_at', null)
         .order('created_at'),
-    client
-        .from('session_events')
-        .select(
-          '*, attendance(member_id), rsvps(member_id, status, queued_at, promoted_at), dues(*)',
-        )
-        .eq('pb_id', pbId)
-        .order('start_at'),
+    loadEvents(client, pbId, known: known),
     client
         .from('pb_managers')
         .select()
@@ -567,43 +854,12 @@ Future<ManageState> loadManage(SupabaseClient client, String pbId) async {
   ]);
   final pbRow = loaded[0] as PostgrestMap;
   final members = loaded[1] as PostgrestList;
-  final events = loaded[2] as PostgrestList;
   final managers = loaded[3] as PostgrestList;
-  final paymentInfo = paymentInfoFromRow(pbRow['pb_private']);
-  final pb = pbFromRow(pbRow);
   return ManageState(
-    pb: Pb(
-      id: pb.id,
-      name: pb.name,
-      venue: pb.venue,
-      district: pb.district,
-      area: pb.area,
-      memberCount: members.length,
-      quota: pb.quota,
-      minLevel: pb.minLevel,
-      maxLevel: pb.maxLevel,
-      memberTypes: pb.memberTypes,
-      feePerSession: pb.feePerSession,
-      monthlyFee: pb.monthlyFee,
-      sessions: pb.sessions,
-      about: pb.about,
-      rules: pb.rules,
-      manager: pb.manager,
-      openForNewMembers: pb.openForNewMembers,
-      artSeed: pb.artSeed,
-      latitude: pb.latitude,
-      longitude: pb.longitude,
-      foundedYear: pb.foundedYear,
-      levelTest: pb.levelTest,
-      logoPath: pb.logoPath,
-      photoPaths: pb.photoPaths,
-      paymentInfo: paymentInfo,
-      suspendedAt: pb.suspendedAt,
-      deleteAt: pb.deleteAt,
-    ),
+    pb: _managedPb(pbRow, members.length),
     duesSystem: duesSystemFromRow(pbRow['dues_system']),
     members: [for (final m in members) memberFromRow(m)],
-    events: [for (final e in events) eventFromRow(e)],
+    events: loaded[2] as List<SessionEvent>,
     coManagers: [
       for (final c in managers)
         CoManager(
@@ -698,6 +954,7 @@ SessionEvent eventFromRow(Map<String, dynamic> r) {
     },
     createdAt: _time(r['created_at']),
     changedAt: _time(r['schedule_changed_at']),
+    revision: r['revision'] as String?,
   );
 }
 

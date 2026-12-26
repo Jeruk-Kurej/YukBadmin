@@ -120,6 +120,15 @@ Map<String, Object?> membershipToJson(Membership m) => {
   'paymentInfo': m.paymentInfo,
 };
 
+/// Teks JSON dari daftar [membershipToJson].
+String membershipsToText(List<Membership> list) {
+  final items = [
+    for (final m in list)
+      jsonWithEvents(membershipToJson(m.copyWith(events: const [])), m.events),
+  ];
+  return '[${items.join(',')}]';
+}
+
 Membership membershipFromJson(Object? json) {
   final m = json! as Map<String, Object?>;
   return Membership(
