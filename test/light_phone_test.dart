@@ -9,16 +9,51 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yukbadmin/app/light_page_turn.dart';
 import 'package:yukbadmin/app/router.dart';
+import 'package:yukbadmin/app/theme.dart';
 import 'package:yukbadmin/core/widgets/batch_paint.dart';
 import 'package:yukbadmin/core/widgets/comic.dart';
 import 'package:yukbadmin/core/widgets/idle_motion.dart';
+import 'package:yukbadmin/core/widgets/paywall.dart';
 import 'package:yukbadmin/core/widgets/photo.dart';
+import 'package:yukbadmin/core/widgets/yb_widgets.dart';
+import 'package:yukbadmin/features/account/activity_pages.dart';
+import 'package:yukbadmin/features/club/data/club_models.dart';
+import 'package:yukbadmin/features/club/state/club_providers.dart';
 import 'package:yukbadmin/features/gear/data/gear_models.dart';
 import 'package:yukbadmin/features/gear/data/gear_repository.dart';
 import 'package:yukbadmin/features/gear/pages/gear_feed_page.dart';
 import 'package:yukbadmin/features/gear/state/gear_providers.dart';
+import 'package:yukbadmin/features/manage/data/manage_models.dart';
+import 'package:yukbadmin/features/pb/data/pb_models.dart';
 import 'package:yukbadmin/features/pb/state/providers.dart';
+import 'package:yukbadmin/features/pb_plus/pb_plus_paywall.dart';
+import 'package:yukbadmin/features/shop/pages/shop_paywall.dart';
 import 'package:yukbadmin/main.dart';
+
+/// Setahun latihan, seminggu sekali, semuanya ada iurannya.
+class _YearOfDues extends MembershipNotifier {
+  @override
+  List<Membership> build() => [
+    Membership(
+      pbId: 'pb-uji',
+      memberId: 'm-1',
+      type: MemberType.tetap,
+      events: [
+        for (var i = 0; i < 52; i++)
+          SessionEvent(
+            id: 'e-$i',
+            title: 'Latihan rutin',
+            start: DateTime(2026, 1, 1 + 7 * i, 19),
+            durationMinutes: 120,
+            venue: 'GOR Uji',
+            attendees: const {'m-1'},
+            attendanceSaved: true,
+            dues: const {'m-1': Due(amount: 40000, paid: true)},
+          ),
+      ],
+    ),
+  ];
+}
 
 /// Pagar supaya app tetap ringan di HP lama. Semua angka di sini batas kasar;
 /// yang dijaga adalah pekerjaan yang diam-diam jadi berkali lipat.
@@ -238,6 +273,123 @@ void main() {
       expect(hidden(tester, 'Lama'), isFalse);
       expect(tester.getCenter(find.text('Lama')).dx, 180);
     });
+  });
+
+  group('halaman promosi', () {
+    const names = ['satu', 'dua', 'tiga'];
+
+    Future<void> pump(WidgetTester tester, [Widget? page]) async {
+      phone(tester);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [mascotLoopProvider.overrideWithValue(true)],
+          child: MaterialApp(
+            theme: buildYbTheme(),
+            home:
+                page ??
+                YbPaywall(
+                  badge: 'PB Plus',
+                  freeLabel: 'Tanpa Plus',
+                  paidLabel: 'Dengan Plus',
+                  scenes: [
+                    for (final n in names)
+                      PaywallScene(
+                        headline: 'Adegan $n',
+                        caption: 'Penjelasan $n',
+                        demo: (_, _) => const SizedBox(height: 40),
+                      ),
+                  ],
+                  ctaLabel: 'Lanjut',
+                  onCta: () {},
+                  onClose: () {},
+                ),
+          ),
+        ),
+      );
+    }
+
+    /// Adegan yang tampil selama [seconds] detik, urut.
+    Future<List<String>> watch(WidgetTester tester, int seconds) async {
+      final seen = <String>[];
+      for (var i = 0; i < seconds * 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+        final now = [
+          for (final n in names)
+            if (find.text('Penjelasan $n').evaluate().isNotEmpty) n,
+        ];
+        if (now.length == 1 && seen.lastOrNull != now.single) {
+          seen.add(now.single);
+        }
+      }
+      return seen;
+    }
+
+    testWidgets('berputar sekali, lalu HP benar-benar istirahat', (
+      tester,
+    ) async {
+      await pump(tester);
+      expect(await watch(tester, 40), ['satu', 'dua', 'tiga', 'satu']);
+      expect(tester.binding.hasScheduledFrame, isFalse);
+      // Digeser sendiri sesudah itu tetap bisa, dan tidak berputar lagi.
+      await tester.fling(find.text('Adegan satu'), const Offset(-300, 0), 900);
+      expect((await watch(tester, 20)).last, 'dua');
+      expect(tester.binding.hasScheduledFrame, isFalse);
+    });
+
+    for (final (name, first, page) in const [
+      ('PB Plus', 2, PlusPaywall(scene: PlusScene.member, status: null)),
+      ('Paket toko', 0, ShopPaywallPage()),
+    ]) {
+      testWidgets('$name berhenti di adegan awalnya', (tester) async {
+        await pump(tester, page);
+        await pass(tester, const Duration(seconds: 40));
+        expect(tester.binding.hasScheduledFrame, isFalse);
+        final pages = tester.widget<PageView>(find.byType(PageView)).controller;
+        expect(pages!.page, first);
+      });
+    }
+
+    testWidgets('tertutup layar lain: adegannya menunggu', (tester) async {
+      await pump(tester);
+      await tester.pump(const Duration(seconds: 1));
+      final navigator = Navigator.of(tester.element(find.byType(YbPaywall)));
+      unawaited(
+        navigator.push(
+          MaterialPageRoute<void>(
+            builder: (_) => const Scaffold(body: Text('Bayar')),
+          ),
+        ),
+      );
+      await pass(tester, const Duration(seconds: 12));
+      navigator.pop();
+      expect(await watch(tester, 3), ['satu']);
+      // Sesudah kembali, putarannya lanjut.
+      expect((await watch(tester, 6)).last, 'dua');
+    });
+  });
+
+  testWidgets('Riwayat hanya membangun bulan yang terlihat', (tester) async {
+    phone(tester);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [membershipProvider.overrideWith(_YearOfDues.new)],
+        child: MaterialApp(
+          theme: buildYbTheme(),
+          home: const TransactionsPage(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final rows = find.byType(YbStatusText, skipOffstage: false);
+    expect(rows, findsWidgets);
+    expect(rows.evaluate().length, lessThan(20));
+    // Yang di bawah tetap bisa dicapai.
+    await tester.scrollUntilVisible(
+      find.textContaining('toko partner'),
+      600,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(tester.takeException(), isNull);
   });
 
   group('foto dibaca sebesar yang tampil', () {
