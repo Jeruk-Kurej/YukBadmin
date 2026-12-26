@@ -239,6 +239,18 @@ Migrasi `20261226100000_isi_langganan.sql`. Memasang, berurutan:
 
 Uji di Postgres sementara: `supabase/tests/isi_langganan_test.sql`.
 
+## Muat data lebih ringan (26 Desember 2026)
+
+Migrasi `20261226110000_lebih_ringan.sql`. Memasang: SQL Editor → jalankan file itu sekali. Tidak perlu deploy ulang Edge Function. Aman dijalankan ulang, dan app versi lama tetap jalan. Kalau `20261128090000` dijalankan ulang, jalankan file ini lagi sesudahnya.
+
+Jalankan sebelum membagikan APK yang baru. APK baru tetap bisa dipakai tanpa file ini, tetapi servernya masih lambat dan jumlah peserta masih ditanyakan satu per satu.
+
+- **Izin membaca `dues`, `attendance`, dan `rsvps`** mencari member dan sesi milik akunnya sekali (`my_member_ids`, `my_managed_event_ids`), bukan memanggil fungsi untuk tiap baris. Siapa yang boleh membaca dan menulis tidak berubah. Di PB dengan 80 member dan 165 sesi, membaca datanya di server turun dari 1,7 detik menjadi 0,02 detik untuk pemain, dan dari 0,8 menjadi 0,04 detik untuk pengurus.
+- **Kolom hitungan di `session_events`**, diminta seperti kolom biasa (`select=*,going_count`): `going_count` (jumlah yang ikut, tanpa nama), `my_wait_position` (urutan akun ini di daftar tunggu), dan `revision` (berganti tiap kali sesinya, kehadirannya, jawabannya, atau iurannya berubah).
+- **Indeks** `attendance_member_idx` dan `rsvps_member_idx`.
+
+Uji di Postgres sementara: `supabase/tests/ringan_test.sql` (32 pemeriksaan).
+
 ## Galeri gambar Tahukah Kamu? (25 Desember 2026)
 
 Berkasnya di Storage: bucket `artikel-media`, folder `galeri`. Bucket itu publik, jadi gambarnya terbaca semua orang, tetapi daftarnya hanya bisa dilihat admin. Menambah gambar: buka Storage, pilih `artikel-media`, masuk ke `galeri`, lalu unggah berkasnya (webp, png, atau jpg). Nama berkas jadi sebutannya di app. Jangan mengganti nama atau menghapus gambar yang sudah dipakai artikel.
