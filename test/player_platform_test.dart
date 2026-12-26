@@ -294,7 +294,10 @@ void main() {
             'id': 'uji',
             'aud': 'authenticated',
             'app_metadata': <String, Object>{},
-            'user_metadata': <String, Object>{},
+            // Akun yang sama dengan signInDemo.
+            'email': 'bryan@contoh.id',
+            'email_confirmed_at': '2026-01-01T00:00:00Z',
+            'user_metadata': {'name': 'Bryan Carlie'},
             'created_at': '2026-01-01T00:00:00Z',
           },
         }),

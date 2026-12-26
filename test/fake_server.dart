@@ -31,6 +31,28 @@ class FakeServer {
   final reads = <Uri>[];
   var storageFails = false;
 
+  /// Kolom yang belum dikenal server, misalnya sebelum migrasinya dijalankan.
+  final unknownColumns = <String>{};
+
+  /// Baris yang ditolak server, per tabel. Satu baris yang ditolak membatalkan
+  /// seluruh kirimannya.
+  final badRows = <String, bool Function(Map<String, dynamic> row)>{};
+
+  /// Isi tiap kiriman baris baru, urut.
+  final inserted = <(String, List<Map<String, dynamic>>)>[];
+
+  /// Dijalankan sebelum tiap permintaan dijawab, misalnya untuk menahannya.
+  Future<void> Function(http.Request r)? before;
+
+  /// Kunci utama tabel yang isinya ikut berubah saat dikirimi baris.
+  static const _keys = {
+    'members': ['id'],
+    'session_events': ['id'],
+    'attendance': ['event_id', 'member_id'],
+    'rsvps': ['event_id', 'member_id'],
+    'dues': ['event_id', 'member_id'],
+  };
+
   late final client = SupabaseClient(
     'https://contoh.supabase.co',
     'kunci',
@@ -42,6 +64,7 @@ class FakeServer {
       client.auth.signInWithPassword(email: email, password: 'latihan-123');
 
   Future<http.Response> _answer(http.Request r) async {
+    await before?.call(r);
     if (offline) throw http.ClientException('putus');
     http.Response json(Object? body, [int status = 200]) => http.Response(
       jsonEncode(body),
@@ -69,6 +92,15 @@ class FakeServer {
           : http.Response('', 204, request: r);
     }
     if (path.contains('/storage/')) {
+      if (path.contains('/object/') && r.method == 'POST') {
+        // Mengunggah (multipart) atau menyalin berkas yang sudah ada.
+        final copy = last == 'copy' && !path.contains('/bukti-transfer/');
+        calls.add(copy ? 'salin berkas' : 'unggah berkas');
+        if (storageFails || rejected.containsKey(calls.last)) {
+          return json({'message': 'rusak', 'statusCode': '500'}, 500);
+        }
+        return json({'Key': last});
+      }
       calls.add('berkas $last ${(jsonDecode(r.body) as Map)['prefixes']}');
       return storageFails
           ? json({'message': 'rusak', 'statusCode': '500'}, 500)
@@ -80,11 +112,48 @@ class FakeServer {
       if (rejected['${r.method} $last'] case (final code, final message)) {
         return json({'code': code, 'message': message}, 400);
       }
+      if (r.method == 'POST') {
+        final body = jsonDecode(r.body);
+        final rows = [
+          for (final row in body is List ? body : [body])
+            (row as Map).cast<String, dynamic>(),
+        ];
+        inserted.add((last, rows));
+        if (rows.any(badRows[last] ?? (_) => false)) {
+          return json({'code': '23514', 'message': 'Baris ditolak.'}, 400);
+        }
+        if ((tables[last], _keys[last]) case (final all?, final keys?)) {
+          final fresh = [
+            for (final row in rows)
+              if (!all.any((old) => keys.every((k) => old[k] == row[k]))) row,
+          ];
+          final ignore =
+              r.headers['Prefer']?.contains('ignore-duplicates') ?? false;
+          if (fresh.length < rows.length && !ignore) {
+            return json({'code': '23505', 'message': 'Sudah ada.'}, 409);
+          }
+          all.addAll(fresh);
+          return json(fresh, 201);
+        }
+        return json(rows, 201);
+      }
+      if ((tables[last], r.method) case (final all?, 'DELETE')) {
+        all.removeWhere(_matching(r, last).toSet().contains);
+      }
       // Mengubah baris yang ada: yang cocok dikembalikan, seperti di server.
       final changed = r.method == 'PATCH' && tables.containsKey(last);
       return json(changed ? _rows(r, last) : <Object>[]);
     }
     reads.add(r.url);
+    final columns = r.url.queryParameters['select'] ?? '';
+    for (final c in unknownColumns) {
+      if (RegExp('\\b$c\\b').hasMatch(columns)) {
+        return json({
+          'code': '42703',
+          'message': 'column $last.$c does not exist',
+        }, 400);
+      }
+    }
     return json(_rows(r, last));
   }
 
@@ -100,6 +169,13 @@ class FakeServer {
       'eq' => '$cell' == value,
       'neq' => '$cell' != value,
       'is' => '$cell' == value,
+      // in.("a","b")
+      'in' =>
+        value
+            .substring(1, value.length - 1)
+            .split(',')
+            .map((v) => v.replaceAll('"', ''))
+            .contains('$cell'),
       'gte' =>
         cell != null &&
             !DateTime.parse('$cell').isBefore(DateTime.parse(value)),
@@ -107,28 +183,82 @@ class FakeServer {
     };
   }
 
+  /// Baris anak yang disaring [column], misalnya `dues` untuk
+  /// `dues.member_id`. Null kalau saringannya untuk barisnya sendiri.
+  static List<Object?>? _nested(Map<String, Object?> row, String column) =>
+      switch (row[column.split('.').first]) {
+        final List<Object?> rows when column.contains('.') => rows,
+        _ => null,
+      };
+
+  /// [row] dengan kolom yang dikenal server dan baris anak yang cocok saja.
+  /// Induknya tetap ikut walau tidak ada anak yang cocok, seperti di server.
+  Map<String, Object?> _filterNested(
+    Map<String, Object?> row,
+    Iterable<MapEntry<String, String>> filters,
+  ) {
+    var out = {
+      for (final cell in row.entries)
+        if (!unknownColumns.contains(cell.key)) cell.key: cell.value,
+    };
+    for (final q in filters) {
+      final rows = _nested(out, q.key);
+      if (rows == null) continue;
+      final dot = q.key.indexOf('.');
+      out = {
+        ...out,
+        q.key.substring(0, dot): [
+          for (final child in rows)
+            if (_matches(
+              (child! as Map).cast<String, Object?>(),
+              q.key.substring(dot + 1),
+              q.value,
+            ))
+              child,
+        ],
+      };
+    }
+    return out;
+  }
+
+  static Iterable<MapEntry<String, String>> _filters(http.Request r) =>
+      r.url.queryParameters.entries.where(
+        (q) => !const {
+          'select',
+          'order',
+          'limit',
+          'columns',
+          'on_conflict',
+        }.contains(q.key),
+      );
+
+  /// Baris [table] yang cocok dengan saringan di alamatnya.
+  List<Map<String, Object?>> _matching(http.Request r, String table) => [
+    for (final row in tables[table]!)
+      if (_filters(r).every(
+        (q) => _nested(row, q.key) != null || _matches(row, q.key, q.value),
+      ))
+        row,
+  ];
+
   Object _rows(http.Request r, String table) {
-    if (tables[table] case final rows?) {
+    if (tables.containsKey(table)) {
       return [
-        for (final row in rows)
-          if (r.url.queryParameters.entries.every(
-            (q) =>
-                const {'select', 'order', 'limit'}.contains(q.key) ||
-                _matches(row, q.key, q.value),
-          ))
-            row,
+        for (final row in _matching(r, table)) _filterNested(row, _filters(r)),
       ];
     }
     final data = pb;
     if (data == null) return <Object>[];
     final rows = manageRows(data);
+    final pbRow = {
+      ...rows['pbs']!.values.single,
+      'member_count': data.members.length,
+      'pb_sessions': <Object>[],
+      'pb_private': {'payment_info': data.pb!.paymentInfo},
+    };
     return switch (table) {
-      'pbs' when r.headers['Accept']?.contains('object') ?? false => {
-        ...rows['pbs']!.values.single,
-        'member_count': data.members.length,
-        'pb_sessions': <Object>[],
-        'pb_private': {'payment_info': data.pb!.paymentInfo},
-      },
+      'pbs' when r.headers['Accept']?.contains('object') ?? false => pbRow,
+      'pbs' when r.url.queryParameters['id'] == 'eq.${data.pb!.id}' => [pbRow],
       'pb_managers' when r.url.query.contains('user_id') => [
         {
           'pb_id': data.pb!.id,
@@ -141,7 +271,9 @@ class FakeServer {
       ],
       'members' => [
         for (final m in data.members)
-          {...rows['members']![m.id]!, 'user_id': m.account},
+          if (r.url.queryParameters['user_id'] case final mine
+              when mine == null || mine == 'eq.${m.account}')
+            {...rows['members']![m.id]!, 'user_id': m.account},
       ],
       _ => <Object>[],
     };

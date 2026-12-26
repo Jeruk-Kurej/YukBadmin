@@ -50,10 +50,10 @@ class _Session extends SessionNotifier {
 }
 
 class _Realtime implements RealtimeSource {
-  final events = StreamController<String>.broadcast();
+  final events = StreamController<RealtimeChange>.broadcast();
 
   @override
-  Stream<String> changes() => events.stream;
+  Stream<RealtimeChange> changes() => events.stream;
 }
 
 /// Server tiruan: memberi [data] saat dimuat dan mencatat perubahan iuran.
@@ -328,7 +328,7 @@ void main() {
       final sent = first.add(const Duration(minutes: 1));
       final next = first.add(const Duration(days: 1));
       gantiDue('a', unpaid.copyWith(remindedAt: sent).withReminder(next, 1));
-      realtime.events.add('dues');
+      realtime.events.add(const RealtimeChange('dues', {}));
       await Future<void>.delayed(
         realtimeDebounce + const Duration(milliseconds: 200),
       );

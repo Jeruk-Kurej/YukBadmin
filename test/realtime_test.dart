@@ -17,11 +17,11 @@ import 'package:yukbadmin/features/pb/state/providers.dart';
 final _now = DateTime(2026, 12, 4, 10);
 
 class _FakeSource implements RealtimeSource {
-  final controller = StreamController<String>.broadcast();
+  final controller = StreamController<RealtimeChange>.broadcast();
   var listens = 0;
 
   @override
-  Stream<String> changes() {
+  Stream<RealtimeChange> changes() {
     listens++;
     return controller.stream;
   }
@@ -91,7 +91,7 @@ void main() {
           ),
       ];
       await store.write(CacheKeys.competitions, jsonEncode(changed));
-      source.controller.add('competitions');
+      source.controller.add(const RealtimeChange('competitions', {}));
       await wait();
 
       expect(
@@ -105,7 +105,7 @@ void main() {
     final c = make();
     final before = await c.read(articlesProvider.future);
     await store.write(CacheKeys.articles, jsonEncode(<Object>[]));
-    source.controller.add('articles');
+    source.controller.add(const RealtimeChange('articles', {}));
     await wait();
     expect(before, isNotEmpty);
     expect(await c.read(articlesProvider.future), isEmpty);
@@ -118,7 +118,7 @@ void main() {
     await wait();
     final before = invites.fetches;
     // Server mengabarkannya lewat baris member orangnya.
-    source.controller.add('members');
+    source.controller.add(const RealtimeChange('members', {}));
     await wait();
     expect(invites.fetches, before + 1);
   });
@@ -131,7 +131,7 @@ void main() {
       if (next.hasValue) loads++;
     });
     for (var i = 0; i < 5; i++) {
-      source.controller.add('competitions');
+      source.controller.add(const RealtimeChange('competitions', {}));
     }
     await wait();
     expect(loads, 1);
@@ -190,7 +190,7 @@ void main() {
     await c.read(competitionsProvider.future);
     var loads = 0;
     c.listen(competitionsProvider, (_, _) => loads++);
-    source.controller.add('payments');
+    source.controller.add(const RealtimeChange('payments', {}));
     await wait();
     expect(loads, 0);
   });

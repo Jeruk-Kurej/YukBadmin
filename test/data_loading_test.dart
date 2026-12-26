@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,6 +11,7 @@ import 'package:yukbadmin/core/data/in_parallel.dart';
 import 'package:yukbadmin/core/data/load_state.dart';
 import 'package:yukbadmin/core/data/local_store.dart';
 import 'package:yukbadmin/core/data/supabase_config.dart';
+import 'package:yukbadmin/features/club/data/club_models.dart';
 import 'package:yukbadmin/features/manage/data/manage_codec.dart';
 import 'package:yukbadmin/features/manage/data/manage_models.dart';
 import 'package:yukbadmin/features/manage/data/manage_sync.dart';
@@ -55,6 +57,19 @@ final _client = SupabaseClient(
   'kunci',
   httpClient: MockClient((r) async => http.Response('[]', 200, request: r)),
 );
+
+/// Iuran yang menghitung berapa kali isinya dibaca.
+class _CountedDues extends MapView<String, Due> {
+  _CountedDues(super.map, this.onRead);
+
+  final void Function() onRead;
+
+  @override
+  Iterable<MapEntry<String, Due>> get entries {
+    onRead();
+    return super.entries;
+  }
+}
 
 Future<void> _settle() =>
     Future<void>.delayed(const Duration(milliseconds: 40));
@@ -201,8 +216,13 @@ void main() {
     test('belum punya daftar dan gagal: kabarnya langsung muncul', () async {
       repository.answer = () async => throw http.ClientException('putus');
       final c = make();
-      await _settle();
-      expect(loadFailed(c.read(pbListProvider)), isTrue);
+      // Ditunggu sampai muncul, bukan selama jeda tetap: laptop bisa sedang
+      // sibuk. Percobaan ulangnya sendiri baru habis sesudah setengah menit.
+      final failed = Completer<void>();
+      c.listen(pbListProvider, fireImmediately: true, (_, list) {
+        if (loadFailed(list) && !failed.isCompleted) failed.complete();
+      });
+      await failed.future.timeout(const Duration(seconds: 5));
     });
   });
 
@@ -310,6 +330,53 @@ void main() {
       measure(10);
       final short = measure(10), long = measure(400);
       expect(long, lessThan(short * 12));
+    });
+
+    test('simpanan di HP: isinya tetap JSON yang sama', () {
+      final state = history(12);
+      expect(manageStateToText(state), jsonEncode(manageStateToJson(state)));
+      expect(
+        manageStateToText(const ManageState()),
+        jsonEncode(manageStateToJson(const ManageState())),
+      );
+      final clubs = [
+        for (final pb in ['pb-1', 'pb-2'])
+          Membership(
+            pbId: pb,
+            memberId: 'orang-1',
+            type: MemberType.tetap,
+            events: state.events,
+            paymentInfo: 'BCA "123"',
+          ),
+      ];
+      expect(
+        membershipsToText(clubs),
+        jsonEncode([for (final m in clubs) membershipToJson(m)]),
+      );
+    });
+
+    test('satu sesi berubah: riwayat lainnya tidak dirangkai ulang', () {
+      var read = 0;
+      final data = history(40);
+      final before = data.copyWith(
+        events: [
+          for (final e in data.events)
+            e.copyWith(dues: _CountedDues(e.dues, () => read++)),
+        ],
+      );
+      manageStateToText(before);
+      expect(read, 40);
+
+      final event = before.events.last;
+      final after = before.copyWith(
+        events: [
+          for (final e in before.events)
+            identical(e, event) ? e.copyWith(attendanceSaved: false) : e,
+        ],
+      );
+      final text = manageStateToText(after);
+      expect(read, 41);
+      expect(text, jsonEncode(manageStateToJson(after)));
     });
 
     test('dengan server, perubahan beruntun ditulis ke HP sekali', () async {

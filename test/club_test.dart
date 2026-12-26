@@ -32,7 +32,7 @@ class _CountingMembership extends MembershipNotifier {
   var reloads = 0;
 
   @override
-  Future<void> reload() async => reloads++;
+  Future<void> reload({Set<String>? events}) async => reloads++;
 }
 
 /// Mengundang Sari Dewi, member yang punya akun, jadi pengurus.

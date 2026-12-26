@@ -320,7 +320,7 @@ class _Fixed extends MembershipNotifier {
   List<Membership> build() => items;
 
   @override
-  Future<void> reload() async {}
+  Future<void> reload({Set<String>? events}) async {}
 }
 
 Membership _promotedMembership(DateTime now) => Membership(
