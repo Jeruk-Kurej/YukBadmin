@@ -206,7 +206,7 @@ Sejak 24 Desember 2026 layar baca (artikel, toko, detail lomba) juga berkepala b
 ## 5b. Paywall dan action sheet (13 Desember 2026)
 
 - **Fitur berbayar ditandai sebelum ditekan:** baris Laporan kas dan Rekap kehadiran berlabel "PB Plus" untuk PB Gratis (`PlusListRow`), baris Paket toko berlabel "Aktifkan" untuk toko yang belum berlangganan. Yang sudah berlangganan melihat tampilan biasa.
-- **`YbPaywall`** (`core/widgets/paywall.dart`): layar penuh biru malam, penanda "tanpa paket / dengan paket" yang bergeser, contoh tampilan yang bergerak (selalu berlabel "Contoh"), maskot yang menjelaskan, dan satu tombol limau. Adegan berganti sendiri di app dan diam kalau "kurangi gerakan" aktif.
+- **`YbPaywall`** (`core/widgets/paywall.dart`): layar penuh biru malam, penanda "tanpa paket / dengan paket" yang bergeser, contoh tampilan yang bergerak (selalu berlabel "Contoh"), maskot yang menjelaskan, dan satu tombol limau. Adegan berganti sendiri satu putaran lalu berhenti di adegan awal, selalu bisa digeser, dan diam kalau "kurangi gerakan" aktif.
 - **`showYbActionSheet`** (`core/widgets/action_sheet.dart`): menghapus dengan lebih dari satu cakupan (misalnya sesi berulang) memakai lembar pilihan, bukan dialog berisi chip.
 
 ## 5c. Cocok dulu, baru dipakai ulang (24 Desember 2026)
@@ -363,8 +363,17 @@ Di Android, satu gambar kecil yang bergerak membuat seluruh layar digambar ulang
 - **Halaman gulir** yang bukan daftar dibagi jadi beberapa `RepaintBoundary`, supaya saat digulir cukup digeser. `YbArcHero`, `YbSheetHeader`, dan `YbGroup` sudah melakukannya sendiri.
 - **Daftar panjang** hanya membangun yang terlihat: baris langsung di `ListView` (`productRows`) atau berhalaman (`YbPagedGroup`).
 - **Foto** dibaca sebesar yang tampil. Avatar, logo, dan pin peta memakai `YbPhoto(thumb: true)`, gambar produk di baris daftar `ProductImage(thumb: true)`.
+- **Halaman promosi** (`YbPaywall`) berganti adegan satu putaran, lalu berhenti. Jeda antaradegan memakai `Timer`, bukan animasi, karena animasi tetap menggambar walau tidak ada yang bergerak.
 
-Dijaga `test/light_phone_test.dart`: layar yang didiamkan tidak menggambar apa pun, dan halaman yang digulir hanya menggambar ulang sedikit.
+Data dan kuota internet (26 Desember 2026):
+
+- **Yang dibaca ulang hanya yang berubah.** Kabar realtime memuat sesi itu saja (`reload(events: …)`). Memuat semuanya memakai penanda versi (`SessionEvent.revision`): sesi yang versinya sama tidak diunduh lagi.
+- **Satu halaman data, satu permintaan.** Jangan menanyakan sesuatu untuk tiap baris. Jumlah dan hitungan ikut dikirim bersama barisnya, lewat kolom hitungan di server (`docs/SUPABASE.md`).
+- **Perubahan sejenis dikirim sekaligus** (`nextBatch`, paling banyak 50 baris). Ubahan untuk banyak orang ditulis sekali ke data, bukan satu per satu.
+- **Foto publik diunduh sekali** lalu disimpan di HP selama 30 hari, paling banyak 50 MB (`PhotoCache`). Bukti transfer tidak pernah disimpan.
+- **Izin di server** (RLS) mencari daftar id sekali, `event_id in (select …)`, bukan memanggil fungsi untuk tiap baris.
+
+Dijaga `test/light_phone_test.dart` (layar yang didiamkan tidak menggambar apa pun, dan halaman yang digulir hanya menggambar ulang sedikit), `test/light_data_test.dart` (jumlah permintaan ke server), dan `test/photo_cache_test.dart`.
 
 ## 7. Foto dan ikon
 
