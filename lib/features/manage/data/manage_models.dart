@@ -784,6 +784,7 @@ class SessionEvent {
     this.promoted = const {},
     this.createdAt,
     this.changedAt,
+    this.revision,
   });
 
   final String id;
@@ -830,6 +831,11 @@ class SessionEvent {
 
   /// Kapan jadwalnya (tanggal, jam, atau tempat) terakhir diubah pengurus.
   final DateTime? changedAt;
+
+  /// Penanda versi dari server saat sesi ini dibaca, supaya yang belum berubah
+  /// tidak diunduh lagi. Null kalau sesinya belum pernah dibaca dari server
+  /// atau sudah diubah di HP ini: [copyWith] sengaja tidak menyalinnya.
+  final String? revision;
 
   /// Kuota terisi penuh.
   bool get isFull => quota != null && goingCount >= quota!;
@@ -1114,6 +1120,7 @@ class SessionEvent {
     List<String>? waitlist,
     Set<String>? promoted,
     DateTime? changedAt,
+    String? revision,
   }) => SessionEvent(
     id: id,
     title: title ?? this.title,
@@ -1133,6 +1140,7 @@ class SessionEvent {
     promoted: promoted ?? this.promoted,
     createdAt: createdAt,
     changedAt: changedAt ?? this.changedAt,
+    revision: revision,
   );
 }
 

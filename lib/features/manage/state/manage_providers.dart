@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/local_store.dart';
+import '../../../core/data/reload_queue.dart';
 import '../../../core/data/supabase_config.dart';
 import '../../../core/widgets/photo.dart'
     show photoDocumentsDir, resolvePhotoPath, storagePrefix;
@@ -201,6 +202,12 @@ class ManageNotifier extends Notifier<ManageState> {
   var _changes = 0;
   Timer? _retry;
 
+  late ReloadQueue _reloads;
+
+  /// PB yang sudah dimuat utuh dari server sejak akun ini dibuka. Null kalau
+  /// belum pernah berhasil; id-nya null kalau akun ini tidak mengurus PB.
+  ({String? pbId})? _loaded;
+
   /// Data yang belum ditulis ke HP, dan jeda sebelum menulisnya.
   void Function()? _unsaved;
   Timer? _saving;
@@ -229,10 +236,12 @@ class ManageNotifier extends Notifier<ManageState> {
     final key = accountCacheKey(ref, CacheKeys.manage);
     final client = ref.watch(supabaseClientProvider);
     listenSelf((_, next) {
-      void save() => writeCached(store, key, manageStateToJson(next));
+      void save() => writeCachedText(store, key, manageStateToText(next));
       client == null ? save() : _saveSoon(save);
     });
     ref.onDispose(saveNow);
+    _reloads = ReloadQueue(_reload);
+    _loaded = null;
     final signedIn = ref.watch(sessionProvider.select((s) => s != null));
     final restored = readCached(
       store,
@@ -408,7 +417,8 @@ class ManageNotifier extends Notifier<ManageState> {
             'lalu coba lagi.';
       }
       try {
-        next = await loadManage(client, pbId);
+        next = await loadManage(client, pbId).timeout(loadTimeout);
+        _loaded = (pbId: pbId);
       } on Object catch (error) {
         debugPrint('Data PB gagal dimuat dari server: $error');
       }
@@ -432,28 +442,67 @@ class ManageNotifier extends Notifier<ManageState> {
       ? '$prefix-${++_seq}'
       : '$prefix-${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}${_random.nextInt(1 << 30).toRadixString(36)}';
 
-  /// Mengambil ulang data PB dari server dan menggantikan cache.
-  Future<void> reloadFromServer() async {
+  /// Mengambil ulang data PB dari server dan menggantikan cache, atau hanya
+  /// sesi [events] kalau yang berubah sudah jelas.
+  Future<void> reloadFromServer({Set<String>? events}) => _reloads.add(events);
+
+  Future<void> _reload(Set<String>? events) async {
+    if (!ref.mounted) return;
     final client = ref.read(supabaseClientProvider);
     if (client == null) return;
     // Yang tertahan dikirim dulu, supaya tidak tertimpa data server.
     await pushPending();
-    if (!ref.mounted || _pending.isNotEmpty) return;
+    if (!ref.mounted) return;
+    if (_pending.isNotEmpty) {
+      // Yang diminta tadi tidak jadi dimuat, jadi berikutnya diperiksa semua.
+      _loaded = null;
+      return;
+    }
     final local = state;
     final changes = _changes;
+    // Selagi menunggu, akunnya bisa berganti dan pengurus bisa sudah pindah ke
+    // PB lain.
+    final mine = _reloads;
+    bool stale() =>
+        !ref.mounted ||
+        !identical(mine, _reloads) ||
+        state.pb?.id != local.pb?.id;
+    // Yang belum berhasil dimuat seluruhnya tidak bisa ditambal per sesi.
+    final whole =
+        _loaded == null ||
+        _loaded!.pbId != local.pb?.id ||
+        ref.read(manageLoadErrorProvider) != null;
     try {
-      final pbs = await loadManagedPbs(client);
-      // PB yang terakhir dibuka, atau yang pertama kalau aksesnya sudah
-      // dicabut.
-      final id = pbs.any((p) => p.id == local.pb?.id)
-          ? local.pb!.id
-          : pbs.firstOrNull?.id;
-      final remote = id == null ? null : await loadManage(client, id);
-      // Selagi menunggu, pengurus bisa sudah pindah ke PB lain.
-      if (!ref.mounted || state.pb?.id != local.pb?.id) return;
+      ManageState? remote;
+      if (events != null && !whole) {
+        if (local.pb == null) return;
+        remote = await refreshManage(
+          client,
+          local,
+          events,
+        ).timeout(loadTimeout);
+      }
+      List<ManagedPb>? pbs;
+      if (remote == null) {
+        pbs = await loadManagedPbs(client).timeout(loadTimeout);
+        // PB yang terakhir dibuka, atau yang pertama kalau aksesnya sudah
+        // dicabut.
+        final id = pbs.any((p) => p.id == local.pb?.id)
+            ? local.pb!.id
+            : pbs.firstOrNull?.id;
+        if (id != null) {
+          remote = await loadManage(
+            client,
+            id,
+            known: id == local.pb?.id ? local.events : const [],
+          ).timeout(loadTimeout);
+        }
+      }
+      if (stale()) return;
       // Ada perubahan baru selagi memuat: data yang datang sudah basi.
       if (_changes != changes) return unawaited(reloadFromServer());
       ref.read(manageLoadErrorProvider.notifier).set(null);
+      _loaded = (pbId: remote?.pb?.id);
       if (remote == null) {
         // Akun ini tidak mengurus PB mana pun lagi, misalnya PB-nya diserahkan
         // dari HP lain. PB yang belum pernah diterima server dibiarkan, supaya
@@ -463,7 +512,7 @@ class ManageNotifier extends Notifier<ManageState> {
         }
         return;
       }
-      _setManaged(pbs);
+      if (pbs != null) _setManaged(pbs);
       _replaceWithoutSync(remote);
       // Foto PB yang belum sampai ke server tidak boleh hilang saat data
       // server dimuat: dipasang lagi, lalu dikirim seperti perubahan biasa.
@@ -587,6 +636,8 @@ class ManageNotifier extends Notifier<ManageState> {
     final client = ref.read(supabaseClientProvider)!;
     final status = ref.read(syncStatusProvider.notifier);
     var rejected = false;
+    // Sisa perubahan dari kiriman gabungan yang ditolak.
+    var alone = 0;
     // Setelah berganti akun, _pending adalah antrean akun yang lain.
     final queue = _pending;
     final save = _savePending;
@@ -594,9 +645,9 @@ class ManageNotifier extends Notifier<ManageState> {
     status.set(SyncStatus.mengirim);
     try {
       while (queue.isNotEmpty) {
-        final op = queue.first;
+        final batch = alone > 0 ? [queue.first] : nextBatch(queue);
         try {
-          await pushOps(client, [op]).timeout(syncTimeout);
+          await pushOps(client, batch).timeout(syncTimeout);
         } on Object catch (error) {
           debugPrint('Perubahan PB gagal dikirim: $error');
           if (!ref.mounted) return;
@@ -612,9 +663,16 @@ class ManageNotifier extends Notifier<ManageState> {
             });
             return;
           }
+          if (batch.length > 1) {
+            // Satu baris yang ditolak membatalkan gabungannya. Diulang satu per
+            // satu, supaya yang lain tetap masuk.
+            alone = batch.length;
+            continue;
+          }
           rejected = true;
         }
-        queue.remove(op);
+        if (alone > 0) alone--;
+        batch.forEach(queue.remove);
         save();
         if (!ref.mounted) return;
         if (!identical(queue, _pending)) return _pushOther();
@@ -1026,9 +1084,16 @@ class ManageNotifier extends Notifier<ManageState> {
           sent.add(member);
         }
       }
-      for (final m in sent) {
-        remind(eventId, m.id);
-      }
+      // Sekali ubah, supaya jadi satu kiriman.
+      _replaceEvent(
+        event.copyWith(
+          dues: {
+            ...event.dues,
+            for (final m in sent)
+              m.id: event.dues[m.id]!.copyWith(remindedAt: now),
+          },
+        ),
+      );
     }
     return ReminderOutcome(sent: sent, recent: recent, noAccount: noAccount);
   }

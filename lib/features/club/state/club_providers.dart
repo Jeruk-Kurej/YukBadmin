@@ -1,9 +1,14 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/local_store.dart';
+import '../../../core/data/reload_queue.dart';
 import '../../../core/data/supabase_config.dart';
 import '../data/supabase_membership.dart';
 import '../../manage/data/manage_models.dart';
+import '../../manage/data/manage_sync.dart' show loadTimeout;
 import '../../manage/state/manage_providers.dart';
 import '../../pb/state/providers.dart';
 import '../data/club_models.dart';
@@ -38,19 +43,22 @@ final membershipLoadProvider =
 class MembershipNotifier extends Notifier<List<Membership>> {
   /// Sudah pernah berhasil diambil dari server untuk akun ini.
   var _loaded = false;
+  late ReloadQueue _reloads;
 
   @override
   List<Membership> build() {
     _loaded = false;
+    _reloads = ReloadQueue(_load);
     final store = ref.watch(localStoreProvider);
     final user = ref.watch(sessionProvider);
     if (user == null) return const [];
     final key = accountCacheKey(ref, CacheKeys.membership);
     listenSelf(
-      (_, next) => writeCached(store, key, {
-        'email': user.email,
-        'items': [for (final m in next) membershipToJson(m)],
-      }),
+      (_, next) => writeCachedText(
+        store,
+        key,
+        '{"email":${jsonEncode(user.email)},"items":${membershipsToText(next)}}',
+      ),
     );
     final cached = readCached<List<Membership>?>(store, key, (json) {
       final m = json! as Map<String, Object?>;
@@ -75,22 +83,37 @@ class MembershipNotifier extends Notifier<List<Membership>> {
     return client == null ? null : SupabaseMembership(client);
   }
 
-  /// Mengambil ulang PB-ku dari server (mode Supabase).
-  Future<void> reload() async {
+  /// Mengambil ulang PB-ku dari server (mode Supabase), atau hanya sesi
+  /// [events] kalau yang berubah sudah jelas.
+  Future<void> reload({Set<String>? events}) => _reloads.add(events);
+
+  Future<void> _load(Set<String>? events) async {
+    if (!ref.mounted) return;
     final remote = _remote;
     if (remote == null) return;
+    // Akun bisa berganti selagi memuat. Jawaban untuk akun lama dibuang.
+    final mine = _reloads;
+    bool stale() => !ref.mounted || !identical(mine, _reloads);
     final load = ref.read(membershipLoadProvider.notifier);
+    // Yang belum berhasil dimuat seluruhnya tidak bisa ditambal per sesi.
+    final whole =
+        !_loaded || ref.read(membershipLoadProvider) == MembershipLoad.failed;
     // Penyegaran di latar tidak mengubah layar yang sudah berisi.
     if (state.isEmpty && !_loaded) load.set(MembershipLoad.loading);
+    final known = state;
     try {
-      final list = await remote.fetch();
-      if (!ref.mounted) return;
+      final list = await remote
+          .fetch(known: known, only: whole ? null : events)
+          .timeout(loadTimeout);
+      if (stale()) return;
+      // Baru keluar dari satu PB: yang datang masih memuat PB itu.
+      if (!identical(known, state)) return unawaited(reload());
       _loaded = true;
       state = list;
       load.set(MembershipLoad.ready);
     } on Object {
       // Tetap memakai data terakhir.
-      if (ref.mounted) load.set(MembershipLoad.failed);
+      if (!stale()) load.set(MembershipLoad.failed);
     }
   }
 
@@ -100,10 +123,13 @@ class MembershipNotifier extends Notifier<List<Membership>> {
       if (m.pbId != pbId) m,
   ];
 
-  /// Di mode Supabase perubahan dikirim lewat fungsi server, lalu data diambil
-  /// ulang. Hasilnya false kalau gagal terkirim. Null di mode lokal: perubahan
-  /// dikerjakan pemanggil.
-  Future<bool>? _sendRemote(Future<void> Function(SupabaseMembership r) send) {
+  /// Di mode Supabase perubahan dikirim lewat fungsi server, lalu sesinya
+  /// diambil ulang. Hasilnya false kalau gagal terkirim. Null di mode lokal:
+  /// perubahan dikerjakan pemanggil.
+  Future<bool>? _sendRemote(
+    Iterable<String> eventIds,
+    Future<void> Function(SupabaseMembership r) send,
+  ) {
     final remote = _remote;
     if (remote == null) return null;
     return () async {
@@ -114,7 +140,9 @@ class MembershipNotifier extends Notifier<List<Membership>> {
         // Galat ditampilkan sebagai data lama; layar bisa dicoba lagi.
         sent = false;
       }
-      await reload();
+      // Yang ditolak bisa berarti sudah bukan member lagi, jadi semuanya
+      // dibaca ulang.
+      await reload(events: sent ? {...eventIds} : null);
       return sent;
     }();
   }
@@ -141,7 +169,7 @@ class MembershipNotifier extends Notifier<List<Membership>> {
   /// menghapus jawaban. Hasilnya false kalau jawabannya gagal terkirim.
   Future<bool> setRsvp(String pbId, String eventId, Rsvp? rsvp) async {
     if (rsvp != null) {
-      final sent = _sendRemote((r) => r.setRsvp(eventId, rsvp));
+      final sent = _sendRemote([eventId], (r) => r.setRsvp(eventId, rsvp));
       if (sent != null) return sent;
     }
     final m = state.where((x) => x.pbId == pbId).firstOrNull;
@@ -162,7 +190,9 @@ class MembershipNotifier extends Notifier<List<Membership>> {
   /// Batal mendadak: mengajukan pengembalian ke pengurus dengan alasan.
   /// Hasilnya false kalau gagal terkirim.
   Future<bool> requestRefund(String pbId, String eventId, String reason) async {
-    final sent = _sendRemote((r) => r.requestRefund(eventId, reason));
+    final sent = _sendRemote([
+      eventId,
+    ], (r) => r.requestRefund(eventId, reason));
     if (sent != null) return sent;
     _updateEvent(pbId, eventId, (e, me) => e.requestRefund(me, reason));
     return true;
@@ -175,7 +205,10 @@ class MembershipNotifier extends Notifier<List<Membership>> {
     List<String> eventIds,
     String path,
   ) async {
-    final sent = _sendRemote((r) => r.submitProof(pbId, eventIds, path));
+    final sent = _sendRemote(
+      eventIds,
+      (r) => r.submitProof(pbId, eventIds, path),
+    );
     if (sent != null) return sent;
     final now = ref.read(nowProvider)();
     for (final id in eventIds) {

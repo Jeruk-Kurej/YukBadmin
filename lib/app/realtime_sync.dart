@@ -31,10 +31,21 @@ const realtimeTables = [
   'articles',
 ];
 
-/// Sumber kabar perubahan: nama tabel yang berubah. Isi baris tidak
-/// dipakai; data dibaca ulang lewat repository seperti biasa.
+/// Satu baris yang berubah di server.
+class RealtimeChange {
+  const RealtimeChange(this.table, this.row, {this.deleted = false});
+
+  final String table;
+
+  /// Isi barisnya. Untuk baris yang dihapus hanya kunci utamanya.
+  final Map<String, Object?> row;
+  final bool deleted;
+}
+
+/// Sumber kabar perubahan. Barisnya hanya dipakai untuk tahu apa yang perlu
+/// dibaca ulang; datanya tetap dibaca lewat repository seperti biasa.
 abstract interface class RealtimeSource {
-  Stream<String> changes();
+  Stream<RealtimeChange> changes();
 }
 
 class SupabaseRealtimeSource implements RealtimeSource {
@@ -42,9 +53,9 @@ class SupabaseRealtimeSource implements RealtimeSource {
   final SupabaseClient client;
 
   @override
-  Stream<String> changes() {
+  Stream<RealtimeChange> changes() {
     late final RealtimeChannel channel;
-    final controller = StreamController<String>(
+    final controller = StreamController<RealtimeChange>(
       onCancel: () => client.removeChannel(channel),
     );
     channel = client.channel('yukbadmin-perubahan');
@@ -53,7 +64,16 @@ class SupabaseRealtimeSource implements RealtimeSource {
         event: PostgresChangeEvent.all,
         schema: 'public',
         table: table,
-        callback: (_) => controller.add(table),
+        callback: (change) {
+          final deleted = change.eventType == PostgresChangeEvent.delete;
+          controller.add(
+            RealtimeChange(
+              table,
+              deleted ? change.oldRecord : change.newRecord,
+              deleted: deleted,
+            ),
+          );
+        },
       );
     }
     // Status langganan dicatat di mode debug supaya mudah dicek saat
@@ -76,7 +96,7 @@ final realtimeSourceProvider = Provider<RealtimeSource?>((ref) {
 });
 
 /// Mendengarkan perubahan di server selama ada akun yang masuk, lalu memuat
-/// ulang data yang terkena. Perubahan beruntun digabung (jeda singkat)
+/// ulang yang terkena saja. Perubahan beruntun digabung (jeda singkat)
 /// supaya satu tindakan tidak memicu banyak pemuatan.
 final realtimeSyncProvider = Provider<void>((ref) {
   final source = ref.watch(realtimeSourceProvider);
@@ -97,20 +117,79 @@ final realtimeSyncProvider = Provider<void>((ref) {
 
   // Jumlah perubahan pengurus di HP ini saat data PB terakhir dimuat ulang.
   var seen = ref.read(manageProvider.notifier).changes;
-  void club() {
+
+  /// Memuat ulang data PB sesudah kabarnya reda.
+  void reloadPb(String key, void Function(ManageNotifier manage) action) {
     // Perubahan pengurus di HP ini ikut dikabarkan balik oleh server.
     // Ditunggu lebih lama, supaya menandai beberapa nama berturut-turut tidak
-    // memuat ulang seluruh data PB tiap ketukan.
+    // memuat ulang tiap ketukan.
     final own = ref.read(manageProvider.notifier).changes != seen;
-    later('club', () {
+    later(key, () {
       final manage = ref.read(manageProvider.notifier);
       seen = manage.changes;
-      manage.reloadFromServer();
-      ref.read(membershipProvider.notifier).reload();
-      // Undangan pengurus dikabarkan lewat baris member orangnya.
-      ref.read(managerNewsProvider.notifier).refresh();
-      ref.invalidate(moderationProvider);
+      action(manage);
     }, own ? realtimeOwnDebounce : realtimeDebounce);
+  }
+
+  // Sesi yang perlu dibaca ulang, untuk pengurus dan untuk PB-ku.
+  final managed = <String>{};
+  final joined = <String>{};
+  // Tagihan sendiri berubah: cara bayar dan aturan iuran PB-nya ikut dibaca.
+  var billed = false;
+
+  /// PB, member, dan pengurusnya, serta sesi yang berubah.
+  void club() => reloadPb('club', (manage) {
+    // Sesi yang berubah sudah ikut di sini.
+    timers.remove('sesi')?.cancel();
+    managed.clear();
+    joined.clear();
+    billed = false;
+    manage.reloadFromServer();
+    ref.read(membershipProvider.notifier).reload();
+    // Undangan pengurus dikabarkan lewat baris member orangnya.
+    ref.read(managerNewsProvider.notifier).refresh();
+    ref.invalidate(moderationProvider);
+  });
+
+  /// Satu sesi, atau jawaban, kehadiran, dan iuran di dalamnya, berubah.
+  void session(RealtimeChange change) {
+    final row = change.row;
+    final id = row[change.table == 'session_events' ? 'id' : 'event_id'];
+    if (id is! String) return club();
+    final open = ref.read(manageProvider);
+    final clubs = ref.read(membershipProvider);
+    // PB pemilik sesinya. Null kalau sesinya belum dikenal di HP ini.
+    final pbId =
+        row['pb_id'] ??
+        (open.eventById(id) != null
+            ? open.pb?.id
+            : clubs.where((m) => m.eventById(id) != null).firstOrNull?.pbId);
+    // Aturan akses di server tidak berlaku untuk kabar hapus: yang dihapus di
+    // PB orang lain juga sampai ke sini.
+    if (change.deleted && pbId == null) return;
+    // Iuran dan kehadiran orang lain tidak tampil di PB-ku.
+    final mine = switch (change.table) {
+      'dues' ||
+      'attendance' => clubs.any((m) => m.memberId == row['member_id']),
+      _ => true,
+    };
+    if (pbId == null || pbId == open.pb?.id) managed.add(id);
+    if (mine && (pbId == null || clubs.any((m) => m.pbId == pbId))) {
+      joined.add(id);
+      if (change.table == 'dues') billed = true;
+    }
+    if (managed.isEmpty && joined.isEmpty) return;
+    reloadPb('sesi', (manage) {
+      if (managed.isNotEmpty) manage.reloadFromServer(events: {...managed});
+      if (joined.isNotEmpty) {
+        ref
+            .read(membershipProvider.notifier)
+            .reload(events: billed ? null : {...joined});
+      }
+      managed.clear();
+      joined.clear();
+      billed = false;
+    });
   }
 
   void refresh(String table) {
@@ -119,13 +198,13 @@ final realtimeSyncProvider = Provider<void>((ref) {
         later('join', () => ref.read(joinRequestsProvider.notifier).refresh());
         // Permintaan yang diterima menambah member.
         club();
-      case 'members' || 'session_events' || 'rsvps' || 'attendance' || 'dues':
+      case 'members':
         club();
         // PB yang baru dinonaktifkan, dihapus, atau aktif lagi dikabarkan lewat
         // baris membernya.
-        if (table == 'members') {
-          later('pb', () => ref.invalidate(pbDownloadProvider));
-        }
+        later('pb', () => ref.invalidate(pbDownloadProvider));
+      case 'session_events' || 'rsvps' || 'attendance' || 'dues':
+        club();
       case 'competitions':
         later('lomba', () => ref.read(competitionsProvider.notifier).reload());
       case 'shops':
@@ -142,7 +221,27 @@ final realtimeSyncProvider = Provider<void>((ref) {
     }
   }
 
-  final sub = source.changes().listen(refresh);
+  /// True kalau yang dihapus bukan urusan akun ini. Lihat [session].
+  bool foreign(RealtimeChange change) {
+    final id = change.row['id'];
+    if (!change.deleted || id is! String) return false;
+    return switch (change.table) {
+      'members' =>
+        ref.read(manageProvider).memberById(id) == null &&
+            !ref.read(membershipProvider).any((m) => m.memberId == id),
+      'join_requests' => !ref.read(joinRequestsProvider).any((r) => r.id == id),
+      _ => false,
+    };
+  }
+
+  final sub = source.changes().listen((change) {
+    switch (change.table) {
+      case 'session_events' || 'rsvps' || 'attendance' || 'dues':
+        session(change);
+      default:
+        if (!foreign(change)) refresh(change.table);
+    }
+  });
 
   // Sesi masuk yang kedaluwarsa diperbarui sendiri begitu ada internet. Data
   // yang tadi gagal dimuat karenanya dicoba lagi.
