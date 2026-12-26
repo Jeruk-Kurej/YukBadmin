@@ -86,68 +86,68 @@ class _TransactionsPageState extends ConsumerState<TransactionsPage> {
                   onChanged: (f) => setState(() => _filter = f),
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _DuesBoard(
-                      paid: unknown ? '–' : formatRupiahShort(paidTotal),
-                      open: unknown ? '–' : formatRupiahShort(openTotal),
-                      hasOpen: openTotal > 0,
-                    ),
-                    const SizedBox(height: 16),
-                    if (entries.isEmpty)
-                      MembershipEmpty(
-                        child: YbEmptyState(
-                          icon: Icons.receipt_long_outlined,
-                          title: 'Belum ada transaksi',
-                          message: 'Iuran dari PB-ku muncul di sini setelah kamu ikut sesi.',
-                          actionLabel: 'Cari PB',
-                          onAction: () => context.go('/cari'),
-                        ),
-                      )
-                    else if (shown.isEmpty)
-                      YbEmptyState(
-                        icon: Icons.receipt_long_outlined,
-                        title: 'Tidak ada iuran di pilihan ini',
-                        message: 'Pilih "Semua" untuk melihat seluruh iuranmu.',
-                        actionLabel: 'Lihat semua',
-                        onAction: () => setState(() => _filter = _TxFilter.all),
-                      )
-                    else
-                      for (final MapEntry(key: month, value: items)
-                          in groups.entries) ...[
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 8, top: 4),
-                          child: Text(
-                            month,
-                            style: YbText.body(
-                              size: 13,
-                              weight: FontWeight.w600,
-                              color: YbColors.muted,
-                            ),
-                          ),
-                        ),
-                        YbGroup(
-                          children: [
-                            for (final e in items)
-                              _DueRow(
-                                entry: e,
-                                pbName: names[e.pbId] ?? 'PB',
-                                now: now,
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 14),
-                      ],
-                    _InfoNote(
-                      icon: Icons.storefront_outlined,
-                      text: 'Belanja perlengkapan dibayar langsung ke toko partner, jadi tidak tercatat di sini.',
-                    ),
-                  ],
+              // Tiap bulan langsung jadi isi ListView, supaya yang dibangun
+              // hanya yang terlihat.
+              for (final part in [
+                _DuesBoard(
+                  paid: unknown ? '–' : formatRupiahShort(paidTotal),
+                  open: unknown ? '–' : formatRupiahShort(openTotal),
+                  hasOpen: openTotal > 0,
                 ),
-              ),
+                const SizedBox(height: 16),
+                if (entries.isEmpty)
+                  MembershipEmpty(
+                    child: YbEmptyState(
+                      icon: Icons.receipt_long_outlined,
+                      title: 'Belum ada transaksi',
+                      message: 'Iuran dari PB-ku muncul di sini setelah kamu ikut sesi.',
+                      actionLabel: 'Cari PB',
+                      onAction: () => context.go('/cari'),
+                    ),
+                  )
+                else if (shown.isEmpty)
+                  YbEmptyState(
+                    icon: Icons.receipt_long_outlined,
+                    title: 'Tidak ada iuran di pilihan ini',
+                    message: 'Pilih "Semua" untuk melihat seluruh iuranmu.',
+                    actionLabel: 'Lihat semua',
+                    onAction: () => setState(() => _filter = _TxFilter.all),
+                  )
+                else
+                  for (final MapEntry(key: month, value: items)
+                      in groups.entries) ...[
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8, top: 4),
+                      child: Text(
+                        month,
+                        style: YbText.body(
+                          size: 13,
+                          weight: FontWeight.w600,
+                          color: YbColors.muted,
+                        ),
+                      ),
+                    ),
+                    YbGroup(
+                      children: [
+                        for (final e in items)
+                          _DueRow(
+                            entry: e,
+                            pbName: names[e.pbId] ?? 'PB',
+                            now: now,
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                  ],
+                _InfoNote(
+                  icon: Icons.storefront_outlined,
+                  text: 'Belanja perlengkapan dibayar langsung ke toko partner, jadi tidak tercatat di sini.',
+                ),
+              ])
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: part,
+                ),
             ],
           ),
         ),
