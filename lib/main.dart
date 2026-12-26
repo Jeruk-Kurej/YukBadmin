@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -16,6 +19,7 @@ import 'app/theme_mode.dart';
 import 'core/widgets/fit_text.dart';
 import 'core/widgets/idle_motion.dart';
 import 'core/data/local_store.dart';
+import 'core/data/photo_cache.dart';
 import 'core/data/supabase_config.dart';
 import 'core/notifications/app_icon.dart';
 import 'core/notifications/phone_notifications.dart';
@@ -36,15 +40,19 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // Semuanya disiapkan bersamaan supaya app cepat tampil. Cache harus sudah
   // terbuka sebelum itu, supaya data tersimpan langsung terbaca.
-  final (store, documents, phone, push, _, _) = await (
+  final (store, documents, caches, phone, push, _, _) = await (
     PrefsLocalStore.open(),
     getApplicationDocumentsDirectory(),
+    getApplicationCacheDirectory(),
     LocalPhoneNotifier.create(),
     SupabaseConfig.isConfigured ? FirebasePushService.create() : Future.value(),
     _openServer(),
     _setUpAndroid(),
   ).wait;
   photoDocumentsDir = documents.path;
+  final photos = photoCache = PhotoCache(Directory('${caches.path}/foto'));
+  // Sesudah app tampil, supaya pembukanya tidak ikut melambat.
+  Timer(const Duration(seconds: 20), photos.trim);
   runApp(
     ProviderScope(
       overrides: [
