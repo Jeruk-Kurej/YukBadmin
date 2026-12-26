@@ -10,15 +10,37 @@ import 'club_models.dart';
 
 /// PB-ku dari Supabase: catatan member yang tertaut ke akun ini (lewat
 /// permintaan gabung), beserta jadwal, jawaban, kehadiran, dan iuran
-/// miliknya sendiri. Nama member lain tidak pernah dibaca; jumlah yang ikut
-/// dari `event_going_count`.
+/// miliknya sendiri. Nama member lain tidak pernah dibaca; yang ikut hanya
+/// jumlahnya.
 class SupabaseMembership {
   const SupabaseMembership(this.client);
   final SupabaseClient client;
 
-  Future<List<Membership>> fetch() async {
+  /// [known] adalah PB-ku yang sudah ada di HP, supaya hanya sesi yang berubah
+  /// yang diunduh. Dengan [only], hanya sesi itu yang dibaca ulang dan daftar
+  /// PB-nya dianggap tetap.
+  Future<List<Membership>> fetch({
+    List<Membership> known = const [],
+    Set<String>? only,
+  }) async {
     final uid = client.auth.currentUser?.id;
     if (uid == null) return const [];
+    if (only != null) {
+      return inParallel(known, (m) async {
+        // Sesi yang sudah jelas milik PB lain tidak ditanyakan ke PB ini.
+        final ids = {
+          for (final id in only)
+            if (!known.any(
+              (other) => !identical(other, m) && other.eventById(id) != null,
+            ))
+              id,
+        };
+        if (ids.isEmpty) return m;
+        return m.copyWith(
+          events: await _events(m.pbId, m.memberId, m.events, ids),
+        );
+      });
+    }
     final mine = await client
         .from('members')
         .select(
@@ -27,74 +49,91 @@ class SupabaseMembership {
         )
         .eq('user_id', uid)
         .isFilter('archived_at', null);
-    final events = await inParallel(mine, (m) => _events(m['pb_id'] as String));
-    // Jumlah yang ikut ditanyakan per sesi. Kalau berjejer satu per satu, PB
-    // dengan jadwal berulang membuat pengguna menunggu belasan permintaan.
-    final now = DateTime.now();
-    final upcoming = [
-      for (final (i, m) in mine.indexed)
-        for (final e in events[i])
-          if (e.start.isAfter(now)) (memberId: m['id'] as String, event: e),
-    ];
-    final counted = await inParallel(
-      upcoming,
-      (x) => _withCounts(x.event, x.memberId),
-    );
-    final latest = Map<SessionEvent, SessionEvent>.identity()
-      ..addEntries([
-        for (final (i, x) in upcoming.indexed) MapEntry(x.event, counted[i]),
-      ]);
-    return [
-      for (final (i, m) in mine.indexed)
-        Membership(
-          pbId: m['pb_id'] as String,
-          memberId: m['id'] as String,
-          type: MemberType.values.byName(m['type'] as String),
-          fee: ((m['pbs'] as Map?)?['fee_per_session'] as int?) ?? 0,
-          duesSystem: duesSystemFromRow((m['pbs'] as Map?)?['dues_system']),
-          paymentInfo: paymentInfoFromRow((m['pbs'] as Map?)?['pb_private']),
-          events: [for (final e in events[i]) latest[e] ?? e],
-        ),
-    ];
-  }
-
-  Future<List<SessionEvent>> _events(String pbId) async {
-    final rows = await client
-        .from('session_events')
-        .select(
-          '*, attendance(member_id), rsvps(member_id, status, queued_at, promoted_at), dues(*)',
-        )
-        .eq('pb_id', pbId)
-        .order('start_at');
-    return [for (final row in rows) eventFromRow(row)];
-  }
-
-  /// [e] dengan jumlah yang ikut dan urutan di daftar tunggu, keduanya tanpa
-  /// nama.
-  Future<SessionEvent> _withCounts(SessionEvent e, String memberId) async {
-    final going = await client.rpc(
-      'event_going_count',
-      params: {'p_event': e.id},
-    );
-    final mineIkut = e.rsvps[memberId] == Rsvp.ikut ? 1 : 0;
-    final others = ((going as int?) ?? 0) - mineIkut;
-    var waitlist = const <String>[];
-    if (e.rsvps[memberId] == Rsvp.tunggu) {
-      final pos = await client.rpc(
-        'event_wait_position',
-        params: {'p_event': e.id},
+    return inParallel(mine, (m) async {
+      final pbId = m['pb_id'] as String;
+      final memberId = m['id'] as String;
+      final before = known
+          .where((k) => k.pbId == pbId && k.memberId == memberId)
+          .firstOrNull;
+      final pb = m['pbs'] as Map?;
+      return Membership(
+        pbId: pbId,
+        memberId: memberId,
+        type: MemberType.values.byName(m['type'] as String),
+        fee: (pb?['fee_per_session'] as int?) ?? 0,
+        duesSystem: duesSystemFromRow(pb?['dues_system']),
+        paymentInfo: paymentInfoFromRow(pb?['pb_private']),
+        events: await _events(pbId, memberId, before?.events ?? const []),
       );
-      final ahead = ((pos as int?) ?? 1) - 1;
-      waitlist = [for (var i = 1; i <= ahead; i++) 'antre-$i', memberId];
-    }
+    });
+  }
+
+  Future<List<SessionEvent>> _events(
+    String pbId,
+    String memberId,
+    List<SessionEvent> known, [
+    Set<String>? only,
+  ]) => refreshEvents(
+    known: known,
+    only: only,
+    revisions: () => eventRevisions(client, pbId),
+    fetch: (ids) async {
+      final rows = await eventRows(
+        client,
+        pbId,
+        ids: ids,
+        memberId: memberId,
+        extra: 'revision, going_count, my_wait_position',
+      );
+      final now = DateTime.now();
+      return inParallel(rows, (row) async {
+        final e = eventFromRow(row);
+        // Jumlah yang ikut hanya tampil di sesi yang belum lewat.
+        if (!e.start.isAfter(now)) return e;
+        final (going, position) = row.containsKey('going_count')
+            ? (row['going_count'] as int?, row['my_wait_position'] as int?)
+            : await _askCounts(e, memberId);
+        return _withCounts(e, memberId, going ?? 0, position ?? 1);
+      });
+    },
+  );
+
+  /// Jumlah yang ikut dan urutan di daftar tunggu dari server yang belum
+  /// mengirimnya bersama sesinya.
+  Future<(int?, int?)> _askCounts(SessionEvent e, String memberId) async {
+    Future<int?> ask(String function) async =>
+        await client.rpc(function, params: {'p_event': e.id}) as int?;
+    return (
+      await ask('event_going_count'),
+      e.rsvps[memberId] == Rsvp.tunggu
+          ? await ask('event_wait_position')
+          : null,
+    );
+  }
+
+  /// [e] dengan [going] orang yang ikut dan urutan [position] di daftar
+  /// tunggu, keduanya tanpa nama.
+  SessionEvent _withCounts(
+    SessionEvent e,
+    String memberId,
+    int going,
+    int position,
+  ) {
+    final waitlist = [
+      if (e.rsvps[memberId] == Rsvp.tunggu) ...[
+        for (var i = 1; i < position; i++) 'antre-$i',
+        memberId,
+      ],
+    ];
     return e.copyWith(
       rsvps: {
         ...e.rsvps,
-        for (var i = 1; i <= others; i++) 'lain-$i': Rsvp.ikut,
+        for (var i = e.goingCount + 1; i <= going; i++) 'lain-$i': Rsvp.ikut,
         for (final w in waitlist)
           if (w != memberId) w: Rsvp.tunggu,
       },
       waitlist: waitlist,
+      revision: e.revision,
     );
   }
 
@@ -109,10 +148,11 @@ class SupabaseMembership {
   );
 
   /// Mengirim satu bukti transfer untuk satu atau beberapa iuran. Fotonya
-  /// diunggah ke `bukti-transfer/<pb>/<sesi>/<akun>/` tiap sesi dengan nama
+  /// disimpan di `bukti-transfer/<pb>/<sesi>/<akun>/` tiap sesi dengan nama
   /// berkas yang sama, supaya pengurus tahu itu satu transfer
-  /// ([PaymentProof.fileName]). Semua foto diunggah dulu, jadi kalau koneksi
-  /// putus di tengah jalan tidak ada iuran yang tercatat setengah.
+  /// ([PaymentProof.fileName]). Diunggah sekali, sisanya disalin di server.
+  /// Semua foto lebih dulu, jadi kalau koneksi putus di tengah jalan tidak ada
+  /// iuran yang tercatat setengah.
   Future<void> submitProof(
     String pbId,
     List<String> eventIds,
@@ -124,14 +164,21 @@ class SupabaseMembership {
         '${localPath.split(Platform.pathSeparator).last}';
     String pathOf(String eventId) => '$pbId/$eventId/$uid/$name';
     final bucket = client.storage.from('bukti-transfer');
-    for (final eventId in eventIds) {
-      await bucket.upload(pathOf(eventId), File(localPath));
-    }
-    for (final eventId in eventIds) {
-      await client.rpc(
+    final first = pathOf(eventIds.first);
+    await bucket.upload(first, File(localPath));
+    await inParallel(eventIds.sublist(1), (eventId) async {
+      try {
+        await bucket.copy(first, pathOf(eventId));
+      } on StorageException {
+        await bucket.upload(pathOf(eventId), File(localPath));
+      }
+    });
+    await inParallel(
+      eventIds,
+      (eventId) => client.rpc<void>(
         'member_submit_proof',
         params: {'p_event': eventId, 'p_path': pathOf(eventId)},
-      );
-    }
+      ),
+    );
   }
 }
