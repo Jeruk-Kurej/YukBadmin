@@ -33,6 +33,12 @@ android {
         versionName = flutter.versionName
     }
 
+    packaging {
+        // Mesin Flutter dan kode app dikompres di dalam APK, supaya berkas yang
+        // dibagikan sekitar separuhnya.
+        jniLibs.useLegacyPackaging = true
+    }
+
     buildTypes {
         release {
             // TODO: Add your own signing config for the release build.
