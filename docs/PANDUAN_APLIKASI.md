@@ -42,7 +42,7 @@ Satu akun bisa memegang beberapa peran. Semua orang masuk sebagai pemain; peran 
 |---|---|---|
 | Pemain | Otomatis setelah masuk | Cari dan simpan PB, tanya atau gabung PB, lihat perlengkapan dan saran, baca konten, lihat dan promosikan lomba |
 | Member PB | Diterima pengurus (permintaan gabung) atau ditambahkan pengurus | PB-ku: jadwal, ikut/batal, daftar tunggu, iuran, bukti transfer, pengembalian |
-| Pengurus PB | Mendaftarkan PB, atau menerima undangan pemilik PB di Notifikasi | Mode Kelola PB |
+| Pengurus PB | Mendaftarkan PB, atau menerima undangan pemilik PB di Beranda, Akun, atau Notifikasi | Mode Kelola PB |
 | Toko partner | Mengajukan kerja sama dari Akun ("Punya toko perlengkapan?"), lalu disetujui lewat penawaran admin | Mode Toko: produk, profil toko, paket toko |
 | Admin YukBadmin | Email terdaftar di tabel `admins` (server) atau `--dart-define=ADMIN_EMAILS=...` (mode lokal) | Mode Admin: konten, lomba, toko, ringkasan pemasukan |
 
@@ -95,7 +95,7 @@ lib/
 supabase/
   migrations/            skema, RLS, fungsi (dijalankan berurutan di SQL Editor)
   functions/             baca-catatan, buat-pembayaran, cek-pembayaran, kirim-notifikasi, notifikasi-midtrans
-test/                    tes unit dan widget (1.579 tes per 26 Desember 2026)
+test/                    tes unit dan widget (1.587 tes per 29 Desember 2026)
 ```
 
 Tiap fitur dibagi `data/` (model, repository, logika murni), `state/` (provider), dan `pages/` (layar).
@@ -154,9 +154,10 @@ Masalah: pemain perlu tahu "hari ini ada apa" tanpa membuka banyak layar. Berand
 
 Isi dari atas ke bawah:
 1. **Hero biru malam berbusur**: logo, sapaan "Halo, …", keadaan hari ini, lonceng notifikasi. Member juga mendapat papan skor (sesi 7 hari, belum dijawab, belum lunas). Tombol "Cari PB" hanya untuk yang belum punya PB.
-2. **Untuk member PB**: "Jadwalmu" (tautan "PB-ku" di judulnya) berisi tiket sesi besar (`SessionTicket`), lalu kalender mini tujuh hari (lingkaran tanggal gaya Kalender iOS, titik di hari yang ada sesi, tekan hari untuk melihat tiketnya). "Iuranku" hanya muncul kalau ada tagihan belum lunas, sebagai kartu stiker yang warnanya mengikuti batas bayar (limau, kuning, merah).
-3. **Untuk yang belum punya PB**: langkah memulai (isi preferensi, simpan PB, minta gabung), status permintaan gabung, dan PB tersimpan.
-4. **Komunitas**: Info lomba, lalu Tips Legenda, lalu Tahukah Kamu?. Seksi kosong tidak tampil.
+2. **Ajakan jadi pengurus**, hanya kalau ada yang belum dijawab: kartu "Jadi pengurus …?" dengan tombol Terima dan Tolak. Kartu yang sama ada di Akun.
+3. **Untuk member PB**: "Jadwalmu" (tautan "PB-ku" di judulnya) berisi tiket sesi besar (`SessionTicket`), lalu kalender mini tujuh hari (lingkaran tanggal gaya Kalender iOS, titik di hari yang ada sesi, tekan hari untuk melihat tiketnya). "Iuranku" hanya muncul kalau ada tagihan belum lunas, sebagai kartu stiker yang warnanya mengikuti batas bayar (limau, kuning, merah).
+4. **Untuk yang belum punya PB**: langkah memulai (isi preferensi, simpan PB, minta gabung), status permintaan gabung, dan PB tersimpan.
+5. **Komunitas**: Info lomba, lalu Tips Legenda, lalu Tahukah Kamu?. Seksi kosong tidak tampil.
 
 Sejak 11 Desember 2026, Beranda dirampingkan: daftar PB-ku dan "Kas PB-mu" tidak lagi di Beranda. PB-ku dibuka dari tautan di judul Jadwalmu atau dari Akun, dan persentase iuran lunas untuk pengurus ada di dasbor Kelola.
 
@@ -245,7 +246,7 @@ Di Beranda berupa kartu yang digeser; "Lihat semua" membuka daftar dua kolom (sa
 - Privasi: "Profilku terlihat member lain".
 - Tampilan: Sistem / Terang / Gelap.
 - Cara masuk, pengingat verifikasi email.
-- **Ganti mode**: tombol di panel atas Akun, hanya berisi peran yang sudah terdaftar. Kalau baru jadi pemain, tombolnya tidak tampil. Daftar PB atau toko lewat kartu "Punya PB sendiri?" dan "Punya toko perlengkapan?".
+- **Ganti mode**: tombol di panel atas Akun, hanya berisi peran yang sudah terdaftar. Setelah berganti, layarnya tetap di tab Akun milik mode itu. Kalau baru jadi pemain, tombolnya tidak tampil. Daftar PB atau toko lewat kartu "Punya PB sendiri?" dan "Punya toko perlengkapan?".
 - **Notifikasi** (`/notifikasi`) dan **Riwayat transaksi** (`/riwayat`) dibuka dari lonceng dan Akun.
 - **Hapus akun** (`/hapus-akun`), di bawah Keluar. Halamannya menulis dulu apa yang terjadi pada setiap PB:
   - PB miliknya pindah ke pengurus lain, lalu member tetap terlama, lalu member insidental terlama. Pemiliknya boleh memilih sendiri orangnya. Hanya yang punya akun yang bisa menerima.
@@ -299,7 +300,7 @@ Keputusan produk: **iuran dicatat per sesi per orang**, nominal diisi pengurus. 
 ### 7.6 Pengaturan PB (dari Akun mode pengurus)
 
 - **Profil PB** (`/kelola/profil`): semua isian pendaftaran, foto sampai 6 (foto pertama jadi sampul), cara bayar iuran. Juga bisa diubah langsung dari Detail PB.
-- **Pengurus PB** (`/kelola/pengurus`): pemilik dan pengurus lain. Pemilik mengundang member yang punya akun lewat notifikasi app; orangnya menjawab Terima atau Tolak di Notifikasi, dan pemilik mendapat kabar jawabannya. Undangan bisa dibatalkan, pengurus bisa dikeluarkan, dan pengurus undangan bisa berhenti sendiri. Pemilik bisa **menyerahkan PB** ke pengurus atau member lain tanpa menghapus akunnya. Pemilik barunya diminta mengisi nomor WhatsApp dan cara bayar sendiri.
+- **Pengurus PB** (`/kelola/pengurus`): pemilik dan pengurus lain. Pemilik mengundang member yang punya akun lewat notifikasi app; orangnya menjawab Terima atau Tolak di Beranda, Akun, atau Notifikasi, dan pemilik mendapat kabar jawabannya. Undangan bisa dibatalkan, pengurus bisa dikeluarkan, dan pengurus undangan bisa berhenti sendiri. Pemilik bisa **menyerahkan PB** ke pengurus atau member lain tanpa menghapus akunnya. Pemilik barunya diminta mengisi nomor WhatsApp dan cara bayar sendiri.
 - **Hapus PB**: hanya pemilik. PB langsung hilang dari Cari PB, lalu terhapus permanen setelah 7 hari. Selama itu bisa dibatalkan.
 - **PB dinonaktifkan admin**: pengurus melihat alasannya dan bisa meminta tinjau ulang dari dalam app. Datanya tetap utuh.
 - **Lihat sebagai member** (`/kelola/lihat-member`): mencoba sisi member PB sendiri.
