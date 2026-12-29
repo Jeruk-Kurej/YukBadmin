@@ -119,6 +119,7 @@ Tiga keluarga huruf yang dibundel di `assets/fonts` (`YbFonts`), sama di iPhone 
 - **Perlengkapan:** kepala ringkas (judul, cari, pintasan saran satu baris berikon), lalu chip kategori berikon yang bisa digeser, lalu langsung produk. Produk pertama harus terlihat tanpa menggulir.
 - **Pesan singkat** berupa kapsul mengambang di kedua platform. Gaya kontrol lain mengikuti HP, lihat §1a.
 - **Tanggal dan jam:** pakai `pickYbDate` (di iOS kalender asli sistem, di Android Material) dan `showYbTimeWheel` (roda jam di iOS, jam Material di Android). Jangan memanggil `showDatePicker` atau `showTimePicker` langsung.
+- **Ganti mode tetap di tab Akun (29 Desember 2026).** Yang berganti hanya isi dan tab bar-nya, karena orangnya sedang di Akun dan belum tentu mau ke beranda mode itu.
 - **Hierarki navigasi (Apple HIG):** halaman utama hanya yang ada di tab bar (Beranda, Cari PB, Perlengkapan, Akun). Semua subhalaman, dan subhalaman di dalamnya, punya tombol kembali (chevron) di kiri atas. Peta PB adalah subhalaman `/cari/peta`; mengetuk tab Cari PB kembali ke daftar.
 - **Beranda punya tugas sendiri, bukan salinan Cari PB.** Member: keadaan hari ini di hero, kalender mini tujuh hari lalu tiket sesi besar (`SessionTicket(large: true)`) atau kartu hari kosong di bawahnya (6 Desember 2026: tanggal dalam lingkaran gaya Kalender iOS tanpa kotak putih, terisi `primary` saat dipilih, bergaris saat hari ini, titik di hari yang ada sesi; tekan hari untuk melihat tiketnya), dan Iuranku (hanya saat ada tagihan). Belum punya PB: langkah memulai (preferensi, simpan PB, minta gabung), status permintaan gabung, dan PB tersimpan.
 - **Beranda lebih tegas (11 Desember 2026):** judul hero `YbText.hero` 46 dengan jarak baris 1,0 ("Main lagi / Rabu.", "Hari ini / waktunya main."; baris kedua limau, tidak pernah kalimat negatif). Untuk member, di bawah judul ada papan skor `nightRaised` berisi tiga angka `YbText.score` 36 (sesi 7 hari, belum dijawab, belum lunas); angka yang perlu ditindak berwarna limau, dan tiap angka membuka halamannya. Yang belum punya PB tidak mendapat papan skor (angka nol tidak berarti), cukup tombol Cari PB. Ajakan tur dipindah ke bawah bagian pribadi pertama supaya tiket atau langkah memulai tetap di layar pertama. Iuranku (belum lunas) dan Kas PB-mu memakai kartu satu angka besar (`YbText.score` 44, Kas dengan bilah lunas tipis); Iuranku diletakkan sebelum PB-ku.
@@ -227,6 +228,7 @@ Masukan Hanzelius: beberapa halaman terasa tempelan karena komponen yang sudah a
 | Rak | paket yang menampung produk | Paket toko |
 | Corong | dari dilihat sampai dihubungi | Statistik toko |
 | Tabel tiga kolom | siapa boleh melakukan apa | Pengurus PB |
+| Kartu ajakan biru malam berbayangan limau | mengurus PB: mendaftarkan PB sendiri, atau diajak jadi pengurus | Akun, Beranda |
 | Papan strategi (`HandOverCard`) | PB berpindah tangan, dari pemilik lama ke pemilik baru | Hapus akun |
 | Tabel dua kolom | beda dua paket | Paket PB |
 | Balon chat | pesan yang akan dikirim | Kirim pengingat |
@@ -303,7 +305,9 @@ Label status di baris daftar diisi lewat `tag`, bukan `trailing`, supaya ikut tu
 ### Undangan pengurus (25 Desember 2026)
 
 - **Semuanya di dalam app**, tanpa WhatsApp. Pemilik memilih dari member yang punya akun, masing-masing dengan tombol "Undang" sendiri. Lembarnya tetap terbuka dan barisnya tidak bergeser, supaya beberapa orang bisa diundang sekaligus.
-- **Yang diundang** mendapat notifikasi HP dan kabar di Notifikasi dengan "Terima" dan "Tolak". Setelah diterima, "Buka" langsung membuka PB-nya di Mode Pengurus.
+- **Yang diundang** mendapat notifikasi HP, kabar di Notifikasi, dan kartu ajakan di Beranda dan Akun, semuanya dengan "Terima" dan "Tolak". Setelah diterima, "Buka" langsung membuka PB-nya di Mode Pengurus.
+- **Kartu ajakannya** (`ManagerInviteCards`, 29 Desember 2026) tepat di bawah hero dan hilang setelah dijawab. Dulu ajakannya hanya di balik lonceng, jadi yang diundang mengira sudah jadi pengurus dan mencarinya di Akun. Judulnya pertanyaan ("Jadi pengurus PB Smash?") supaya jelas belum dijawab.
+- **Pemilik diberi tahu tempatnya:** selama masih ada yang menunggu, di bawah daftar pengurus tertulis "Mereka tinggal menekan Terima di Beranda."
 - **Pemilik mendapat kabar jawabannya**, baik diterima maupun ditolak. Yang menolak ditulis "belum bisa jadi pengurus", bukan "menolak ajakanmu".
 - **Status di Pengurus PB** memakai `YbStatusText`: "Aktif" hijau, "Menunggu jawaban" abu-abu, "Menolak ajakan" kuning, dan "Belum punya akun" abu-abu untuk undangan lama yang hanya berisi nomor. Tong sampah di tiap baris selalu bertanya dulu, termasuk untuk undangan yang sudah ditolak.
 - **Batas paket PB** tetap berlaku. Yang menolak tidak memakan tempat.
