@@ -214,7 +214,7 @@ class _PbProfilePageState extends ConsumerState<PbProfilePage> {
   /// belum disimpan ditanyakan di sini.
   Future<void> _leave() async {
     if (_dirty && !await confirmDiscard(context)) return;
-    if (mounted) context.go('/beranda');
+    if (mounted) context.go('/akun');
   }
 
   @override
