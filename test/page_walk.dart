@@ -14,7 +14,9 @@ import 'package:yukbadmin/features/club/data/club_repository.dart';
 import 'package:yukbadmin/features/club/state/club_providers.dart';
 import 'package:yukbadmin/features/gear/data/gear_models.dart';
 import 'package:yukbadmin/features/gear/state/gear_providers.dart';
+import 'package:yukbadmin/features/manage/data/manager_invite.dart';
 import 'package:yukbadmin/features/manage/state/manage_providers.dart';
+import 'package:yukbadmin/features/manage/state/manager_invites.dart';
 import 'package:yukbadmin/features/pb/data/pb_models.dart';
 import 'package:yukbadmin/features/pb/data/pb_repository.dart';
 import 'package:yukbadmin/features/pb/state/providers.dart';
@@ -84,6 +86,19 @@ class _Memberships implements MembershipRepository {
   List<Membership> forUser(String email, DateTime now) => list;
 }
 
+/// Kabar pengurus yang isinya tetap.
+class _FixedNews implements ManagerInvites {
+  const _FixedNews(this.news);
+
+  final ManagerNews news;
+
+  @override
+  Future<ManagerNews> fetch() async => news;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 /// PB contoh dengan nama yang sangat panjang.
 class _LongNames implements PbRepository {
   const _LongNames();
@@ -122,13 +137,15 @@ class PageWalk {
 
   /// Membuka app sebagai [who]. [fresh]: akun baru, semua daftarnya kosong.
   /// [memberships]: PB yang diikuti, pengganti data contoh. [longNames]: nama
-  /// PB, member, toko, dan produknya sangat panjang.
+  /// PB, member, toko, dan produknya sangat panjang. [managers]: ajakan jadi
+  /// pengurus dan jawabannya.
   Future<void> start(
     PageRole who, {
     required double inset,
     bool fresh = false,
     bool longNames = false,
     List<Membership>? memberships,
+    ManagerNews? managers,
     Size size = const Size(390, 844),
     double textScale = 1,
   }) async {
@@ -150,6 +167,8 @@ class PageWalk {
           if (who == PageRole.admin) isAdminProvider.overrideWith((_) => true),
           if (longNames)
             pbRepositoryProvider.overrideWithValue(const _LongNames()),
+          if (managers != null)
+            managerInvitesProvider.overrideWithValue(_FixedNews(managers)),
           if (fresh ? const <Membership>[] : memberships case final list?)
             membershipRepositoryProvider.overrideWithValue(_Memberships(list)),
         ],

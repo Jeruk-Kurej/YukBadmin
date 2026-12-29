@@ -87,8 +87,10 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    expect(location(c), '/admin/akun');
+    await tester.tap(find.text('Konten'));
+    await tester.pumpAndSettle();
     expect(location(c), '/admin/konten');
-    expect(find.text('Konten'), findsWidgets);
     expect(find.textContaining('tips legenda ·'), findsOneWidget);
   });
 

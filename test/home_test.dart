@@ -339,16 +339,14 @@ void main() {
       expect(find.textContaining('Langkah 1 dari 3'), findsOneWidget);
     });
 
-    testWidgets('sudah punya PB: langsung ke Kelola PB tanpa pop up', (
-      tester,
-    ) async {
+    testWidgets('sudah punya PB: langsung pindah tanpa pop up', (tester) async {
       final c = await start(tester);
       c
           .read(manageProvider.notifier)
           .registerPb((await const SeedPbRepository().fetchAll()).first);
       await tapPengurus(tester, c);
       expect(find.text('Belum punya PB'), findsNothing);
-      expect(location(c), '/kelola/beranda');
+      expect(location(c), '/kelola/akun');
     });
 
     testWidgets('kartu daftar di layar kecil dan teks besar', (tester) async {

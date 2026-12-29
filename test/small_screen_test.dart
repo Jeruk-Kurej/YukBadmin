@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:yukbadmin/features/club/data/club_models.dart';
 import 'package:yukbadmin/features/content/state/content_providers.dart';
 import 'package:yukbadmin/features/manage/data/manage_models.dart';
+import 'package:yukbadmin/features/manage/data/manager_invite.dart';
 import 'package:yukbadmin/features/pb/data/pb_models.dart';
 import 'package:yukbadmin/features/pb/state/providers.dart';
 
@@ -119,11 +120,13 @@ void main() {
         bool fresh = false,
         bool longNames = false,
         List<Membership>? memberships,
+        ManagerNews? managers,
       }) => (w = PageWalk(tester)).start(
         who,
         fresh: fresh,
         longNames: longNames,
         memberships: memberships,
+        managers: managers,
         inset: 48,
         size: phone.size,
         textScale: phone.text,
@@ -167,6 +170,25 @@ void main() {
           () => w.c.read(articlesProvider.future),
         );
         await expectReadable([for (final a in list!) '/artikel/${a.id}']);
+      }, variant: android);
+
+      testWidgets('ajakan jadi pengurus', (tester) async {
+        await start(
+          tester,
+          PageRole.player,
+          managers: ManagerNews(
+            invites: [
+              (
+                pbId: 'pb-lain',
+                pbName: 'PB Bulutangkis Keluarga Besar Rungkut',
+                from: 'Raden Hendrawan Kusumaningrat',
+                at: DateTime.now(),
+              ),
+            ],
+          ),
+        );
+        await expectReadable(['/beranda', '/akun', '/notifikasi']);
+        expect(find.text('Terima'), findsOneWidget);
       }, variant: android);
 
       // Keadaan yang tidak ada di akun contoh, dengan tulisan terpanjang.

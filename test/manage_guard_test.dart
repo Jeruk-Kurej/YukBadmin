@@ -162,7 +162,7 @@ void main() {
       expect(where(c), '/kelola/profil');
       await tap(tester, find.text('Kembali ke mode pemain'));
       await tap(tester, find.text('Buang'));
-      expect(where(c), '/beranda');
+      expect(where(c), '/akun');
     });
   });
 

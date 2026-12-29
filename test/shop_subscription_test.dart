@@ -353,8 +353,46 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         c.read(routerProvider).routeInformationProvider.value.uri.path,
-        '/beranda',
+        '/akun',
       );
+    });
+
+    testWidgets('pindah mode dari mana pun tetap di tab Akun', (tester) async {
+      final c = await start(tester, admin: true, size: const Size(390, 844));
+      c
+          .read(manageProvider.notifier)
+          .registerPb((await const SeedPbRepository().fetchAll()).first);
+      await c.read(ownShopProvider.notifier).register(_shop());
+      const pages = {
+        'Pemain': '/akun',
+        'Pengurus PB': '/kelola/akun',
+        'Toko': '/toko-saya/akun',
+        'Admin': '/admin/akun',
+      };
+      for (final from in pages.keys) {
+        for (final to in pages.keys.where((m) => m != from)) {
+          c.read(routerProvider).go(pages[from]!);
+          await tester.pumpAndSettle();
+          await tester.tap(find.bySemanticsLabel('Ganti mode, sekarang $from'));
+          await tester.pumpAndSettle();
+          await tester.tap(
+            find.descendant(
+              of: find.byType(MenuItemButton),
+              matching: find.text(to),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(
+            c.read(routerProvider).state.uri.path,
+            pages[to],
+            reason: '$from ke $to',
+          );
+          expect(
+            find.bySemanticsLabel('Ganti mode, sekarang $to'),
+            findsOneWidget,
+          );
+        }
+      }
     });
 
     testWidgets('tombol mode di panel biru malam tidak berlatar putih', (

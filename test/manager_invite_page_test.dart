@@ -9,6 +9,7 @@ import 'package:yukbadmin/app/router.dart';
 import 'package:yukbadmin/core/data/local_store.dart';
 import 'package:yukbadmin/core/widgets/delete_button.dart';
 import 'package:yukbadmin/features/account/data/activity_feed.dart';
+import 'package:yukbadmin/features/account/manager_invite_card.dart';
 import 'package:yukbadmin/features/account/state/notices.dart';
 import 'package:yukbadmin/features/auth/data/local_accounts.dart'
     show demoEmail;
@@ -370,6 +371,71 @@ void main() {
     }
   });
 
+  group('ajakan di Beranda dan Akun', () {
+    const ask = 'Jadi pengurus PB Smash?';
+
+    Future<void> tab(
+      WidgetTester tester,
+      ProviderContainer c,
+      String at,
+    ) async {
+      c.read(routerProvider).go(at);
+      await tester.pumpAndSettle();
+    }
+
+    for (final path in ['/beranda', '/akun']) {
+      testWidgets('dijawab langsung di $path', (tester) async {
+        final fake = _Fake(ManagerNews(invites: [_invite]));
+        final c = await start(tester, service: fake);
+        await tab(tester, c, path);
+        expect(find.text(ask), findsOneWidget);
+        expect(find.text('Ajakan dari Pak Hendra'), findsOneWidget);
+
+        await tap(tester, find.text('Tolak'));
+        expect(fake.answers, [('pb-smash', false)]);
+        expect(find.text('Kamu menolak ajakan PB Smash.'), findsOneWidget);
+        expect(at(c), path);
+        // Kartunya hilang tanpa menyisakan tempat kosong.
+        expect(find.text(ask), findsNothing);
+        expect(tester.getSize(find.byType(ManagerInviteCards)).height, 0);
+      });
+    }
+
+    testWidgets('teman yang diundang bisa mengurus PB dari Beranda', (
+      tester,
+    ) async {
+      final c = await start(tester);
+      await ownPb(c);
+      await c.read(managerNewsProvider.notifier).invite(member(c, 'Sari Dewi'));
+      c
+          .read(accountsProvider.notifier)
+          .signIn(email: _sari, password: _password);
+      await tab(tester, c, '/beranda');
+      await tap(tester, find.text('Terima'));
+      expect(find.text(ask), findsNothing);
+      await tap(tester, find.text('Buka'));
+      expect(at(c), '/kelola/beranda');
+      expect(c.read(manageProvider).pb!.name, 'PB Smash');
+    });
+
+    testWidgets('yang sudah mengurus PB lain melihatnya di Akun pengurus', (
+      tester,
+    ) async {
+      final c = await start(
+        tester,
+        service: _Fake(
+          ManagerNews(
+            invites: [(pbId: 'pb-lain', pbName: 'PB Lain', from: '', at: _now)],
+          ),
+        ),
+      );
+      await ownPb(c);
+      await tab(tester, c, '/kelola/akun');
+      expect(find.text('Jadi pengurus PB Lain?'), findsOneWidget);
+      expect(find.text('Ajakan dari pemilik PB'), findsOneWidget);
+    });
+  });
+
   group('Pengurus PB', () {
     Finder row(String name) => find.ancestor(
       of: find.text(name),
@@ -384,6 +450,7 @@ void main() {
       await ownPb(c);
       await go(tester, c, '/kelola/pengurus');
       expect(find.text('Kamu · Pemilik'), findsOneWidget);
+      expect(find.textContaining('menekan Terima'), findsNothing);
 
       await tap(tester, find.text('Undang pengurus'));
       expect(find.text('Hanya member yang sudah punya akun.'), findsOneWidget);
@@ -398,6 +465,11 @@ void main() {
       c.read(routerProvider).pop();
       await tester.pumpAndSettle();
       expect(find.text('Menunggu jawaban'), findsOneWidget);
+      // Pemilik tahu temannya harus ke mana.
+      expect(
+        find.text('Mereka tinggal menekan Terima di Beranda.'),
+        findsOneWidget,
+      );
 
       // Yang sudah diundang tidak ditawarkan lagi.
       await tap(tester, find.text('Undang pengurus'));
