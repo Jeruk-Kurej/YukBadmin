@@ -10,6 +10,7 @@ import '../../app/tours.dart';
 import '../../core/widgets/tour.dart' show TourBanner;
 import '../../core/widgets/yb_brand.dart';
 import '../../core/widgets/yb_widgets.dart';
+import '../account/manager_invite_card.dart';
 import '../account/state/notices.dart';
 import '../club/pages/membership_empty.dart';
 import '../club/data/club_models.dart';
@@ -84,6 +85,9 @@ class HomePage extends ConsumerWidget {
           children: [
             _HomeHero(name: user?.firstName ?? 'pemain', member: isMember),
             const SizedBox(height: 20),
+            const ManagerInviteCards(
+              padding: EdgeInsets.fromLTRB(16, 0, 16, 20),
+            ),
             if (pbs.hasError && !pbs.hasValue) ...[
               pad(
                 YbEmptyState(

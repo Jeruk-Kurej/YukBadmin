@@ -1,6 +1,16 @@
 # YukBadmin: status dan konteks project
 
-Terakhir diperbarui: 26 Desember 2026, oleh Hanzelius. Sebelumnya oleh Bryan.
+Terakhir diperbarui: 29 Desember 2026, oleh Hanzelius. Sebelumnya oleh Bryan.
+
+## Pembaruan 29 Desember 2026: ajakan pengurus di Beranda, dan ganti mode tetap di Akun
+
+Dari masukan Hanzelius: temannya sudah diundang jadi pengurus tetapi belum bisa mengurus PB, dan ganti mode melempar ke beranda.
+
+- **Ajakan jadi pengurus** kini tampil sebagai kartu di Beranda dan Akun, dengan "Terima" dan "Tolak". Undangannya memang sudah sampai, tetapi tombolnya hanya ada di balik lonceng, bercampur dengan kabar lain. Undangan yang sudah terkirim ikut tampil, jadi tidak perlu diundang ulang.
+- **Pengurus PB** menulis di mana ajakannya dijawab selama masih ada yang menunggu.
+- **Ganti mode** tetap di tab Akun, dari mode mana pun ke mode mana pun. "Kembali ke mode pemain" di Profil PB juga begitu.
+- **Server tidak berubah.** Yang diundang perlu memasang APK terbaru supaya kartunya tampil. App dari sebelum 25 Desember belum punya cara menerima ajakan sama sekali.
+- **Hasil:** 1.587 tes lolos dan `flutter analyze` bersih. APK-nya sudah dipasang menimpa versi lama di emulator Android dan terbuka tanpa galat. Menerima ajakan dengan akun sungguhan di HP belum dicoba.
 
 ## Pembaruan 26 Desember 2026: lebih ringan untuk data besar
 
