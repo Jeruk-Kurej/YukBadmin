@@ -140,6 +140,11 @@ class ManagersPage extends ConsumerWidget {
             .firstOrNull
             ?.owner ??
         true;
+    final note = state.coManagers.isEmpty
+        ? 'Baru kamu sendiri. Ajak rekan supaya lebih ringan.'
+        : owner && state.coManagers.any((c) => c.pending && c.account != null)
+        ? 'Mereka tinggal menekan Terima di Beranda.'
+        : null;
     // Dijaga hidup supaya status paket sudah ada saat tombol Undang ditekan.
     ref.watch(pbPlusStatusProvider);
     String? photoOf(String? account) => account == null
@@ -209,11 +214,11 @@ class ManagersPage extends ConsumerWidget {
                         ),
                   ],
                 ),
-                if (state.coManagers.isEmpty)
+                if (note != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 12),
                     child: Text(
-                      'Baru kamu sendiri. Ajak rekan supaya lebih ringan.',
+                      note,
                       style: YbText.body(size: 14, color: YbColors.muted),
                     ),
                   ),
