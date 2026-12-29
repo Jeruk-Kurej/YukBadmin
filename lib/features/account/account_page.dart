@@ -16,6 +16,7 @@ import '../../core/widgets/pull_down.dart'
     show ybPullDownDivider, ybPullDownMenuStyle;
 import '../admin/pages/admin_summary.dart';
 import '../admin/state/admin_providers.dart';
+import 'manager_invite_card.dart' show ManagerInviteCards;
 import 'state/avatar.dart';
 import '../club/state/club_providers.dart';
 import '../gear/state/gear_providers.dart';
@@ -66,17 +67,16 @@ class AccountPage extends ConsumerWidget {
         ? 'hari belum dipilih'
         : days.map((d) => dayShort[d]).join(', ');
 
+    // Ganti mode tetap di tab Akun, supaya tidak terasa dilempar ke tempat lain.
     void switchTo(AccountMode target) => switch (target) {
-      AccountMode.player => context.go('/beranda'),
+      AccountMode.player => context.go('/akun'),
       AccountMode.manager =>
-        manage.hasPb
-            ? context.go('/kelola/beranda')
-            : context.push('/daftar-pb'),
+        manage.hasPb ? context.go('/kelola/akun') : context.push('/daftar-pb'),
       AccountMode.shop =>
         shop.hasShop
-            ? context.go('/toko-saya/produk')
+            ? context.go('/toko-saya/akun')
             : context.push('/daftar-toko'),
-      AccountMode.admin => context.go('/admin/konten'),
+      AccountMode.admin => context.go('/admin/akun'),
     };
 
     // Semua mode ada di satu daftar pilihan (bottom sheet), jadi Admin
@@ -197,6 +197,7 @@ class AccountPage extends ConsumerWidget {
                     const SizedBox(height: 12),
                     _VerifyBanner(email: user.email),
                   ],
+                  const ManagerInviteCards(padding: EdgeInsets.only(top: 12)),
                   const SizedBox(height: 24),
                   ...switch (mode) {
                     AccountMode.player => [
