@@ -9,14 +9,13 @@ import '../../core/widgets/yb_brand.dart';
 import '../../core/widgets/yb_widgets.dart';
 import '../club/pages/membership_empty.dart';
 import '../club/state/club_providers.dart';
-import '../manage/data/ask_server.dart' show RequestFailure;
 import '../manage/data/manage_models.dart';
 import '../manage/state/manage_providers.dart' show manageProvider, nowProvider;
-import '../manage/state/manager_invites.dart' show managerNewsProvider;
 import '../pb/data/pb_models.dart' show Pb;
 import '../pb/pages/pb_avatar.dart';
 import '../pb/state/providers.dart';
 import 'data/activity_feed.dart';
+import 'manager_invite_card.dart' show ManagerInviteAnswer, NightLineButton;
 import 'state/notices.dart';
 
 /// Notifikasi pemain, dari yang paling baru, seperti pesan dari tiap PB: foto
@@ -461,7 +460,7 @@ class _NoticeRow extends StatelessWidget {
         gap: 12,
         children: [
           _Sentence(n, now),
-          _LineButton(label: 'Lihat PB tersimpan', onPressed: open),
+          NightLineButton(label: 'Lihat PB tersimpan', onPressed: open),
         ],
       ),
       NoticeKind.newOwner => _Rows(
@@ -476,10 +475,7 @@ class _NoticeRow extends StatelessWidget {
       ),
       NoticeKind.managerInvite => _Rows(
         gap: 12,
-        children: [
-          _Sentence(n, now),
-          _InviteAnswer(notice: n),
-        ],
+        children: [_Sentence(n, now), ManagerInviteAnswer(n.invite!)],
       ),
       NoticeKind.managerAnswer when !n.answer!.accepted => _Rows(
         gap: 12,
@@ -488,7 +484,7 @@ class _NoticeRow extends StatelessWidget {
           _OpenOwnPb(
             n,
             button: (open) =>
-                _LineButton(label: 'Ajak member lain', onPressed: open),
+                NightLineButton(label: 'Ajak member lain', onPressed: open),
           ),
         ],
       ),
@@ -496,7 +492,7 @@ class _NoticeRow extends StatelessWidget {
         gap: 12,
         children: [
           _Sentence(n, now),
-          _LineButton(label: 'Lihat jadwal', onPressed: open),
+          NightLineButton(label: 'Lihat jadwal', onPressed: open),
         ],
       ),
       NoticeKind.pbSuspended => _Rows(
@@ -605,77 +601,6 @@ class _OpenOwnPbState extends ConsumerState<_OpenOwnPb> {
   Widget build(BuildContext context) => widget.button(_opening ? null : _open);
 }
 
-/// Menjawab ajakan jadi pengurus. Tombolnya sama dengan jawaban ajakan main.
-class _InviteAnswer extends ConsumerStatefulWidget {
-  const _InviteAnswer({required this.notice});
-
-  final PlayerNotice notice;
-
-  @override
-  ConsumerState<_InviteAnswer> createState() => _InviteAnswerState();
-}
-
-class _InviteAnswerState extends ConsumerState<_InviteAnswer> {
-  /// Jawaban yang sedang dikirim.
-  bool? _sending;
-
-  Future<void> _answer(bool accept) async {
-    // Setelah terjawab kabar ini hilang, jadi semuanya diambil sebelum
-    // menunggu.
-    final messenger = ScaffoldMessenger.of(context);
-    final router = GoRouter.of(context);
-    final manage = ref.read(manageProvider.notifier);
-    final (:pbId, :pbName, from: _, at: _) = widget.notice.invite!;
-    HapticFeedback.lightImpact();
-    setState(() => _sending = accept);
-    var text = accept
-        ? 'Kamu sekarang pengurus $pbName.'
-        : 'Kamu menolak ajakan $pbName.';
-    String? opened;
-    try {
-      opened = await ref
-          .read(managerNewsProvider.notifier)
-          .answer(pbId, accept: accept);
-    } on RequestFailure catch (error) {
-      text = error.message;
-    }
-    if (mounted) setState(() => _sending = null);
-
-    void say(String text, {SnackBarAction? action}) => messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Text(text), action: action, persist: false),
-      );
-    say(
-      text,
-      action: opened == null
-          ? null
-          : SnackBarAction(
-              label: 'Buka',
-              onPressed: () async {
-                final error = await manage.switchPb(opened!);
-                error == null ? router.go('/kelola/beranda') : say(error);
-              },
-            ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) => Row(
-    spacing: 8,
-    children: [
-      for (final (accept, label) in [(true, 'Terima'), (false, 'Tolak')])
-        Expanded(
-          child: _LineButton(
-            label: label,
-            chosen: _sending == accept,
-            onPressed: _sending == null ? () => _answer(accept) : null,
-          ),
-        ),
-    ],
-  );
-}
-
 class _LimeButton extends StatelessWidget {
   const _LimeButton({required this.label, required this.onPressed});
 
@@ -693,46 +618,6 @@ class _LimeButton extends StatelessWidget {
     onPressed: onPressed,
     child: Text(label),
   );
-}
-
-/// Tombol bergaris di atas gelembung gelap. [chosen]: baru saja ditekan.
-class _LineButton extends StatelessWidget {
-  const _LineButton({
-    required this.label,
-    required this.onPressed,
-    this.chosen = false,
-  });
-
-  final String label;
-  final VoidCallback? onPressed;
-  final bool chosen;
-
-  @override
-  Widget build(BuildContext context) {
-    final ink = chosen ? YbColors.onAccent : YbColors.onNight;
-    final fill = chosen ? YbColors.accent : Colors.transparent;
-    return OutlinedButton(
-      style: OutlinedButton.styleFrom(
-        minimumSize: const Size(0, 44),
-        padding: const EdgeInsets.symmetric(horizontal: 6),
-        backgroundColor: fill,
-        disabledBackgroundColor: fill,
-        foregroundColor: ink,
-        disabledForegroundColor: chosen ? ink : ink.withValues(alpha: 0.6),
-        side: BorderSide(
-          color: chosen
-              ? YbColors.accent
-              : YbColors.onNight.withValues(alpha: 0.6),
-          width: 1.5,
-        ),
-      ),
-      onPressed: onPressed,
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Text(label, softWrap: false),
-      ),
-    );
-  }
 }
 
 /// Dua tombol jawaban. Keduanya sama polosnya sampai salah satu ditekan,
@@ -797,7 +682,7 @@ class _AnswerState extends ConsumerState<_Answer> {
         (Rsvp.ikut, full ? 'Daftar tunggu' : 'Ikut'),
         (Rsvp.tidak, 'Tidak bisa'),
       ])
-        _LineButton(
+        NightLineButton(
           label: label,
           chosen: _sending == rsvp,
           onPressed: _sending == null ? () => _answer(rsvp) : null,
