@@ -1641,6 +1641,89 @@ class YbEmptyState extends StatelessWidget {
   }
 }
 
+/// Keadaan kosong yang ringkas untuk satu seksi di tengah halaman: lencana
+/// miring di depan net samar, judul, dan satu keterangan.
+class YbEmptyCard extends StatelessWidget {
+  const YbEmptyCard({
+    super.key,
+    required this.badge,
+    required this.title,
+    required this.message,
+    this.onTap,
+  });
+
+  /// Gambar di dalam lencananya.
+  final Widget badge;
+  final String title;
+  final String message;
+
+  /// Kalau diisi, seluruh kartunya ditekan dan bertanda panah.
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => YbCard(
+    look: YbCardLook.edged,
+    padding: EdgeInsets.zero,
+    onTap: onTap,
+    child: Stack(
+      children: [
+        Positioned(
+          left: 0,
+          top: 0,
+          bottom: 0,
+          width: 170,
+          // Net memudar ke kanan, jadi tidak ada tepi potong yang keras.
+          child: YbNetPattern(
+            color: YbColors.ink.withValues(alpha: 0.12),
+            cell: 10,
+            fadeOut: true,
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              Transform.rotate(
+                angle: -4 * math.pi / 180,
+                child: Container(
+                  width: 56,
+                  height: 56,
+                  alignment: Alignment.center,
+                  decoration: YbDepth.pop(
+                    YbColors.accentSoft,
+                    radius: YbRadius.md,
+                    offset: Offset.zero,
+                  ),
+                  child: badge,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(title, style: YbText.display(size: 18)),
+                    const SizedBox(height: 4),
+                    Text(
+                      message,
+                      style: YbText.body(size: 14, color: YbColors.muted),
+                    ),
+                  ],
+                ),
+              ),
+              if (onTap != null) ...[
+                const SizedBox(width: 8),
+                Icon(Icons.chevron_right_rounded, color: YbColors.ink),
+              ],
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
 /// Potongan [items] untuk halaman ke-[page] (mulai 0) berisi [size] item.
 /// Halaman di luar jangkauan digeser ke halaman terakhir.
 List<T> ybPageSlice<T>(List<T> items, int page, int size) {
