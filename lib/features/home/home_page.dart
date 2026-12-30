@@ -125,8 +125,9 @@ class HomePage extends ConsumerWidget {
               const _JoinRequestsSection(),
               const _SavedSection(),
             ],
-            // Konten komunitas setelah bagian pribadi. Seksi kosong tidak
-            // tampil (jaraknya ikut di dalam seksi).
+            // Konten komunitas setelah bagian pribadi. Seksi artikel yang
+            // kosong tidak tampil (jaraknya ikut di dalam seksi); Info lomba
+            // selalu ada.
             const RepaintBoundary(child: CompetitionSection()),
             for (final kind in ArticleKind.values)
               RepaintBoundary(child: _CommunitySection(kind: kind)),
