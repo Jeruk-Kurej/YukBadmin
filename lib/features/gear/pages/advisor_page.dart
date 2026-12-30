@@ -9,6 +9,7 @@ import '../../../core/widgets/shared.dart';
 import '../../../core/widgets/tab_back.dart' show YbTabFade;
 import '../../../core/widgets/yb_brand.dart';
 import '../../../core/widgets/yb_widgets.dart';
+import '../../location/state/location_providers.dart';
 import '../../manage/pages/manage_widgets.dart';
 import '../../pb/data/pb_models.dart';
 import '../../pb/state/providers.dart';
@@ -17,7 +18,7 @@ import '../data/gear_models.dart';
 import '../state/gear_providers.dart';
 import '../../shop/data/stats_models.dart';
 import '../../shop/pages/seen_once.dart';
-import 'gear_feed_page.dart' show openProduct, stockTag;
+import 'gear_feed_page.dart' show openProduct, shopPlace, stockTag;
 import 'product_detail_page.dart' show gearLoadState;
 import '../../../core/widgets/covers.dart';
 
@@ -234,7 +235,11 @@ class _AdvisorPageState extends ConsumerState<AdvisorPage> {
   Widget _result() {
     final products = ref.watch(productsProvider).value ?? const <Product>[];
     final shops = ref.watch(shopsProvider).value ?? const <Shop>[];
-    final shopNames = {for (final s in shops) s.id: s.name};
+    final from = ref.watch(playerLocationProvider);
+    final shopLabels = {
+      for (final s in shops)
+        s.id: '${s.name}\n${shopPlace(s, from, short: true)}',
+    };
     const advisor = GearAdvisor();
     final suggestions = _need == _Need.raket
         ? advisor.rackets(
@@ -292,7 +297,7 @@ class _AdvisorPageState extends ConsumerState<AdvisorPage> {
             child: _SuggestionCard(
               suggestion: s,
               best: i == 0 && s.matched == s.total,
-              shopName: shopNames[s.product.shopId],
+              shop: shopLabels[s.product.shopId],
             ),
           ),
           const SizedBox(height: 10),
@@ -303,13 +308,10 @@ class _AdvisorPageState extends ConsumerState<AdvisorPage> {
             SeenOnce(
               productId: product.id,
               source: StatSource.saran,
-              child: _StringTipCard(
-                tip: tip,
-                shopName: shopNames[product.shopId],
-              ),
+              child: _StringTipCard(tip: tip, shop: shopLabels[product.shopId]),
             )
           else
-            _StringTipCard(tip: tip, shopName: null),
+            _StringTipCard(tip: tip),
         ],
       ],
     );
@@ -568,12 +570,14 @@ class _SuggestionCard extends StatelessWidget {
   const _SuggestionCard({
     required this.suggestion,
     required this.best,
-    this.shopName,
+    this.shop,
   });
 
   final Suggestion suggestion;
   final bool best;
-  final String? shopName;
+
+  /// Nama toko di baris pertama, lalu kota dan jaraknya.
+  final String? shop;
 
   @override
   Widget build(BuildContext context) {
@@ -617,7 +621,7 @@ class _SuggestionCard extends StatelessWidget {
                 style: YbText.body(size: 16, weight: FontWeight.w600),
               ),
               Text(
-                [?shopName, if (!p.inStock) 'stok habis'].join(' · '),
+                [?shop, if (!p.inStock) 'Stok habis'].join('\n'),
                 style: YbText.body(size: 13, color: YbColors.muted),
               ),
             ],
@@ -751,10 +755,12 @@ class _SuggestionCard extends StatelessWidget {
 }
 
 class _StringTipCard extends StatelessWidget {
-  const _StringTipCard({required this.tip, this.shopName});
+  const _StringTipCard({required this.tip, this.shop});
 
   final StringTip tip;
-  final String? shopName;
+
+  /// Nama toko di baris pertama, lalu kota dan jaraknya.
+  final String? shop;
 
   @override
   Widget build(BuildContext context) {
@@ -809,10 +815,7 @@ class _StringTipCard extends StatelessWidget {
                             style: YbText.body(weight: FontWeight.w700),
                           ),
                           Text(
-                            [
-                              formatRupiah(product.price),
-                              ?shopName,
-                            ].join(' · '),
+                            [formatRupiah(product.price), ?shop].join('\n'),
                             style: YbText.label(),
                           ),
                         ],
