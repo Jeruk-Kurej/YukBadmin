@@ -8,7 +8,7 @@ enum YbPullDownStyle {
   /// Seperti kolom isian (formulir).
   field,
 
-  /// Tombol pil kecil, misalnya pemilih area di atas daftar.
+  /// Tombol pil kecil, misalnya pemilih bulan di atas daftar.
   pill,
 }
 
@@ -54,7 +54,7 @@ class YbPullDown<T> extends StatelessWidget {
   final String placeholder;
   final YbPullDownStyle style;
 
-  /// Nama kolom untuk pembaca layar, misalnya "Area main".
+  /// Nama kolom untuk pembaca layar, misalnya "Topik artikel".
   final String? semanticLabel;
 
   String? get _label {

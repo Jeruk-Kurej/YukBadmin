@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../app/platform.dart' show ybMinTap;
 import '../../../app/theme.dart';
 import '../../../core/widgets/photo.dart' show YbPhoto;
 import '../../../core/widgets/shared.dart';
@@ -209,60 +208,24 @@ class CompetitionSection extends ConsumerWidget {
                     : 'Periksa koneksi internetmu.',
               ),
             ),
-          if (known)
-            _SectionLink(
-              lead: 'Punya lomba?',
-              label: 'Promosikan di sini',
-              onPressed: () => context.push('/lombaku'),
-            )
-          else
-            _SectionLink(
-              label: 'Coba lagi',
-              onPressed: () => ref.invalidate(competitionsProvider),
-            ),
+          // Tulisannya sejajar dengan kartunya.
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: known
+                ? YbTextLink(
+                    gutter: 8,
+                    lead: 'Punya lomba?',
+                    label: 'Promosikan di sini',
+                    onPressed: () => context.push('/lombaku'),
+                  )
+                : YbTextLink(
+                    gutter: 8,
+                    label: 'Coba lagi',
+                    onPressed: () => ref.invalidate(competitionsProvider),
+                  ),
+          ),
         ],
       ),
     );
   }
-}
-
-/// Tautan di bawah isi seksi, sejajar dengan kartunya.
-class _SectionLink extends StatelessWidget {
-  const _SectionLink({this.lead, required this.label, required this.onPressed});
-
-  /// Pembuka yang tidak bergaris bawah.
-  final String? lead;
-  final String label;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) => Align(
-    alignment: Alignment.centerLeft,
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      child: TextButton(
-        onPressed: onPressed,
-        style: TextButton.styleFrom(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-          minimumSize: Size(48, ybMinTap),
-        ),
-        // Kalau tidak muat sebaris, tautannya turun utuh.
-        child: Wrap(
-          spacing: 4,
-          children: [
-            if (lead case final lead?)
-              Text(lead, style: YbText.body(size: 15, color: YbColors.muted)),
-            Text(
-              label,
-              style: YbText.body(
-                size: 15,
-                weight: FontWeight.w700,
-                color: YbColors.primary,
-              ).copyWith(decoration: TextDecoration.underline),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
 }
