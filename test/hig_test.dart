@@ -80,7 +80,7 @@ void main() {
     expect(state.pb!.name, 'PB Uji Cepat');
     // Kecamatan, wilayah, dan titik peta terisi dari kolom "Lokasi GOR".
     expect(state.pb!.district, 'Gubeng');
-    expect(state.pb!.area, 'Surabaya Timur');
+    expect(state.pb!.area, 'Surabaya');
     expect(state.pb!.latitude, closeTo(-7.2795, 1e-6));
     // Nilai awal: semua level, iuran 0. Bisa dilengkapi nanti.
     expect(state.pb!.minLevel, Level.values.first);

@@ -40,7 +40,7 @@ Pb _pb({
   name: 'PB Uji',
   venue: 'GOR Uji',
   district: 'Gubeng',
-  area: 'Surabaya Timur',
+  area: 'Surabaya',
   memberCount: memberCount,
   quota: 30,
   minLevel: min,
@@ -256,7 +256,7 @@ void main() {
     }
     expect(find.text('19.00–22.00'), findsNWidgets(2));
     expect(find.text('GOR Uji'), findsNothing);
-    expect(find.text('GOR Uji, Gubeng'), findsOneWidget);
+    expect(find.text('GOR Uji, Gubeng, Surabaya'), findsOneWidget);
   });
 
   group('Iuran', () {

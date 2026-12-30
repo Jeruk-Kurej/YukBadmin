@@ -79,7 +79,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('Gubeng · Surabaya Timur'), findsOneWidget);
+    expect(find.text('Gubeng, Surabaya'), findsOneWidget);
 
     await tester.ensureVisible(find.text('Simpan perubahan'));
     await tester.pumpAndSettle();
@@ -89,6 +89,6 @@ void main() {
     expect(pb.latitude, closeTo(-7.2795, 1e-6));
     expect(pb.longitude, closeTo(112.7639, 1e-6));
     expect(pb.district, 'Gubeng');
-    expect(pb.area, 'Surabaya Timur');
+    expect(pb.area, 'Surabaya');
   });
 }

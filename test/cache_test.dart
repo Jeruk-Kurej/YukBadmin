@@ -185,7 +185,7 @@ void main() {
     });
     final c = reopen(store);
     expect(c.read(manageProvider).hasPb, isFalse);
-    expect(c.read(preferencesProvider).area, 'Surabaya Timur');
+    expect(c.read(preferencesProvider).area, isNull);
     expect(c.read(sessionProvider), isNull);
   });
 

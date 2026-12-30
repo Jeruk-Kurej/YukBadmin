@@ -168,6 +168,12 @@ void main() {
       expect(pin('PB Rajawali'), findsOneWidget);
     });
 
+    testWidgets('bisa diperbesar dan diperkecil', (tester) async {
+      await openMap(tester);
+      await expectMapZooms(tester);
+      expect(find.text('© OpenStreetMap'), findsOneWidget);
+    });
+
     testWidgets('geser peta lalu cari di area ini', (tester) async {
       await openMap(tester);
       expect(find.text('Cari di area ini'), findsNothing);

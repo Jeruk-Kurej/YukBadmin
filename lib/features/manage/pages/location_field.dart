@@ -3,15 +3,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme.dart';
 import '../../../core/widgets/yb_widgets.dart';
+import '../../location/data/location_search.dart' show placeName;
+import '../../location/data/place_name.dart';
 import '../data/geocoding.dart';
 import 'location_picker.dart';
 import 'manage_widgets.dart' show webUri;
 
-final geocodingProvider = Provider<GeocodingService>(
-  (ref) => NominatimGeocoding(),
-);
+final geocodingProvider = Provider<GeocodingService>((ref) => OsmGeocoding());
 
-/// Lokasi PB yang dipilih: titik, alamat, kecamatan, dan wilayah.
+/// Lokasi PB yang dipilih: titik, alamat, kecamatan, dan kotanya.
 class PbLocation {
   const PbLocation({
     required this.latitude,
@@ -68,8 +68,9 @@ class PbLocation {
 }
 
 /// Satu kolom lokasi (toko, tempat lomba, dan di dalam [VenueField] untuk
-/// PB): ketik nama tempat atau alamat lalu pilih hasilnya, atau tempel link Google Maps. Kecamatan
-/// dan wilayah terisi sendiri; pin bisa digeser lewat peta kecil.
+/// PB): ketik nama tempat atau alamat lalu pilih hasilnya, atau tempel link
+/// Google Maps. Kecamatan dan kotanya terisi sendiri; pin bisa digeser lewat
+/// peta kecil.
 class LocationField extends ConsumerStatefulWidget {
   const LocationField({
     super.key,
@@ -102,6 +103,9 @@ class _LocationFieldState extends ConsumerState<LocationField> {
   var _loading = false;
   String? _error;
   List<GeoPlace> _results = const [];
+
+  /// [_results] baru saran, jadi alamatnya masih dibaca dari titiknya.
+  var _rough = false;
 
   @override
   void dispose() {
@@ -148,16 +152,22 @@ class _LocationFieldState extends ConsumerState<LocationField> {
           );
         }
       } else {
-        final found = await geo.search(text);
+        var found = await geo.search(text);
+        // Layanan alamat hanya mengenal nama yang lengkap.
+        final rough = found.isEmpty;
+        if (rough) found = await geo.suggest(text);
         if (!mounted) return;
         if (found.isEmpty) {
           setState(
             () => _error = 'Lokasi tidak ditemukan. Coba tambahkan kecamatan atau kotanya, atau tempel link Google Maps.',
           );
-        } else if (found.length == 1) {
+        } else if (found.length == 1 && !rough) {
           widget.onChanged(PbLocation.of(found.single));
         } else {
-          setState(() => _results = found);
+          setState(() {
+            _results = found;
+            _rough = rough;
+          });
         }
       }
     } on Object {
@@ -169,6 +179,21 @@ class _LocationFieldState extends ConsumerState<LocationField> {
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  Future<void> _choose(GeoPlace place) async {
+    if (_loading) return;
+    var chosen = place;
+    if (_rough) {
+      setState(() => _loading = true);
+      chosen = await ref.read(geocodingProvider).exact(place);
+      if (!mounted) return;
+    }
+    setState(() {
+      _loading = false;
+      _results = const [];
+    });
+    widget.onChanged(PbLocation.of(chosen));
   }
 
   Future<void> _moved(double lat, double lng) async {
@@ -229,15 +254,11 @@ class _LocationFieldState extends ConsumerState<LocationField> {
               for (final p in _results)
                 YbListRow(
                   icon: Icons.place_outlined,
-                  title: p.label.split(',').first,
-                  subtitle: [
-                    p.district,
-                    p.area,
-                  ].where((s) => s.isNotEmpty).join(' · '),
-                  onTap: () {
-                    setState(() => _results = const []);
-                    widget.onChanged(PbLocation.of(p));
-                  },
+                  title: placeName(p),
+                  subtitle: p.detail.isNotEmpty
+                      ? p.detail
+                      : placeLabel(p.district, p.area),
+                  onTap: () => _choose(p),
                 ),
             ],
           ),

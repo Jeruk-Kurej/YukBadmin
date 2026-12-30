@@ -309,7 +309,7 @@ void main() {
       await tapVisible(tester, find.text('Punya PB sendiri?'));
 
       Finder field(String hint) => find.widgetWithText(TextFormField, hint);
-      await tester.enterText(field('Misal: PB Smash Surabaya'), 'PB Uji Coba');
+      await tester.enterText(field('Misal: PB Garuda Muda'), 'PB Uji Coba');
       await pickLocation(tester);
       await renameVenue(tester, 'GOR Uji');
       await tester.scrollUntilVisible(

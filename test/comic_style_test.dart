@@ -285,7 +285,7 @@ void main() {
 
       await pickLocation(tester);
       expect(name.text, 'GOR Kertajaya');
-      expect(find.text('Gubeng · Surabaya Timur'), findsOneWidget);
+      expect(find.text('Gubeng, Surabaya'), findsOneWidget);
       expect(find.byTooltip('Cari lokasi'), findsNothing);
       expect(form.currentState!.validate(), isTrue);
 

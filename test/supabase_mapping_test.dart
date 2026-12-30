@@ -71,6 +71,8 @@ void main() {
     expect(pb.sessions.first.timeRange, '19.30–22.00');
     expect(pb.sessions.last.dayName, 'Sabtu');
     expect(pb.levelRange, 'D–B');
+    // PB lama mencatat kotanya per wilayah.
+    expect(pb.area, 'Surabaya');
   });
 
   test('foto pengurus terbaca dari server dan bertahan di cache', () {
@@ -145,14 +147,14 @@ void main() {
   test('preferensi bolak-balik ke kolom profiles', () {
     const prefs = PlayerPreferences(
       level: Level.c,
-      area: 'Surabaya Barat',
+      area: 'Mulyorejo, Surabaya',
       weekdays: {6, 3},
     );
     final row = preferencesToProfile(prefs);
     expect(row['weekdays'], [3, 6]);
     final back = profileToPreferences({...row, 'prefs_done': true});
     expect(back.level, Level.c);
-    expect(back.area, 'Surabaya Barat');
+    expect(back.area, 'Mulyorejo, Surabaya');
     expect(back.weekdays, {3, 6});
     expect(profileToPreferences({'level': null}).level, isNull);
   });

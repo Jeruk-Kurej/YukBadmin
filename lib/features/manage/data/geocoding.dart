@@ -10,7 +10,12 @@ class GeoPlace {
     required this.district,
     required this.area,
     this.name,
+    this.detail = '',
   });
+
+  /// Alamat singkat di bawah namanya saat memilih hasil pencarian, misalnya
+  /// "Jalan Citra Raya, Made, Surabaya, Jawa Timur".
+  final String detail;
 
   /// Nama tempatnya, misalnya "GOR Kertajaya". Null berarti tidak diberi tahu
   /// sumbernya; kosong berarti memang tidak bernama.
@@ -36,113 +41,271 @@ class GeoPlace {
     name: name,
   );
 
+  /// Tempat yang sama dengan kecamatan dan kota dari [address].
+  GeoPlace withAddress(GeoPlace address) => GeoPlace(
+    latitude: latitude,
+    longitude: longitude,
+    label: label,
+    district: address.district,
+    area: address.area,
+    name: name,
+    detail: detail,
+  );
+
   final double latitude;
   final double longitude;
 
   /// Alamat lengkap untuk ditampilkan ke pengurus.
   final String label;
 
-  /// Kecamatan, misalnya "Gubeng". Kosong kalau tidak diketahui.
+  /// Kecamatan, misalnya "Gubeng". Kalau tidak tertulis di peta: kelurahan,
+  /// atau nama kotanya. Kosong kalau alamatnya sama sekali tidak diketahui.
   final String district;
 
-  /// Wilayah untuk filter Cari PB, misalnya "Surabaya Timur", atau nama
-  /// kota/kabupaten di luar Surabaya.
+  /// Kota atau kabupaten, misalnya "Surabaya" atau "Lumajang".
   final String area;
 }
 
-/// Wilayah Surabaya per kecamatan (31 kecamatan).
-const surabayaAreas = {
-  'Surabaya Pusat': ['Bubutan', 'Genteng', 'Simokerto', 'Tegalsari'],
-  'Surabaya Utara': [
-    'Bulak',
-    'Kenjeran',
-    'Krembangan',
-    'Pabean Cantian',
-    'Semampir',
-  ],
-  'Surabaya Timur': [
-    'Gubeng',
-    'Gunung Anyar',
-    'Mulyorejo',
-    'Rungkut',
-    'Sukolilo',
-    'Tambaksari',
-    'Tenggilis Mejoyo',
-  ],
-  'Surabaya Selatan': [
-    'Dukuh Pakis',
-    'Gayungan',
-    'Jambangan',
-    'Karang Pilang',
-    'Sawahan',
-    'Wiyung',
-    'Wonocolo',
-    'Wonokromo',
-  ],
-  'Surabaya Barat': [
-    'Asemrowo',
-    'Benowo',
-    'Lakarsantri',
-    'Pakal',
-    'Sambikerep',
-    'Sukomanunggal',
-    'Tandes',
-  ],
-};
-
-String _clean(String s) => s
-    .replaceFirst(RegExp(r'^(Kecamatan|Kec\.)\s+', caseSensitive: false), '')
-    .replaceFirst(RegExp(r'^(Kota|Kabupaten)\s+', caseSensitive: false), '')
-    .trim();
-
-String _key(String s) => _clean(s).toLowerCase().replaceAll(RegExp(r'\s+'), '');
-
-/// Nama baku kecamatan Surabaya dan wilayahnya, atau null kalau bukan
-/// kecamatan Surabaya. Spasi diabaikan, jadi "Dukuhpakis" dikenali sebagai
-/// "Dukuh Pakis".
-(String district, String area)? surabayaDistrict(String text) {
-  final d = _key(text);
-  for (final e in surabayaAreas.entries) {
-    for (final k in e.value) {
-      if (_key(k) == d) return (k, e.key);
-    }
-  }
-  return null;
+/// Nama wilayah tanpa sebutan jenisnya: "Kec. Tebet" jadi "Tebet",
+/// "Kabupaten Malang" jadi "Malang", "Lumajang Regency" jadi "Lumajang".
+String _clean(String s) {
+  final name = s
+      .trim()
+      .replaceFirst(
+        RegExp(
+          r'^(Kecamatan|Kec\.?|Kota Administrasi|Kota Adm\.?|Kota|Kabupaten|Kab\.?)\s+',
+          caseSensitive: false,
+        ),
+        '',
+      )
+      .replaceFirst(
+        RegExp(r'\s+(District|Regency|City)$', caseSensitive: false),
+        '',
+      )
+      .trim();
+  return _jakarta[name.toLowerCase()] ?? name;
 }
 
-/// Wilayah Surabaya untuk kecamatan, atau null kalau bukan kecamatan
-/// Surabaya.
-String? surabayaAreaFor(String district) => surabayaDistrict(district)?.$2;
+/// Sebutan lain untuk Jakarta di OpenStreetMap dan Google.
+const _jakarta = {
+  'dki jakarta': 'Jakarta',
+  'daerah khusus ibukota jakarta': 'Jakarta',
+  'daerah khusus jakarta': 'Jakarta',
+  'central jakarta': 'Jakarta Pusat',
+  'north jakarta': 'Jakarta Utara',
+  'west jakarta': 'Jakarta Barat',
+  'south jakarta': 'Jakarta Selatan',
+  'east jakarta': 'Jakarta Timur',
+};
 
-/// Kecamatan dan wilayah dari `address` hasil Nominatim.
+/// Kota di tiap provinsi, di luar Jakarta. Hanya untuk membaca hasil
+/// [photonPlaces]: di kota-kota ini, kolom kabupatennya sering berisi nama
+/// kecamatan.
+const _cities = {
+  'Aceh': {'Banda Aceh', 'Langsa', 'Lhokseumawe', 'Sabang', 'Subulussalam'},
+  'Sumatera Utara': {
+    'Binjai',
+    'Gunungsitoli',
+    'Medan',
+    'Padangsidimpuan',
+    'Pematangsiantar',
+    'Sibolga',
+    'Tanjungbalai',
+    'Tebing Tinggi',
+  },
+  'Sumatera Barat': {
+    'Bukittinggi',
+    'Padang',
+    'Padang Panjang',
+    'Pariaman',
+    'Payakumbuh',
+    'Sawahlunto',
+    'Solok',
+  },
+  'Riau': {'Dumai', 'Pekanbaru'},
+  'Kepulauan Riau': {'Batam', 'Tanjungpinang'},
+  'Jambi': {'Jambi', 'Sungai Penuh'},
+  'Bengkulu': {'Bengkulu'},
+  'Sumatera Selatan': {'Lubuklinggau', 'Pagar Alam', 'Palembang', 'Prabumulih'},
+  'Kepulauan Bangka Belitung': {'Pangkalpinang'},
+  'Lampung': {'Bandar Lampung', 'Metro'},
+  'Banten': {'Cilegon', 'Serang', 'Tangerang', 'Tangerang Selatan'},
+  'Jawa Barat': {
+    'Bandung',
+    'Banjar',
+    'Bekasi',
+    'Bogor',
+    'Cimahi',
+    'Cirebon',
+    'Depok',
+    'Sukabumi',
+    'Tasikmalaya',
+  },
+  'Jawa Tengah': {
+    'Magelang',
+    'Pekalongan',
+    'Salatiga',
+    'Semarang',
+    'Surakarta',
+    'Tegal',
+  },
+  'Yogyakarta': {'Yogyakarta'},
+  'Jawa Timur': {
+    'Batu',
+    'Blitar',
+    'Kediri',
+    'Madiun',
+    'Malang',
+    'Mojokerto',
+    'Pasuruan',
+    'Probolinggo',
+    'Surabaya',
+  },
+  'Bali': {'Denpasar'},
+  'Nusa Tenggara Barat': {'Bima', 'Mataram'},
+  'Nusa Tenggara Timur': {'Kupang'},
+  'Kalimantan Barat': {'Pontianak', 'Singkawang'},
+  'Kalimantan Selatan': {'Banjarbaru', 'Banjarmasin'},
+  'Kalimantan Tengah': {'Palangka Raya'},
+  'Kalimantan Timur': {'Balikpapan', 'Bontang', 'Samarinda'},
+  'Kalimantan Utara': {'Tarakan'},
+  'Sulawesi Utara': {'Bitung', 'Kotamobagu', 'Manado', 'Tomohon'},
+  'Gorontalo': {'Gorontalo'},
+  'Sulawesi Tengah': {'Palu'},
+  'Sulawesi Selatan': {'Makassar', 'Palopo', 'Parepare'},
+  'Sulawesi Tenggara': {'Baubau', 'Kendari'},
+  'Maluku': {'Ambon', 'Tual'},
+  'Maluku Utara': {'Ternate', 'Tidore Kepulauan'},
+  'Papua': {'Jayapura'},
+  'Papua Barat': {'Sorong'},
+  'Papua Barat Daya': {'Sorong'},
+};
+
+/// Ada kecamatan yang namanya sama dengan kota di provinsi lain, misalnya
+/// Depok di Sleman, jadi provinsinya ikut dicocokkan.
+bool _isCity(String name, String state) =>
+    _cities[state]?.any((c) => sameName(c, name)) ?? false;
+
+/// Sebutan jenis, spasi, dan huruf besar diabaikan, jadi "Dukuhpakis" sama
+/// dengan "Kec. Dukuh Pakis".
+bool sameName(String a, String b) => _key(a) == _key(b);
+
+String _key(String s) =>
+    _clean(s).toLowerCase().replaceAll(RegExp(r'[\s-]+'), '');
+
+/// Kecamatan dan kota dari `address` hasil Nominatim. Kuncinya berbeda-beda
+/// per daerah: di kabupaten nama kabupatennya ada di `county`, di Jakarta kota
+/// administrasinya ada di `city_district`.
 (String district, String area) districtAndArea(Map<String, dynamic> address) {
-  String? pick(List<String> keys) {
-    for (final k in keys) {
-      final v = address[k];
-      if (v is String && v.trim().isNotEmpty) return _clean(v);
-    }
-    return null;
+  String at(String key) {
+    final v = address[key];
+    return v is String ? _clean(v) : '';
   }
 
-  // Urutan: kecamatan dulu, baru kelurahan atau desa.
-  final candidates = [
-    for (final k in [
-      'city_district',
-      'suburb',
-      'district',
-      'municipality',
-      'village',
-      'quarter',
-    ])
-      ?pick([k]),
+  final inJakarta = at('city_district').startsWith('Jakarta ');
+  final area = [
+    at('county'),
+    if (inJakarta) at('city_district'),
+    for (final k in ['city', 'town', 'regency', 'state_district', 'state'])
+      at(k),
+  ].firstWhere((s) => s.isNotEmpty, orElse: () => '');
+  final district = [
+    at('municipality'),
+    at('district'),
+    if (!inJakarta) at('city_district'),
+    for (final k in ['town', 'suburb', 'village', 'quarter']) at(k),
+  ].firstWhere((s) => s.isNotEmpty && !sameName(s, area), orElse: () => area);
+  return (district, area);
+}
+
+/// Kolom kota kadang diisi alamat lengkap, misalnya "Keputih, Sukolilo,
+/// Surabaya" atau "Surabaya City, East Java, Indonesia". Kotanya ada di
+/// akhir hasilnya, didahului kecamatannya.
+List<String> _cityParts(String text) {
+  final parts = [
+    for (final p in text.split(','))
+      if (p.trim().isNotEmpty) p.trim(),
   ];
-  for (final c in candidates) {
-    final area = surabayaAreaFor(c);
-    if (area != null) return (c, area);
+  final named = parts.indexWhere(_cityTitle.hasMatch);
+  return named < 0 ? parts : parts.sublist(0, named + 1);
+}
+
+final _cityTitle = RegExp(
+  r'^(Kota|Kabupaten|Kab\.?)\s|\s(Regency|City)$',
+  caseSensitive: false,
+);
+
+/// Hasil pencarian Photon. Tempat yang sama cukup sekali: OpenStreetMap
+/// sering mencatat satu kampus sebagai gedung dan halte sekaligus, dan nama
+/// kota sebagai titik pusatnya, batas wilayahnya, dan stasiunnya.
+///
+/// Kecamatan dan kotanya hanya untuk ditampilkan di daftar saran. Yang
+/// disimpan dibaca dari titiknya, lihat [ExactAddress].
+List<GeoPlace> photonPlaces(Object? json) {
+  final found = <String, (int rank, GeoPlace place)>{};
+  for (final f in (json! as Map)['features'] as List) {
+    final p = ((f as Map)['properties'] as Map).cast<String, Object?>();
+    String at(String key) => p[key]?.toString().trim() ?? '';
+    final street = at('street');
+    final name = at('name').isNotEmpty
+        ? at('name')
+        : street.isNotEmpty && at('housenumber').isNotEmpty
+        ? '$street ${at('housenumber')}'
+        : '';
+    if (name.isEmpty || at('countrycode') != 'ID') continue;
+    if (RegExp(r'^R[TW]\b').hasMatch(name)) continue;
+
+    // Kota, kabupaten, atau kecamatan itu sendiri tidak mengisi kolomnya.
+    String level(String key) => _clean(at('type') == key ? name : at(key));
+    // Provinsi Jakarta ditulis "Jawa".
+    final state = level('state') == 'Jawa' ? '' : level('state');
+    final cityParts = _cityParts(level('city'));
+    final city = cityParts.isEmpty ? '' : _clean(cityParts.last);
+    final county = _isCity(city, state) ? '' : level('county');
+    final area = [
+      county,
+      city,
+      state,
+    ].firstWhere((s) => s.isNotEmpty, orElse: () => '');
+    // Di kabupaten, `city` berisi kecamatannya dan `district` desanya.
+    final district = [
+      if (county.isNotEmpty) city,
+      if (cityParts.length > 1) _clean(cityParts[cityParts.length - 2]),
+      level('district'),
+    ].firstWhere((s) => s.isNotEmpty && !sameName(s, area), orElse: () => area);
+    final detail = <String>[];
+    for (final part in [
+      if (!name.startsWith(street)) street,
+      district,
+      area,
+      state,
+    ]) {
+      if (part.isEmpty || sameName(part, name)) continue;
+      if (!detail.any((d) => sameName(d, part))) detail.add(part);
+    }
+    final [lon, lat, ...] = ((f['geometry'] as Map)['coordinates'] as List)
+        .cast<num>();
+    final place = GeoPlace(
+      latitude: lat.toDouble(),
+      longitude: lon.toDouble(),
+      label: [name, ...detail].join(', '),
+      district: district,
+      area: area,
+      name: name,
+      detail: detail.join(', '),
+    );
+    final rank = switch (at('osm_key')) {
+      'place' => 0,
+      'railway' || 'public_transport' => 3,
+      _ when at('osm_value') == 'bus_stop' => 3,
+      'boundary' => 2,
+      _ => 1,
+    };
+    final key = '${_key(name)}/${_key(area)}';
+    final known = found[key];
+    if (known == null || rank < known.$1) found[key] = (rank, place);
   }
-  final city =
-      pick(['city', 'town', 'county', 'regency', 'state_district']) ?? '';
-  return (candidates.firstOrNull ?? '', city);
+  return [for (final (_, place) in found.values) place];
 }
 
 /// Koordinat dari link Google Maps yang panjang, atau null kalau tidak ada.
@@ -205,13 +368,33 @@ String _withoutPlusCode(String place) => place.replaceFirst(
   '',
 );
 
-/// Kecamatan Surabaya yang disebut di alamat Google, kalau ada.
+/// Letak kota di alamat Google, yang selalu ditulis
+/// "nama, jalan, kelurahan, kecamatan, kota, provinsi dan kode pos".
+int? _cityIndex(List<String> parts) {
+  final named = parts.lastIndexWhere(_cityTitle.hasMatch);
+  if (named > 0) return named;
+  var last = parts.length - 1;
+  if (last > 0 && parts[last].toLowerCase() == 'indonesia') last--;
+  if (last > 0 && RegExp(r'\b\d{5}$').hasMatch(parts[last])) last--;
+  return last > 0 && !_hasNumber(parts[last]) ? last : null;
+}
+
+bool _hasNumber(String s) => RegExp(r'\d').hasMatch(s);
+
+/// Kecamatan dan kota yang disebut di alamat Google. Null kalau
+/// kecamatannya tidak jelas tertulis.
 (String district, String area)? districtFromAddress(String place) {
-  for (final p in mapsAddressParts(place)) {
-    final hit = surabayaDistrict(p);
-    if (hit != null) return hit;
+  final parts = mapsAddressParts(place);
+  if (parts.isEmpty) return null;
+  final city = _cityIndex(parts);
+  // Bagian pertama itu nama tempatnya, bukan kecamatan.
+  if (city == null || city < 2) return null;
+  final district = parts[city - 1];
+  if (_hasNumber(district) ||
+      RegExp(r'^(jl|jln|jalan)\b', caseSensitive: false).hasMatch(district)) {
+    return null;
   }
-  return null;
+  return (_clean(district), _clean(parts[city]));
 }
 
 /// Singkatan gelar di nama jalan. Google menulisnya disingkat ("Jl. Kol.
@@ -247,17 +430,14 @@ String _expandAbbreviations(String street) => street
 /// Urutan pencarian untuk nama tempat dari link Google Maps tanpa
 /// koordinat. Penulisan Google sering berbeda dengan OpenStreetMap, jadi
 /// dicoba dari yang paling tepat (nama lengkap, nama jalan) sampai yang
-/// paling umum (kelurahan). Kecamatan Surabaya, kalau disebut, selalu
-/// menjadi percobaan terakhir supaya alamat paling tidak ketemu di tingkat
-/// kecamatan. Paling banyak [max] percobaan.
+/// paling umum (kelurahan). Kecamatannya, kalau disebut, selalu menjadi
+/// percobaan terakhir supaya alamat paling tidak ketemu di tingkat kecamatan.
+/// Paling banyak [max] percobaan.
 List<String> mapsSearchQueries(String place, {int max = 6}) {
   final parts = mapsAddressParts(place);
   if (parts.isEmpty) return const [];
-  final city =
-      parts
-          .where((p) => RegExp(r'surabaya', caseSensitive: false).hasMatch(p))
-          .firstOrNull ??
-      (parts.length > 2 ? parts[parts.length - 2] : null);
+  final cityAt = _cityIndex(parts);
+  final city = cityAt == null ? null : _clean(parts[cityAt]);
   String withCity(String q) =>
       city == null || q.contains(city) ? q : '$q, $city';
   final queries = <String>[parts.join(', '), withCity(parts.first)];
@@ -286,16 +466,12 @@ List<String> mapsSearchQueries(String place, {int max = 6}) {
     break;
   }
 
-  // Kelurahan atau kawasan: bagian tanpa angka, selain kota, provinsi, dan
-  // kecamatan (kecamatan disimpan untuk percobaan terakhir).
+  // Kelurahan atau kawasan: bagian tanpa angka di antara nama tempat dan
+  // kecamatannya (kecamatan disimpan untuk percobaan terakhir).
   final district = districtFromAddress(place);
-  for (final p in parts.skip(1)) {
-    if (p == city || RegExp(r'\d').hasMatch(p)) continue;
-    if (RegExp(r'java|jawa|indonesia', caseSensitive: false).hasMatch(p)) {
-      continue;
-    }
-    if (surabayaDistrict(p) != null) continue;
-    queries.add(withCity(p));
+  final areaEnd = (cityAt ?? parts.length) - (district == null ? 0 : 1);
+  for (final p in parts.take(areaEnd).skip(1)) {
+    if (!_hasNumber(p)) queries.add(withCity(p));
   }
 
   final seen = <String>{};
@@ -320,11 +496,31 @@ bool looksLikeUrl(String s) {
       t.contains('maps.google.');
 }
 
+/// Kata kunci untuk [GeocodingService.suggest]. "Jl" tidak dikenali di sana,
+/// dan "kec tebet" atau "kota malang" malah menemukan kantor dan stasiunnya.
+String suggestQuery(String text) {
+  final query = text
+      .trim()
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .replaceAll(RegExp(r'\bjln?\b\.?', caseSensitive: false), 'Jalan');
+  return query.replaceFirst(
+    RegExp(
+      r'^(kec(amatan)?|kab(upaten)?|kota(?! (lama|tua|baru)\b))\b\.? (?=.)',
+      caseSensitive: false,
+    ),
+    '',
+  );
+}
+
 /// Pencarian lokasi. Layar hanya mengenal antarmuka ini; tes memakai
 /// tiruan supaya tidak menyentuh jaringan.
 abstract interface class GeocodingService {
-  /// Cari dari nama tempat atau alamat.
+  /// Cari dari nama tempat atau alamat yang sudah selesai ditulis.
   Future<List<GeoPlace>> search(String query);
+
+  /// Saran selagi nama tempatnya masih diketik, yang di sekitar [near] lebih
+  /// dulu. Kecamatan dan kotanya belum tentu tepat, lihat [ExactAddress].
+  Future<List<GeoPlace>> suggest(String query, {(double, double)? near});
 
   /// Tempel link Google Maps: koordinat dibaca, lalu alamatnya dicari.
   Future<GeoPlace?> fromMapsLink(String url);
@@ -333,29 +529,81 @@ abstract interface class GeocodingService {
   Future<GeoPlace?> reverse(double latitude, double longitude);
 }
 
-/// OpenStreetMap Nominatim (gratis, tanpa kunci API). Batasnya satu
-/// permintaan per detik, cukup untuk mendaftarkan PB.
-class NominatimGeocoding implements GeocodingService {
-  NominatimGeocoding([HttpClient? client]) : _http = client ?? HttpClient();
+extension ExactAddress on GeocodingService {
+  /// Saran [place] dengan kecamatan dan kota yang dibaca dari titiknya. Tanpa
+  /// internet, alamat dari sarannya yang dipakai.
+  Future<GeoPlace> exact(GeoPlace place) async {
+    try {
+      final address = await reverse(
+        place.latitude,
+        place.longitude,
+      ).timeout(const Duration(seconds: 6));
+      if (address == null || address.area.isEmpty) return place;
+      return place.withAddress(address);
+    } on Object {
+      return place;
+    }
+  }
+}
+
+/// Dua layanan OpenStreetMap yang gratis dan tanpa kunci API: Nominatim untuk
+/// alamat, dan Photon untuk saran selagi mengetik (Nominatim melarangnya).
+/// Keduanya hanya untuk pemakaian wajar, sekitar satu permintaan per detik.
+class OsmGeocoding implements GeocodingService {
+  OsmGeocoding([HttpClient? client])
+    : _http =
+          client ??
+          (HttpClient()..connectionTimeout = const Duration(seconds: 10));
 
   final HttpClient _http;
-  static const _host = 'nominatim.openstreetmap.org';
   static const _agent = 'YukBadmin/1.0 (aplikasi tugas kuliah)';
 
-  Future<Object?> _get(String path, Map<String, String> params) async {
-    final uri = Uri.https(_host, path, {
-      ...params,
-      'format': 'jsonv2',
-      'addressdetails': '1',
-      'accept-language': 'id',
-    });
+  Future<HttpClientResponse> _open(Uri uri) async {
     final req = await _http.getUrl(uri);
     req.headers.set(HttpHeaders.userAgentHeader, _agent);
-    final res = await req.close().timeout(const Duration(seconds: 10));
+    return req.close().timeout(const Duration(seconds: 10));
+  }
+
+  Future<Object?> _json(HttpClientResponse res) async {
     if (res.statusCode != 200) {
+      await res.drain<void>();
       throw HttpException('Pencarian lokasi gagal (${res.statusCode}).');
     }
     return jsonDecode(await res.transform(utf8.decoder).join());
+  }
+
+  Future<Object?> _get(String path, Map<String, String> params) async => _json(
+    await _open(
+      Uri.https('nominatim.openstreetmap.org', path, {
+        ...params,
+        'format': 'jsonv2',
+        'addressdetails': '1',
+        'accept-language': 'id',
+      }),
+    ),
+  );
+
+  @override
+  Future<List<GeoPlace>> suggest(String query, {(double, double)? near}) async {
+    final uri = Uri.https('photon.komoot.io', '/api/', {
+      'q': suggestQuery(query),
+      'limit': '10',
+      // Indonesia saja.
+      'bbox': '94.9,-11.1,141.1,6.2',
+      if (near case (final latitude, final longitude)) ...{
+        'lat': '$latitude',
+        'lon': '$longitude',
+      },
+    });
+    var res = await _open(uri);
+    // Sedang ramai: biasanya sudah bisa lagi sedetik kemudian.
+    if (res.statusCode == HttpStatus.serviceUnavailable ||
+        res.statusCode == HttpStatus.tooManyRequests) {
+      await res.drain<void>();
+      await Future<void>.delayed(_pause);
+      res = await _open(uri);
+    }
+    return photonPlaces(await _json(res));
   }
 
   GeoPlace _place(Map<String, dynamic> r) {
@@ -438,7 +686,7 @@ class NominatimGeocoding implements GeocodingService {
     return placeFromAddress(name, search, pause: _pause);
   }
 
-  /// Nominatim meminta paling banyak satu permintaan per detik.
+  /// Layanannya meminta paling banyak satu permintaan per detik.
   static const _pause = Duration(milliseconds: 1100);
 }
 
@@ -457,12 +705,16 @@ Future<GeoPlace?> placeFromAddress(
     final hit = (await search(q)).firstOrNull;
     if (hit == null) continue;
     final known = districtFromAddress(place);
+    // Nama yang sama ditulis seperti di peta: "Dukuh Pakis", bukan
+    // "Dukuhpakis".
+    String spelled(String? google, String map) =>
+        google == null || sameName(google, map) ? map : google;
     return GeoPlace(
       latitude: hit.latitude,
       longitude: hit.longitude,
       label: mapsAddressParts(place).join(', '),
-      district: known?.$1 ?? hit.district,
-      area: known?.$2 ?? hit.area,
+      district: spelled(known?.$1, hit.district),
+      area: spelled(known?.$2, hit.area),
       name: mapsAddressParts(place).firstOrNull ?? '',
     );
   }

@@ -324,7 +324,7 @@ void main() {
       await type('Misal: Toko Gesit Sport', 'Toko Uji Raket');
       await type('Misal: 0821 5555 0101', '0821 9999 0000');
       await type(
-        'Misal: Jl. Raya Nginden No. 12, Surabaya',
+        'Misal: Jl. Merdeka No. 12, Klojen, Malang',
         'Jl. Uji Coba No. 1, Surabaya',
       );
       await pickLocation(tester, 'Toko Uji');

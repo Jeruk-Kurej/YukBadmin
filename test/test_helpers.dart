@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yukbadmin/core/widgets/yb_widgets.dart';
+import 'package:yukbadmin/features/location/data/device_location.dart';
+import 'package:yukbadmin/features/location/pages/map_parts.dart';
 import 'package:yukbadmin/features/manage/data/geocoding.dart';
 import 'package:yukbadmin/features/manage/pages/location_field.dart';
 import 'package:yukbadmin/features/auth/data/local_accounts.dart';
@@ -30,6 +33,33 @@ Future<void> signInWithEmail(
 Finder get cariPbTab =>
     find.descendant(of: find.byType(YbTabBar), matching: find.text('Cari PB'));
 
+/// Lokasi HP tiruan: tidak meminta izin sungguhan.
+class FakeDeviceLocation implements DeviceLocation {
+  FakeDeviceLocation([this.problem]);
+
+  /// Kalau diisi, lokasinya gagal didapat karena ini.
+  LocationProblem? problem;
+
+  /// Titik HP-nya: di Gubeng.
+  (double, double) point = (-7.28, 112.764);
+
+  /// Kalau diisi, GPS-nya baru menjawab setelah ini selesai.
+  Future<(double, double)>? waiting;
+
+  /// Pengaturan HP yang dibuka.
+  final opened = <LocationProblem>[];
+
+  @override
+  Future<(double, double)> now() async {
+    if (problem case final problem?) throw LocationException(problem);
+    return waiting ?? point;
+  }
+
+  @override
+  Future<void> openSettings(LocationProblem problem) async =>
+      opened.add(problem);
+}
+
 /// Pencarian lokasi tiruan: tes tidak menyentuh jaringan.
 class FakeGeocoding implements GeocodingService {
   const FakeGeocoding();
@@ -39,11 +69,17 @@ class FakeGeocoding implements GeocodingService {
     longitude: 112.7639,
     label: 'GOR Kertajaya, Jalan Kertajaya, Gubeng, Surabaya',
     district: 'Gubeng',
-    area: 'Surabaya Timur',
+    area: 'Surabaya',
   );
 
   @override
   Future<List<GeoPlace>> search(String query) async => [place];
+
+  @override
+  Future<List<GeoPlace>> suggest(
+    String query, {
+    (double, double)? near,
+  }) async => const [];
 
   @override
   Future<GeoPlace?> fromMapsLink(String url) async => place;
@@ -78,4 +114,39 @@ Future<void> renameVenue(WidgetTester tester, String name) async {
   await tester.pumpAndSettle();
   await tester.enterText(find.byKey(const ValueKey('nama-tempat')), name);
   await tester.pumpAndSettle();
+}
+
+/// Peta bisa dicubit dua jari ke luar dan ke dalam, dan diketuk dua kali.
+Future<void> expectMapZooms(WidgetTester tester) async {
+  double zoom() => MapCamera.of(tester.element(find.byType(OsmTiles))).zoom;
+
+  Future<void> pinch({required double from, required double to}) async {
+    final center = tester.getCenter(find.byType(FlutterMap));
+    final left = await tester.startGesture(center - Offset(from, 0));
+    final right = await tester.startGesture(center + Offset(from, 0));
+    for (var i = 1; i <= 10; i++) {
+      final x = from + (to - from) * i / 10;
+      await left.moveTo(center - Offset(x, 0));
+      await right.moveTo(center + Offset(x, 0));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await left.up();
+    await right.up();
+    await tester.pumpAndSettle();
+  }
+
+  final start = zoom();
+  await pinch(from: 40, to: 120);
+  final near = zoom();
+  expect(near, greaterThan(start + 0.5));
+  await pinch(from: 120, to: 40);
+  final far = zoom();
+  expect(far, lessThan(near - 0.5));
+
+  final center = tester.getCenter(find.byType(FlutterMap));
+  await tester.tapAt(center);
+  await tester.pump(const Duration(milliseconds: 80));
+  await tester.tapAt(center);
+  await tester.pumpAndSettle();
+  expect(zoom(), greaterThan(far + 0.5));
 }

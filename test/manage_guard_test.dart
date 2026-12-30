@@ -365,7 +365,7 @@ void main() {
       tester,
     ) async {
       final c = await start(tester, open: '/daftar-pb', withPb: false);
-      await tester.enterText(field('Misal: PB Smash Surabaya'), 'PB Uji');
+      await tester.enterText(field('Misal: PB Garuda Muda'), 'PB Uji');
       await tester.pumpAndSettle();
       await tap(tester, find.byTooltip('Kembali'));
       expect(question, findsOneWidget);
@@ -376,7 +376,7 @@ void main() {
 
     testWidgets('mundur antar langkah tidak bertanya', (tester) async {
       final c = await start(tester, open: '/daftar-pb', withPb: false);
-      await tester.enterText(field('Misal: PB Smash Surabaya'), 'PB Uji');
+      await tester.enterText(field('Misal: PB Garuda Muda'), 'PB Uji');
       await pickLocation(tester);
       await renameVenue(tester, 'GOR Uji');
       await tester.ensureVisible(field('Misal: 0812 3456 7890'));
