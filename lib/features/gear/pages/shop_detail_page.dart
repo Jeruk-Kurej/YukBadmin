@@ -12,8 +12,9 @@ import '../../../core/widgets/yb_widgets.dart';
 import '../data/gear_models.dart';
 import '../state/gear_providers.dart';
 import '../../manage/state/manage_providers.dart' show nowProvider;
+import '../../location/state/location_providers.dart';
 import '../../shop/data/stats_models.dart';
-import 'gear_feed_page.dart' show productRows;
+import 'gear_feed_page.dart' show productRows, shopPlace;
 import '../../manage/pages/manage_widgets.dart'
     show BottomActionBar, YbGlassBottomLayout, openExternal, webUri;
 import 'product_detail_page.dart' show MissingGear, contactShop, gearLoadState;
@@ -108,7 +109,11 @@ class _ShopDetailPageState extends ConsumerState<ShopDetailPage> {
               builder: (context) => ListView(
                 padding: EdgeInsets.only(bottom: ybScrollBottom(context)),
                 children: [
-                  _ShopHeader(shop: shop, tag: widget.heroTag),
+                  _ShopHeader(
+                    shop: shop,
+                    place: shopPlace(shop, ref.watch(playerLocationProvider)),
+                    tag: widget.heroTag,
+                  ),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: YbGroup(
@@ -182,9 +187,12 @@ class _ShopDetailPageState extends ConsumerState<ShopDetailPage> {
 /// Kepala toko: sampul (kalau ada) memudar ke biru malam, lalu logo, nama, dan
 /// keterangan toko yang terbaca utuh.
 class _ShopHeader extends StatelessWidget {
-  const _ShopHeader({required this.shop, this.tag});
+  const _ShopHeader({required this.shop, required this.place, this.tag});
 
   final Shop shop;
+
+  /// Kecamatan, kota, dan jaraknya ([shopPlace]).
+  final String place;
   final String? tag;
 
   static const _photo = 190.0;
@@ -238,7 +246,7 @@ class _ShopHeader extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Toko partner di ${shop.district}',
+                      place,
                       style: YbText.body(
                         size: 14,
                         color: YbColors.onNight.withValues(alpha: 0.78),

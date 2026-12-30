@@ -9,6 +9,7 @@ import '../../../app/theme.dart';
 import '../../../core/widgets/yb_brand.dart'
     show YbCollapsingTitle, YbNightHeader, YbNightLayout;
 import '../../../core/widgets/yb_widgets.dart';
+import '../../location/state/location_providers.dart';
 import '../../manage/data/manage_models.dart' show displayWhatsapp;
 import '../../manage/pages/manage_widgets.dart';
 import '../../shop/data/stats_models.dart';
@@ -19,6 +20,7 @@ import '../../manage/state/manage_providers.dart' show nowProvider;
 import '../../../core/widgets/covers.dart';
 import '../../../core/widgets/photo.dart' show PhotoCarousel;
 import '../../auth/guest_gate.dart';
+import 'gear_feed_page.dart' show shopPlace;
 
 /// Keadaan memuat atau gagal untuk toko dan produk, dengan "Coba lagi". Null
 /// kalau semua [sources] sudah ada datanya.
@@ -91,6 +93,7 @@ class ShopTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // Pemain langsung tahu toko sedang buka sebelum datang atau menghubungi.
     final status = shop.openingHours?.statusAt(ref.watch(nowProvider)());
+    final place = shopPlace(shop, ref.watch(playerLocationProvider));
     return YbGroup(
       children: [
         YbSharedSource(
@@ -104,9 +107,8 @@ class ShopTile extends ConsumerWidget {
               ),
             ),
             title: shop.name,
-            subtitle: status == null
-                ? shop.address
-                : '${status.text}\n${shop.address}',
+            // Alamat lengkapnya ada di halaman tokonya.
+            subtitle: status == null ? place : '${status.text}\n$place',
             subtitleMaxLines: null,
             onTap: () => context.push('/toko/${shop.id}', extra: tag),
           ),
