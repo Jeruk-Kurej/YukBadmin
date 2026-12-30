@@ -95,7 +95,7 @@ lib/
 supabase/
   migrations/            skema, RLS, fungsi (dijalankan berurutan di SQL Editor)
   functions/             baca-catatan, buat-pembayaran, cek-pembayaran, kirim-notifikasi, notifikasi-midtrans
-test/                    tes unit dan widget (1.587 tes per 29 Desember 2026)
+test/                    tes unit dan widget (1.590 tes per 30 Desember 2026)
 ```
 
 Tiap fitur dibagi `data/` (model, repository, logika murni), `state/` (provider), dan `pages/` (layar).
@@ -157,7 +157,7 @@ Isi dari atas ke bawah:
 2. **Ajakan jadi pengurus**, hanya kalau ada yang belum dijawab: kartu "Jadi pengurus …?" dengan tombol Terima dan Tolak. Kartu yang sama ada di Akun.
 3. **Untuk member PB**: "Jadwalmu" (tautan "PB-ku" di judulnya) berisi tiket sesi besar (`SessionTicket`), lalu kalender mini tujuh hari (lingkaran tanggal gaya Kalender iOS, titik di hari yang ada sesi, tekan hari untuk melihat tiketnya). "Iuranku" hanya muncul kalau ada tagihan belum lunas, sebagai kartu stiker yang warnanya mengikuti batas bayar (limau, kuning, merah).
 4. **Untuk yang belum punya PB**: langkah memulai (isi preferensi, simpan PB, minta gabung), status permintaan gabung, dan PB tersimpan.
-5. **Komunitas**: Info lomba, lalu Tips Legenda, lalu Tahukah Kamu?. Seksi kosong tidak tampil.
+5. **Komunitas**: Info lomba, lalu Tips Legenda, lalu Tahukah Kamu?. Info lomba selalu ada: kalau kosong tertulis "Belum ada lomba", dan tautan "Promosikan di sini" membuka Lombaku. Seksi artikel yang kosong tidak tampil.
 
 Sejak 11 Desember 2026, Beranda dirampingkan: daftar PB-ku dan "Kas PB-mu" tidak lagi di Beranda. PB-ku dibuka dari tautan di judul Jadwalmu atau dari Akun, dan persentase iuran lunas untuk pengurus ada di dasbor Kelola.
 
@@ -228,13 +228,13 @@ Di Beranda berupa kartu yang digeser; "Lihat semua" membuka daftar dua kolom (sa
 
 - Daftar lomba yang tayang dan belum selesai, urut terdekat. Kartu: kotak tanggal limau, judul, kota · tempat, "Daftar sampai …" atau "Pendaftaran ditutup", teks kecil "Promosi" untuk lomba berbayar.
 - Detail: tanggal, tempat, batas daftar, biaya, kategori, poster; tombol "Hubungi penyelenggara" (WhatsApp) dan "Daftar di situs penyelenggara" kalau ada tautan. Catatan bahwa YukBadmin tidak menerima pendaftaran.
-- **Promosikan lomba** (siapa saja yang punya akun):
+- **Promosikan lomba** (siapa saja yang punya akun). Dari Beranda, Info lomba, dan Akun, semuanya lewat Lombaku:
   1. Isi formulir: nama lomba, penyelenggara, nama tempat, lokasi (cari tempat atau tempel link Google Maps), tanggal mulai, selesai, batas pendaftaran, kategori (pilihan ditambah "Lainnya" yang wajib diisi), biaya pendaftaran, WhatsApp penyelenggara, **poster wajib**.
   2. Status "Menunggu tinjauan" (belum ada tombol bayar).
   3. Admin menyetujui atau menolak dengan alasan. Yang ditolak bisa diperbaiki lalu diajukan ulang.
   4. Setelah disetujui, penyelenggara membayar **Rp25.000** dalam 7 hari, atau lewat batas dan kedaluwarsa.
-- **Hapus lomba**: pembuatnya atau admin. Lomba yang selesai, batal, ditolak, atau diturunkan pindah ke "Riwayat" di Lombaku dan terhapus sendiri setelah 30 hari.
   5. Setelah lunas, lomba tayang di Info lomba dan Beranda.
+- **Hapus lomba**: pembuatnya atau admin. Lomba yang selesai, batal, ditolak, atau diturunkan pindah ke "Riwayat" di Lombaku dan terhapus sendiri setelah 30 hari.
 - Validasi contoh: "Isi nama lombanya.", "Pilih tanggal mulai.", "Tambahkan poster supaya tim bisa meninjau lombamu.", tanggal selesai tidak boleh sebelum mulai.
 - **Lombaku** (Akun, mode Pemain dan Pengurus): status semua lomba yang pernah dipromosikan.
 - Lomba yang belum dibayar atau diturunkan hanya bisa dibuka pembuatnya dan admin.
