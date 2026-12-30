@@ -6,9 +6,11 @@ import '../../../app/platform.dart';
 import '../../../app/theme.dart';
 import '../../../app/tours.dart';
 import '../../../core/widgets/motion.dart';
+import '../../../core/widgets/night_search.dart';
 import '../../../core/widgets/tab_back.dart' show YbFresh, YbFreshRow;
 import '../../../core/widgets/yb_brand.dart';
 import '../../../core/widgets/yb_widgets.dart';
+import '../../location/state/location_providers.dart';
 import '../data/pb_models.dart';
 import '../data/join_request.dart';
 import '../state/join_request_providers.dart';
@@ -70,40 +72,10 @@ class _SearchPageState extends ConsumerState<SearchPage> {
   }) {
     final myLevel = ref.watch(preferencesProvider).level;
     return [
-      TextField(
+      YbNightSearch(
         controller: _query,
-        textInputAction: TextInputAction.search,
+        hint: 'Cari nama PB, GOR, atau kota',
         onChanged: ref.read(filterProvider.notifier).setQuery,
-        style: YbText.body(size: 16, color: YbColors.onAccent),
-        decoration: InputDecoration(
-          hintText: 'Cari nama PB, GOR, atau area',
-          hintStyle: YbText.body(color: YbPalette.light.muted),
-          filled: true,
-          fillColor: Colors.white,
-          prefixIcon: Icon(Icons.search_rounded, color: YbColors.onAccent),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(YbRadius.pill),
-            borderSide: BorderSide.none,
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(YbRadius.pill),
-            borderSide: BorderSide.none,
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(YbRadius.pill),
-            borderSide: BorderSide(color: YbColors.primary, width: 1.5),
-          ),
-          suffixIcon: filter.query.isEmpty
-              ? null
-              : IconButton(
-                  tooltip: 'Hapus pencarian',
-                  icon: const Icon(Icons.close_rounded, size: 20),
-                  onPressed: () {
-                    _query.clear();
-                    ref.read(filterProvider.notifier).setQuery('');
-                  },
-                ),
-        ),
       ),
       if (levels) ...[
         const SizedBox(height: 16),
@@ -258,6 +230,8 @@ class _SearchPageState extends ConsumerState<SearchPage> {
         filter.weekdaysOnly,
         filter.weekendOnly,
         filter.weekday,
+        filter.maxKm,
+        ref.watch(playerLocationProvider),
       ),
       child: YbCollapsingTitle(
         title: 'Cari PB',
@@ -320,6 +294,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                           : '$count PB terdaftar',
                       style: YbText.display(size: 20),
                     ),
+                    if (count != null && count > 0) const _NearestFrom(),
                     const SizedBox(height: 12),
                   ],
                 ),
@@ -388,6 +363,39 @@ class _SearchPageState extends ConsumerState<SearchPage> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Tempat asal urutan daftarnya, atau ajakan mengisinya kalau belum ada.
+class _NearestFrom extends ConsumerWidget {
+  const _NearestFrom();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final from = ref.watch(playerLocationProvider);
+    void choose() => context.push('/lokasi');
+    if (from != null) {
+      return YbTextLink(
+        icon: Icons.place_outlined,
+        lead: 'Terdekat dari',
+        // Titik tanpa alamat tidak punya nama yang enak dibaca.
+        label: from.area.isEmpty ? 'lokasimu' : from.name,
+        onPressed: choose,
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: YbGroup(
+        children: [
+          YbListRow(
+            icon: Icons.near_me_outlined,
+            title: 'Cari yang terdekat',
+            subtitle: 'Isi lokasimu untuk melihat jaraknya.',
+            onTap: choose,
+          ),
+        ],
       ),
     );
   }

@@ -442,6 +442,7 @@ class PickerField extends StatelessWidget {
     icon: Icon(icon, size: 20, color: YbColors.muted),
     label: Text(
       text,
+      textAlign: TextAlign.start,
       style: YbText.body(
         size: 16,
         color: empty ? YbColors.muted : YbColors.ink,

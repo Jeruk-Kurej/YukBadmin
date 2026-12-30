@@ -18,6 +18,8 @@ import 'public_members.dart';
 import 'fee_cards.dart';
 import 'pb_card.dart';
 import '../../../core/widgets/covers.dart';
+import '../../location/data/place_name.dart';
+import '../../location/state/location_providers.dart';
 import '../../manage/data/manage_models.dart' show initialsOf;
 import '../../manage/state/manage_providers.dart' show manageProvider;
 import '../../manage/pages/manage_widgets.dart' show openExternal;
@@ -135,10 +137,10 @@ class _DetailState extends State<_Detail> {
   }
 
   Future<void> _openMaps(BuildContext context) async {
-    final query = Uri.encodeComponent('${pb.venue}, ${pb.district}, Surabaya');
-    final uri = Uri.parse(
-      'https://www.google.com/maps/search/?api=1&query=$query',
-    );
+    final uri = Uri.https('www.google.com', '/maps/search/', {
+      'api': '1',
+      'query': '${pb.venue}, ${placeLabel(pb.district, pb.area)}',
+    });
     final ok = await openExternal(uri);
     if (!ok && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -207,11 +209,14 @@ class _DetailState extends State<_Detail> {
                         YbGroup(
                           look: YbCardLook.edged,
                           children: [
-                            YbListRow(
-                              icon: Icons.place_outlined,
-                              title: 'Buka di Google Maps',
-                              subtitle: '${pb.venue}, ${pb.district}',
-                              onTap: () => _openMaps(context),
+                            Consumer(
+                              builder: (context, ref, _) => YbListRow(
+                                icon: Icons.place_outlined,
+                                title: 'Buka di Google Maps',
+                                subtitle:
+                                    '${pb.venue}, ${pbPlace(pb, ref.watch(playerLocationProvider))}',
+                                onTap: () => _openMaps(context),
+                              ),
                             ),
                           ],
                         ),
@@ -358,7 +363,7 @@ class _Hero extends StatelessWidget {
     final top = MediaQuery.paddingOf(context).top + kToolbarHeight;
     final place = [
       pb.venue,
-      pb.district,
+      placeLabel(pb.district, pb.area),
       if (pb.foundedYear != null) 'sejak ${pb.foundedYear}',
     ].join(' · ');
     final cover = PbCover(pb: pb, showLamps: false);

@@ -10,12 +10,15 @@ import '../../../core/widgets/photo.dart';
 import '../../../core/widgets/tab_back.dart' show YbFresh, YbFreshRow;
 import '../../../core/widgets/yb_brand.dart' show YbSheetCorners;
 import '../../../core/widgets/yb_widgets.dart';
+import '../../location/data/player_location.dart';
+import '../../location/pages/map_parts.dart';
+import '../../location/state/location_providers.dart';
 import '../data/pb_models.dart';
 import '../state/providers.dart';
 import 'pb_card.dart';
 
-/// Pusat Surabaya, dipakai kalau belum ada PB yang punya titik lokasi.
-const _fallbackCenter = LatLng(-7.2900, 112.7500);
+/// PB sejauh ini (km) dari pemain ikut terlihat saat petanya dibuka.
+const _nearKm = 25;
 
 /// PB yang punya titik lokasi dan bisa ditaruh di peta.
 List<Pb> pbsWithLocation(List<Pb> list) =>
@@ -62,16 +65,30 @@ class _PbMapViewState extends ConsumerState<PbMapView> {
 
   void _fitAll(List<Pb> located) {
     if (located.isEmpty) return;
-    _map.fitCamera(_fitFor(located));
+    _map.fitCamera(_fitFor([for (final pb in located) _pointOf(pb)]));
   }
 
-  CameraFit _fitFor(List<Pb> located) => located.length == 1
-      ? CameraFit.coordinates(
-          coordinates: [_pointOf(located.first)],
-          maxZoom: 15,
-        )
+  /// Yang terlihat saat petanya dibuka: pemain dan PB di sekitarnya, atau PB
+  /// terdekat kalau di sekitarnya belum ada. [located] urut dari yang
+  /// terdekat. Lokasi pemain belum diisi: semua PB.
+  CameraFit _startFit(List<Pb> located, PlayerLocation? from) {
+    if (located.isEmpty) {
+      return from == null
+          ? CameraFit.bounds(bounds: indonesiaBounds)
+          : _fitFor([from.point]);
+    }
+    if (from == null) return _fitFor([for (final pb in located) _pointOf(pb)]);
+    final near = located.where((pb) => from.kmToPb(pb)! <= _nearKm);
+    return _fitFor([
+      from.point,
+      for (final pb in near.isEmpty ? located.take(1) : near) _pointOf(pb),
+    ]);
+  }
+
+  CameraFit _fitFor(List<LatLng> points) => points.length == 1
+      ? CameraFit.coordinates(coordinates: points, maxZoom: 15)
       : CameraFit.coordinates(
-          coordinates: located.map(_pointOf).toList(),
+          coordinates: points,
           padding: const EdgeInsets.fromLTRB(48, 72, 48, 48),
           maxZoom: 15,
         );
@@ -110,7 +127,8 @@ class _PbMapViewState extends ConsumerState<PbMapView> {
         _moved = false;
       });
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _fitAll(located);
+        if (!mounted || located.isEmpty) return;
+        _map.fitCamera(_startFit(located, ref.read(playerLocationProvider)));
       });
     });
 
@@ -185,22 +203,13 @@ class _PbMapViewState extends ConsumerState<PbMapView> {
                     Positioned(
                       right: 12,
                       bottom: 28,
-                      child: IconButton(
+                      child: MapButton(
+                        icon: Icons.zoom_out_map_rounded,
                         tooltip: 'Tampilkan semua PB',
                         onPressed: () => _resetArea(located),
-                        style: IconButton.styleFrom(
-                          backgroundColor: YbColors.surface,
-                          side: BorderSide(color: YbDepth.popEdge, width: 1.5),
-                          fixedSize: Size.square(ybMinTap),
-                        ),
-                        icon: Icon(
-                          Icons.zoom_out_map_rounded,
-                          size: 20,
-                          color: YbColors.ink,
-                        ),
                       ),
                     ),
-                  const Positioned(left: 8, bottom: 6, child: _Attribution()),
+                  const Positioned(left: 8, bottom: 6, child: OsmCredit()),
                 ],
               ),
             ),
@@ -222,14 +231,12 @@ class _PbMapViewState extends ConsumerState<PbMapView> {
   }
 
   Widget _buildMap(List<Pb> located, List<Pb> shown, Pb? selected) {
-    final tilesEnabled = ref.watch(mapTilesEnabledProvider);
+    final from = ref.watch(playerLocationProvider);
     final map = FlutterMap(
       mapController: _map,
       options: MapOptions(
-        initialCenter: _fallbackCenter,
-        initialZoom: 12,
-        initialCameraFit: located.isEmpty ? null : _fitFor(located),
-        minZoom: 9,
+        initialCameraFit: _startFit(located, from),
+        minZoom: minMapZoom,
         maxZoom: 18,
         backgroundColor: YbColors.line,
         interactionOptions: const InteractionOptions(
@@ -241,14 +248,16 @@ class _PbMapViewState extends ConsumerState<PbMapView> {
         },
       ),
       children: [
-        if (tilesEnabled)
-          TileLayer(
-            urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-            userAgentPackageName: 'com.oheb.yukbadmin',
-            errorTileCallback: (_, _, _) => _onTileError(),
-          ),
+        OsmTiles(onError: _onTileError),
         MarkerLayer(
           markers: [
+            if (from != null)
+              Marker(
+                point: from.point,
+                width: HerePin.size,
+                height: HerePin.size,
+                child: const HerePin(),
+              ),
             // PB terpilih digambar terakhir supaya berada di atas pin lain.
             for (final pb in [
               ...shown.where((p) => p.id != selected?.id),
@@ -518,26 +527,6 @@ class _BottomPanel extends StatelessWidget {
               ],
             ),
         ],
-      ),
-    );
-  }
-}
-
-/// Atribusi wajib untuk ubin OpenStreetMap.
-class _Attribution extends StatelessWidget {
-  const _Attribution();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(
-        color: YbColors.surface.withValues(alpha: 0.85),
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: Text(
-        '© kontributor OpenStreetMap',
-        style: YbText.body(size: 11, color: YbColors.muted),
       ),
     );
   }

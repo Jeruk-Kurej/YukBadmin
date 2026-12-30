@@ -5,6 +5,7 @@ import '../../../app/theme.dart';
 import '../../../core/data/supabase_config.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../../manage/data/manage_models.dart' show initialsOf;
+import '../../location/data/place_name.dart';
 import '../data/pb_models.dart';
 
 /// Profil member yang memilih tampil ke sesama member (P8c). Jenis member
@@ -36,7 +37,10 @@ class PublicMember {
 PublicMember publicMemberFromRow(Map<String, dynamic> r) => PublicMember(
   name: r['name'] as String,
   level: r['level'] == null ? null : Level.values.byName(r['level'] as String),
-  area: r['area'] as String?,
+  area: switch (r['area']) {
+    final String area => cityName(area),
+    _ => null,
+  },
   weekdays: [for (final d in (r['weekdays'] as List? ?? const [])) d as int],
   // Server yang belum diperbarui tidak mengirim kolom ini.
   avatarUrl: r['avatar_url'] as String?,
@@ -206,7 +210,7 @@ Future<void> showPublicMemberSheet(BuildContext context, PublicMember m) =>
                     ),
                     YbListRow(
                       icon: Icons.place_outlined,
-                      title: 'Area main',
+                      title: 'Lokasi',
                       subtitle: m.area ?? 'Belum diisi',
                     ),
                     YbListRow(

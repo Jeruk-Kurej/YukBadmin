@@ -22,12 +22,9 @@ import '../state/competition_providers.dart';
 import 'competition_review.dart' show deleteCompetition;
 import '../../../core/widgets/delete_button.dart' show YbDeleteButton;
 
-/// Kota lomba dari lokasi peta. Wilayah Surabaya (misalnya "Surabaya
-/// Timur") disingkat jadi "Surabaya".
+/// Kota lomba dari lokasi peta.
 String cityOf(PbLocation l) {
-  final area = l.area.trim();
-  if (area.startsWith('Surabaya')) return 'Surabaya';
-  final city = area.isNotEmpty ? area : l.label.split(',').last.trim();
+  final city = l.area.isNotEmpty ? l.area : l.label.split(',').last.trim();
   return city.length > 40 ? city.substring(0, 40).trim() : city;
 }
 

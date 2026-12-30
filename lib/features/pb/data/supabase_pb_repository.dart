@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../location/data/place_name.dart';
 import 'pb_models.dart';
 import 'pb_repository.dart';
 
@@ -35,7 +36,7 @@ Pb pbFromRow(Map<String, dynamic> r) {
     name: r['name'] as String,
     venue: r['venue'] as String,
     district: r['district'] as String,
-    area: r['area'] as String,
+    area: cityName(r['area'] as String),
     memberCount: r['member_count'] as int,
     quota: r['quota'] as int,
     minLevel: Level.values.byName(r['min_level'] as String),
