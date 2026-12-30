@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:yukbadmin/app/router.dart';
 import 'package:yukbadmin/app/theme.dart';
+import 'package:yukbadmin/core/data/local_store.dart';
 import 'package:yukbadmin/features/admin/state/admin_providers.dart';
 import 'package:yukbadmin/features/auth/intro_page.dart';
 import 'package:yukbadmin/features/club/data/club_models.dart';
@@ -135,7 +136,8 @@ class PageWalk {
       if (roleOf(p) == who && !(_fresh && p.contains(':'))) p,
   ];
 
-  /// Membuka app sebagai [who]. [fresh]: akun baru, semua daftarnya kosong.
+  /// Membuka app sebagai [who]. [fresh]: akun baru, semua daftarnya kosong,
+  /// dan belum ada lomba.
   /// [memberships]: PB yang diikuti, pengganti data contoh. [longNames]: nama
   /// PB, member, toko, dan produknya sangat panjang. [managers]: ajakan jadi
   /// pengurus dan jawabannya.
@@ -165,6 +167,10 @@ class PageWalk {
           if (who == PageRole.guest)
             introEnabledProvider.overrideWithValue(true),
           if (who == PageRole.admin) isAdminProvider.overrideWith((_) => true),
+          if (fresh)
+            localStoreProvider.overrideWithValue(
+              MemoryLocalStore({CacheKeys.competitions: '[]'}),
+            ),
           if (longNames)
             pbRepositoryProvider.overrideWithValue(const _LongNames()),
           if (managers != null)

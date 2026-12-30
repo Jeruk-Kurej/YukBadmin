@@ -1,4 +1,4 @@
-import 'dart:async' show unawaited;
+import 'dart:async' show Completer, unawaited;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -24,6 +24,16 @@ import 'package:yukbadmin/features/manage/pages/location_field.dart';
 import 'test_helpers.dart';
 
 final _now = DateTime(2026, 12, 2, 10);
+
+/// Sumber lomba yang jawabannya ditentukan tesnya.
+class _Source extends Fake implements CompetitionRepository {
+  _Source(this.answer);
+
+  Future<List<Competition>> Function() answer;
+
+  @override
+  Future<List<Competition>> fetchAll() => answer();
+}
 
 void main() {
   group('kategori lomba', () {
@@ -170,6 +180,7 @@ void main() {
       PaymentGateway? gateway,
       bool appStoreRelease = false,
       Size size = const Size(390, 844),
+      CompetitionRepository? source,
     }) async {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
@@ -183,6 +194,8 @@ void main() {
             if (gateway != null)
               paymentGatewayProvider.overrideWithValue(gateway),
             appStoreReleaseProvider.overrideWithValue(appStoreRelease),
+            if (source != null)
+              competitionRepositoryProvider.overrideWithValue(source),
             photoPickerProvider.overrideWithValue(const _PosterPicker()),
             geocodingProvider.overrideWithValue(const FakeGeocoding()),
           ],
@@ -280,6 +293,87 @@ void main() {
       expect(find.text('oleh ${first.organizer}'), findsOneWidget);
       await tester.ensureVisible(find.text('Hubungi penyelenggara'));
       expect(find.text('Hubungi penyelenggara'), findsOneWidget);
+    });
+
+    final section = find.widgetWithText(YbSectionTitle, 'Info lomba');
+    final promote = find.text('Promosikan di sini');
+    String where(ProviderContainer c) => c.read(routerProvider).state.uri.path;
+
+    testWidgets('Beranda tanpa lomba: tetap tampil, promosinya di Lombaku', (
+      tester,
+    ) async {
+      final c = await start(tester);
+      for (final x in [...c.read(competitionsProvider).value!]) {
+        await c.read(competitionsProvider.notifier).delete(x.id);
+      }
+      await tester.pumpAndSettle();
+      expect(section, findsOneWidget);
+      expect(find.text('Belum ada lomba'), findsOneWidget);
+      expect(find.byType(CompetitionCard), findsNothing);
+      // Halaman "Lihat semua" juga kosong, jadi tautannya tidak perlu.
+      expect(
+        find.descendant(of: section, matching: find.text('Lihat semua')),
+        findsNothing,
+      );
+      expect(
+        tester.getTopLeft(section).dy,
+        lessThan(
+          tester
+              .getTopLeft(find.widgetWithText(YbSectionTitle, 'Tips Legenda'))
+              .dy,
+        ),
+      );
+
+      await tapVisible(tester, promote);
+      expect(where(c), '/lombaku');
+      await tester.tap(find.text('Promosikan lomba'));
+      await tester.pumpAndSettle();
+      await fillForm(tester);
+      await tester.tap(find.text('Ajukan untuk ditinjau'));
+      await tester.pumpAndSettle();
+      // Kembali dari lomba barunya: statusnya langsung terlihat di Lombaku.
+      c.read(routerProvider).pop();
+      await tester.pumpAndSettle();
+      expect(where(c), '/lombaku');
+      expect(find.text('Uji Open'), findsOneWidget);
+      expect(find.text('Menunggu tinjauan'), findsOneWidget);
+    });
+
+    testWidgets('Beranda dan Info lomba: promosi selalu lewat Lombaku', (
+      tester,
+    ) async {
+      final c = await start(tester);
+      expect(find.text('Belum ada lomba'), findsNothing);
+      await tapVisible(tester, promote);
+      expect(where(c), '/lombaku');
+
+      c.read(routerProvider).go('/beranda');
+      await tester.pumpAndSettle();
+      c.read(routerProvider).push('/info-lomba');
+      await tester.pumpAndSettle();
+      await tapVisible(tester, find.text('Promosikan lombamu'));
+      expect(where(c), '/lombaku');
+    });
+
+    testWidgets('Beranda: memuat atau gagal tidak disebut belum ada', (
+      tester,
+    ) async {
+      final first = Completer<List<Competition>>();
+      final source = _Source(() => first.future);
+      await start(tester, source: source);
+      expect(find.text('Belum ada lomba'), findsNothing);
+
+      source.answer = () async => throw Exception('tanpa internet');
+      first.completeError(Exception('tanpa internet'));
+      await tester.pumpAndSettle();
+      expect(section, findsOneWidget);
+      expect(find.text('Info lomba gagal dimuat'), findsOneWidget);
+      expect(find.text('Belum ada lomba'), findsNothing);
+
+      source.answer = () async => seedCompetitions(_now);
+      await tapVisible(tester, find.text('Coba lagi'));
+      expect(find.text('Info lomba gagal dimuat'), findsNothing);
+      expect(find.byType(CompetitionCard), findsWidgets);
     });
 
     testWidgets(

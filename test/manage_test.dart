@@ -250,6 +250,10 @@ void main() {
   });
 
   group('alur pengurus di layar', () {
+    // Senin. Jam sungguhan membuat tesnya bergantung pada hari dijalankannya:
+    // hari latihan bawaan formulir Rabu.
+    final now = DateTime(2026, 12, 21, 10);
+
     Future<void> openAccount(
       WidgetTester tester, {
       Size size = const Size(390, 844),
@@ -261,6 +265,7 @@ void main() {
         ProviderScope(
           overrides: [
             geocodingProvider.overrideWithValue(const FakeGeocoding()),
+            nowProvider.overrideWithValue(() => now),
           ],
           child: const YukBadminApp(),
         ),
@@ -367,7 +372,7 @@ void main() {
           .read(manageProvider.notifier)
           .addEvent(
             title: 'Latihan sore',
-            start: DateTime.now(),
+            start: now,
             durationMinutes: 120,
             venue: 'GOR Uji',
           );
