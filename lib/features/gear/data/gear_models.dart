@@ -203,6 +203,8 @@ class Shop {
     required this.description,
     this.openingHours,
     this.mapsUrl,
+    this.latitude,
+    this.longitude,
     this.logoPath,
     this.coverPath,
     this.subscribedUntil,
@@ -259,7 +261,12 @@ class Shop {
 
   /// Alamat lengkap: jalan, nomor, kota. Hasil UAT minta alamat diperjelas.
   final String address;
+
+  /// "Sukolilo, Surabaya". Toko lama hanya mencatat kecamatannya.
   final String district;
+
+  /// Kotanya saja, untuk tempat yang sempit: "Surabaya".
+  String get city => district.split(', ').last;
 
   /// Nomor ternormalisasi (62...).
   final String whatsapp;
@@ -271,6 +278,10 @@ class Shop {
   final OpeningHours? openingHours;
   final String description;
   final String? mapsUrl;
+
+  /// Titik toko di peta. Null untuk toko lama yang belum memilihnya.
+  final double? latitude;
+  final double? longitude;
 
   /// Path logo dan foto sampul toko di perangkat.
   final String? logoPath;
@@ -301,6 +312,8 @@ class Shop {
     OpeningHours? openingHours,
     String? description,
     String? mapsUrl,
+    double? latitude,
+    double? longitude,
     String? logoPath,
     bool clearLogo = false,
     String? coverPath,
@@ -327,6 +340,8 @@ class Shop {
     openingHours: openingHours ?? this.openingHours,
     description: description ?? this.description,
     mapsUrl: mapsUrl ?? this.mapsUrl,
+    latitude: latitude ?? this.latitude,
+    longitude: longitude ?? this.longitude,
     logoPath: clearLogo ? null : (logoPath ?? this.logoPath),
     coverPath: clearCover ? null : (coverPath ?? this.coverPath),
     subscribedUntil: subscribedUntil ?? this.subscribedUntil,

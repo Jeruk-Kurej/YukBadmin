@@ -10,6 +10,7 @@ import '../../../core/widgets/night_search.dart';
 import '../../../core/widgets/tab_back.dart' show YbFresh, YbFreshRow;
 import '../../../core/widgets/yb_brand.dart';
 import '../../../core/widgets/yb_widgets.dart';
+import '../../location/pages/nearest_link.dart';
 import '../../location/state/location_providers.dart';
 import '../data/pb_models.dart';
 import '../data/join_request.dart';
@@ -375,16 +376,7 @@ class _NearestFrom extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final from = ref.watch(playerLocationProvider);
-    void choose() => context.push('/lokasi');
-    if (from != null) {
-      return YbTextLink(
-        icon: Icons.place_outlined,
-        lead: 'Terdekat dari',
-        // Titik tanpa alamat tidak punya nama yang enak dibaca.
-        label: from.area.isEmpty ? 'lokasimu' : from.name,
-        onPressed: choose,
-      );
-    }
+    if (from != null) return NearestLink(from);
     return Padding(
       padding: const EdgeInsets.only(top: 12),
       child: YbGroup(
@@ -393,7 +385,7 @@ class _NearestFrom extends ConsumerWidget {
             icon: Icons.near_me_outlined,
             title: 'Cari yang terdekat',
             subtitle: 'Isi lokasimu untuk melihat jaraknya.',
-            onTap: choose,
+            onTap: () => context.push('/lokasi'),
           ),
         ],
       ),

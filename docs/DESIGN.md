@@ -284,6 +284,8 @@ Label status di baris daftar diisi lewat `tag`, bukan `trailing`, supaya ikut tu
 - **Pilihan yang kosong tidak ditawarkan.** Filter jarak hanya memuat jarak yang ada PB-nya.
 - **Atribusi OpenStreetMap** cukup tulisan kecil "© OpenStreetMap" di sudut peta (`OsmCredit`), tanpa kotak. Jangan dihapus atau disembunyikan, karena itu syarat memakai gambar petanya. Hasil pencarian tempat tidak memakai tulisan ini.
 - **Peta bisa di-zoom** dengan mencubit atau mengetuk dua kali, tanpa tombol + dan −.
+- **Daftar yang urut dari yang terdekat** (Cari PB dan Perlengkapan) menulis tempat asalnya di atas daftar lewat `NearestLink`: "Terdekat dari …". Yang belum punya titik di peta ada di akhir, bukan disembunyikan.
+- **Tempat toko** ditulis lewat `shopPlace`. Di kartu produk cukup kota dan jaraknya, karena kartunya sempit. Di halaman toko dan detail produk ditulis lengkap: "Sukolilo, Surabaya · 4,2 km".
 
 ### Menghapus (24 Desember 2026)
 
