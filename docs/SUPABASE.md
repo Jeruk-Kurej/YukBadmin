@@ -251,6 +251,17 @@ Jalankan sebelum membagikan APK yang baru. APK baru tetap bisa dipakai tanpa fil
 
 Uji di Postgres sementara: `supabase/tests/ringan_test.sql` (32 pemeriksaan).
 
+## Titik toko di peta (30 Desember 2026)
+
+Migrasi `20261230090000_titik_toko.sql`. Memasang: SQL Editor → jalankan file itu sekali. Tidak perlu deploy ulang Edge Function. Aman dijalankan ulang, dan app versi lama tetap jalan.
+
+**Jalankan sebelum membagikan APK yang baru.** App yang baru mengirim titik tokonya, jadi tanpa kolom ini profil toko tidak bisa disimpan.
+
+- **Kolom `latitude` dan `longitude` di `shops`**, untuk jarak di Perlengkapan. Yang bisa mengisinya hanya pemilik toko dan admin, sama seperti isian profil lainnya.
+- **Toko lama** yang link Google Maps-nya panjang langsung diisi dari link itu. Link pendek (`maps.app.goo.gl`) tidak memuat titiknya, jadi kolomnya tetap kosong sampai pemiliknya memilih lokasinya lagi di Profil toko. Selama kosong, tokonya tetap tampil tanpa jarak. Melihat yang masih kosong: `select name, district from public.shops where latitude is null;`
+
+Uji di Postgres sementara: `supabase/tests/titik_toko_test.sql` (10 pemeriksaan).
+
 ## Galeri gambar Tahukah Kamu? (25 Desember 2026)
 
 Berkasnya di Storage: bucket `artikel-media`, folder `galeri`. Bucket itu publik, jadi gambarnya terbaca semua orang, tetapi daftarnya hanya bisa dilihat admin. Menambah gambar: buka Storage, pilih `artikel-media`, masuk ke `galeri`, lalu unggah berkasnya (webp, png, atau jpg). Nama berkas jadi sebutannya di app. Jangan mengganti nama atau menghapus gambar yang sudah dipakai artikel.

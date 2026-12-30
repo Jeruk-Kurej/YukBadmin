@@ -4,8 +4,8 @@ import 'package:latlong2/latlong.dart' show Distance, Haversine, LatLng;
 
 import '../../pb/data/pb_models.dart';
 
-/// Tempat asal pemain saat mencari PB. Titiknya hanya disimpan di HP; yang
-/// dikirim ke server paling banyak [area], lewat halaman Preferensi.
+/// Tempat asal pemain saat mencari PB dan toko. Titiknya hanya disimpan di HP;
+/// yang dikirim ke server paling banyak [area], lewat halaman Preferensi.
 class PlayerLocation {
   const PlayerLocation({
     required this.latitude,
@@ -29,11 +29,14 @@ class PlayerLocation {
   /// Yang ditulis di layar.
   String get label => area.isEmpty ? name : area;
 
-  /// Jarak ke [pb] seperti yang tertulis di layar ([formatKm]). Null kalau
-  /// PB-nya belum punya titik di peta.
-  double? kmToPb(Pb pb) => pb.latitude == null || pb.longitude == null
+  /// Jarak ke sebuah titik seperti yang tertulis di layar ([formatKm]). Null
+  /// kalau PB atau tokonya belum punya titik di peta.
+  double? kmTo(double? toLatitude, double? toLongitude) =>
+      toLatitude == null || toLongitude == null
       ? null
-      : shownKm(distanceKm(latitude, longitude, pb.latitude!, pb.longitude!));
+      : shownKm(distanceKm(latitude, longitude, toLatitude, toLongitude));
+
+  double? kmToPb(Pb pb) => kmTo(pb.latitude, pb.longitude);
 
   static PlayerLocation? fromJson(Object? json) {
     if (json == null) return null;

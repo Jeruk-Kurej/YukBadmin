@@ -4,7 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/widgets/fit_text.dart' show YbFitText;
+import '../../../core/widgets/fit_text.dart'
+    show YbFitLabel, YbFitText, ybWithText;
 import '../../../core/widgets/shared.dart';
 import '../../../core/widgets/tab_back.dart' show YbFresh, YbFreshRow;
 import '../../../app/theme.dart';
@@ -12,6 +13,9 @@ import '../../../app/tours.dart';
 import '../../../core/widgets/yb_brand.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../../auth/guest_gate.dart';
+import '../../location/data/player_location.dart';
+import '../../location/pages/nearest_link.dart';
+import '../../location/state/location_providers.dart';
 import '../../shop/data/stats_models.dart';
 import '../../shop/pages/seen_once.dart';
 import '../data/gear_models.dart';
@@ -23,6 +27,16 @@ import '../../../core/widgets/photo.dart' show PhotoCounter;
 YbTag stockTag(bool inStock, {bool service = false}) => inStock
     ? const YbTag('Tersedia', tone: YbTagTone.success)
     : YbTag(service ? 'Penuh' : 'Habis', tone: YbTagTone.warning);
+
+/// "Sukolilo, Surabaya · 4,2 km". Jaraknya ada kalau lokasi pemain sudah diisi
+/// dan tokonya punya titik di peta. [short]: kotanya saja, untuk kartu sempit.
+String shopPlace(Shop shop, PlayerLocation? from, {bool short = false}) {
+  final place = short ? shop.city : shop.district;
+  final km = from?.kmTo(shop.latitude, shop.longitude);
+  if (km == null) return place;
+  // Spasi tak-putus: angkanya tidak terpisah dari satuannya saat turun baris.
+  return '$place\u00A0· ${formatKm(km).replaceAll(' ', '\u00A0')}';
+}
 
 /// Membuka detail produk. Tamu diminta masuk dulu: daftar perlengkapan boleh
 /// dilihat tanpa akun, isinya tidak.
@@ -49,12 +63,18 @@ class ProductCard extends StatelessWidget {
   const ProductCard({
     super.key,
     required this.product,
-    this.shopName,
+    this.shop,
+    this.from,
     this.source = StatSource.perlengkapan,
   });
 
   final Product product;
-  final String? shopName;
+
+  /// Null di halaman tokonya sendiri.
+  final Shop? shop;
+
+  /// Lokasi pemain, untuk jarak ke tokonya.
+  final PlayerLocation? from;
 
   /// Layar tempat kartu ini tampil, untuk Statistik Pengunjung toko.
   final StatSource source;
@@ -134,25 +154,21 @@ class ProductCard extends StatelessWidget {
                       maxLines: 3,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    if (shopName != null) ...[
+                    if (shop case final shop?) ...[
                       const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.storefront_outlined,
-                            size: 14,
-                            color: YbColors.muted,
-                          ),
-                          const SizedBox(width: 4),
-                          Expanded(
-                            child: Text(
-                              shopName!,
-                              style: YbText.label(),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
+                      _CardLine(
+                        Icons.storefront_outlined,
+                        Text(
+                          shop.name,
+                          style: YbText.label(),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      _CardLine(
+                        Icons.place_outlined,
+                        _PlaceText(shopPlace(shop, from, short: true)),
                       ),
                     ],
                   ],
@@ -164,6 +180,44 @@ class ProductCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Keterangan kecil berikon di kartu produk.
+class _CardLine extends StatelessWidget {
+  const _CardLine(this.icon, this.text);
+
+  final IconData icon;
+  final Widget text;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Icon(icon, size: 14, color: YbColors.muted),
+      const SizedBox(width: 4),
+      Expanded(child: text),
+    ],
+  );
+}
+
+/// Kota dan jaraknya, turun baris per kata. Kata yang lebih lebar dari
+/// kartunya mengecil, jadi "Probolinggo" tidak patah di huruf besar.
+class _PlaceText extends StatelessWidget {
+  const _PlaceText(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: text,
+    excludeSemantics: true,
+    child: Wrap(
+      spacing: ybWithText(context, 3),
+      children: [
+        for (final word in text.split(' '))
+          YbFitLabel(word, style: YbText.label()),
+      ],
+    ),
+  );
 }
 
 /// Label harga bergaya stiker: limau, tepi dan bayangan padat, sedikit miring.
@@ -203,7 +257,8 @@ class _PriceTag extends StatelessWidget {
 /// yang terlihat, bukan semua produk sekaligus.
 List<Widget> productRows(
   List<Product> products, {
-  Map<String, String>? shopNames,
+  Map<String, Shop> shops = const {},
+  PlayerLocation? from,
   StatSource source = StatSource.perlengkapan,
 }) => [
   for (var i = 0; i < products.length; i += 2)
@@ -220,7 +275,8 @@ List<Widget> productRows(
                   child: j < products.length
                       ? ProductCard(
                           product: products[j],
-                          shopName: shopNames?[products[j].shopId],
+                          shop: shops[products[j].shopId],
+                          from: from,
                           source: source,
                         )
                       : const SizedBox.shrink(),
@@ -254,9 +310,15 @@ class _GearFeedPageState extends ConsumerState<GearFeedPage> {
   @override
   Widget build(BuildContext context) {
     final products = ref.watch(productsProvider);
-    final shops = ref.watch(shopsProvider).value ?? const <Shop>[];
-    final shopNames = {for (final s in shops) s.id: s.name};
+    final shops = {
+      for (final s in ref.watch(shopsProvider).value ?? const <Shop>[]) s.id: s,
+    };
+    final from = ref.watch(playerLocationProvider);
+    final km = {
+      for (final s in shops.values) s.id: ?from?.kmTo(s.latitude, s.longitude),
+    };
     final q = _search.text.trim().toLowerCase();
+    const gap = SizedBox(height: 16);
     Widget pad(Widget child) => Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: child,
@@ -344,10 +406,13 @@ class _GearFeedPageState extends ConsumerState<GearFeedPage> {
                   ],
                 ),
               ),
-              const SizedBox(height: 16),
               ...products.when(
-                loading: () => [pad(const YbListSkeleton(itemHeight: 140))],
+                loading: () => [
+                  gap,
+                  pad(const YbListSkeleton(itemHeight: 140)),
+                ],
                 error: (_, _) => [
+                  gap,
                   pad(
                     YbEmptyState(
                       icon: Icons.cloud_off_outlined,
@@ -359,25 +424,33 @@ class _GearFeedPageState extends ConsumerState<GearFeedPage> {
                   ),
                 ],
                 data: (all) {
-                  final shown =
-                      all
-                          .where(
-                            (p) => _category == null || p.category == _category,
-                          )
-                          .where(
-                            (p) =>
-                                q.isEmpty ||
-                                '${p.name} ${p.category.label} ${shopNames[p.shopId] ?? ''}'
-                                    .toLowerCase()
-                                    .contains(q),
-                          )
-                          .toList()
-                        ..sort((a, b) {
-                          if (a.inStock != b.inStock) return a.inStock ? -1 : 1;
-                          return a.name.compareTo(b.name);
-                        });
+                  bool matches(Product p) {
+                    if (_category != null && p.category != _category) {
+                      return false;
+                    }
+                    if (q.isEmpty) return true;
+                    final shop = shops[p.shopId];
+                    final words = [
+                      p.name,
+                      p.category.label,
+                      ?shop?.name,
+                      ?shop?.district,
+                    ];
+                    return words.join(' ').toLowerCase().contains(q);
+                  }
+
+                  double far(Product p) => km[p.shopId] ?? double.infinity;
+                  // Yang ada stoknya dulu, lalu yang terdekat. Toko yang belum
+                  // punya titik di peta menyusul.
+                  final shown = all.where(matches).toList()
+                    ..sort((a, b) {
+                      if (a.inStock != b.inStock) return a.inStock ? -1 : 1;
+                      final near = far(a).compareTo(far(b));
+                      return near != 0 ? near : a.name.compareTo(b.name);
+                    });
                   if (shown.isEmpty) {
                     return [
+                      gap,
                       pad(
                         YbEmptyState(
                           icon: Icons.search_off_rounded,
@@ -393,7 +466,14 @@ class _GearFeedPageState extends ConsumerState<GearFeedPage> {
                       ),
                     ];
                   }
-                  return productRows(shown, shopNames: shopNames);
+                  final onMap = shown.any(
+                    (p) => shops[p.shopId]?.latitude != null,
+                  );
+                  return [
+                    // Tautannya sudah punya jarak sendiri di atas dan bawah.
+                    if (onMap) pad(_NearestFrom(from)) else gap,
+                    ...productRows(shown, shops: shops, from: from),
+                  ];
                 },
               ),
             ],
@@ -402,6 +482,23 @@ class _GearFeedPageState extends ConsumerState<GearFeedPage> {
       ),
     );
   }
+}
+
+/// Tempat asal urutan produknya, atau ajakan mengisinya kalau belum ada.
+class _NearestFrom extends StatelessWidget {
+  const _NearestFrom(this.from);
+
+  final PlayerLocation? from;
+
+  @override
+  Widget build(BuildContext context) => switch (from) {
+    final from? => NearestLink(from),
+    null => YbTextLink(
+      icon: Icons.near_me_outlined,
+      label: 'Urutkan dari yang terdekat',
+      onPressed: () => context.push('/lokasi'),
+    ),
+  };
 }
 
 /// Pintasan saran perlengkapan: satu baris berikon di kepala halaman.

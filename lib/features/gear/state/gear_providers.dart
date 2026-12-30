@@ -223,9 +223,10 @@ class OwnShopNotifier extends Notifier<OwnShopState> {
     final id = await backend.apply(pending);
     if (!ref.mounted) return;
     state = OwnShopState(shop: pending.copyWith(id: id));
-    // Jam per hari, logo, dan sampul disimpan setelah tokonya ada. Kalau ini
-    // gagal, pengajuannya tetap terkirim.
+    // Jam per hari, titik di peta, logo, dan sampul disimpan setelah tokonya
+    // ada. Kalau ini gagal, pengajuannya tetap terkirim.
     if (shop.openingHours != null ||
+        shop.latitude != null ||
         isLocalPhoto(shop.logoPath) ||
         isLocalPhoto(shop.coverPath)) {
       _shopDirty = true;
