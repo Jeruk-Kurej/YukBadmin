@@ -91,6 +91,8 @@ abstract final class CacheKeys {
   static const joinStatus = 'v1.joinStatus';
   static const accountId = 'v1.accountId';
   static const moderations = 'v1.moderations';
+  static const location = 'v1.location';
+  static const recentLocations = 'v1.recentLocations';
 
   /// Yang disimpan per akun (lihat `accountCacheKey`). Semuanya dibuang saat
   /// akunnya dihapus.
@@ -118,6 +120,8 @@ abstract final class CacheKeys {
     trialReminderDismissed,
     pendingPayments,
     accountId,
+    location,
+    recentLocations,
   ];
 }
 

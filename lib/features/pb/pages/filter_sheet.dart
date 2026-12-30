@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
 import '../../../core/widgets/yb_widgets.dart';
+import '../../location/data/player_location.dart' show kmChoices;
+import '../../location/state/location_providers.dart';
 import '../data/pb_models.dart';
 import '../state/providers.dart';
 import 'level_guide.dart';
@@ -41,7 +44,16 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
   @override
   Widget build(BuildContext context) {
     final all = ref.watch(pbListProvider).value ?? const <Pb>[];
-    final matchCount = all.where(_draft.matches).length;
+    final from = ref.watch(playerLocationProvider);
+    // "5 km" dari tempat lama belum tentu ada isinya di tempat baru.
+    ref.listen(
+      playerLocationProvider,
+      (_, _) => setState(() => _draft = _draft.copyWith(clearMaxKm: true)),
+    );
+    final distances = from == null
+        ? const <int>[]
+        : ({...kmChoices(all, from), ?_draft.maxKm}.toList()..sort());
+    final matchCount = all.where((pb) => _draft.matches(pb, from)).length;
 
     return SafeArea(
       child: ConstrainedBox(
@@ -99,6 +111,38 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                     ],
                   ),
                   const SizedBox(height: 20),
+                  if (from == null || distances.isNotEmpty) ...[
+                    _label('Jarak'),
+                    if (from == null)
+                      YbTextLink(
+                        label: 'Isi lokasimu',
+                        onPressed: () => context.push('/lokasi'),
+                      )
+                    else ...[
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final km in [null, ...distances])
+                            YbChoiceChip(
+                              label: km == null ? 'Semua' : '$km km',
+                              semanticLabel: km == null
+                                  ? 'Semua jarak'
+                                  : 'Paling jauh $km km',
+                              selected: _draft.maxKm == km,
+                              onTap: () => setState(
+                                () => _draft = _draft.copyWith(
+                                  maxKm: km,
+                                  clearMaxKm: km == null,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                    const SizedBox(height: 20),
+                  ],
                   _label('Jenis member'),
                   const SizedBox(height: 8),
                   Wrap(

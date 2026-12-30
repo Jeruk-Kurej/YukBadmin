@@ -23,7 +23,7 @@ Proyek mata kuliah DEPD, Universitas Ciputra, Tim OHEB: Hanzelius (PM), Bryan Ca
 
 | Masalah di lapangan | Siapa yang merasakan | Jawaban YukBadmin |
 |---|---|---|
-| Pemain baru tidak tahu PB mana yang cocok dengan level, lokasi, dan harinya. Info PB tersebar di grup WhatsApp dan dari mulut ke mulut. | Pemain | Cari PB dengan filter level F–S, area, hari, dan jenis member; peta; kartu "Cocok untukmu?"; penjelasan arti level. |
+| Pemain baru tidak tahu PB mana yang cocok dengan level, lokasi, dan harinya. Info PB tersebar di grup WhatsApp dan dari mulut ke mulut. | Pemain | Cari PB urut dari yang terdekat, dengan filter level F–S, jarak, hari, dan jenis member; peta; kartu "Cocok untukmu?"; penjelasan arti level. |
 | Pemain baru sungkan menghubungi pengurus yang tidak dikenal. | Pemain | Tombol "Tanya" dengan pesan WhatsApp yang sudah disiapkan dan kalimat penenang; atau "Gabung" lewat permintaan di app. |
 | Pengurus mencatat member, kehadiran, dan iuran di buku, chat, atau Sheets, sehingga mudah salah dan sulit menagih. | Pengurus PB | Kelola PB: member, jadwal, kehadiran, iuran per sesi, bukti transfer, pengingat WhatsApp, impor catatan lama (teks atau foto dengan AI). |
 | Member tidak tahu jadwal, siapa yang ikut, dan status iurannya sendiri. | Member PB | PB-ku: jadwal, konfirmasi ikut, daftar tunggu, Iuranku, kirim bukti transfer, ajukan pengembalian. |
@@ -56,7 +56,8 @@ Peran aktif dipilih lewat dropdown mode di Akun. Setiap mode punya tab bar sendi
 - **Supabase**: Auth (Google dan email), Postgres dengan Row Level Security, Storage untuk foto, Realtime, dan Edge Functions.
 - **Midtrans Snap Sandbox** untuk pembayaran promosi lomba dan paket toko.
 - **Gemini** (`gemini-3.5-flash-lite`) lewat Edge Function `baca-catatan` untuk membaca foto catatan.
-- **OpenStreetMap**: ubin peta lewat `flutter_map`, pencarian lokasi lewat Nominatim.
+- **OpenStreetMap**, tanpa kunci API: gambar peta lewat `flutter_map`, alamat lewat Nominatim, dan saran tempat selagi mengetik lewat Photon.
+- **`geolocator`** untuk lokasi HP, hanya saat pemain memintanya.
 - Font dibundel: Bricolage Grotesque (judul), Plus Jakarta Sans (isi), Barlow Condensed (angka papan skor).
 - Paket penting lain: `image_picker` + `image_cropper` (foto dengan pilihan rasio), `flutter_local_notifications` (notifikasi HP), `shared_preferences` (cache).
 
@@ -134,9 +135,10 @@ Tiga poster saat app pertama kali dibuka di HP itu: "Cari" (cari PB), "Main" (ja
 ### 5.4 Preferensi main (`/preferensi`)
 
 - Muncul sekali per akun setelah masuk pertama kali (bisa "Lewati"), dan bisa diubah dari Akun.
-- Isian: **level** dipilih per huruf F sampai S dalam tiga kelompok (Baru mulai F–E, Menengah D–C, Mahir B–S) dengan keterangan arti huruf yang dipilih; **area** (pull-down gaya iOS); **hari main**.
+- Isian: **level** dipilih per huruf F sampai S dalam tiga kelompok (Baru mulai F–E, Menengah D–C, Mahir B–S) dengan keterangan arti huruf yang dipilih; **lokasi** (membuka halaman Pilih lokasi, lihat 6.2); **hari main**.
+- Yang tampil di profil hanya kecamatan dan kotanya. Lokasi baru dipakai setelah disimpan.
 - Pemain yang melewati preferensi dianggap level F.
-- Preferensi dipakai untuk menyaring dan menandai PB yang cocok.
+- Level dan hari main dipakai untuk menandai dan mengurutkan PB yang cocok.
 
 ### 5.5 Tur aplikasi
 
@@ -166,7 +168,14 @@ Tiket sesi: potongan tanggal limau, garis sobekan, badan biru malam dengan foto 
 ### 6.2 Cari PB (`/cari`, `/cari/peta`)
 
 - Kolom cari, chip filter, dan daftar kartu PB (`PbPhotoCard`: foto dengan gradasi, label kuota, level besar di kanan atas, nama, jadwal, iuran, jumlah dan jenis member). Daftar dibagi 5 PB per halaman. Di bawahnya ada navigasi halaman: nomor halaman aktif bisa diketik, dan titik-titik (…) bisa ditekan untuk memilih halaman; mengganti filter kembali ke halaman 1. Daftar Member di mode Pengurus memakai pola yang sama, 10 member per halaman.
-- **Filter** (lembar bawah): level F–S (kotak sama lebar), area, waktu dan hari, jenis member (tetap, insidental, semua). Reset berupa teks. Label "Level" punya ikon "?" yang membuka "Arti level" (half sheet).
+- **Urutan**: dari PB yang terdekat dengan lokasi pemain, di kota mana pun. Kartunya menulis "Kecamatan, Kota · 4,2 km". Yang sama jauhnya diurutkan menurut level dan hari main. Lokasi belum diisi: urut yang paling cocok dulu, dan ada ajakan "Cari yang terdekat" di atas daftar. PB tanpa titik di peta ada di akhir.
+- **Pilih lokasi** (`/lokasi`, dibuka dari "Terdekat dari …"), ada tiga cara:
+  1. **Lokasi saat ini**: memakai GPS HP. Izinnya baru diminta saat baris ini ditekan. Kalau ditolak atau GPS-nya mati, ada tautan ke pengaturan HP, dan dicoba lagi sendiri setelah kembali. Kalau yang ditolak hanya "Akurasi Lokasi" dari Google, GPS-nya tetap dipakai.
+  2. **Mengetik nama tempat**, tidak harus nama jalan: kampus, GOR, mal, kecamatan, atau kota. Saran muncul mulai huruf ketiga. GOR tempat main PB yang terdaftar juga ketemu walau belum ada di OpenStreetMap. Link Google Maps bisa ditempel.
+  3. **Pilih di peta**: geser dan cubit peta sampai pinnya pas, lalu "Pakai lokasi ini".
+
+  Lima lokasi terakhir tersimpan dan bisa dihapus. Titik lokasinya hanya ada di HP, tidak dikirim ke server YukBadmin. Untuk membaca alamatnya, titik yang sudah dibulatkan sekitar 100 meter ditanyakan ke OpenStreetMap.
+- **Filter** (lembar bawah): level F–S (kotak sama lebar), jarak (Semua, 5, 10, atau 25 km; yang belum ada PB-nya tidak ditawarkan), waktu dan hari, jenis member (tetap, insidental, semua). Reset berupa teks. Label "Level" punya ikon "?" yang membuka "Arti level" (half sheet).
 - **Peta** adalah subhalaman: pin berikon kok, pin terpilih merah dengan nama, kartu PB di bawah, tombol "Cari di area ini" setelah peta digeser.
 
 ### 6.3 Detail PB (`/pb/:id`)
@@ -175,7 +184,7 @@ Tiket sesi: potongan tanggal limau, garis sobekan, badan biru malam dengan foto 
 - Strip angka papan skor: tempat terisi, iuran per sesi, sesi per minggu.
 - Kartu "Cocok untukmu?" berdasarkan preferensi.
 - Jadwal latihan rutin, lokasi GOR, galeri foto, tahun berdiri, tanda "pakai tes level".
-- **Daftar member opt-in**: hanya pemain yang menyalakan "Profilku terlihat member lain" yang tampil (nama, level, area, hari main, gaya main). Sisanya dihitung saja ("12 member lain memilih tidak menampilkan profilnya"). Jenis member dan kontak tidak pernah ditampilkan.
+- **Daftar member opt-in**: hanya pemain yang menyalakan "Profilku terlihat member lain" yang tampil (nama, level, kecamatan dan kota, hari main, gaya main). Sisanya dihitung saja ("12 member lain memilih tidak menampilkan profilnya"). Jenis member dan kontak tidak pernah ditampilkan.
 - Bar bawah: **Tanya** (tombol bergaris, membuka lembar dengan pesan WhatsApp siap kirim) dan **Gabung** (tombol utama, mengirim permintaan gabung di app).
 
 ### 6.4 Gabung PB dan status
@@ -261,7 +270,7 @@ Di Beranda berupa kartu yang digeser; "Lihat semua" membuka daftar dua kolom (sa
 ### 7.1 Daftarkan PB (`/daftar-pb`)
 
 Tiga langkah dengan bilah progres, dan tombol "Buat sekarang" di langkah pertama untuk membuat PB dengan nilai awal lalu melengkapinya nanti.
-- Isian: nama PB, logo, tahun berdiri, **Tempat main** (satu kolom: cari nama tempat atau tempel link Google Maps; nama, kecamatan, dan wilayah terisi otomatis), rentang level, pakai tes level, iuran per sesi, jadwal mingguan, WhatsApp, deskripsi, foto.
+- Isian: nama PB, logo, tahun berdiri, **Tempat main** (satu kolom: cari nama tempat atau tempel link Google Maps; nama, kecamatan, dan kota terisi otomatis), rentang level, pakai tes level, iuran per sesi, jadwal mingguan, WhatsApp, deskripsi, foto.
 - Langkah 3 menampilkan pratinjau kartu seperti di Cari PB, lalu ringkasan yang bisa ditekan untuk mengubah.
 - Galat isian hilang sendiri saat diperbaiki.
 

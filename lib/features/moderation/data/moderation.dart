@@ -1,3 +1,4 @@
+import '../../location/data/place_name.dart';
 import '../../pb/data/pb_models.dart' show Pb;
 
 /// Lama masa batal setelah PB atau toko dihapus pemiliknya. Sama dengan
@@ -152,7 +153,7 @@ class AdminPb {
     name: r['name']! as String,
     venue: r['venue']! as String,
     district: r['district']! as String,
-    area: r['area']! as String,
+    area: cityName(r['area']! as String),
     managerName: r['manager_name']! as String,
     managerWhatsapp: r['manager_whatsapp']! as String,
     members: r['member_count']! as int,
