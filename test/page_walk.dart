@@ -15,6 +15,8 @@ import 'package:yukbadmin/features/club/data/club_repository.dart';
 import 'package:yukbadmin/features/club/state/club_providers.dart';
 import 'package:yukbadmin/features/gear/data/gear_models.dart';
 import 'package:yukbadmin/features/gear/state/gear_providers.dart';
+import 'package:yukbadmin/features/location/data/player_location.dart';
+import 'package:yukbadmin/features/location/state/location_providers.dart';
 import 'package:yukbadmin/features/manage/data/manager_invite.dart';
 import 'package:yukbadmin/features/manage/state/manage_providers.dart';
 import 'package:yukbadmin/features/manage/state/manager_invites.dart';
@@ -183,6 +185,19 @@ class PageWalk {
     );
     c = ProviderScope.containerOf(tester.element(find.byType(YukBadminApp)));
     if (who != PageRole.guest) c.read(sessionProvider.notifier).signInDemo();
+    // Jaraknya ikut tertulis di kartu PB, produk, dan toko.
+    if (!fresh) {
+      c
+          .read(playerLocationProvider.notifier)
+          .set(
+            PlayerLocation(
+              latitude: -6.2088,
+              longitude: 106.8456,
+              name: longNames ? 'GOR Universitas Negeri Jakarta' : 'GOR Tebet',
+              area: 'Setiabudi, Jakarta Selatan',
+            ),
+          );
+    }
     await tester.pumpAndSettle();
     if (who == PageRole.manager) await _seedPb();
     if (who == PageRole.shop) await _seedShop();
@@ -230,7 +245,9 @@ class PageWalk {
             ? 'Toko Perlengkapan Bulutangkis Kertajaya'
             : 'Toko Raket Kertajaya',
         address: 'Jalan Kertajaya 12, Surabaya',
-        district: 'Gubeng',
+        district: 'Gubeng, Surabaya',
+        latitude: -7.2795,
+        longitude: 112.7639,
         whatsapp: '6282199990000',
         hours: 'Setiap hari 09.00–21.00',
         description: 'Raket, sepatu, dan senar untuk pemain komunitas.',

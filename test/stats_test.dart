@@ -5,6 +5,9 @@ import 'package:yukbadmin/app/router.dart';
 import 'package:yukbadmin/core/widgets/yb_widgets.dart' show YbSwitch;
 import 'package:yukbadmin/features/account/state/phone_alerts.dart';
 import 'package:yukbadmin/features/gear/data/gear_models.dart';
+import 'package:yukbadmin/features/gear/pages/gear_feed_page.dart';
+import 'package:yukbadmin/features/location/data/player_location.dart';
+import 'package:yukbadmin/features/location/state/location_providers.dart';
 import 'package:yukbadmin/features/manage/state/manage_providers.dart'
     show nowProvider;
 import 'package:yukbadmin/features/gear/state/gear_providers.dart';
@@ -301,6 +304,36 @@ void main() {
             .every((e) => e.source == StatSource.perlengkapan),
         isTrue,
       );
+      await close(tester);
+    });
+
+    testWidgets('produk yang naik karena urutannya berubah ikut dicatat', (
+      tester,
+    ) async {
+      final repo = _FakeStats();
+      final c = await start(tester, repo);
+      c.read(routerProvider).go('/perlengkapan');
+      await tester.pumpAndSettle();
+      // Dekat Smash Corner, jadi produknya pindah ke kartu teratas.
+      c
+          .read(playerLocationProvider.notifier)
+          .set(
+            const PlayerLocation(
+              latitude: -7.2775,
+              longitude: 112.7811,
+              name: 'Kertajaya Indah',
+              area: 'Mulyorejo, Surabaya',
+            ),
+          );
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 6));
+      final seen = {
+        for (final row in repo.batches.expand((b) => b)) row.productId,
+      };
+      final cards = tester.widgetList<ProductCard>(find.byType(ProductCard));
+      expect([
+        for (final card in cards) card.product.id,
+      ], everyElement(isIn(seen)));
       await close(tester);
     });
   });
