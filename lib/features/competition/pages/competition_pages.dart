@@ -129,7 +129,7 @@ class CompetitionListPage extends ConsumerWidget {
                     subtitle:
                         'Tampil di Beranda pemain, '
                         '${formatRupiah(Pricing.competitionPromo)} sekali bayar',
-                    onTap: () => context.push('/info-lomba/promosi'),
+                    onTap: () => context.push('/lombaku'),
                   ),
                 ],
               ),

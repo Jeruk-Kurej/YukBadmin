@@ -1,6 +1,17 @@
 # YukBadmin: status dan konteks project
 
-Terakhir diperbarui: 29 Desember 2026, oleh Hanzelius. Sebelumnya oleh Bryan.
+Terakhir diperbarui: 30 Desember 2026, oleh Hanzelius. Sebelumnya oleh Bryan.
+
+## Pembaruan 30 Desember 2026: Info lomba selalu ada di Beranda
+
+Dari masukan Hanzelius: orang bingung mencari lomba karena yang terlihat hanya Lombaku di Akun. Seksi Info lomba sebenarnya sudah ada di Beranda, tetapi hilang selama belum ada lomba yang tayang.
+
+- **Info lomba** selalu tampil di atas Tips Legenda. Kalau kosong, tertulis "Belum ada lomba" dan "Lomba baru muncul di sini."
+- **Tautan "Punya lomba? Promosikan di sini"** ada di bawahnya, baik kosong maupun berisi, dan membuka Lombaku. Baris "Promosikan lombamu" di halaman Info lomba juga ke sana, jadi promosi selalu dimulai dari satu tempat dan statusnya langsung terlihat.
+- **Gagal dimuat** tidak lagi terlihat seperti tidak ada lomba. Ada tulisan sendiri dan "Coba lagi".
+- **Akun dan Lombaku tidak berubah**, begitu juga server. Skenario UAT lomba tetap sama.
+- **Dibetulkan juga:** satu tes pengurus gagal setiap hari Rabu karena memakai jam sungguhan. Sekarang jamnya tetap. Appnya sendiri tidak salah.
+- **Hasil:** 1.590 tes lolos dan `flutter analyze` bersih. Tampilannya sudah dilihat di mode terang, gelap, dan HP kecil. APK-nya sudah dipasang menimpa versi lama di emulator Android dan dibuka sebagai tamu dengan data server: kosong, tanpa internet, dan pulih sendiri begitu internet kembali. Belum dicoba di HP sungguhan.
 
 ## Pembaruan 29 Desember 2026: ajakan pengurus di Beranda, dan ganti mode tetap di Akun
 

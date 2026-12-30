@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../app/platform.dart' show ybMinTap;
 import '../../../app/theme.dart';
 import '../../../core/widgets/photo.dart' show YbPhoto;
 import '../../../core/widgets/shared.dart';
@@ -142,7 +143,8 @@ class CompetitionCard extends ConsumerWidget {
   }
 }
 
-/// Seksi Info lomba di Beranda. Tidak tampil kalau belum ada lomba.
+/// Seksi Info lomba di Beranda. Tetap tampil walau belum ada lomba, supaya
+/// orang tahu tempat mencarinya dan bahwa lombanya sendiri bisa dipromosikan.
 class CompetitionSection extends ConsumerWidget {
   const CompetitionSection({super.key});
 
@@ -150,43 +152,117 @@ class CompetitionSection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final list = ref.watch(publicCompetitionsProvider).value ?? const [];
-    if (list.isEmpty) return const SizedBox.shrink();
+    final async = ref.watch(publicCompetitionsProvider);
+    // Selama belum diketahui, jangan menyebut belum ada lomba.
+    final known = async.hasValue;
+    if (!known && !async.hasError) return const SizedBox.shrink();
+    final list = async.value ?? const <Competition>[];
     final cardWidth = (MediaQuery.sizeOf(context).width * 0.78).clamp(
       240.0,
       320.0,
     );
+    const side = EdgeInsets.symmetric(horizontal: 16);
     return Padding(
       padding: const EdgeInsets.only(top: 28),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: side,
             child: YbSectionTitle(
               'Info lomba',
-              action: 'Lihat semua',
+              action: list.isEmpty ? null : 'Lihat semua',
               onAction: () => context.push('/info-lomba'),
             ),
           ),
           const SizedBox(height: 10),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final (i, c) in list.take(_max).indexed) ...[
-                    if (i > 0) const SizedBox(width: 12),
-                    CompetitionCard(competition: c, width: cardWidth),
+          if (list.isNotEmpty)
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: side,
+              child: IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final (i, c) in list.take(_max).indexed) ...[
+                      if (i > 0) const SizedBox(width: 12),
+                      CompetitionCard(competition: c, width: cardWidth),
+                    ],
                   ],
-                ],
+                ),
+              ),
+            )
+          else
+            Padding(
+              padding: side,
+              child: YbEmptyCard(
+                badge: Icon(
+                  known
+                      ? Icons.emoji_events_outlined
+                      : Icons.cloud_off_outlined,
+                  size: 28,
+                  color: YbColors.ink,
+                ),
+                title: known ? 'Belum ada lomba' : 'Info lomba gagal dimuat',
+                message: known
+                    ? 'Lomba baru muncul di sini.'
+                    : 'Periksa koneksi internetmu.',
               ),
             ),
-          ),
+          if (known)
+            _SectionLink(
+              lead: 'Punya lomba?',
+              label: 'Promosikan di sini',
+              onPressed: () => context.push('/lombaku'),
+            )
+          else
+            _SectionLink(
+              label: 'Coba lagi',
+              onPressed: () => ref.invalidate(competitionsProvider),
+            ),
         ],
       ),
     );
   }
+}
+
+/// Tautan di bawah isi seksi, sejajar dengan kartunya.
+class _SectionLink extends StatelessWidget {
+  const _SectionLink({this.lead, required this.label, required this.onPressed});
+
+  /// Pembuka yang tidak bergaris bawah.
+  final String? lead;
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.centerLeft,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      child: TextButton(
+        onPressed: onPressed,
+        style: TextButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+          minimumSize: Size(48, ybMinTap),
+        ),
+        // Kalau tidak muat sebaris, tautannya turun utuh.
+        child: Wrap(
+          spacing: 4,
+          children: [
+            if (lead case final lead?)
+              Text(lead, style: YbText.body(size: 15, color: YbColors.muted)),
+            Text(
+              label,
+              style: YbText.body(
+                size: 15,
+                weight: FontWeight.w700,
+                color: YbColors.primary,
+              ).copyWith(decoration: TextDecoration.underline),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }
