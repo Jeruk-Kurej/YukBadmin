@@ -2,6 +2,20 @@
 
 Terakhir diperbarui: 30 Desember 2026, oleh Hanzelius. Sebelumnya oleh Bryan.
 
+## Pembaruan 30 Desember 2026: toko terdekat dulu
+
+Dari pertanyaan Hanzelius: urutan terdekat di Cari PB dipakai juga untuk toko.
+
+- **Perlengkapan urut dari toko yang terdekat.** Yang stoknya habis tetap di belakang. Dulu urut nama produk. Kartunya menulis kota dan jaraknya, misalnya "Surabaya · 4,2 km".
+- **Lokasinya cukup diisi sekali**, sama dengan Cari PB. Kalau belum diisi, ada tautan "Urutkan dari yang terdekat".
+- **Halaman toko, detail produk, dan hasil saran** juga menulis kota dan jaraknya. Di detail produk, alamat yang panjang diganti kecamatan dan kotanya. Alamat lengkapnya tetap ada di halaman toko.
+- **Toko yang jauh tidak disembunyikan**, dan belum ada filter jarak karena tokonya masih sedikit.
+- **Titik toko disimpan di server.** Dulu yang tersimpan hanya link Google Maps, dan link pendek tidak memuat titiknya. Toko tanpa titik tetap tampil, tanpa jarak.
+- **Dibetulkan juga:** Statistik Pengunjung toko tidak menghitung produk yang baru terlihat setelah pemain mencari, memilih kategori, atau urutannya berubah. Jadi angka "dilihat" sebelumnya terlalu rendah.
+- **Huruf HP yang sangat besar:** nama kota di kartu produk turun baris per kata, tidak patah di tengah. Tes jelajah semua halaman kini memakai lokasi pemain, jadi jaraknya ikut diperiksa di semua ukuran layar.
+- **Server:** jalankan `supabase/migrations/20261230090000_titik_toko.sql` sebelum membagikan APK yang baru. Penjelasannya di `docs/SUPABASE.md`.
+- **Hasil:** 1.725 tes lolos dan `flutter analyze` bersih. Tampilannya sudah dilihat di mode terang, gelap, dan HP kecil dengan huruf besar. SQL-nya sudah diuji di Postgres sementara, juga dengan dijalankan dua kali. APK-nya sudah dicoba di emulator Android sebagai tamu dengan data server yang belum menjalankan SQL ini: toko tetap tampil, tanpa jarak. Belum dicoba: jarak toko dengan data server, HP sungguhan, dan iPhone.
+
 ## Pembaruan 30 Desember 2026 (malam): untuk semua kota, PB terdekat dulu
 
 Dari permintaan Hanzelius: app tidak boleh khusus Surabaya, termasuk urutannya, dan lokasi dipilih seperti di Google Maps.
