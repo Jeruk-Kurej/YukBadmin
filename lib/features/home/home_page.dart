@@ -902,7 +902,7 @@ class _GettingStarted extends ConsumerWidget {
       (
         done: done[0],
         title: 'Atur preferensi main',
-        hint: 'Level, area, dan hari main membantu mencari PB yang cocok.',
+        hint: 'Level, lokasi, dan hari main membantu mencari PB yang cocok.',
         onTap: () => context.push('/preferensi/ubah'),
       ),
       (
@@ -957,7 +957,7 @@ class _GuestStart extends StatelessWidget {
             YbListRow(
               icon: Icons.search_rounded,
               title: 'Cari PB',
-              subtitle: 'Saring menurut level, hari, dan area.',
+              subtitle: 'Lihat yang terdekat, lalu saring level dan harinya.',
               onTap: () => context.go('/cari'),
             ),
             YbListRow(

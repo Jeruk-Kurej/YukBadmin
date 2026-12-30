@@ -2,6 +2,22 @@
 
 Terakhir diperbarui: 30 Desember 2026, oleh Hanzelius. Sebelumnya oleh Bryan.
 
+## Pembaruan 30 Desember 2026 (malam): untuk semua kota, PB terdekat dulu
+
+Dari permintaan Hanzelius: app tidak boleh khusus Surabaya, termasuk urutannya, dan lokasi dipilih seperti di Google Maps.
+
+- **Cari PB urut dari yang terdekat**, di kota mana pun, dan kartunya menulis jaraknya. Dulu ada daftar tetap lima wilayah Surabaya, dan pemain di luar itu tidak punya pilihan.
+- **Pilih lokasi** punya tiga cara: lokasi HP sekarang, mengetik nama tempat (tidak harus nama jalan), atau memilih di peta. Lima lokasi terakhir tersimpan.
+- **Filter jarak** 5, 10, dan 25 km. Yang belum ada PB-nya tidak ditawarkan.
+- **Preferensi** memakai halaman yang sama. Yang tampil di profil hanya kecamatan dan kotanya.
+- **Kecamatan dan kota dibaca lebih tepat di luar Surabaya**, misalnya kabupaten, kota administrasi Jakarta, dan kota besar yang alamatnya ditulis berbeda di OpenStreetMap.
+- **Tombol Google Maps di detail PB** dulu selalu mencari di Surabaya. Sekarang memakai kota PB-nya.
+- **Formulir PB, toko, dan lomba** juga memberi saran untuk nama tempat yang belum lengkap.
+- **Tulisan OpenStreetMap** dihapus dari hasil pencarian. Di peta tinggal "© OpenStreetMap" kecil tanpa kotak, karena itu syarat memakai gambar petanya.
+- **Data lama tetap terbaca.** "Surabaya Timur" dan sejenisnya tampil sebagai "Surabaya". Tidak ada SQL baru.
+- **Batasnya:** jaraknya garis lurus, nama tempat bergantung pada OpenStreetMap, lokasi HP tidak diperbarui sendiri kalau pemain berpindah, dan jam pengingat dari server masih WIB.
+- **Hasil:** 1.708 tes lolos dan `flutter analyze` bersih. APK-nya sudah dicoba di emulator Android sebagai tamu dengan data server: izin lokasi ditolak, diizinkan, dan perkiraan saja, lokasi HP mati, pencarian tempat, peta, tanpa internet, mode terang dan gelap, dan HP kecil dengan huruf besar. Belum dicoba di HP sungguhan dan iPhone.
+
 ## Pembaruan 30 Desember 2026: Info lomba selalu ada di Beranda
 
 Dari masukan Hanzelius: orang bingung mencari lomba karena yang terlihat hanya Lombaku di Akun. Seksi Info lomba sebenarnya sudah ada di Beranda, tetapi hilang selama belum ada lomba yang tayang.

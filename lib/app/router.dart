@@ -57,6 +57,8 @@ import '../features/manage/pages/sessions_page.dart';
 import '../features/manage/pages/usage_page.dart';
 import '../features/manage/state/manage_providers.dart';
 import '../features/pb/pages/detail_page.dart';
+import '../features/location/pages/location_map_page.dart';
+import '../features/location/pages/location_page.dart';
 import '../features/pb/pages/saved_page.dart';
 import '../features/pb/pages/search_page.dart';
 import '../features/pb/state/providers.dart';
@@ -148,7 +150,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       // Baru masuk (misalnya lewat Google) dan belum pernah mengisi
       // preferensi: tampilkan halaman preferensi sekali.
       if (ref.read(pendingPreferencesProvider) &&
-          !location.startsWith('/preferensi')) {
+          !location.startsWith('/preferensi') &&
+          // Dibuka dari halaman preferensi itu sendiri.
+          !location.startsWith('/lokasi')) {
         return '/preferensi';
       }
       if (atLogin) return '/beranda';
@@ -199,6 +203,15 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: 'ubah',
             builder: (_, _) => const PreferencesPage(editing: true),
           ),
+        ],
+      ),
+      _Route(
+        path: '/lokasi',
+        builder: (_, state) => LocationPage(
+          apply: state.uri.queryParameters['untuk'] != 'preferensi',
+        ),
+        routes: [
+          _Route(path: 'peta', builder: (_, _) => const LocationMapPage()),
         ],
       ),
       _Route(path: '/tersimpan', builder: (_, _) => const SavedPage()),

@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show User;
 import '../../../core/data/load_state.dart';
 import '../../../core/data/local_store.dart';
 import '../../../core/data/supabase_config.dart';
+import '../../location/state/location_providers.dart';
 import '../data/pb_codec.dart';
 import '../data/pb_models.dart';
 import '../../manage/state/manage_providers.dart';
@@ -281,7 +282,7 @@ SessionUser? sessionUserFromSupabase(User? user) {
   );
 }
 
-/// Pengaturan privasi: profil (nama, level, area) terlihat sesama member.
+/// Pengaturan privasi: profil (nama, level, kecamatan) terlihat sesama member.
 class ProfilePublicNotifier extends Notifier<bool> {
   @override
   bool build() {
@@ -384,6 +385,11 @@ class FilterNotifier extends Notifier<PbFilter> {
   PbFilter build() {
     // Akun berganti: saringan akun sebelumnya tidak ikut terbawa.
     ref.watch(sessionProvider.select((s) => s?.email));
+    // "Dalam 5 km" dari tempat lama belum tentu ada isinya di tempat baru.
+    ref.listen(
+      playerLocationProvider,
+      (_, _) => state = state.copyWith(clearMaxKm: true),
+    );
     return const PbFilter();
   }
 
@@ -396,18 +402,31 @@ final filterProvider = NotifierProvider<FilterNotifier, PbFilter>(
   FilterNotifier.new,
 );
 
-/// PB yang lolos filter aktif, yang paling cocok dengan preferensi pemain
-/// lebih dulu. Yang sama cocoknya tetap di urutan semula.
+/// PB yang lolos filter aktif, dari yang terdekat dengan lokasi pemain. Yang
+/// sama jauhnya, atau semuanya kalau lokasinya belum diisi: yang paling cocok
+/// dengan preferensi pemain lebih dulu, lalu urutan semula. PB tanpa titik di
+/// peta ada di akhir.
 final filteredPbProvider = Provider<AsyncValue<List<Pb>>>((ref) {
   final filter = ref.watch(filterProvider);
   final prefs = ref.watch(preferencesProvider);
+  final from = ref.watch(playerLocationProvider);
   return ref.watch(pbListProvider).orFailed.whenData((list) {
-    final byScore = <int, List<Pb>>{};
-    for (final pb in list.where(filter.matches)) {
-      byScore.putIfAbsent(prefs.scoreFor(pb), () => []).add(pb);
-    }
-    final scores = byScore.keys.toList()..sort((a, b) => b.compareTo(a));
-    return [for (final score in scores) ...byScore[score]!];
+    final found = [
+      for (final (i, pb) in list.indexed)
+        if (filter.matches(pb, from))
+          (
+            pb: pb,
+            km: from?.kmToPb(pb) ?? double.infinity,
+            score: prefs.scoreFor(pb),
+            index: i,
+          ),
+    ];
+    found.sort((a, b) {
+      if (a.km != b.km) return a.km.compareTo(b.km);
+      if (a.score != b.score) return b.score.compareTo(a.score);
+      return a.index.compareTo(b.index);
+    });
+    return [for (final f in found) f.pb];
   });
 });
 
@@ -486,16 +505,4 @@ final contactedPbProvider = Provider<List<(Pb, DateTime)>>((ref) {
     for (final pb in list)
       if (contacted[pb.id] case final at?) (pb, at),
   ]..sort((a, b) => b.$2.compareTo(a.$2));
-});
-
-/// PB di area pemain, diurutkan dari sesi terdekat.
-final nearbyPbProvider = Provider<AsyncValue<List<Pb>>>((ref) {
-  final prefs = ref.watch(preferencesProvider);
-  return ref
-      .watch(pbListProvider)
-      .orFailed
-      .whenData(
-        (list) =>
-            list.where((pb) => pb.isOpen && pb.area == prefs.area).toList(),
-      );
 });

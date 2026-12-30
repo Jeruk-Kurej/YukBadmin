@@ -8,7 +8,7 @@ Proyek mata kuliah DEPD, Universitas Ciputra, oleh Team OHEB.
 
 ## Fitur yang direncanakan
 
-- **Pemain:** cari PB berdasarkan area, hari, dan level; lihat jadwal, biaya per sesi, dan jumlah anggota; hubungi pengurus lewat WhatsApp.
+- **Pemain:** cari PB terdekat dari lokasimu, disaring menurut jarak, hari, dan level; lihat jadwal, biaya per sesi, dan jumlah anggota; hubungi pengurus lewat WhatsApp.
 - **Pengurus PB:** daftarkan PB, kelola member (tetap / insidental), sesi, kehadiran, dan iuran; kirim pengingat.
 - **Impor AI:** foto catatan, chat, atau poster diubah menjadi data member dan iuran, dengan konfirmasi pengurus sebelum disimpan.
 - **Toko mitra:** profil toko, produk, dan stok; saran perlengkapan untuk pemain.

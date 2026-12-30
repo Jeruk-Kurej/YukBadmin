@@ -238,7 +238,7 @@ class AccountPage extends ConsumerWidget {
                           YbListRow(
                             icon: Icons.tune_rounded,
                             title: 'Preferensi main',
-                            subtitle: '${prefs.area} · $dayText',
+                            subtitle: [?prefs.area, dayText].join(' · '),
                             onTap: () => context.push('/preferensi/ubah'),
                           ),
                           YbListRow(
@@ -425,7 +425,7 @@ class AccountPage extends ConsumerWidget {
                             ),
                           ),
                           subtitle: Text(
-                            'Nama, level, dan area. Kontak tetap rahasia.',
+                            'Nama, level, dan kecamatanmu. Kontak tetap rahasia.',
                             style: YbText.body(size: 13, color: YbColors.muted),
                           ),
                         ),

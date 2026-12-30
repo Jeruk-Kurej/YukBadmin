@@ -12,6 +12,9 @@ import '../../../app/theme.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../data/pb_models.dart';
 import '../../club/state/club_providers.dart' show membershipProvider;
+import '../../location/data/place_name.dart';
+import '../../location/data/player_location.dart';
+import '../../location/state/location_providers.dart';
 import '../state/pb_relation.dart';
 import '../state/providers.dart';
 import '../../../core/widgets/covers.dart';
@@ -504,7 +507,7 @@ class PbPhotoCard extends ConsumerWidget {
                           ],
                         ),
                         YbFitText(
-                          '${pb.district} · ${pb.area}',
+                          pbPlace(pb, ref.watch(playerLocationProvider)),
                           style: YbText.body(size: 13, color: YbColors.onNight),
                           minSize: 13,
                         ),
@@ -567,17 +570,25 @@ class PbPhotoCard extends ConsumerWidget {
   }
 }
 
+/// "Mulyorejo, Surabaya · 1,1 km". Jaraknya ada kalau lokasi pemain sudah
+/// diisi dan PB-nya punya titik di peta.
+String pbPlace(Pb pb, PlayerLocation? from) => [
+  placeLabel(pb.district, pb.area),
+  if (from?.kmToPb(pb) case final km?) formatKm(km),
+].join(' · ');
+
 /// Baris PB ringkas untuk PB tersimpan (P7): foto kecil, nama, info, dan
 /// level di kanan.
-class PbListCard extends StatelessWidget {
+class PbListCard extends ConsumerWidget {
   const PbListCard({super.key, required this.pb});
 
   final Pb pb;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final s = pb.firstSession;
     final stacked = ybStacked(context);
+    final place = pbPlace(pb, ref.watch(playerLocationProvider));
     return YbSharedSource(
       builder: (context, heroTag) => YbCard(
         padding: const EdgeInsets.all(12),
@@ -609,7 +620,7 @@ class PbListCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    '${pb.district} · ${pb.memberCount} member · ${pb.primaryType == MemberType.tetap ? 'Tetap' : 'Insidental'}',
+                    '$place · ${pb.memberCount} member · ${pb.primaryType == MemberType.tetap ? 'Tetap' : 'Insidental'}',
                     style: YbText.body(size: 13, color: YbColors.muted),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,

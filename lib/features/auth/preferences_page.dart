@@ -6,23 +6,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
+import '../../core/widgets/delete_button.dart';
 import '../../core/widgets/discard_guard.dart';
 import '../../core/widgets/fit_text.dart' show ybWordWidth;
 import '../../core/widgets/yb_widgets.dart';
-import '../manage/pages/manage_widgets.dart' show YbFormHeader;
+import '../location/data/player_location.dart';
+import '../location/state/location_providers.dart';
+import '../manage/pages/manage_widgets.dart' show PickerField, YbFormHeader;
 import '../pb/data/pb_models.dart';
 import '../pb/pages/level_guide.dart';
 import '../pb/state/providers.dart';
 import 'state/auth_providers.dart';
-import '../../core/widgets/pull_down.dart';
-
-const areaOptions = [
-  'Surabaya Timur',
-  'Surabaya Barat',
-  'Surabaya Pusat',
-  'Surabaya Selatan',
-  'Surabaya Utara',
-];
 
 /// Level dikelompokkan supaya pemain tahu rentangnya, tapi yang dipilih
 /// tetap satu huruf. Tidak ada pilihan "Belum tahu": pemain yang belum tahu
@@ -46,13 +40,31 @@ class PreferencesPage extends ConsumerStatefulWidget {
 
 class _PreferencesPageState extends ConsumerState<PreferencesPage> {
   late final _initial = ref.read(preferencesProvider);
-  late PlayerPreferences _draft = _initial;
+  late PlayerPreferences _draft = _initialDraft();
+
+  /// Lokasi yang sudah diisi lewat Cari PB tidak perlu diisi lagi di sini.
+  PlayerPreferences _initialDraft() {
+    final area = ref.read(playerLocationProvider)?.area ?? '';
+    return _initial.area == null && area.isNotEmpty
+        ? _initial.copyWith(area: area)
+        : _initial;
+  }
+
+  /// Lokasi baru yang dipilih di sini, dipakai setelah disimpan.
+  /// [_locationChanged] tanpa lokasi berarti lokasinya dihapus.
+  PlayerLocation? _location;
+  bool _locationChanged = false;
   // Level kosong (dulu "Belum tahu" atau dilewati) dibuka sebagai F.
   late Level _level = _draft.playLevel;
 
   void _finish({required bool save}) {
     final prefs = ref.read(preferencesProvider.notifier);
-    if (save) prefs.save(_draft.copyWith(level: _level));
+    if (save) {
+      prefs.save(_draft.copyWith(level: _level));
+      if (_locationChanged) {
+        ref.read(playerLocationProvider.notifier).set(_location);
+      }
+    }
     // Disimpan ke akun (Supabase: tabel profiles) supaya halaman ini hanya
     // muncul sekali, juga di HP lain. Kegagalan jaringan tidak menahan
     // pengguna; preferensi tetap tersimpan di HP.
@@ -72,14 +84,29 @@ class _PreferencesPageState extends ConsumerState<PreferencesPage> {
   bool get _dirty =>
       widget.editing &&
       (_level != _initial.playLevel ||
-          _draft.area != _initial.area ||
+          _locationChanged ||
           !setEquals(_draft.weekdays, _initial.weekdays));
+
+  Future<void> _pickLocation() async {
+    final picked = await context.push<PlayerLocation>(
+      '/lokasi?untuk=preferensi',
+    );
+    if (picked != null && mounted) _setLocation(picked);
+  }
+
+  void _setLocation(PlayerLocation? location) => setState(() {
+    _location = location;
+    _locationChanged = true;
+    final area = location?.area ?? '';
+    _draft = _draft.copyWith(area: area, clearArea: area.isEmpty);
+  });
 
   @override
   Widget build(BuildContext context) =>
       DiscardGuard(dirty: _dirty, child: _page(context));
 
   Widget _page(BuildContext context) {
+    final place = _draft.area ?? _location?.name;
     final groupStyle = YbText.body(
       size: 14,
       weight: FontWeight.w600,
@@ -170,14 +197,28 @@ class _PreferencesPageState extends ConsumerState<PreferencesPage> {
                     ],
                   ),
                   const SizedBox(height: 18),
-                  const _Section('Area main'),
-                  YbPullDown<String>(
-                    value: _draft.area,
-                    icon: Icons.place_outlined,
-                    semanticLabel: 'Area main',
-                    options: [for (final area in areaOptions) (area, area)],
-                    onChanged: (area) =>
-                        setState(() => _draft = _draft.copyWith(area: area)),
+                  const _Section('Lokasimu'),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: PickerField(
+                          icon: Icons.place_outlined,
+                          text: place ?? 'Pilih lokasimu',
+                          empty: place == null,
+                          onTap: _pickLocation,
+                        ),
+                      ),
+                      if (place != null)
+                        YbDeleteButton(
+                          tooltip: 'Hapus lokasi',
+                          onPressed: () => _setLocation(null),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Yang tampil di profilmu hanya kecamatan dan kotanya.',
+                    style: YbText.body(size: 13, color: YbColors.muted),
                   ),
                   const SizedBox(height: 24),
                   const _Section('Hari kamu bisa main'),

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../location/data/place_name.dart';
 import '../../../core/data/local_store.dart';
 import '../../../core/data/supabase_config.dart';
 import '../../pb/data/pb_models.dart';
@@ -317,7 +318,10 @@ Map<String, Object?> preferencesToProfile(PlayerPreferences p) => {
 PlayerPreferences profileToPreferences(Map<String, dynamic> row) {
   final level = row['level'] as String?;
   return PlayerPreferences(
-    area: (row['area'] as String?) ?? const PlayerPreferences().area,
+    area: switch (row['area']) {
+      final String area => cityName(area),
+      _ => null,
+    },
     level: level == null ? null : Level.values.byName(level),
     weekdays: {
       for (final d in (row['weekdays'] as List? ?? const [])) d as int,
