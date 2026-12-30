@@ -47,7 +47,7 @@ class _PbProfilePageState extends ConsumerState<PbProfilePage> {
   late final _venue = TextEditingController(text: _pb.venue);
   late final _district = TextEditingController(text: _pb.district);
 
-  /// Lokasi PB. PB lama tanpa titik tetap punya kecamatan dan wilayah.
+  /// Lokasi PB. PB lama tanpa titik tetap punya kecamatan dan kotanya.
   late PbLocation? _location = PbLocation(
     latitude: _pb.latitude ?? 0,
     longitude: _pb.longitude ?? 0,

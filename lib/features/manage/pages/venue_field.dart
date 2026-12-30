@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../app/theme.dart';
+import '../../location/data/place_name.dart';
 import 'location_field.dart';
 
 /// "Tempat main" di Daftarkan PB dan Profil PB. Satu kolom untuk nama GOR dan
@@ -46,7 +47,7 @@ class _VenueFieldState extends State<VenueField> {
 
   void _picked(PbLocation? place) {
     if (place == null) return;
-    // Tanpa kecamatan, PB tidak muncul di filter wilayah.
+    // Kecamatan dan kotanya tertulis di kartu PB.
     final problem = widget.accept != null
         ? widget.accept!(place)
         : place.district.isEmpty
@@ -102,10 +103,7 @@ class _VenueFieldState extends State<VenueField> {
 
   Widget _chosen(FormFieldState<PbLocation> field) {
     final place = widget.location;
-    final address = [
-      ?place?.district,
-      ?place?.area,
-    ].where((s) => s.isNotEmpty).join(' · ');
+    final address = place == null ? '' : placeLabel(place.district, place.area);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -120,11 +118,11 @@ class _VenueFieldState extends State<VenueField> {
               textInputAction: TextInputAction.done,
               onChanged: (_) => widget.onNameChanged?.call(),
               decoration: InputDecoration(
-                hintText: 'Misal: GOR Kertajaya',
+                hintText: 'Misal: GOR Merdeka',
                 prefixIcon: Icon(Icons.place_outlined, color: YbColors.ink),
               ),
               validator: (v) => (v ?? '').trim().isEmpty
-                  ? 'Isi nama tempatnya, misalnya GOR Kertajaya.'
+                  ? 'Isi nama tempatnya, misalnya GOR Merdeka.'
                   : null,
             ),
           ),

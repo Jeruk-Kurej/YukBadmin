@@ -6,13 +6,10 @@ import 'package:latlong2/latlong.dart' show LatLng;
 import '../../../app/theme.dart';
 import '../../../core/widgets/delete_button.dart';
 import '../../../core/widgets/photo.dart';
-import '../../pb/state/providers.dart' show mapTilesEnabledProvider;
+import '../../location/pages/map_parts.dart' show OsmTiles;
 
-/// Titik pusat Surabaya, dipakai kalau PB belum punya lokasi.
-const _surabaya = LatLng(-7.2900, 112.7500);
-
-/// Peta kecil untuk menandai lokasi GOR (Daftarkan PB dan Profil PB).
-/// Tekan peta untuk menaruh pin; PB yang punya titik muncul di peta Cari PB.
+/// Peta kecil dengan pin lokasi GOR atau toko. Tekan peta untuk memindahkan
+/// pinnya.
 class LocationPicker extends ConsumerStatefulWidget {
   const LocationPicker({
     super.key,
@@ -29,8 +26,8 @@ class LocationPicker extends ConsumerStatefulWidget {
   /// Logo PB atau toko yang dipakai sebagai penanda. Kosong: pin biasa.
   final String? markerPath;
 
-  final double? latitude;
-  final double? longitude;
+  final double latitude;
+  final double longitude;
 
   /// Dipanggil dengan titik baru, atau null saat titik dihapus.
   final void Function(LatLng? point) onChanged;
@@ -40,14 +37,9 @@ class LocationPicker extends ConsumerStatefulWidget {
 }
 
 class _LocationPickerState extends ConsumerState<LocationPicker> {
-  LatLng? get _point => widget.latitude == null || widget.longitude == null
-      ? null
-      : LatLng(widget.latitude!, widget.longitude!);
-
   @override
   Widget build(BuildContext context) {
-    final point = _point;
-    final tiles = ref.watch(mapTilesEnabledProvider);
+    final point = LatLng(widget.latitude, widget.longitude);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -56,13 +48,11 @@ class _LocationPickerState extends ConsumerState<LocationPicker> {
           child: SizedBox(
             height: 180,
             child: Semantics(
-              label: point == null
-                  ? 'Peta lokasi GOR. Tekan untuk menandai.'
-                  : 'Peta lokasi GOR. Titik sudah ditandai.',
+              label: 'Peta lokasi GOR. Titik sudah ditandai.',
               child: FlutterMap(
                 options: MapOptions(
-                  initialCenter: point ?? _surabaya,
-                  initialZoom: point == null ? 11 : 15,
+                  initialCenter: point,
+                  initialZoom: 15,
                   minZoom: 9,
                   maxZoom: 18,
                   backgroundColor: YbColors.line,
@@ -72,37 +62,31 @@ class _LocationPickerState extends ConsumerState<LocationPicker> {
                   onTap: (_, p) => widget.onChanged(p),
                 ),
                 children: [
-                  if (tiles)
-                    TileLayer(
-                      urlTemplate:
-                          'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                      userAgentPackageName: 'com.oheb.yukbadmin',
-                    ),
-                  if (point != null)
-                    MarkerLayer(
-                      markers: [
-                        if (widget.markerPath == null ||
-                            widget.markerPath!.isEmpty)
-                          Marker(
-                            point: point,
-                            width: 44,
-                            height: 44,
-                            alignment: Alignment.topCenter,
-                            child: Icon(
-                              Icons.location_on_rounded,
-                              size: 44,
-                              color: YbColors.primary,
-                            ),
-                          )
-                        else
-                          Marker(
-                            point: point,
-                            width: 52,
-                            height: 52,
-                            child: _ProfileMarker(path: widget.markerPath!),
+                  const OsmTiles(),
+                  MarkerLayer(
+                    markers: [
+                      if (widget.markerPath == null ||
+                          widget.markerPath!.isEmpty)
+                        Marker(
+                          point: point,
+                          width: 44,
+                          height: 44,
+                          alignment: Alignment.topCenter,
+                          child: Icon(
+                            Icons.location_on_rounded,
+                            size: 44,
+                            color: YbColors.primary,
                           ),
-                      ],
-                    ),
+                        )
+                      else
+                        Marker(
+                          point: point,
+                          width: 52,
+                          height: 52,
+                          child: _ProfileMarker(path: widget.markerPath!),
+                        ),
+                    ],
+                  ),
                 ],
               ),
             ),
@@ -113,13 +97,11 @@ class _LocationPickerState extends ConsumerState<LocationPicker> {
           children: [
             Expanded(
               child: Text(
-                point == null
-                    ? 'Tekan peta di lokasi GOR supaya PB-mu muncul di peta Cari PB.'
-                    : 'Titik sudah ditandai. Tekan tempat lain untuk memindahkan.',
+                'Titik sudah ditandai. Tekan tempat lain untuk memindahkan.',
                 style: YbText.body(size: 13, color: YbColors.muted),
               ),
             ),
-            if (point != null && widget.clearable)
+            if (widget.clearable)
               YbDeleteButton(
                 tooltip: 'Hapus titik',
                 onPressed: () => widget.onChanged(null),

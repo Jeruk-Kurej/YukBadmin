@@ -273,7 +273,7 @@ class _AdminPbDetailPageState extends ConsumerState<AdminPbDetailPage> {
               value: '${pb.venue}, ${pb.district}',
               action: null,
             ),
-            (label: 'Wilayah', value: pb.area, action: null),
+            (label: 'Kota', value: pb.area, action: null),
             (label: 'Member', value: '${pb.members}', action: null),
             (label: 'Pengurus', value: pb.managerName, action: null),
             if (pb.managerWhatsapp.isNotEmpty)
