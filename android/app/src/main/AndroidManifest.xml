@@ -2,6 +2,11 @@
     xmlns:tools="http://schemas.android.com/tools">
     <!-- Gambar peta OpenStreetMap dan font Google diunduh dari internet. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- "Lokasi saat ini" untuk mencari PB terdekat, ditanyakan saat tombolnya
+         ditekan. Keduanya harus ada supaya pemain bisa memilih lokasi
+         perkiraan saja. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <!-- Jadwal ekspresi ikon tetap ada setelah HP dinyalakan ulang. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <application

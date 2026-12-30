@@ -60,13 +60,12 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
   final _venue = TextEditingController();
   final _district = TextEditingController();
 
-  /// Lokasi dari kolom "Tempat main": titik, kecamatan, dan wilayah.
+  /// Lokasi dari kolom "Tempat main": titik, kecamatan, dan kotanya.
   PbLocation? _location;
   final _whatsapp = TextEditingController();
   final _sessionFee = TextEditingController();
   final _monthlyFee = TextEditingController();
   final _foundedYear = TextEditingController();
-  late final String _area = ref.read(preferencesProvider).area;
 
   final _levels = <Level>{};
   String? _levelError;
@@ -142,7 +141,7 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
       name: _name.text.trim(),
       venue: venue,
       district: _location?.district ?? _district.text.trim(),
-      area: (_location?.area.isNotEmpty ?? false) ? _location!.area : _area,
+      area: _location?.area ?? '',
       memberCount: 0,
       quota: _quota.round(),
       minLevel: sorted.first,
@@ -420,7 +419,7 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
                 textCapitalization: TextCapitalization.words,
                 textInputAction: TextInputAction.next,
                 decoration: const InputDecoration(
-                  hintText: 'Misal: PB Smash Surabaya',
+                  hintText: 'Misal: PB Garuda Muda',
                 ),
                 validator: (v) => (v ?? '').trim().length < 3
                     ? 'Isi nama PB, minimal 3 huruf.'

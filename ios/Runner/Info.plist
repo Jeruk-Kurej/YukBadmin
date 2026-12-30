@@ -72,6 +72,8 @@
 	</array>
 	<key>NSCameraUsageDescription</key>
 	<string>YukBadmin memakai kamera untuk mengambil foto profil, PB, bukti bayar, toko, produk, dan lomba.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>YukBadmin memakai lokasimu untuk menampilkan PB yang paling dekat.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>YukBadmin membuka galeri supaya kamu bisa memilih foto profil, PB, bukti bayar, toko, produk, dan lomba.</string>
 	<!-- Tautan balik setelah masuk dengan Google lewat Supabase.
