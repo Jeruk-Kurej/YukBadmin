@@ -34,6 +34,8 @@ Shop shopFromRow(Map<String, dynamic> r) => Shop(
       : OpeningHours.fromJson(r['opening_hours']),
   description: r['description'] as String? ?? '',
   mapsUrl: r['maps_url'] as String?,
+  latitude: (r['latitude'] as num?)?.toDouble(),
+  longitude: (r['longitude'] as num?)?.toDouble(),
   logoPath: r['logo_url'] as String?,
   coverPath: r['cover_url'] as String?,
   subscribedUntil: r['subscribed_until'] == null

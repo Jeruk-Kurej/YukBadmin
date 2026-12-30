@@ -61,10 +61,11 @@ class ShopFieldsState extends ConsumerState<ShopFields> {
   PbLocation? _initialLocation() {
     final shop = widget.initial;
     if (shop == null) return null;
+    // Sebelum titiknya disimpan sendiri, titiknya hanya ada di link panjang.
     final point = coordsFromMapsUrl(shop.mapsUrl ?? '');
     return PbLocation(
-      latitude: point?.$1 ?? 0,
-      longitude: point?.$2 ?? 0,
+      latitude: shop.latitude ?? point?.$1 ?? 0,
+      longitude: shop.longitude ?? point?.$2 ?? 0,
       district: shop.district,
       area: '',
       label: shop.address,
@@ -80,19 +81,25 @@ class ShopFieldsState extends ConsumerState<ShopFields> {
   );
 
   /// Membaca isian sebagai [Shop]. Panggil setelah form lolos validasi.
-  Shop read(String id) => Shop(
-    id: id,
-    name: _name.text.trim(),
-    address: _address.text.trim(),
-    district: _location == null ? '' : shopDistrict(_location!),
-    whatsapp: normalizeWhatsapp(_whatsapp.text)!,
-    hours: _hours.summary,
-    openingHours: _hours,
-    description: _description.text.trim(),
-    mapsUrl: _location?.mapsLink,
-    logoPath: _logoPath,
-    coverPath: _coverPath,
-  );
+  Shop read(String id) {
+    final location = _location;
+    final onMap = location != null && location.hasPoint;
+    return Shop(
+      id: id,
+      name: _name.text.trim(),
+      address: _address.text.trim(),
+      district: location == null ? '' : shopDistrict(location),
+      whatsapp: normalizeWhatsapp(_whatsapp.text)!,
+      hours: _hours.summary,
+      openingHours: _hours,
+      description: _description.text.trim(),
+      mapsUrl: location?.mapsLink,
+      latitude: onMap ? location.latitude : null,
+      longitude: onMap ? location.longitude : null,
+      logoPath: _logoPath,
+      coverPath: _coverPath,
+    );
+  }
 
   Future<void> _pickLogo() async {
     final change = await changePhoto(
