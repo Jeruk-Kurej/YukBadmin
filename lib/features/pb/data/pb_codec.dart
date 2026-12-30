@@ -1,3 +1,4 @@
+import '../../location/data/place_name.dart';
 import 'pb_models.dart';
 
 /// Konversi model PB ke dan dari JSON untuk cache lokal. Bentuknya sengaja
@@ -46,7 +47,7 @@ Pb pbFromJson(Object? json) {
     name: m['name']! as String,
     venue: m['venue']! as String,
     district: m['district']! as String,
-    area: m['area']! as String,
+    area: cityName(m['area']! as String),
     memberCount: m['memberCount']! as int,
     quota: m['quota']! as int,
     minLevel: Level.values.byName(m['minLevel']! as String),
@@ -114,7 +115,10 @@ PlayerPreferences preferencesFromJson(Object? json) {
   final level = m['level'] as String?;
   return PlayerPreferences(
     level: level == null ? null : Level.values.byName(level),
-    area: m['area']! as String,
+    area: switch (m['area']) {
+      final String area => cityName(area),
+      _ => null,
+    },
     weekdays: {for (final d in m['weekdays']! as List) d as int},
   );
 }

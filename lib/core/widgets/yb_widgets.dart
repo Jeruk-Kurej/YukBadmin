@@ -691,6 +691,74 @@ class YbSectionTitle extends StatelessWidget {
   }
 }
 
+/// Tautan bergaris bawah di antara isi halaman, misalnya "Punya lomba?
+/// Promosikan di sini".
+class YbTextLink extends StatelessWidget {
+  const YbTextLink({
+    super.key,
+    this.icon,
+    this.lead,
+    required this.label,
+    required this.onPressed,
+    this.gutter = 0,
+  });
+
+  final IconData? icon;
+
+  /// Pembuka yang tidak bergaris bawah.
+  final String? lead;
+  final String label;
+  final VoidCallback onPressed;
+
+  /// Area sentuh di kiri dan kanan tulisannya.
+  final double gutter;
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.centerLeft,
+    child: TextButton(
+      onPressed: onPressed,
+      style: TextButton.styleFrom(
+        padding: EdgeInsets.symmetric(horizontal: gutter, vertical: 10),
+        minimumSize: Size(48, ybMinTap),
+        alignment: Alignment.centerLeft,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 18, color: YbColors.primary),
+            const SizedBox(width: 6),
+          ],
+          // Kalau tidak muat sebaris, tautannya turun utuh.
+          Flexible(
+            child: Wrap(
+              spacing: 4,
+              children: [
+                if (lead case final lead?)
+                  Text(
+                    lead,
+                    style: YbText.body(size: 15, color: YbColors.muted),
+                  ),
+                Text(
+                  label,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: YbText.body(
+                    size: 15,
+                    weight: FontWeight.w700,
+                    color: YbColors.primary,
+                  ).copyWith(decoration: TextDecoration.underline),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
 /// Tombol sebaris yang selalu sama lebar dan sama tinggi. Dengan huruf HP yang
 /// sangat besar, tombolnya bersusun supaya tulisannya sama besar.
 class YbButtonRow extends StatelessWidget {

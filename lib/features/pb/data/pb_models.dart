@@ -1,3 +1,5 @@
+import '../../location/data/player_location.dart';
+
 /// Tier level pemain, dari F (baru mulai) sampai S (paling mahir).
 enum Level {
   f('F'),
@@ -237,6 +239,7 @@ class PbFilter {
     this.weekdaysOnly = false,
     this.weekendOnly = false,
     this.weekday,
+    this.maxKm,
   });
 
   static const feeFloor = 0;
@@ -257,16 +260,25 @@ class PbFilter {
   /// Satu hari tertentu (1 = Senin), dipilih dari jadwal kosong di Beranda.
   final int? weekday;
 
+  /// Jarak terjauh dari lokasi pemain. Null: semua jarak.
+  final int? maxKm;
+
   /// Jumlah kelompok filter yang aktif, tidak termasuk kata kunci pencarian.
   int get activeCount =>
       (levels.isNotEmpty ? 1 : 0) +
       (memberType != null ? 1 : 0) +
       (minFee > feeFloor || maxFee < feeCeiling ? 1 : 0) +
       (dayParts.isNotEmpty ? 1 : 0) +
-      (weekdaysOnly || weekendOnly || weekday != null ? 1 : 0);
+      (weekdaysOnly || weekendOnly || weekday != null ? 1 : 0) +
+      (maxKm != null ? 1 : 0);
 
-  bool matches(Pb pb) {
+  /// [from] lokasi pemain. Tanpa lokasi, jarak tidak ikut menyaring.
+  bool matches(Pb pb, [PlayerLocation? from]) {
     if (!pb.isOpen) return false;
+    if (maxKm != null && from != null) {
+      final km = from.kmToPb(pb);
+      if (km == null || km > maxKm!) return false;
+    }
     final q = query.trim().toLowerCase();
     if (q.isNotEmpty) {
       final haystack = '${pb.name} ${pb.venue} ${pb.district} ${pb.area}'
@@ -305,6 +317,8 @@ class PbFilter {
     bool? weekendOnly,
     int? weekday,
     bool clearWeekday = false,
+    int? maxKm,
+    bool clearMaxKm = false,
   }) => PbFilter(
     query: query ?? this.query,
     levels: levels ?? this.levels,
@@ -315,21 +329,21 @@ class PbFilter {
     weekdaysOnly: weekdaysOnly ?? this.weekdaysOnly,
     weekendOnly: weekendOnly ?? this.weekendOnly,
     weekday: clearWeekday ? null : (weekday ?? this.weekday),
+    maxKm: clearMaxKm ? null : (maxKm ?? this.maxKm),
   );
 }
 
 /// Preferensi main yang diisi pemain setelah masuk.
 class PlayerPreferences {
-  const PlayerPreferences({
-    this.level,
-    this.area = 'Surabaya Timur',
-    this.weekdays = const {},
-  });
+  const PlayerPreferences({this.level, this.area, this.weekdays = const {}});
 
   /// Null berarti pemain belum mengisi level (melewati preferensi). Untuk
   /// mencocokkan PB dianggap F, lihat [playLevel].
   final Level? level;
-  final String area;
+
+  /// Kecamatan dan kotanya, misalnya "Mulyorejo, Surabaya". Terlihat di
+  /// profil member. Null: belum diisi.
+  final String? area;
   final Set<int> weekdays;
 
   /// Level yang dipakai: yang belum tahu atau benar-benar baru dianggap F.
@@ -339,18 +353,19 @@ class PlayerPreferences {
     Level? level,
     bool clearLevel = false,
     String? area,
+    bool clearArea = false,
     Set<int>? weekdays,
   }) => PlayerPreferences(
     level: clearLevel ? null : (level ?? this.level),
-    area: area ?? this.area,
+    area: clearArea ? null : (area ?? this.area),
     weekdays: weekdays ?? this.weekdays,
   );
 
-  /// Skor kecocokan sederhana: level masuk rentang PB dan ada sesi di hari pilihan.
+  /// Skor kecocokan sederhana: level masuk rentang PB dan ada sesi di hari
+  /// pilihan. Jaraknya tidak dihitung di sini, lihat `filteredPbProvider`.
   int scoreFor(Pb pb) {
     var score = 0;
     if (pb.acceptsLevel(playLevel)) score += 2;
-    if (pb.area == area) score += 1;
     if (pb.sessions.any((s) => weekdays.contains(s.weekday))) score += 2;
     return score;
   }

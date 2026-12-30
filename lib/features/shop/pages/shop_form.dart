@@ -11,12 +11,16 @@ import '../../../core/widgets/yb_brand.dart'
 import '../../../core/widgets/yb_widgets.dart';
 import '../../gear/data/gear_models.dart';
 import '../../gear/state/gear_providers.dart';
+import '../../location/data/place_name.dart';
 import '../../manage/data/geocoding.dart' show coordsFromMapsUrl;
 import '../../manage/data/manage_models.dart';
 import '../../manage/pages/location_field.dart';
 import '../../manage/pages/manage_widgets.dart';
 import '../data/shop_backend.dart' show ShopBackendException;
 import 'opening_hours_field.dart';
+
+/// Yang tertulis sebagai tempat toko: kecamatan dan kotanya.
+String shopDistrict(PbLocation l) => placeLabel(l.district, l.area);
 
 /// Kolom-kolom profil toko, dipakai bersama oleh T1 (daftar) dan T2 (profil).
 class ShopFields extends ConsumerStatefulWidget {
@@ -80,7 +84,7 @@ class ShopFieldsState extends ConsumerState<ShopFields> {
     id: id,
     name: _name.text.trim(),
     address: _address.text.trim(),
-    district: _location?.district ?? '',
+    district: _location == null ? '' : shopDistrict(_location!),
     whatsapp: normalizeWhatsapp(_whatsapp.text)!,
     hours: _hours.summary,
     openingHours: _hours,
@@ -217,7 +221,7 @@ class ShopFieldsState extends ConsumerState<ShopFields> {
               maxLines: 3,
               textCapitalization: TextCapitalization.words,
               decoration: const InputDecoration(
-                hintText: 'Misal: Jl. Raya Nginden No. 12, Surabaya',
+                hintText: 'Misal: Jl. Merdeka No. 12, Klojen, Malang',
               ),
               autovalidateMode: AutovalidateMode.onUserInteractionIfError,
               validator: (v) => (v ?? '').trim().length < 10

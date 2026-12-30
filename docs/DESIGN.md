@@ -100,7 +100,9 @@ Tiga keluarga huruf yang dibundel di `assets/fonts` (`YbFonts`), sama di iPhone 
 - **`YbSectionTitle`**: judul seksi 20 dengan tautan opsional di kanan, polos tanpa hiasan (dua garis miring limau dibuang 23 Desember 2026).
 - **`YbSegmented`**: pilihan 2–3 opsi tetap (Ikut/Tidak ikut, Mendatang/Riwayat, Masuk/Daftar, Sistem/Terang/Gelap).
 - **`YbChoiceChip`**: chip pil; terpilih = isi limau dan garis `popEdge`. Di Android ditambah centang. `round: true` untuk kotak level F–S dan hari, disusun dengan `YbEqualChips`: tujuh kotak sama lebar dalam satu baris, dan celah di antaranya ikut bisa ditekan. Kalau hurufnya terlalu besar, dibagi dua baris.
-- **`YbPullDown`** (`core/widgets/pull_down.dart`): pilihan dari daftar pendek (area, hari) memakai menu yang menempel di tombolnya, dengan centang di kiri pilihan aktif. Jangan memakai sheet dari bawah untuk dropdown.
+- **`YbPullDown`** (`core/widgets/pull_down.dart`): pilihan dari daftar pendek (hari, topik artikel) memakai menu yang menempel di tombolnya, dengan centang di kiri pilihan aktif. Jangan memakai sheet dari bawah untuk dropdown.
+- **`YbTextLink`** (`yb_widgets.dart`): tautan biru bergaris bawah di antara isi halaman, misalnya "Punya lomba? Promosikan di sini" dan "Terdekat dari Universitas Ciputra". Pembukanya (`lead`) abu-abu tanpa garis. Isi `gutter` kalau tautannya ada di tepi layar, supaya area sentuhnya melebar tetapi tulisannya tetap sejajar.
+- **`YbNightSearch`** (`core/widgets/night_search.dart`): kolom cari putih berbentuk pil di kepala biru malam. Dipakai Cari PB dan Pilih lokasi.
 - **`showYbHalfSheet`** (`core/widgets/half_sheet.dart`): sheet penjelasan (misalnya "Arti level") terbuka dua pertiga layar dengan grabber, lalu ditarik ke atas oleh pengguna. Tanpa tombol X. Selama isinya belum habis, tepi bawahnya menipis, supaya isi yang terpotong pas di antara dua baris tidak dikira sudah selesai.
 - **`LevelHeading`**: label "Level" dengan ikon "?" persis di sebelahnya (bukan tautan rata kanan), membuka "Arti level".
 - **`LevelScale`** (`level_guide.dart`): urutan F sampai S yang hurufnya makin besar, di atas biru malam. Dipakai untuk **menampilkan** level: panel Akun dan kepala "Arti level". Hurufnya tidak pernah diberi kotak atau bulatan, karena itu bentuk pilihan (`YbChoiceChip`) dan orang mengira bisa ditekan.
@@ -271,6 +273,17 @@ Label status di baris daftar diisi lewat `tag`, bukan `trailing`, supaya ikut tu
 - Pesan singkat muncul di atas bar tombol, tidak menutupinya (`YbNavArea.liftMessages`, sudah otomatis). Pesan yang bertombol diberi `persist: false`, kalau tidak Flutter membiarkannya di layar sampai ditekan.
 - Lembar bawah punya pegangan atau tombol tutup, dan tidak pernah masuk ke bawah jam dan baterai (`useSafeArea: true`).
 - Sakelar yang belum tersambung ke apa pun tidak ditampilkan.
+
+### Lokasi pemain (30 Desember 2026)
+
+- **App ini untuk semua kota.** Jangan menulis daftar kota atau wilayah di kode tampilan. Contoh isian memakai nama yang ada di mana-mana, misalnya "GOR Merdeka" dan "PB Garuda Muda".
+- **Nama tempat** ditulis "Kecamatan, Kota" lewat `placeLabel`, dan **jarak** lewat `formatKm` ("< 1 km", "4,2 km", "12 km"). Jaraknya garis lurus, jadi jangan disebut waktu tempuh.
+- **Pilih lokasi** (`location_page.dart`): kolom cari di kepala biru malam, lalu "Lokasi saat ini", "Pilih di peta", yang sedang dipakai, dan yang terakhir dipakai (ikon jam). Begitu diketik, isinya berganti jadi hasil pencarian. Halaman lain yang butuh lokasi pemain membuka halaman ini, bukan membuat pilihannya sendiri.
+- **Izin lokasi** hanya diminta saat pemain menekan "Lokasi saat ini" atau "Ke lokasiku". Kalau ditolak, sebabnya ditulis di baris itu dengan tautan ke pengaturan HP.
+- **Pilih di peta** (`location_map_page.dart`): pin diam di tengah dan petanya yang digeser. Pinnya terangkat sedikit selama petanya bergerak. Alamatnya tertulis di atas tombol "Pakai lokasi ini", dan tombol itu mati selama petanya masih terlalu jauh.
+- **Pilihan yang kosong tidak ditawarkan.** Filter jarak hanya memuat jarak yang ada PB-nya.
+- **Atribusi OpenStreetMap** cukup tulisan kecil "© OpenStreetMap" di sudut peta (`OsmCredit`), tanpa kotak. Jangan dihapus atau disembunyikan, karena itu syarat memakai gambar petanya. Hasil pencarian tempat tidak memakai tulisan ini.
+- **Peta bisa di-zoom** dengan mencubit atau mengetuk dua kali, tanpa tombol + dan −.
 
 ### Menghapus (24 Desember 2026)
 
