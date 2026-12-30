@@ -23,8 +23,8 @@ class ShopBackendException implements Exception {
 /// [isLocalPhoto]); foto yang belum terunggah tidak dikirim.
 abstract interface class ShopBackend {
   /// Mengajukan kerja sama: toko dibuat berstatus menunggu tinjauan.
-  /// Mengembalikan id toko. Jam per hari dan foto tidak ikut; keduanya
-  /// disimpan sesudahnya lewat [saveShop].
+  /// Mengembalikan id toko. Jam per hari, titik di peta, dan foto tidak ikut;
+  /// ketiganya disimpan sesudahnya lewat [saveShop].
   Future<String> apply(Shop shop);
 
   /// Mengajukan ulang setelah ditolak.
@@ -76,6 +76,9 @@ Map<String, Object?> shopToRow(Shop s) => {
   if (s.openingHours != null) 'opening_hours': s.openingHours!.toJson(),
   'description': s.description,
   'maps_url': s.mapsUrl,
+  // Toko lama yang belum memilih titiknya tidak menghapus titik di server.
+  if (s.latitude != null) 'latitude': s.latitude,
+  if (s.longitude != null) 'longitude': s.longitude,
   // Foto yang belum terunggah tidak menimpa foto di server.
   if (!isLocalPhoto(s.logoPath)) 'logo_url': s.logoPath,
   if (!isLocalPhoto(s.coverPath)) 'cover_url': s.coverPath,

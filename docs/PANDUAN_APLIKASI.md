@@ -213,16 +213,18 @@ Masalah: member perlu tahu jadwal, menjawab ikut, dan membayar iuran tanpa berta
 ### 6.7 Perlengkapan (`/perlengkapan`, `/produk/:id`, `/toko/:id`)
 
 - Kepala ringkas: judul, cari, pintasan saran satu baris, chip kategori berikon yang bisa digeser (raket, sepatu, senar, grip, kok, jasa, dan lainnya), lalu langsung produk. Produk pertama terlihat tanpa menggulir.
-- Kartu produk menampilkan foto utama dan penanda "1/5"; tidak ada carousel otomatis.
-- **Detail produk**: foto yang bisa digeser (1–5, tekan untuk layar penuh dan perbesar), label stok "Tersedia"/"Habis menurut toko" (stok diisi toko sendiri, jadi tidak diklaim pasti), harga, kartu toko, dan "Beli dan cek stok lewat WhatsApp toko".
-- **Detail toko**: kepala biru malam dengan logo, nama, kecamatan; "Tanya stok via WhatsApp"; Google Maps dan jam buka per hari.
+- **Urutan**: yang ada stoknya dulu, lalu dari toko yang terdekat, lalu nama produknya. Lokasinya sama dengan Cari PB, jadi cukup diisi sekali, dan bisa diganti dari "Terdekat dari …" di atas daftar. Lokasi belum diisi: urut nama, dan ada tautan "Urutkan dari yang terdekat". Toko tanpa titik di peta menyusul. Tidak ada filter jarak, supaya toko yang jauh tetap terlihat.
+- Kartu produk menampilkan foto utama dan penanda "1/5", nama toko, lalu kota dan jaraknya ("Surabaya · 4,2 km"); tidak ada carousel otomatis.
+- Pencarian mencocokkan nama produk, kategori, nama toko, kecamatan, dan kotanya.
+- **Detail produk**: foto yang bisa digeser (1–5, tekan untuk layar penuh dan perbesar), label stok "Tersedia"/"Habis menurut toko" (stok diisi toko sendiri, jadi tidak diklaim pasti), harga, kartu toko (jam buka, kecamatan, kota, dan jaraknya), dan "Beli dan cek stok lewat WhatsApp toko".
+- **Detail toko**: kepala biru malam dengan logo, nama, kecamatan, kota, dan jaraknya; alamat lengkap; "Tanya stok via WhatsApp"; Google Maps dan jam buka per hari.
 - Hanya toko yang aktif (paket masih berlaku dan tidak diturunkan admin) yang tampil, dengan produk sebanyak batas paketnya (produk terlama dulu).
 
 ### 6.8 Saran perlengkapan (`/saran`)
 
 Masalah: pemain baru tidak tahu spesifikasi yang cocok. Keputusan produk: **berbasis aturan, bukan AI**, dan alasan ditampilkan (hasil UAT: pemain percaya kalau alasannya jelas).
 - Pertanyaan bernomor: level, gaya main, kategori yang dicari, ukuran sepatu, dengan pilihan "Belum tahu".
-- Hasil: chip "Berdasarkan", kartu "Paling cocok" dengan skor "Cocok x dari y", lalu "Pilihan lain", saran senar dan tarikan, dan baris "Kenapa saran ini?" yang membuka penjelasan bernomor.
+- Hasil: chip "Berdasarkan", kartu "Paling cocok" dengan skor "Cocok x dari y", lalu "Pilihan lain", saran senar dan tarikan, dan baris "Kenapa saran ini?" yang membuka penjelasan bernomor. Tiap saran menulis toko, kota, dan jaraknya, tetapi urutannya tetap dari yang paling cocok.
 - Logika di `lib/features/gear/data/advisor.dart`; bisa diganti AI nanti tanpa mengubah layar.
 
 ### 6.9 Konten komunitas (`/artikel`, `/artikel/:id`)
@@ -333,7 +335,7 @@ Supaya ringan di HP lama dan hemat kuota:
 ### 8.1 Mengajukan kerja sama (`/daftar-toko`)
 
 - Akun → "Punya toko perlengkapan?" membuka formulir dengan tombol "Ajukan kerja sama". Tidak ada kode undangan lagi.
-- Isian: nama toko, alamat lengkap, lokasi di peta, WhatsApp, jam buka per hari, deskripsi, logo, sampul.
+- Isian: nama toko, alamat lengkap, lokasi di peta (dari sini jarak yang dilihat pemain dihitung), WhatsApp, jam buka per hari, deskripsi, logo, sampul.
 - Status awal "Menunggu tinjauan". Pemilik sudah bisa mengisi produk, tetapi produk belum tampil ke pemain.
 
 ### 8.2 Produk (`/toko-saya/produk`, `/toko-saya/produk/baru`, `/toko-saya/produk/:id`)
@@ -462,7 +464,7 @@ Rincian lengkap ada di dokumen model bisnis ("Model Bisnis YukBadmin: Freemium P
 - **Storage**: `pb-media`, `toko-media`, `profil-media`, `lomba-media`, `artikel-media`.
 - **Edge Functions**: `baca-catatan` (Gemini), `buat-pembayaran`, `cek-pembayaran`, `notifikasi-midtrans`, `kirim-notifikasi` (Firebase). Secret `GEMINI_API_KEY`, `MIDTRANS_SERVER_KEY`, dan `FIREBASE_SERVICE_ACCOUNT` hanya di Supabase.
 - **Realtime**: `lib/app/realtime_sync.dart` mendengarkan `join_requests`, `members`, `session_events`, `rsvps`, `attendance`, `dues`, `competitions`, `shops`, `payments`, `articles`. Perubahan beruntun digabung dengan jeda 400 ms, lalu hanya sesi yang disebut kabarnya yang dibaca ulang. Kabar baris yang dihapus sampai ke semua HP, jadi yang bukan urusan akun itu diabaikan.
-- **Migrasi** di `supabase/migrations/`, dijalankan berurutan di SQL Editor oleh Hanzelius. Terakhir: `20261226110000_lebih_ringan.sql`. Semuanya sudah dijalankan di server (26 Desember 2026).
+- **Migrasi** di `supabase/migrations/`, dijalankan berurutan di SQL Editor oleh Hanzelius. Terakhir: `20261230090000_titik_toko.sql`, dijalankan sebelum membagikan APK yang memuat jarak toko. Yang sebelumnya sudah dijalankan di server (26 Desember 2026).
 - **Pop up akun Google (Android)**: isi `GOOGLE_WEB_CLIENT_ID` di `env/dev.json` dengan client ID jenis Web, lalu buat OAuth client jenis Android di Google Cloud (package `com.oheb.yukbadmin` dan SHA-1 kunci di laptop yang membuat APK). Tanpa itu, login Google tetap lewat browser. iOS masih lewat browser.
 - **Auth**: Google (OAuth consent masih "Testing", test user ditambahkan manual) dan email. Redirect `com.oheb.yukbadmin://login-callback`.
 - Detail setup: `docs/SUPABASE.md`.
