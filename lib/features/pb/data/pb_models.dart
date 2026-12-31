@@ -14,6 +14,16 @@ enum Level {
   final String label;
 }
 
+/// Yang bisa sudah termasuk dalam iuran per sesi. Pelatih diatur sendiri lewat
+/// [Pb.coachFee].
+enum FeeItem {
+  lapangan('Sewa lapangan'),
+  shuttlecock('Shuttlecock');
+
+  const FeeItem(this.label);
+  final String label;
+}
+
 /// Jenis keanggotaan yang diterima sebuah PB.
 enum MemberType {
   tetap('Member tetap'),
@@ -143,6 +153,9 @@ class Pb {
     this.logoPath,
     this.photoPaths = const [],
     this.paymentInfo,
+    this.courts,
+    this.feeCovers = const {},
+    this.coachFee,
     this.plusUntil,
     this.suspendedAt,
     this.deleteAt,
@@ -190,6 +203,17 @@ class Pb {
   /// Cara bayar iuran yang ditulis pengurus, misalnya nomor rekening atau
   /// "tunai saat sesi". Hanya tampil untuk member.
   final String? paymentInfo;
+
+  /// Lapangan yang biasa dipesan tiap sesi, jadi isian awal sesi baru. Null
+  /// kalau belum diisi pengurus.
+  final int? courts;
+
+  /// Isi iuran per sesi. Kosong kalau belum diisi pengurus.
+  final Set<FeeItem> feeCovers;
+
+  /// Biaya pelatih per orang per sesi, jadi isian awal sesi baru. 0 berarti
+  /// ada pelatih dan sudah termasuk iuran, null berarti tanpa pelatih.
+  final int? coachFee;
 
   /// PB Plus berlaku sampai kapan. Null berarti PB Gratis. Hanya server yang
   /// mengisinya (lewat pembayaran).

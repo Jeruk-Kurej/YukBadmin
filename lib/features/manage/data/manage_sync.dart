@@ -22,6 +22,7 @@ const syncTables = [
   'attendance',
   'rsvps',
   'dues',
+  'session_expenses',
   'pb_managers',
 ];
 
@@ -34,6 +35,7 @@ const _keys = {
   'attendance': ['event_id', 'member_id'],
   'rsvps': ['event_id', 'member_id'],
   'dues': ['event_id', 'member_id'],
+  'session_expenses': ['id'],
   'pb_managers': ['id'],
 };
 
@@ -74,6 +76,11 @@ TableRows manageRows(ManageState s) {
     'logo_url': _remote(pb.logoPath),
     'photo_urls': [for (final p in pb.photoPaths) ?_remote(p)],
     'dues_system': duesSystemToJson(s.duesSystem),
+    'courts': pb.courts,
+    'fee_covers': pb.feeCovers.isEmpty
+        ? null
+        : [for (final item in pb.feeCovers) item.name],
+    'coach_fee': pb.coachFee,
   };
   rows['pb_private']![pb.id] = {'pb_id': pb.id, 'payment_info': pb.paymentInfo};
   for (final m in s.members) {
@@ -102,6 +109,7 @@ TableRows manageRows(ManageState s) {
       'quota': e.quota,
       'usage': json['usage'],
       'matches': json['matches'],
+      'coach_fee': e.coachFee,
     };
     for (final m in e.attendees) {
       rows['attendance']!['${e.id}|$m'] = {'event_id': e.id, 'member_id': m};
@@ -118,6 +126,16 @@ TableRows manageRows(ManageState s) {
         'event_id': e.id,
         'member_id': d.key,
         ..._dueColumns(d.value),
+      };
+    }
+    for (final x in e.expenses) {
+      rows['session_expenses']![x.id] = {
+        'id': x.id,
+        'event_id': e.id,
+        'kind': x.kind.name,
+        'amount': x.amount,
+        'note': x.note,
+        'created_at': x.at.toUtc().toIso8601String(),
       };
     }
   }
@@ -183,6 +201,14 @@ const _partialColumns = {'received', 'received_at', 'part_proofs'};
 /// Cara bayar tanpa bukti. Dikirim terpisah, supaya server yang belum
 /// mengenalnya tetap menerima status lunasnya.
 const _methodColumn = 'transferred';
+
+/// Kolom dari migrasi yang lebih baru daripada tabelnya. Dikirim terpisah dan
+/// hanya kalau berubah, supaya server yang belum mengenalnya tetap menerima
+/// kolom yang lain.
+const _laterColumns = {
+  'pbs': {'courts', 'fee_covers', 'coach_fee'},
+  'session_events': {'coach_fee'},
+};
 
 /// Tagihannya sudah beres, jadi server mengosongkan jadwalnya sendiri.
 bool _reminderEnded(Map<String, Object?> due) =>
@@ -334,16 +360,20 @@ List<SyncOp> diffManage(ManageState before, ManageState after) {
     final keyCols = _keys[table]!;
     final old = a[table]!;
     final now = b[table]!;
+    final later = _laterColumns[table] ?? const <String>{};
     // Menyusul sesudah semua barisnya, supaya kiriman yang sejenis berdampingan
     // dan bisa digabung.
     final methods = <SyncOp>[];
     final reminders = <SyncOp>[];
+    final additions = <SyncOp>[];
     for (final entry in now.entries) {
       final prev = old[entry.key];
       final key = {for (final k in keyCols) k: entry.value[k]};
       final values = {
         for (final c in entry.value.entries)
-          if (!_reminderColumns.contains(c.key) && c.key != _methodColumn)
+          if (!_reminderColumns.contains(c.key) &&
+              c.key != _methodColumn &&
+              !later.contains(c.key))
             c.key: c.value,
       };
       if (prev == null) {
@@ -361,6 +391,13 @@ List<SyncOp> diffManage(ManageState before, ManageState after) {
           upserts.add(SyncOp(table, SyncKind.update, key, changed));
         }
       }
+      final added = {
+        for (final c in later)
+          if (!_same(prev?[c], entry.value[c])) c: entry.value[c],
+      };
+      if (added.isNotEmpty) {
+        additions.add(SyncOp(table, SyncKind.update, key, added));
+      }
       // Sesudah status bayarnya: jadwal yang dipasang selagi masih lunas akan
       // langsung dikosongkan server.
       if (table == 'dues') {
@@ -376,6 +413,7 @@ List<SyncOp> diffManage(ManageState before, ManageState after) {
       }
     }
     upserts
+      ..addAll(additions)
       ..addAll(methods)
       ..addAll(reminders);
     for (final entry in old.entries) {
@@ -427,6 +465,7 @@ const _batchTables = {
   'attendance',
   'rsvps',
   'dues',
+  'session_expenses',
 };
 
 /// Dikirim sendiri. Urutan daftar tunggu mengikuti waktu masuknya di server,
@@ -654,16 +693,28 @@ const loadTimeout = Duration(seconds: 90);
 /// terlalu panjang bisa ditolak server.
 const maxEventIds = 60;
 
-const _eventColumns =
-    '*, attendance(member_id), '
-    'rsvps(member_id, status, queued_at, promoted_at), dues(*)';
+/// Kolom sesi yang diminta, mulai dari yang memakai migrasi terbaru. Server
+/// yang belum menjalankannya ditanya lagi tanpa kolom itu.
+///
+/// Pengeluaran hanya untuk pengurus ([manager]).
+List<String> _eventSelects(String extra, {required bool manager}) {
+  const base = '*, attendance(member_id), dues(*)';
+  const rsvp = 'member_id, status, queued_at, promoted_at';
+  const spent = 'session_expenses(id, kind, amount, note, created_at)';
+  return [
+    if (manager)
+      '$base, rsvps($rsvp, added_at), $spent, $extra', // 20261230110000
+    '$base, rsvps($rsvp, added_at), $extra', // 20261230100000
+    '$base, rsvps($rsvp), $extra', // 20261226110000
+    '$base, rsvps($rsvp)',
+  ];
+}
 
 /// Baris sesi PB [pbId] beserta kehadiran, jawaban, dan iurannya; semuanya,
 /// atau hanya [ids]. Dengan [memberId], hanya baris milik member itu yang
 /// ikut: pengurus boleh membaca baris semua orang.
 ///
-/// [extra] adalah kolom hitungan dari migrasi 20261226110000. Server yang
-/// belum mengenalnya ditanya lagi tanpa kolom itu.
+/// [extra] adalah kolom hitungan dari migrasi 20261226110000.
 Future<PostgrestList> eventRows(
   SupabaseClient client,
   String pbId, {
@@ -682,12 +733,16 @@ Future<PostgrestList> eventRows(
     return query.order('start_at');
   }
 
-  try {
-    return await ask('$_eventColumns, $extra');
-  } on PostgrestException catch (error) {
-    if (error.code != '42703') rethrow;
-    return ask(_eventColumns);
+  final selects = _eventSelects(extra, manager: memberId == null);
+  for (final columns in selects.take(selects.length - 1)) {
+    try {
+      return await ask(columns);
+    } on PostgrestException catch (error) {
+      // Kolom atau tabelnya belum ada.
+      if (!const {'42703', 'PGRST200'}.contains(error.code)) rethrow;
+    }
   }
+  return ask(selects.last);
 }
 
 /// Penanda versi semua sesi PB [pbId], menurut id sesinya.
@@ -799,6 +854,10 @@ Pb _managedPb(PostgrestMap row, int memberCount) {
     logoPath: pb.logoPath,
     photoPaths: pb.photoPaths,
     paymentInfo: paymentInfoFromRow(row['pb_private']),
+    courts: pb.courts,
+    feeCovers: pb.feeCovers,
+    coachFee: pb.coachFee,
+    plusUntil: pb.plusUntil,
     suspendedAt: pb.suspendedAt,
     deleteAt: pb.deleteAt,
   );
@@ -926,7 +985,7 @@ SessionEvent eventFromRow(Map<String, dynamic> r) {
     start: DateTime.parse(r['start_at'] as String).toLocal(),
     durationMinutes: r['duration_minutes'] as int,
     venue: r['venue'] as String,
-    courts: (r['courts'] as int?) ?? 2,
+    courts: (r['courts'] as int?) ?? defaultCourts,
     attendanceSaved: r['attendance_saved'] as bool,
     billsSent: (r['bills_sent'] as bool?) ?? false,
     usage: usage.usage,
@@ -946,6 +1005,14 @@ SessionEvent eventFromRow(Map<String, dynamic> r) {
         if (x['status'] == 'ikut' && x['promoted_at'] != null)
           x['member_id'] as String,
     },
+    enrolled: {
+      for (final x in rsvpRows) x['member_id'] as String: ?_time(x['added_at']),
+    },
+    coachFee: r['coach_fee'] as int?,
+    expenses: [
+      for (final x in (r['session_expenses'] as List? ?? const []))
+        _expenseFromRow((x as Map).cast<String, dynamic>()),
+    ]..sort((a, b) => a.at.compareTo(b.at)),
     dues: {
       for (final d in (r['dues'] as List? ?? const []))
         (d as Map)['member_id'] as String: dueFromRow(
@@ -957,6 +1024,14 @@ SessionEvent eventFromRow(Map<String, dynamic> r) {
     revision: r['revision'] as String?,
   );
 }
+
+Expense _expenseFromRow(Map<String, dynamic> x) => Expense(
+  id: x['id'] as String,
+  kind: expenseKindFrom(x['kind']),
+  amount: x['amount'] as int,
+  note: x['note'] as String?,
+  at: _time(x['created_at'])!,
+);
 
 Due dueFromRow(Map<String, dynamic> d) => Due(
   amount: d['amount'] as int,

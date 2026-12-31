@@ -1,3 +1,5 @@
+import '../../manage/data/manage_models.dart' show monthNames;
+
 /// Dari layar mana pemain sampai ke produk. Nama enum sama dengan nilai di
 /// kolom `source` di server.
 enum StatSource {
@@ -46,6 +48,88 @@ class WeekStat {
   final int impressions;
   final int taps;
   final int contacts;
+}
+
+/// Senin di minggu [d].
+DateTime weekStartOf(DateTime d) =>
+    DateTime(d.year, d.month, d.day - (d.weekday - 1));
+
+/// "14–20 Desember 2026", atau dengan kedua bulannya kalau berganti.
+String weekRange(DateTime start) {
+  final end = DateTime(start.year, start.month, start.day + 6);
+  String month(DateTime d) => monthNames[d.month - 1];
+  final from = start.year != end.year
+      ? '${start.day} ${month(start)} ${start.year}'
+      : start.month != end.month
+      ? '${start.day} ${month(start)}'
+      : '${start.day}';
+  return '$from–${end.day} ${month(end)} ${end.year}';
+}
+
+/// Minggu-minggu untuk grafik, dari yang lama sampai minggu ini. Minggu tanpa
+/// kunjungan ikut supaya jaraknya benar. Paling banyak [most] minggu.
+List<WeekStat> weekTimeline(
+  List<WeekStat> weekly,
+  DateTime now, {
+  int most = 7,
+}) {
+  final byWeek = {for (final w in weekly) weekStartOf(w.weekStart): w};
+  final current = weekStartOf(now);
+  final weeks = <WeekStat>[];
+  for (var i = 0; i < most; i++) {
+    final start = DateTime(current.year, current.month, current.day - 7 * i);
+    if (i > 0 && !byWeek.keys.any((w) => !w.isAfter(start))) break;
+    weeks.add(
+      byWeek[start] ??
+          WeekStat(weekStart: start, impressions: 0, taps: 0, contacts: 0),
+    );
+  }
+  return weeks.reversed.toList();
+}
+
+/// Perkiraan kunjungan: rata-rata minggu penuh terakhir.
+class WeekForecast {
+  const WeekForecast({
+    required this.sample,
+    required this.rest,
+    required this.next,
+  });
+
+  /// Jumlah minggu yang dirata-rata.
+  final int sample;
+
+  /// Tambahan sampai akhir minggu ini.
+  final WeekStat rest;
+  final WeekStat next;
+}
+
+/// Minggu penuh paling sedikit supaya ada perkiraan.
+const minForecastWeeks = 2;
+
+/// Perkiraan dari paling banyak empat minggu penuh terakhir. Null kalau belum
+/// cukup.
+WeekForecast? weekForecast(List<WeekStat> weekly, DateTime now) {
+  final full = weekTimeline(weekly, now, most: 5)..removeLast();
+  if (full.length < minForecastWeeks) return null;
+  final start = weekStartOf(now);
+  final end = DateTime(start.year, start.month, start.day + 7);
+  final left = end.difference(now).inMinutes / (7 * 24 * 60);
+  WeekStat average(DateTime weekStart, double part) {
+    int of(int Function(WeekStat) value) =>
+        (full.fold(0, (sum, w) => sum + value(w)) / full.length * part).round();
+    return WeekStat(
+      weekStart: weekStart,
+      impressions: of((w) => w.impressions),
+      taps: of((w) => w.taps),
+      contacts: of((w) => w.contacts),
+    );
+  }
+
+  return WeekForecast(
+    sample: full.length,
+    rest: average(start, left),
+    next: average(end, 1),
+  );
 }
 
 /// Seberapa lengkap statistiknya, mengikuti paket toko (`shop_stats_level`).

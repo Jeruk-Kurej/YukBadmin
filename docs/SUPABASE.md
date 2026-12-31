@@ -92,7 +92,7 @@ Tingkat gratis Gemini API punya batas pemakaian per hari (lihat AI Studio); kala
 
 ## Notifikasi HP dari server (`kirim-notifikasi`)
 
-Pengingat iuran masuk ke HP Android walau app tertutup. Data tetap di Supabase; Firebase Cloud Messaging hanya mengantar notifikasinya.
+Pengingat iuran (PB Plus), kabar untuk pengurus, dan jawaban permintaan gabung masuk ke HP Android walau app tertutup. Data tetap di Supabase; Firebase Cloud Messaging hanya mengantar notifikasinya.
 
 Alurnya: pengurus menekan Kirim sekarang, atau jadwal pengingatnya tiba → `dues.reminded_at` berubah → trigger menaruh satu baris di `push_queue` dan memanggil Edge Function `kirim-notifikasi` → fungsi mengirim ke semua HP akun itu (`push_devices`) lewat Firebase. App mendaftarkan HP lewat `register_push_device` setelah masuk, dan memutusnya saat keluar.
 
@@ -112,12 +112,14 @@ from public.push_queue order by created_at desc limit 5;
 
 | Hasil | Artinya |
 | --- | --- |
-| Tidak ada baris | Member tidak punya akun, sudah lunas, buktinya sedang dicek, baru diingatkan kurang dari 20 jam (Kirim sekarang), atau sudah 3 kali dalam 24 jam |
+| Tidak ada baris | PB-nya bukan PB Plus, member tidak punya akun, sudah lunas, buktinya sedang dicek, baru diingatkan kurang dari 20 jam (Kirim sekarang), atau sudah 3 kali dalam 24 jam |
 | `claimed_at` kosong | Fungsi belum terpasang, namanya beda, atau Verify JWT masih menyala |
 | `error` terisi | Sebabnya tertulis di situ (secret salah, HP belum terdaftar, atau jawaban Firebase) |
 | `sent` 1 atau lebih | Sudah diterima Firebase. Cek izin notifikasi dan penghemat baterai di HP penerima |
 
 ### Pengingat otomatis dan ikon nota (23 Desember 2026)
+
+Sejak 30 Desember 2026 hanya untuk PB Plus (lihat "Revisi UAT" di bawah). Jadwal PB Gratis tidak dihapus, hanya digeser, dan jalan lagi begitu PB Plus aktif.
 
 Migrasi `20261223110000_pengingat_otomatis.sql`. Pengurus mengisi `dues.remind_next_at` (kapan) dan `dues.remind_every_days` (ulang tiap berapa hari, kosong berarti sekali). `pg_cron` memanggil `run_due_reminders()` tiap menit, jadi pengingat tetap terkirim walau app pengurus tertutup.
 
@@ -159,7 +161,7 @@ where d.remind_next_at is not null
 order by d.remind_next_at;
 ```
 
-Menghentikan semua pengingat otomatis: `select cron.unschedule('pengingat-iuran');`. Menyalakannya lagi: jalankan ulang `20261223110000`, `20261223120000`, lalu `20261224100000`.
+Menghentikan semua pengingat otomatis: `select cron.unschedule('pengingat-iuran');`. Menyalakannya lagi: jalankan ulang `20261223110000`, `20261223120000`, `20261224100000`, lalu kelima file di "Revisi UAT".
 
 Uji di Postgres sementara: `pengingat_otomatis_test.sql`, `kurang_bayar_test.sql`, dan `batas_bayar_test.sql` di `supabase/tests/`.
 
@@ -261,6 +263,34 @@ Migrasi `20261230090000_titik_toko.sql`. Memasang: SQL Editor → jalankan file 
 - **Toko lama** yang link Google Maps-nya panjang langsung diisi dari link itu. Link pendek (`maps.app.goo.gl`) tidak memuat titiknya, jadi kolomnya tetap kosong sampai pemiliknya memilih lokasinya lagi di Profil toko. Selama kosong, tokonya tetap tampil tanpa jarak. Melihat yang masih kosong: `select name, district from public.shops where latitude is null;`
 
 Uji di Postgres sementara: `supabase/tests/titik_toko_test.sql` (10 pemeriksaan).
+
+## Revisi UAT (30 Desember 2026)
+
+Lima file, dijalankan **berurutan** di SQL Editor, masing-masing sekali. Tidak perlu deploy ulang Edge Function. Semuanya aman dijalankan ulang, dan app versi lama tetap jalan. Kalau file yang lebih lama dijalankan ulang, jalankan kelimanya lagi sesudahnya.
+
+| Urutan | File di `supabase/migrations/` | Isinya | Uji di `supabase/tests/` |
+| --- | --- | --- | --- |
+| 1 | `20261230100000_kabar_pengurus.sql` | Notifikasi HP untuk pengurus dan kabar balik untuk pemain | `kabar_pengurus_test.sql` (21) |
+| 2 | `20261230110000_uang_sesi.sql` | Jumlah lapangan bawaan, isi iuran, biaya pelatih, pengeluaran sesi, dan "Harus bayar dulu" | `uang_sesi_test.sql` (50) |
+| 3 | `20261230120000_pengingat_pb_plus.sql` | Pengingat lewat app dan ikon yang berubah hanya untuk PB Plus | `pengingat_pb_plus_test.sql` (22) |
+| 4 | `20261230130000_statistik_mingguan.sql` | Grafik statistik toko memakai 8 minggu | `statistik_mingguan_test.sql` (9) |
+| 5 | `20261230140000_kategori_lomba.sql` | Kategori lomba boleh sampai 1.000 huruf, karena bisa memuat usia dan level | `kategori_lomba_test.sql` (4) |
+
+**Jalankan sebelum membagikan APK yang baru.** Tanpa file ini app tetap terbuka dan data lamanya aman, tetapi isian yang baru tidak tersimpan.
+
+- **Kabar untuk pengurus** dibuat trigger di `join_requests` dan `dues`, lalu dikirim ke semua pengurus aktif PB itu kecuali yang mengerjakannya. `rsvps.added_at` menandai member yang diikutkan pengurus, dan selalu diisi server.
+- **Kolom baru yang kosong** berarti pengurus belum mengisinya, jadi app tidak menebak: `pbs.courts`, `pbs.fee_covers`, `pbs.coach_fee`, dan `session_events.coach_fee` (0 berarti pelatihnya sudah termasuk iuran).
+- **`session_expenses`** hanya bisa dibaca dan diubah pengurus PB-nya. Tabel ini tidak ikut Realtime: setiap perubahannya menyentuh baris sesinya, jadi HP pengurus lain memuatnya lewat `session_events`.
+- **"Harus bayar dulu"** (`pbs.dues_system.payFirst`) dijaga server. `member_set_rsvp` menolak yang belum bayar, dan `member_join_paid` mencatat ikut sekaligus buktinya dalam satu langkah. Aturannya sama dengan `SessionEvent.payFirst` di app, jadi ubah bersamaan.
+- **Kabar bukti bayar** (lunas atau kurang) tetap untuk semua PB. Yang khusus PB Plus hanya pengingatnya.
+
+## Realtime
+
+`lib/app/realtime_sync.dart` memakai satu saluran untuk sepuluh tabel di `realtimeTables`. Semuanya harus ada di publikasi `supabase_realtime`: satu tabel yang belum terdaftar membuat seluruh salurannya ditolak.
+
+- **Kalau server menolak**, misalnya karena app dibuka dengan izin masuk yang sudah kedaluwarsa, app menyambung lagi sendiri dengan izin terbaru. Pustaka Supabase hanya menyambung ulang saat internetnya putus.
+- **Perubahan selama sambungannya putus tidak dikirim ulang**, jadi semua data dibaca ulang begitu tersambung lagi.
+- **Memeriksa:** `flutter run`, lalu cari baris `Realtime: subscribed` di log.
 
 ## Galeri gambar Tahukah Kamu? (25 Desember 2026)
 

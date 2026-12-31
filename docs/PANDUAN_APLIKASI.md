@@ -2,7 +2,7 @@
 
 Dokumen ini menjelaskan seluruh aplikasi YukBadmin dalam satu file: masalah yang diselesaikan, siapa penggunanya, setiap fitur (layar, isian, alur, aturan), desain, data, server, dan batasannya. Ditulis supaya mudah dibaca.
 
-Keadaan per 11 Desember 2026 (commit `771e38c`). Kalau ada yang bertentangan, urutan acuannya: kode di `lib/`, lalu dokumen ini, lalu `docs/PROGRESS.md` (catatan harian, sebagian sudah usang), lalu `docs/DESIGN.md` untuk tampilan.
+Keadaan per 31 Desember 2026. Kalau ada yang bertentangan, urutan acuannya: kode di `lib/`, lalu dokumen ini, lalu `docs/PROGRESS.md` (catatan harian, sebagian sudah usang), lalu `docs/DESIGN.md` untuk tampilan.
 
 **Cara membaca cepat:**
 - Bagian 1–3: apa dan untuk siapa.
@@ -77,16 +77,19 @@ lib/
   main.dart              Titik masuk: cache, tema, notifikasi HP, router
   app/                   theme.dart (warna, teks, radius), router.dart, tours.dart,
                          smash_splash.dart (splash), realtime_sync.dart
-  core/data/             local_store.dart (cache + kunci), supabase_config.dart, foto
+  core/data/             local_store.dart (cache + kunci), supabase_config.dart, foto,
+                         spreadsheet.dart (berkas Excel), file_share.dart (lembar bagikan)
   core/notifications/    notifikasi HP
-  core/widgets/          komponen bersama (yb_widgets.dart, yb_brand.dart, photo.dart, tour.dart, ...)
+  core/widgets/          komponen bersama (yb_widgets.dart, yb_brand.dart, bar_chart.dart, photo.dart, tour.dart, ...)
   features/
     auth/                pengenalan, masuk, preferensi
     home/                Beranda pemain
     account/             Akun, Bantuan, Notifikasi, Riwayat transaksi, notifikasi HP
+    location/            lokasi pemain, pencarian tempat, dan peta pilih lokasi
     pb/                  Cari PB, peta, filter, detail PB, gabung, tersimpan
     club/                PB-ku (sisi member), tiket sesi
     manage/              semua fitur pengurus
+    pb_plus/             paket PB, Laporan kas, dan Rekap kehadiran
     gear/                Perlengkapan, produk, detail toko, saran
     shop/                toko partner: daftar, produk, profil, paket
     content/             Tips Legenda dan Tahukah Kamu?
@@ -96,7 +99,7 @@ lib/
 supabase/
   migrations/            skema, RLS, fungsi (dijalankan berurutan di SQL Editor)
   functions/             baca-catatan, buat-pembayaran, cek-pembayaran, kirim-notifikasi, notifikasi-midtrans
-test/                    tes unit dan widget (1.590 tes per 30 Desember 2026)
+test/                    tes unit dan widget (1.940 tes per 31 Desember 2026)
 ```
 
 Tiap fitur dibagi `data/` (model, repository, logika murni), `state/` (provider), dan `pages/` (layar).
@@ -144,7 +147,7 @@ Tiga poster saat app pertama kali dibuka di HP itu: "Cari" (cari PB), "Main" (ja
 
 Tur memakai layar asli: layar digelapkan kecuali bagian yang disorot, dengan balon berisi langkah, judul, satu kalimat, dan tombol Lewati/Lanjut. Maskot berdiri di antara sorotan dan balon, menunjuk ke atas atau ke bawah (dicerminkan bila sasarannya di kiri), dan meluncur ke sorotan berikutnya; ia disembunyikan bila ruangnya sempit. Kotak ajakan "Mulai tur" disapa maskot yang melambai. Gambar pose ada di `assets/mascot/` (dipotong oleh `tool/cut_mascot.py`), widgetnya `lib/core/widgets/mascot.dart`; gerak diamnya hanya menyala di app sungguhan dan semua gerak mati bila "kurangi gerak" aktif.
 - **Tur pemain** (Akun → "Tur aplikasi"): cari PB → filter → saran perlengkapan → PB-ku → kartu daftar PB atau tombol mode.
-- **Tur pengurus** (tombol tanda tanya di dashboard atau Akun → "Tur pengurus"): member → catat kehadiran → Iuran → Pengurus PB → lihat halaman.
+- **Tur pengurus** (ajakan di beranda pengurus baru, atau Akun → "Tur pengurus"): member → catat kehadiran → Iuran → Pengurus PB → lihat halaman.
 
 ---
 
@@ -182,6 +185,7 @@ Tiket sesi: potongan tanggal limau, garis sobekan, badan biru malam dengan foto 
 
 - Hero berfoto dengan label sorotan, level besar, nama, tombol simpan (bintang).
 - Strip angka papan skor: tempat terisi, iuran per sesi, sesi per minggu.
+- **Isi iuran** ditulis kalau pengurus mengisinya, misalnya "Sudah termasuk sewa lapangan dan shuttlecock.", lalu biaya pelatih dan jumlah lapangan per sesi. Yang belum diisi tidak disebut, jadi app tidak menebak.
 - Kartu "Cocok untukmu?" berdasarkan preferensi.
 - Jadwal latihan rutin, lokasi GOR, galeri foto, tahun berdiri, tanda "pakai tes level".
 - **Daftar member opt-in**: hanya pemain yang menyalakan "Profilku terlihat member lain" yang tampil (nama, level, kecamatan dan kota, hari main, gaya main). Sisanya dihitung saja ("12 member lain memilih tidak menampilkan profilnya"). Jenis member dan kontak tidak pernah ditampilkan.
@@ -191,7 +195,7 @@ Tiket sesi: potongan tanggal limau, garis sobekan, badan biru malam dengan foto 
 
 - Dua jalur: permintaan di app (diterima atau ditolak pengurus) atau menghubungi lewat WhatsApp.
 - Satu daftar "Status gabung" menyatukan keduanya. Permintaan di app jadi sumber utama dan menggantikan status WhatsApp untuk PB yang sama. Baris WhatsApp bisa ditandai sendiri statusnya.
-- Yang diterima otomatis tercatat sebagai member dan PB itu muncul di PB-ku.
+- Yang diterima otomatis tercatat sebagai member dan PB itu muncul di PB-ku. Statusnya berubah saat itu juga, tanpa masuk ulang, dan pemain mendapat notifikasi HP baik diterima maupun belum.
 
 ### 6.5 PB tersimpan (`/tersimpan`)
 
@@ -203,6 +207,8 @@ Masalah: member perlu tahu jadwal, menjawab ikut, dan membayar iuran tanpa berta
 
 - **Jadwal**: sesi mendatang berupa tiket dengan sakelar "Ikut sesi ini".
 - **Kuota dan daftar tunggu**: pengurus boleh mengisi kuota pemain per sesi. Kalau penuh, member yang menjawab ikut masuk daftar tunggu (tanpa tagihan). Begitu ada yang batal atau kuota ditambah, antrean terdepan otomatis jadi ikut, ditagih, dan mendapat pemberitahuan "Kamu masuk dari daftar tunggu".
+- **Diikutkan pengurus**: pengurus bisa mendaftarkan member ke sesi. Yang punya akun mendapat notifikasi berisi hari, tanggal, jam, dan tempatnya, dan tetap bisa mengubah jawabannya.
+- **Bayar dulu, baru ikut**: kalau PB-nya memilih "Harus bayar dulu", menekan ikut membuka lembar bayar. Member tercatat ikut begitu bukti transfernya terkirim. Kalau tempatnya keburu penuh, buktinya tidak dicatat dan ia bisa memilih masuk daftar tunggu. Yang mau membayar tunai diarahkan bertanya ke pengurus.
 - **Iuranku**: status per sesi: belum bayar, menunggu dicek, ditolak (dengan alasan), lunas. Cara bayar diisi pengurus di Profil PB.
 - **Batas bayar**: saat sesi mulai untuk PB yang dibayar sebelum main, atau 1, 3, atau 7 hari setelah sesi untuk PB yang dibayar setelah main. Tagihan yang baru dibuat setelah sesinya mulai dihitung sejak dibuat. Lewat batas, kartunya menulis "Telat 3 hari" dan berubah kuning, lalu merah setelah 7 hari. Tidak ada denda, dan member yang telat tetap bisa menjawab ikut sesi.
 - **Kirim bukti transfer**: foto bukti dikirim, pengurus mengecek.
@@ -240,11 +246,12 @@ Di Beranda berupa kartu yang digeser; "Lihat semua" membuka daftar dua kolom (sa
 - Daftar lomba yang tayang dan belum selesai, urut terdekat. Kartu: kotak tanggal limau, judul, kota · tempat, "Daftar sampai …" atau "Pendaftaran ditutup", teks kecil "Promosi" untuk lomba berbayar.
 - Detail: tanggal, tempat, batas daftar, biaya, kategori, poster; tombol "Hubungi penyelenggara" (WhatsApp) dan "Daftar di situs penyelenggara" kalau ada tautan. Catatan bahwa YukBadmin tidak menerima pendaftaran.
 - **Promosikan lomba** (siapa saja yang punya akun). Dari Beranda, Info lomba, dan Akun, semuanya lewat Lombaku:
-  1. Isi formulir: nama lomba, penyelenggara, nama tempat, lokasi (cari tempat atau tempel link Google Maps), tanggal mulai, selesai, batas pendaftaran, kategori (pilihan ditambah "Lainnya" yang wajib diisi), biaya pendaftaran, WhatsApp penyelenggara, **poster wajib**.
+  1. Isi formulir: nama lomba, penyelenggara, nama tempat, lokasi (cari tempat atau tempel link Google Maps), tanggal mulai, selesai, batas pendaftaran, kategori, biaya pendaftaran, WhatsApp penyelenggara, **poster wajib**.
   2. Status "Menunggu tinjauan" (belum ada tombol bayar).
   3. Admin menyetujui atau menolak dengan alasan. Yang ditolak bisa diperbaiki lalu diajukan ulang.
   4. Setelah disetujui, penyelenggara membayar **Rp25.000** dalam 7 hari, atau lewat batas dan kedaluwarsa.
   5. Setelah lunas, lomba tayang di Info lomba dan Beranda.
+- **Kategori lomba** ditambah lewat lembar "Tambah kategori": pilih satu atau beberapa sekaligus (Tunggal putra sampai Ganda bebas, atau ketik sendiri di "Lainnya"), lalu isi rentang usia dan level kalau ada. Jadi satu lomba bisa punya "Ganda putra 17–35 tahun, level D–C" dan "Ganda bebas" tanpa batas. Usia dan levelnya tampil di bawah nama kategorinya di Info lomba.
 - **Hapus lomba**: pembuatnya atau admin. Lomba yang selesai, batal, ditolak, atau diturunkan pindah ke "Riwayat" di Lombaku dan terhapus sendiri setelah 30 hari.
 - Validasi contoh: "Isi nama lombanya.", "Pilih tanggal mulai.", "Tambahkan poster supaya tim bisa meninjau lombamu.", tanggal selesai tidak boleh sebelum mulai.
 - **Lombaku** (Akun, mode Pemain dan Pengurus): status semua lomba yang pernah dipromosikan.
@@ -272,7 +279,9 @@ Di Beranda berupa kartu yang digeser; "Lihat semua" membuka daftar dua kolom (sa
 ### 7.1 Daftarkan PB (`/daftar-pb`)
 
 Tiga langkah dengan bilah progres, dan tombol "Buat sekarang" di langkah pertama untuk membuat PB dengan nilai awal lalu melengkapinya nanti.
-- Isian: nama PB, logo, tahun berdiri, **Tempat main** (satu kolom: cari nama tempat atau tempel link Google Maps; nama, kecamatan, dan kota terisi otomatis), rentang level, pakai tes level, iuran per sesi, jadwal mingguan, WhatsApp, deskripsi, foto.
+- Isian: nama PB, logo, tahun berdiri, **Tempat main** (satu kolom: cari nama tempat atau tempel link Google Maps; nama, kecamatan, dan kota terisi otomatis), rentang level, pakai tes level, iuran per sesi dan isinya, pelatih (opsional), jumlah lapangan per sesi, kuota member, jadwal mingguan, WhatsApp, deskripsi, foto.
+- **Kuota tiap sesi** terisi sendiri dari jumlah lapangan: 8 orang per lapangan. Keduanya bisa diganti di tiap sesi.
+- **Kuota member di atas batas PB Gratis (35)** memunculkan "Pilih paket" di langkah terakhir. PB Gratis: kuotanya 35 dulu. PB Plus: kuotanya sesuai isian, dan halaman Paket PB langsung terbuka untuk membayarnya sesudah PB terdaftar.
 - Langkah 3 menampilkan pratinjau kartu seperti di Cari PB, lalu ringkasan yang bisa ditekan untuk mengubah.
 - Galat isian hilang sendiri saat diperbaiki.
 
@@ -282,35 +291,40 @@ Tiga langkah dengan bilah progres, dan tombol "Buat sekarang" di langkah pertama
 
 **Letak menu:** beranda hanya berisi ringkasan, sesi berikutnya, dan peringatan. Rekap kehadiran dan impor ada di tab Member; Laporan kas, Pembatalan, dan Sistem iuran di tab Iuran; Ganti PB, Profil PB, Pengurus PB, Paket PB, dan Lihat sebagai member di Akun.
 
-Hero berbusur dengan nama PB dan panel angka; sorotan yang perlu ditindak (bukti transfer menunggu dicek, permintaan gabung, pengembalian, sesi hari ini); daftar permintaan gabung dengan Terima/Tolak; tombol "?" untuk tur.
+Hero berbusur dengan nama PB dan panel angka; sorotan yang perlu ditindak (bukti transfer menunggu dicek, permintaan gabung, pengembalian, sesi hari ini); daftar permintaan gabung dengan Terima/Tolak; lonceng di kanan atas.
+
+**Notifikasi pengurus** (`/kelola/notifikasi`): permintaan gabung, bukti transfer, pembatalan setelah bayar, iuran yang belum lunas dan PB Plus yang hampir berakhir (PB Plus), dan jawaban undangan pengurus. Permintaan gabung bisa diterima langsung dari kartunya. Angka di lonceng menghitung yang masih menunggu pengurus. Isinya hanya untuk PB yang sedang dibuka.
 
 ### 7.3 Member (`/kelola/member`, `/member/baru`, `/member/:id`)
 
 - Daftar member dengan avatar, level, jenis (tetap atau insidental).
 - Tambah member: nama, nomor WhatsApp (ganda ditolak), level, jenis, foto. Pengurus yang ikut main bisa tercatat sebagai member.
 - Detail member: riwayat hadir dan iuran, ubah, hapus dengan konfirmasi.
-- **Impor catatan** (`/impor`): tempel teks dari chat atau Sheets, atau foto catatan (dibaca Gemini). PB Gratis dapat 5 foto percobaan, sekali saja; PB Plus bebas, dijaga 100 foto per bulan. Jatah yang sama dipakai Catat dari foto di Iuran sesi, dan foto yang gagal dibaca tidak dihitung. Hasil diperiksa pengurus dalam daftar berkelompok dengan ikon peringatan sebelum disimpan; ada "Ulangi dari awal".
+- **Impor catatan** (`/impor`): tempel teks dari chat atau Sheets, atau foto catatan (dibaca Gemini). PB Gratis dapat 5 foto percobaan, sekali saja; PB Plus bebas, dijaga 100 foto per bulan. Jatah yang sama dipakai Catat dari foto di Iuran sesi, dan foto yang gagal dibaca tidak dihitung. Hasil diperiksa pengurus dalam daftar berkelompok dengan ikon peringatan sebelum disimpan; ada "Ulangi dari awal". Yang diambil hanya nama, nomor, level, dan jenisnya. Nominal dan "lunas" di catatan dilewati dan tidak ditampilkan, karena iuran dicatat di menu Iuran.
 
 ### 7.4 Jadwal (`/kelola/jadwal`)
 
-- Kartu sesi dengan kotak tanggal limau; sesi hari ini bergaris merah; "Konfirmasi member: x ikut · y tidak ikut".
-- **Buat sesi** (lembar bawah): jenis (Latihan rutin, Sparing, Main bareng), tanggal, jam, **Ulangi** (tidak berulang, harian, mingguan, bulanan, tahunan, hari kerja, atau khusus) dengan batas "Sampai" paling jauh 1 tahun dan paling banyak 100 sesi, tempat, kuota pemain (opsional).
+- Kartu sesi dengan kotak tanggal: hari, tanggal, bulan, dan tahunnya ("KAM 31 DES 2026"), jumlah lapangan, dan kuotanya; sesi hari ini bergaris biru dan judulnya diawali "Hari ini"; "Konfirmasi member: x ikut · y tidak ikut".
+- **Buat sesi** (lembar bawah): jenis (Latihan rutin, Sparing, Main bareng), tanggal, jam, **Ulangi** (tidak berulang, harian, mingguan, bulanan, tahunan, hari kerja, atau khusus) dengan batas "Sampai" paling jauh 1 tahun dan paling banyak 100 sesi, tempat, jumlah lapangan, kuota pemain (opsional), dan pelatih (opsional). Jumlah lapangan, kuota, dan pelatihnya terisi dari Profil PB. Mengganti jumlah lapangan ikut mengganti kuotanya (8 orang per lapangan) selama kuotanya belum diketik sendiri.
 - **Sesi berulang** dibuat sebagai sesi satu per satu (penanda seri ada di id, tanpa kolom baru). Saat menghapus bisa memilih "Sesi ini saja" atau "Ini dan berikutnya" (yang sudah punya kehadiran atau iuran tidak ikut). Daftar mendatang dikelompokkan: Minggu ini, Minggu depan, Setelahnya.
-- **Kehadiran** (`/sesi/:id/kehadiran`): ringkasan Dicek hadir / Bilang ikut / Member; yang konfirmasi ikut sudah dicentang; tombol "Simpan N hadir".
+- **Atur yang ikut** (`/sesi/:id/kehadiran`, sebelum hari sesinya): pengurus menekan nama untuk mengikutkan atau membatalkan member, baik yang punya akun maupun tidak. Yang punya akun langsung dikabari. Kalau kuotanya penuh, sisanya masuk daftar tunggu. Yang sudah membayar ditanya dulu sebelum dibatalkan.
+- **Catat kehadiran** (halaman yang sama, mulai hari sesinya): yang ikut sudah ditandai hadir, tekan nama yang tidak datang, lalu "Simpan N hadir". Seluruh baris yang hadir berwarna limau dengan label "Hadir", jadi terlihat tanpa mencari centang kecil. Papan skor di atasnya menghitung hadir dan member.
 - **Catat pemakaian** (`/sesi/:id/pemakaian`) dan **kirim tagihan** (`/sesi/:id/tagihan`) untuk sistem iuran per orang (per pemain atau per match 4 pemain, plus kok).
 
 ### 7.5 Iuran (`/kelola/iuran`, `/sesi/:id/iuran`, `/sesi/:id/pengingat`)
 
 Keputusan produk: **iuran dicatat per sesi per orang**, nominal diisi pengurus. App hanya mencatat status dan membantu menagih; uang tetap ditransfer di luar app.
-- **Sistem iuran** (`/kelola/sistem-iuran`): bayar sebelum main, setelah main dengan harga tetap, atau dihitung per orang (match + kok); batas bayar 1, 3, atau 7 hari untuk yang dibayar setelah main; batas jam pembatalan.
+- **Sistem iuran** (`/kelola/sistem-iuran`): bayar sebelum main, setelah main dengan harga tetap, atau dihitung per orang (match + kok); batas bayar 1, 3, atau 7 hari untuk yang dibayar setelah main; batas jam pembatalan; dan sakelar **Harus bayar dulu** untuk yang dibayar sebelum main: member baru tercatat ikut setelah mengirim bukti.
+- **Biaya pelatih** opsional per sesi. Nominalnya ditambahkan ke iuran tiap pemain sesi itu, atau "sudah termasuk iuran" kalau dikosongkan.
 - **Catat dari foto** (`/sesi/:id/catat-iuran`): foto buku catatan (dibaca Gemini) atau teks dari grup dicocokkan dengan member, diperiksa pengurus, lalu dicatat lunas tunai, lunas transfer, atau belum bayar. Yang sudah lunas tidak diubah.
 - **Iuran sesi**: tandai lunas (bisa dibatalkan lewat pesan "Batalkan"), "Bayar di muka" sebelum kehadiran dicatat, **Cek bukti** (Setujui jadi lunas, atau Tolak dengan alasan dan member bisa kirim ulang).
-- **Kirim pengingat**: per penerima lewat WhatsApp atau "Salin pesan", lengkap dengan nominal dan batas bayarnya. Yang sudah mengirim bukti tidak ikut diingatkan.
+- **Pengeluaran** (`/sesi/:id/pengeluaran`): sewa lapangan, shuttlecock, pelatih, konsumsi, dan lainnya, masing-masing dengan nominal dan catatan. Di atasnya papan skor sisa kas sesi itu: iuran masuk dikurangi pengeluaran. Hanya pengurus yang melihatnya.
+- **Ingatkan yang belum bayar**: PB Gratis lewat WhatsApp, satu per satu atau "Salin pesan", lengkap dengan nominal dan batas bayarnya. PB Plus lewat notifikasi app, langsung atau terjadwal; yang tidak punya akun tetap lewat WhatsApp. Ikon app yang berubah saat iuran telat juga hanya untuk PB Plus. Yang sudah mengirim bukti tidak ikut diingatkan.
 - **Pembatalan** (`/kelola/pembatalan`): permintaan pengembalian dari member.
 
 ### 7.6 Pengaturan PB (dari Akun mode pengurus)
 
-- **Profil PB** (`/kelola/profil`): semua isian pendaftaran, foto sampai 6 (foto pertama jadi sampul), cara bayar iuran. Juga bisa diubah langsung dari Detail PB.
+- **Profil PB** (`/kelola/profil`): semua isian pendaftaran, foto sampai 6 (foto pertama jadi sampul), cara bayar iuran, jumlah lapangan per sesi, isi iuran, dan pelatih. Kuota member di PB Gratis paling banyak 35. Juga bisa diubah langsung dari Detail PB.
 - **Pengurus PB** (`/kelola/pengurus`): pemilik dan pengurus lain. Pemilik mengundang member yang punya akun lewat notifikasi app; orangnya menjawab Terima atau Tolak di Beranda, Akun, atau Notifikasi, dan pemilik mendapat kabar jawabannya. Undangan bisa dibatalkan, pengurus bisa dikeluarkan, dan pengurus undangan bisa berhenti sendiri. Pemilik bisa **menyerahkan PB** ke pengurus atau member lain tanpa menghapus akunnya. Pemilik barunya diminta mengisi nomor WhatsApp dan cara bayar sendiri.
 - **Hapus PB**: hanya pemilik. PB langsung hilang dari Cari PB, lalu terhapus permanen setelah 7 hari. Selama itu bisa dibatalkan.
 - **PB dinonaktifkan admin**: pengurus melihat alasannya dan bisa meminta tinjau ulang dari dalam app. Datanya tetap utuh.
@@ -318,7 +332,7 @@ Keputusan produk: **iuran dicatat per sesi per orang**, nominal diisi pengurus. 
 
 ### 7.7 Sinkron
 
-Setiap perubahan dikirim per langkah ke server dengan status "Mengirim", "Tersimpan", atau "Tertunda" (offline), lalu diambil ulang saat app dibuka. Realtime membuat status gabung, kehadiran, dan iuran berubah di HP lain tanpa membuka ulang halaman.
+Setiap perubahan dikirim per langkah ke server dengan status "Mengirim", "Tersimpan", atau "Tertunda" (offline), lalu diambil ulang saat app dibuka. Realtime membuat status gabung, kehadiran, iuran, dan pengeluaran berubah di HP lain tanpa membuka ulang halaman. Kalau sambungannya ditolak server, app menyambung lagi sendiri dan membaca ulang yang terlewat.
 
 Supaya ringan di HP lama dan hemat kuota:
 - App yang ditinggal kurang dari semenit hanya memuat ulang data PB dan permintaan gabung, bukan semuanya.
@@ -327,6 +341,13 @@ Supaya ringan di HP lama dan hemat kuota:
 - Perubahan sejenis dikirim sekaligus: kehadiran 27 orang berikut tagihannya cukup tiga kiriman. Kalau satu baris ditolak, sisanya dikirim satu per satu supaya tetap masuk.
 - Foto PB, produk, dan profil disimpan di HP selama 30 hari (paling banyak 50 MB). Bukti transfer tidak disimpan.
 - Daftar PB terakhir disimpan di HP. Saat app dibuka lagi, Jadwalmu dan Cari PB langsung terisi selagi yang baru diunduh.
+
+### 7.8 Laporan PB Plus
+
+- **Laporan kas** (`/kelola/laporan-kas`): papan skor paling atas berisi sisa kas bulan yang dipilih, uang masuk, uang keluar, yang belum masuk, dan perkiraan akhir bulannya. Di bawahnya grafik masuk dan keluar per bulan. Batang bergaris putus-putus adalah perkiraan sampai dua bulan ke depan. Menekan satu bulan membuka rinciannya: pengeluaran per jenis, siapa yang belum bayar, dan tiap sesi.
+- **Rekap kehadiran** (`/kelola/rekap-kehadiran`): rata-rata yang hadir, sesi paling ramai, grafik tiap sesi beserta perkiraan sesi berikutnya, siapa yang mulai jarang datang, dan persentase tiap member dalam 90 hari terakhir.
+- **Cara menghitung perkiraan**: rata-rata per sesi dalam 90 hari terakhir dikali jumlah sesi yang sudah dijadwalkan. Baru muncul setelah 3 sesi tercatat, dan cara hitungnya ditulis di halamannya.
+- **Salin** membuat tabel yang bisa ditempel di Google Sheets atau Excel. **Ekspor Excel** membuat berkas `.xlsx` berisi beberapa lembar, lalu membuka lembar bagikan HP. Laporan kas: per bulan, per sesi, iuran tiap member, yang belum bayar, pengeluaran, dan perkiraannya. Rekap kehadiran: per member, per sesi, dan daftar hadirnya.
 
 ---
 
@@ -393,6 +414,12 @@ Baris "Paket toko" di Akun dan tab Produk memakai ringkasan yang sama: "Belum ak
 5. Admin mendapat notifikasi HP "Toko minta ganti paket" ("<nama toko> ingin ganti ke <paket>."), melihat tanda "Minta ganti paket" di daftar toko, dan kotak "Minta ganti ke <paket>" beserta tanggal dan catatan di detail toko.
 6. Admin menekan Kirim penawaran; paket yang diminta sudah terpilih. Begitu penawaran terkirim, permintaan otomatis selesai. Permintaan juga dikosongkan kalau pengajuan ditolak.
 
+### 8.6 Statistik toko (`/toko-saya/statistik`)
+
+- **Semua paket**: berapa kali produk tampil, dibuka, dan WhatsApp-nya ditekan dalam 30 hari terakhir.
+- **Paket Plus dan Pro**: grafik per minggu dengan perkiraan akhir minggu ini dan minggu depan, tabel semua minggu, produk yang paling sering dibuka, dan dari halaman mana produknya dibuka. Menekan satu minggu menampilkan angkanya dan bandingannya dengan minggu sebelumnya.
+- **Perkiraannya** rata-rata sampai empat minggu penuh terakhir, dan baru muncul setelah ada dua minggu penuh.
+
 ---
 
 ## 9. Fitur admin (mode Admin)
@@ -423,10 +450,11 @@ Kartu "Ringkasan <bulan>": pemasukan bulan ini (promosi lomba dan paket toko), r
 
 ## 10. Notifikasi
 
-- **Di app**: halaman Notifikasi dan lonceng di Beranda (status gabung, ajakan jadi pengurus, iuran, bukti, pengembalian, masuk dari daftar tunggu, dan lainnya). Nama PB jadi kepala kartunya, dan notifikasi beruntun dari PB yang sama digabung dalam satu kartu yang bisa dibuka.
+- **Di app (pengurus)**: halaman Notifikasi sendiri di mode Pengurus, lihat 7.2.
+- **Di app (pemain)**: halaman Notifikasi dan lonceng di Beranda (status gabung, ajakan jadi pengurus, iuran, bukti, pengembalian, masuk dari daftar tunggu, dan lainnya). Nama PB jadi kepala kartunya, dan notifikasi beruntun dari PB yang sama digabung dalam satu kartu yang bisa dibuka.
 - **Notifikasi HP** (`flutter_local_notifications`): dibuat di HP dari data yang tersinkron. Setiap notifikasi punya kunci supaya tidak dikirim dua kali; saat pertama dicek, yang sudah ada tidak dikirim sekaligus. Menekan notifikasi membuka halaman Notifikasi. Iuran sesi mendatang yang belum dibayar hanya tampil di halaman Notifikasi; HP baru diberi tahu setelah sesinya mulai.
 - **Untuk admin**: notifikasi permintaan ganti paket toko.
-- **Dari server** (Android, Firebase Cloud Messaging): pengingat iuran, uang yang kurang, ajakan jadi pengurus dan jawabannya, dan kabar untuk pemilik baru sebuah PB. Masuk ke HP walau app tertutup. HP didaftarkan setelah masuk dan diputus saat keluar; izin diminta begitu akun punya PB. Cara memasang dan mengecek ada di `docs/SUPABASE.md`.
+- **Dari server** (Android, Firebase Cloud Messaging): untuk pemain, pengingat iuran (PB Plus), uang yang kurang, jawaban permintaan gabung, dan diikutkan ke sesi. Untuk pengurus, permintaan gabung, bukti transfer, dan pembatalan setelah bayar. Juga ajakan jadi pengurus dan jawabannya, dan kabar untuk pemilik baru sebuah PB. Masuk ke HP walau app tertutup. HP didaftarkan setelah masuk dan diputus saat keluar; izin diminta begitu akun punya PB. Cara memasang dan mengecek ada di `docs/SUPABASE.md`.
 - **Batasan**: selain yang dari server, notifikasi HP hanya muncul saat app terbuka, dan yang terlewat muncul begitu app dibuka lagi. Di iPhone semuanya masih begitu. App yang dihentikan paksa lewat Setelan, atau HP dengan penghemat baterai ketat, bisa tidak menerima.
 
 ---
@@ -458,13 +486,13 @@ Rincian lengkap ada di dokumen model bisnis ("Model Bisnis YukBadmin: Freemium P
 
 ## 12. Server (Supabase)
 
-- **Tabel utama**: `profiles`, `pbs` beserta jadwal, member, sesi (`session_events`), `rsvps` (termasuk status tunggu dan kuota), `attendance`, `dues`, bukti transfer, `join_requests`, pengurus, `shops`, `products`, `shop_offers`, `articles`, `competitions`, `payments`, `admins`.
+- **Tabel utama**: `profiles`, `pbs` beserta jadwal, member, sesi (`session_events`), `rsvps` (termasuk status tunggu dan kuota), `attendance`, `dues`, `session_expenses`, bukti transfer, `join_requests`, pengurus, `shops`, `products`, `shop_offers`, `articles`, `competitions`, `payments`, `admins`.
 - **Keamanan**: Row Level Security per peran di semua tabel. Pemilik toko tidak bisa mengubah status, batas produk, masa langganan, atau kolom permintaan ganti paket sendiri (trigger `shops_guard_update`); penyelenggara tidak bisa menayangkan lombanya sendiri. Fungsi penting memakai `security definer` dengan `search_path` kosong.
 - **Fungsi penting**: `delete_my_account`, `transfer_pb`, `is_admin`, `apply_partner`, `admin_send_offer`, `admin_reject_shop`, `decline_offer`, `activate_offer`, `request_plan_change`, `mark_payment_paid`.
 - **Storage**: `pb-media`, `toko-media`, `profil-media`, `lomba-media`, `artikel-media`.
 - **Edge Functions**: `baca-catatan` (Gemini), `buat-pembayaran`, `cek-pembayaran`, `notifikasi-midtrans`, `kirim-notifikasi` (Firebase). Secret `GEMINI_API_KEY`, `MIDTRANS_SERVER_KEY`, dan `FIREBASE_SERVICE_ACCOUNT` hanya di Supabase.
 - **Realtime**: `lib/app/realtime_sync.dart` mendengarkan `join_requests`, `members`, `session_events`, `rsvps`, `attendance`, `dues`, `competitions`, `shops`, `payments`, `articles`. Perubahan beruntun digabung dengan jeda 400 ms, lalu hanya sesi yang disebut kabarnya yang dibaca ulang. Kabar baris yang dihapus sampai ke semua HP, jadi yang bukan urusan akun itu diabaikan.
-- **Migrasi** di `supabase/migrations/`, dijalankan berurutan di SQL Editor oleh Hanzelius. Terakhir: `20261230090000_titik_toko.sql`, dijalankan sebelum membagikan APK yang memuat jarak toko. Yang sebelumnya sudah dijalankan di server (26 Desember 2026).
+- **Migrasi** di `supabase/migrations/`, dijalankan berurutan di SQL Editor oleh Hanzelius. Terakhir: lima file revisi UAT, `20261230100000_kabar_pengurus.sql` sampai `20261230140000_kategori_lomba.sql`, dijalankan sebelum membagikan APK yang memuatnya. Yang sebelumnya sudah dijalankan di server.
 - **Pop up akun Google (Android)**: isi `GOOGLE_WEB_CLIENT_ID` di `env/dev.json` dengan client ID jenis Web, lalu buat OAuth client jenis Android di Google Cloud (package `com.oheb.yukbadmin` dan SHA-1 kunci di laptop yang membuat APK). Tanpa itu, login Google tetap lewat browser. iOS masih lewat browser.
 - **Auth**: Google (OAuth consent masih "Testing", test user ditambahkan manual) dan email. Redirect `com.oheb.yukbadmin://login-callback`.
 - Detail setup: `docs/SUPABASE.md`.
@@ -518,7 +546,8 @@ Acuan lengkap di `docs/DESIGN.md` dan Figma file `tHtwD5zOj78nGucjBPecnc`, halam
 ## 16. Batasan dan pekerjaan berikutnya
 
 **Batasan yang diketahui:**
-- Notifikasi dari server baru untuk iuran dan urusan pengurus, dan baru di Android.
+- Notifikasi dari server baru ada di Android.
+- Perkiraan di laporan dan statistik memakai rata-rata sederhana, jadi tidak membaca musim atau hari libur.
 - Pemilih tanggal masih bawaan Material berbahasa Inggris.
 - Ubin peta OpenStreetMap punya batas pemakaian; untuk rilis publik perlu penyedia dengan kunci sendiri.
 - OAuth Google masih "Testing"; untuk rilis App Store perlu dicek apakah "Sign in with Apple" wajib (aturan 4.8).
@@ -535,5 +564,4 @@ Acuan lengkap di `docs/DESIGN.md` dan Figma file `tHtwD5zOj78nGucjBPecnc`, halam
   - tanggal permintaan dari server belum diubah ke waktu lokal;
   - halaman Paket belum punya keadaan memuat;
   - tes layar kecil untuk pengingat dan kartu permintaan belum ada.
-- Pengurus di lebih dari satu PB (usulan menunggu keputusan).
 - Pembaruan Figma "Final Design V5" untuk komponen dan layar terbaru.

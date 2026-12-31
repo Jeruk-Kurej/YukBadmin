@@ -34,6 +34,9 @@ Map<String, Object?> pbToJson(Pb pb) => {
   'logoPath': pb.logoPath,
   'photoPaths': pb.photoPaths,
   'paymentInfo': pb.paymentInfo,
+  'courts': pb.courts,
+  'feeCovers': [for (final item in pb.feeCovers) item.name],
+  'coachFee': pb.coachFee,
   'plusUntil': pb.plusUntil?.toIso8601String(),
   'suspendedAt': pb.suspendedAt?.toIso8601String(),
   'deleteAt': pb.deleteAt?.toIso8601String(),
@@ -78,6 +81,9 @@ Pb pbFromJson(Object? json) {
     logoPath: m['logoPath'] as String?,
     photoPaths: [for (final p in (m['photoPaths'] as List?) ?? []) p as String],
     paymentInfo: m['paymentInfo'] as String?,
+    courts: m['courts'] as int?,
+    feeCovers: feeItemsFrom(m['feeCovers']),
+    coachFee: m['coachFee'] as int?,
     plusUntil: _time(m['plusUntil']),
     suspendedAt: _time(m['suspendedAt']),
     deleteAt: _time(m['deleteAt']),
@@ -85,6 +91,13 @@ Pb pbFromJson(Object? json) {
 }
 
 DateTime? _time(Object? v) => v == null ? null : DateTime.parse(v as String);
+
+/// Isi iuran dari cache atau server. Pilihan yang belum dikenal versi app ini
+/// dilewati.
+Set<FeeItem> feeItemsFrom(Object? names) => {
+  for (final item in FeeItem.values)
+    if (names is List && names.contains(item.name)) item,
+};
 
 Map<String, Object?> _sessionToJson(PbSession s) => {
   'weekday': s.weekday,
