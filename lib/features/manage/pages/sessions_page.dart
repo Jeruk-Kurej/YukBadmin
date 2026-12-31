@@ -17,14 +17,13 @@ import '../../../app/theme.dart';
 import '../../../app/tours.dart';
 import '../../../core/widgets/fit_text.dart';
 import '../../../core/widgets/yb_brand.dart';
-import '../../../core/widgets/select_mark.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../../pb/data/pb_models.dart' show dayNames, dayShort;
 import '../data/manage_models.dart';
 import '../data/repeat.dart';
 import '../state/manage_providers.dart';
 import 'manage_controls.dart';
-import 'manage_shell.dart' show formatSessionDate, rsvpSummary, sessionHeadline;
+import 'manage_shell.dart' show formatSessionDate, rsvpSummary;
 import 'pb_picker.dart';
 import 'manage_widgets.dart';
 
@@ -218,6 +217,43 @@ class _SessionCard extends ConsumerWidget {
     final attendance = YbFitLabel(attendanceAction(event, now));
     void openAttendance() => context.push('/sesi/${event.id}/kehadiran');
     final attendanceKey = tourTarget ? TourKeys.firstSessionAttendance : null;
+    final delete = YbDeleteButton(
+      tooltip: 'Hapus sesi',
+      quiet: true,
+      onPressed: () => _delete(context, ref),
+    );
+    final info = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          today ? 'Hari ini · ${event.title}' : event.title,
+          style: YbText.body(size: 16, weight: FontWeight.w600),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          '${event.timeRange} · ${event.venue}',
+          style: YbText.body(size: 14, color: YbColors.muted),
+        ),
+        Text(
+          [
+            '${event.courts}\u00A0lapangan',
+            if (event.quota case final quota?) 'Kuota\u00A0$quota',
+            if (seriesOf(event.id) != null) 'Berulang',
+          ].join(' · '),
+          style: YbText.body(size: 14, color: YbColors.muted),
+        ),
+        if (event.coachFee case final coach?)
+          Text(
+            coach == 0
+                ? 'Ada pelatih'
+                : 'Pelatih ${formatRupiah(coach)} per orang',
+            style: YbText.body(size: 14, color: YbColors.muted),
+          ),
+        const SizedBox(height: 6),
+        Text(status, style: YbText.body(size: 13, weight: FontWeight.w500)),
+        _EditLink(event: event),
+      ],
+    );
 
     return YbCard(
       look: YbCardLook.edged,
@@ -226,42 +262,32 @@ class _SessionCard extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _DateTile(date: event.start),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      today ? 'Hari ini · ${event.title}' : event.title,
-                      style: YbText.body(size: 16, weight: FontWeight.w600),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '${event.timeRange} · ${event.venue}'
-                      '${event.quota == null ? '' : ' · Kuota ${event.quota}'}'
-                      '${seriesOf(event.id) == null ? '' : ' · Berulang'}',
-                      style: YbText.body(size: 14, color: YbColors.muted),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      status,
-                      style: YbText.body(size: 13, weight: FontWeight.w500),
-                    ),
-                    _EditLink(event: event),
-                  ],
+          if (ybStacked(context)) ...[
+            // Huruf HP yang sangat besar: tanggalnya di atas, supaya
+            // tulisannya tidak terjepit di sampingnya.
+            Row(
+              children: [
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: _DateTile(date: event.start, wide: true),
+                  ),
                 ),
-              ),
-              YbDeleteButton(
-                tooltip: 'Hapus sesi',
-                quiet: true,
-                onPressed: () => _delete(context, ref),
-              ),
-            ],
-          ),
+                delete,
+              ],
+            ),
+            const SizedBox(height: 10),
+            Padding(padding: const EdgeInsets.only(right: 8), child: info),
+          ] else
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _DateTile(date: event.start),
+                const SizedBox(width: 12),
+                Expanded(child: info),
+                delete,
+              ],
+            ),
           const SizedBox(height: 12),
           Padding(
             padding: const EdgeInsets.only(right: 8),
@@ -351,36 +377,57 @@ class _EditLink extends StatelessWidget {
   }
 }
 
-/// Kotak tanggal hijau limau seperti di kartu sesi Beranda.
+/// Kotak tanggal hijau limau: hari, tanggal, lalu bulan dan tahunnya.
 class _DateTile extends StatelessWidget {
-  const _DateTile({required this.date});
+  const _DateTile({required this.date, this.wide = false});
 
   final DateTime date;
 
+  /// Satu baris, untuk ditaruh di atas tulisannya.
+  final bool wide;
+
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 52,
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      decoration: BoxDecoration(
-        color: YbColors.accent,
-        borderRadius: BorderRadius.circular(YbRadius.md),
+    final small = YbText.body(
+      size: 11,
+      weight: FontWeight.w700,
+      color: YbColors.onAccent,
+    );
+    final parts = [
+      Text(dayShort[date.weekday]!.toUpperCase(), style: small),
+      Text(
+        '${date.day}',
+        style: YbText.score(size: 24, color: YbColors.onAccent),
       ),
-      child: Column(
-        children: [
-          Text(
-            dayNames[date.weekday]!.substring(0, 3).toUpperCase(),
-            style: YbText.body(
-              size: 11,
-              weight: FontWeight.w700,
-              color: YbColors.onAccent,
-            ),
-          ),
-          Text(
-            '${date.day}',
-            style: YbText.score(size: 22, color: YbColors.onAccent),
-          ),
-        ],
+      Text(
+        '${monthNames[date.month - 1].substring(0, 3).toUpperCase()} '
+        '${date.year}',
+        softWrap: false,
+        style: small,
+      ),
+    ];
+    return Semantics(
+      label: formatFullDate(date),
+      excludeSemantics: true,
+      child: Container(
+        width: wide ? null : ybWithText(context, 66),
+        padding: wide
+            ? const EdgeInsets.symmetric(horizontal: 12, vertical: 6)
+            : const EdgeInsets.symmetric(vertical: 8),
+        decoration: BoxDecoration(
+          color: YbColors.accent,
+          borderRadius: BorderRadius.circular(YbRadius.md),
+        ),
+        child: wide
+            ? FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 8,
+                  children: parts,
+                ),
+              )
+            : Column(children: parts),
       ),
     );
   }
@@ -454,9 +501,26 @@ class _SessionSheetState extends ConsumerState<_SessionSheet> {
   late final _venue = TextEditingController(
     text: _old?.venue ?? ref.read(manageProvider).pb?.venue ?? '',
   );
+  late int _courts =
+      _old?.courts ?? ref.read(manageProvider).pb?.courts ?? defaultCourts;
   late final _quota = TextEditingController(
-    text: _old?.quota?.toString() ?? '',
+    text: switch (_old) {
+      final old? => old.quota?.toString() ?? '',
+      null => '${idealPlayers(_courts)}',
+    },
   );
+
+  late int? _coachFee = switch (_old) {
+    final old? => old.coachFee,
+    null => ref.read(manageProvider).pb?.coachFee,
+  };
+
+  /// Kuotanya mengikuti jumlah lapangan sampai pengurus menggantinya sendiri.
+  void _setCourts(int courts) => _edit(() {
+    final follows = parseQuota(_quota.text) == idealPlayers(_courts);
+    _courts = courts;
+    if (follows) _quota.text = '${idealPlayers(courts)}';
+  });
   late DateTime _date = switch (_old?.start) {
     final s? => DateTime(s.year, s.month, s.day),
     null => _today.add(const Duration(days: 1)),
@@ -669,7 +733,7 @@ class _SessionSheetState extends ConsumerState<_SessionSheet> {
           items: {
             for (final span in _Span.values)
               span: span == _Span.date && _span == _Span.date
-                  ? '${formatDate(_until)} ${_until.year}'
+                  ? formatFullDate(_until)
                   : span.label,
           },
           onChanged: (span) {
@@ -702,8 +766,16 @@ class _SessionSheetState extends ConsumerState<_SessionSheet> {
     if (free.isEmpty) return 'Semua tanggalnya sudah punya sesi ini.';
     final skipped = all - free.length;
     return 'Akan dibuat ${free.length} sesi, '
-        '${formatDate(free.first)} sampai ${formatDate(free.last)}.'
+        '${formatFullDate(free.first)} sampai ${formatFullDate(free.last)}.'
         '${skipped == 0 ? '' : ' $skipped tanggal dilewati karena sesinya sudah ada.'}';
+  }
+
+  /// Iuran per sesi PB ini. Null kalau dihitung per orang.
+  int? get _fee {
+    final state = ref.read(manageProvider);
+    return state.duesSystem.timing == DuesTiming.perOrang
+        ? null
+        : state.pb?.feePerSession;
   }
 
   DateTime get _today {
@@ -809,7 +881,9 @@ class _SessionSheetState extends ConsumerState<_SessionSheet> {
       start: _locked ? old.start : start,
       durationMinutes: _locked ? old.durationMinutes : _minutes,
       venue: _venue.text,
+      courts: _courts,
       quota: parseQuota(_quota.text),
+      coachFee: () => _coachFee,
       withLater: withLater,
     );
     setState(() => _dirty = false);
@@ -839,7 +913,9 @@ class _SessionSheetState extends ConsumerState<_SessionSheet> {
           starts: [for (final d in free) _startOn(d)],
           durationMinutes: _minutes,
           venue: _venue.text,
+          courts: _courts,
           quota: parseQuota(_quota.text),
+          coachFee: () => _coachFee,
         );
     setState(() => _dirty = false);
     return true;
@@ -925,7 +1001,7 @@ class _SessionSheetState extends ConsumerState<_SessionSheet> {
                   label: 'Tanggal',
                   child: PickerField(
                     icon: Icons.calendar_today_outlined,
-                    text: '${formatDate(_date)} ${_date.year}',
+                    text: formatFullDate(_date),
                     onTap: _pickDate,
                   ),
                 ),
@@ -968,22 +1044,51 @@ class _SessionSheetState extends ConsumerState<_SessionSheet> {
                 ),
               ),
               LabeledField(
+                label: 'Jumlah lapangan',
+                child: CourtsField(
+                  label: 'Jumlah lapangan',
+                  value: _courts,
+                  onChanged: _setCourts,
+                ),
+              ),
+              LabeledField(
                 label: 'Kuota pemain',
                 optional: true,
                 child: TextFormField(
+                  key: const Key('kuota'),
                   controller: _quota,
                   keyboardType: TextInputType.number,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  onChanged: (_) => setState(() {}),
                   decoration: const InputDecoration(
                     hintText: 'Misal: 16. Kosongkan kalau tanpa batas',
                     helperText:
-                        'Kalau penuh, yang mau ikut masuk daftar tunggu dan '
-                        'otomatis masuk saat ada yang batal.',
-                    helperMaxLines: 3,
+                        'Idealnya maksimal $idealPerCourt orang per '
+                        'lapangan.\n'
+                        'Kalau penuh, yang mau ikut masuk daftar tunggu.',
+                    helperMaxLines: 5,
                   ),
                   autovalidateMode: AutovalidateMode.onUserInteractionIfError,
                   validator: quotaError,
                 ),
+              ),
+              if (_quota.text.trim() case final typed
+                  when typed.isNotEmpty &&
+                      parseQuota(typed) != idealPlayers(_courts))
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: YbTextLink(
+                    label:
+                        'Pakai ${idealPlayers(_courts)} orang untuk '
+                        '$_courts lapangan',
+                    onPressed: () =>
+                        _edit(() => _quota.text = '${idealPlayers(_courts)}'),
+                  ),
+                ),
+              CoachField(
+                value: _coachFee,
+                fee: _fee,
+                onChanged: (v) => _edit(() => _coachFee = v),
               ),
               YbSubmitButton(
                 onSubmit: switch (_old) {
@@ -1032,377 +1137,3 @@ class MissingSession extends StatelessWidget {
     );
   }
 }
-
-/// K8 Kehadiran sesi.
-class AttendancePage extends ConsumerStatefulWidget {
-  const AttendancePage({super.key, required this.eventId});
-
-  final String eventId;
-
-  @override
-  ConsumerState<AttendancePage> createState() => _AttendancePageState();
-}
-
-class _AttendancePageState extends ConsumerState<AttendancePage> {
-  late final SessionEvent? _initial = ref
-      .read(manageProvider)
-      .eventById(widget.eventId);
-
-  /// Sebelum kehadiran pertama kali disimpan, member yang konfirmasi ikut
-  /// sudah dicentang. Pengurus tinggal menyesuaikan yang batal datang.
-  late final bool _prefilled =
-      _initial != null && !_initial.attendanceSaved && _initial.goingCount > 0;
-  late final Set<String> _present = {
-    ...?_initial?.attendees,
-    if (_prefilled)
-      for (final r in _initial!.rsvps.entries)
-        if (r.value == Rsvp.ikut) r.key,
-  };
-  final _search = TextEditingController();
-
-  static const _pageSize = 10;
-  final _listStart = GlobalKey();
-  int _page = 0;
-
-  /// Ada centang yang diubah dan belum disimpan.
-  var _dirty = false;
-
-  void _edit(VoidCallback change) => setState(() {
-    change();
-    _dirty = true;
-  });
-
-  @override
-  void dispose() {
-    _search.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) =>
-      DiscardGuard(dirty: _dirty, child: _content(context));
-
-  Widget _content(BuildContext context) {
-    final state = ref.watch(manageProvider);
-    final event = state.eventById(widget.eventId);
-    if (event == null) return const MissingSession();
-
-    final q = _search.text.trim().toLowerCase();
-    final members =
-        state.members
-            .where((m) => q.isEmpty || m.name.toLowerCase().contains(q))
-            .toList()
-          ..sort(
-            (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
-          );
-    final allSelected =
-        state.members.isNotEmpty && _present.length == state.members.length;
-    final open = attendanceOpen(event, ref.watch(nowProvider)());
-
-    return Scaffold(
-      body: YbNightLayout(
-        header: YbNightHeader(
-          title: 'Kehadiran',
-          bottom: Text(sessionHeadline(event, ref.watch(nowProvider)())),
-        ),
-        body: SafeArea(
-          bottom: false,
-          child: YbGlassBottomLayout(
-            // Builder: jarak bawah dibaca di bawah YbGlassBottomLayout.
-            body: Builder(
-              // Bukan ListView: awal daftar harus tetap ada untuk digulir ke
-              // sana saat halaman diganti.
-              builder: (context) => SingleChildScrollView(
-                padding: EdgeInsets.fromLTRB(
-                  16,
-                  8,
-                  16,
-                  ybScrollBottom(context, 20),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (state.members.isEmpty)
-                      YbEmptyState(
-                        look: YbCardLook.edged,
-                        icon: Icons.people_outline_rounded,
-                        title: 'Belum ada member untuk dicatat',
-                        message: 'Tambah member dulu, lalu kembali ke sini untuk mencatat siapa yang hadir.',
-                        actionLabel: 'Tambah member',
-                        onAction: () => context.push('/member/baru'),
-                      )
-                    else ...[
-                      YbCard(
-                        look: YbCardLook.board,
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        child: YbStatRow(
-                          [
-                            for (final (count, label, color) in [
-                              if (open)
-                                (
-                                  _present.length,
-                                  'Dicek hadir',
-                                  YbColors.accent,
-                                ),
-                              (event.goingCount, 'Bilang ikut', null),
-                              (state.members.length, 'Member', null),
-                            ])
-                              (
-                                Text(
-                                  '$count',
-                                  style: YbText.score(
-                                    size: 26,
-                                    color: color ?? YbColors.onNight,
-                                  ),
-                                ),
-                                label,
-                              ),
-                          ],
-                          labelColor: YbColors.onNight.withValues(alpha: 0.75),
-                          line: YbColors.onNight.withValues(alpha: 0.16),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.only(top: 1),
-                            child: Icon(
-                              Icons.info_outline_rounded,
-                              size: 16,
-                              color: YbColors.muted,
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              !open
-                                  ? 'Kehadiran bisa dicatat mulai '
-                                        '${formatDate(event.start)}. Sekarang '
-                                        'kamu bisa melihat siapa yang ikut.'
-                                  : _prefilled
-                                  ? 'Yang bilang ikut sudah dicentang. Hapus centang kalau ternyata tidak datang.'
-                                  : 'Tekan nama saat pemain datang.',
-                              style: YbText.body(
-                                size: 13,
-                                color: YbColors.muted,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 14),
-                      MemberSearchField(
-                        controller: _search,
-                        onChanged: (_) => setState(() => _page = 0),
-                      ),
-                      const SizedBox(height: 14),
-                      Row(
-                        key: _listStart,
-                        children: [
-                          Expanded(
-                            child: Text(
-                              'Member',
-                              style: YbText.body(
-                                size: 14,
-                                color: YbColors.muted,
-                              ),
-                            ),
-                          ),
-                          if (open)
-                            TextButton(
-                              onPressed: () => _edit(() {
-                                if (allSelected) {
-                                  _present.clear();
-                                } else {
-                                  _present.addAll(
-                                    state.members.map((m) => m.id),
-                                  );
-                                }
-                              }),
-                              child: Text(
-                                allSelected ? 'Kosongkan' : 'Pilih semua',
-                              ),
-                            ),
-                        ],
-                      ),
-                      // Tanpa tombol di sampingnya, judul ini menempel ke daftar.
-                      if (!open) const SizedBox(height: 8),
-                      if (members.isEmpty)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 20),
-                          child: Text(
-                            'Tidak ada member dengan nama itu.',
-                            textAlign: TextAlign.center,
-                            style: YbText.body(color: YbColors.muted),
-                          ),
-                        )
-                      else
-                        YbGroup(
-                          children: [
-                            for (final m in ybPageSlice(
-                              members,
-                              _page,
-                              _pageSize,
-                            ))
-                              _AttendanceRow(
-                                member: m,
-                                rsvp: event.rsvps[m.id],
-                                present: _present.contains(m.id),
-                                onChanged: !open
-                                    ? null
-                                    : (v) => _edit(() {
-                                        if (v) {
-                                          _present.add(m.id);
-                                        } else {
-                                          _present.remove(m.id);
-                                        }
-                                      }),
-                              ),
-                          ],
-                        ),
-                      if (members.length > _pageSize) ...[
-                        const SizedBox(height: 14),
-                        Center(
-                          child: YbPager(
-                            page: _page,
-                            pageCount: ybPageCount(members.length, _pageSize),
-                            onChanged: (p) {
-                              setState(() => _page = p);
-                              showListStart(_listStart);
-                            },
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: 14),
-                      OutlinedButton.icon(
-                        onPressed: () => context.push('/member/baru'),
-                        icon: const Icon(Icons.add_rounded, size: 20),
-                        label: const Text('Tambah pemain baru'),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-            bar: state.members.isEmpty || !open
-                ? null
-                : BottomActionBar(
-                    children: [
-                      Expanded(
-                        child: YbSubmitButton(
-                          // Kehadiran yang sudah tersimpan boleh dikosongkan.
-                          onSubmit: _present.isEmpty && !event.attendanceSaved
-                              ? null
-                              : () {
-                                  // Member yang dihapus saat layar ini terbuka dibuang.
-                                  final valid = state.members
-                                      .map((m) => m.id)
-                                      .toSet();
-                                  ref
-                                      .read(manageProvider.notifier)
-                                      .saveAttendance(
-                                        event.id,
-                                        _present.intersection(valid),
-                                      );
-                                  return true;
-                                },
-                          onDone: () {
-                            if (!context.mounted) return;
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('Kehadiran disimpan'),
-                                duration: Duration(seconds: 2),
-                              ),
-                            );
-                            context.pushReplacement('/sesi/${event.id}/iuran');
-                          },
-                          child: YbRollingText(
-                            'Simpan ${_present.length} hadir',
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _AttendanceRow extends StatelessWidget {
-  const _AttendanceRow({
-    required this.member,
-    required this.present,
-    required this.onChanged,
-    this.rsvp,
-  });
-
-  final Member member;
-  final Rsvp? rsvp;
-  final bool present;
-
-  /// Null: belum bisa dicatat, daftarnya hanya dibaca.
-  final ValueChanged<bool>? onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final toggle = onChanged == null ? null : () => onChanged!(!present);
-    // Jawabannya di depan: kalau barisnya terpotong, itu yang paling berguna.
-    final details = [
-      if (rsvp == Rsvp.ikut) 'Bilang ikut',
-      if (rsvp == Rsvp.tidak) 'Bilang tidak ikut',
-      member.typeShort,
-      if (member.level != null) 'Level ${member.level!.label}',
-    ].join(' · ');
-    return Semantics(
-      checked: toggle == null ? null : present,
-      enabled: toggle == null ? null : true,
-      label: '${member.name}, $details',
-      excludeSemantics: true,
-      onTap: toggle,
-      child: InkWell(
-        onTap: toggle,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(4, 6, 16, 6),
-          child: Row(
-            children: [
-              if (toggle == null)
-                const SizedBox(width: 12, height: 48)
-              else
-                SizedBox.square(
-                  dimension: 48,
-                  child: SelectMark(selected: present),
-                ),
-              YbAvatar(member.initials, photoPath: member.photoPath, size: 40),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    YbFitText(
-                      member.name,
-                      style: YbText.body(size: 16, weight: FontWeight.w600),
-                      minSize: 16,
-                      maxLines: 3,
-                    ),
-                    Text(
-                      details,
-                      style: YbText.body(size: 13, color: YbColors.muted),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Satu angka di kartu ringkasan kehadiran.

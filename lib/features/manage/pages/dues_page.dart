@@ -20,7 +20,8 @@ import 'manage_shell.dart' show formatSessionDate, sessionHeadline;
 import 'pb_picker.dart';
 import 'reminder_page.dart' show fillReminder, reminderTemplate;
 import 'reminder_sheet.dart';
-import '../../pb_plus/pb_plus_widgets.dart' show PlusListRow;
+import '../../pb_plus/pb_plus_providers.dart' show managedPlusProvider;
+import '../../pb_plus/pb_plus_widgets.dart' show AutoReminderRow, PlusListRow;
 import 'manage_widgets.dart';
 import 'sessions_page.dart' show MissingSession;
 
@@ -157,7 +158,7 @@ class DuesTabPage extends ConsumerWidget {
                 PlusListRow(
                   icon: Icons.account_balance_wallet_outlined,
                   title: 'Laporan kas',
-                  subtitle: 'Tagihan dan uang masuk per bulan',
+                  subtitle: 'Masuk, keluar, dan perkiraannya per bulan',
                   onTap: () => context.push('/kelola/laporan-kas'),
                 ),
                 if (refunds == 0)
@@ -307,7 +308,7 @@ class _SessionDuesPageState extends ConsumerState<SessionDuesPage>
                 validator: (v) {
                   final value = parseRupiah(v ?? '');
                   if (value == null) return 'Isi nominal iuran.';
-                  if (value > 5000000) {
+                  if (value > maxDue) {
                     return 'Nominal terlalu besar, cek lagi.';
                   }
                   return null;
@@ -439,15 +440,24 @@ class _SessionDuesPageState extends ConsumerState<SessionDuesPage>
     onTap: () => context.push('/sesi/${event.id}/catat-iuran'),
   );
 
-  /// Ingatkan satu member. Untuk yang punya akun, lembar pengingat dibuka;
-  /// untuk yang tidak, WhatsApp dibuka dengan pesan yang sudah terisi.
+  Widget _expenseRow(BuildContext context, SessionEvent event) => YbListRow(
+    icon: Icons.shopping_bag_outlined,
+    title: 'Pengeluaran',
+    subtitle: event.expenses.isEmpty
+        ? 'Sewa lapangan, shuttlecock, dan lainnya'
+        : '${formatRupiah(event.spent)} dari ${event.expenses.length} catatan',
+    onTap: () => context.push('/sesi/${event.id}/pengeluaran'),
+  );
+
+  /// Ingatkan satu member. Di PB Plus, yang punya akun diingatkan lewat lembar
+  /// pengingat. Selain itu WhatsApp dibuka dengan pesan yang sudah terisi.
   Future<void> _remind(
     BuildContext context,
     SessionEvent event,
     Member member,
     Due due,
   ) async {
-    if (member.account != null) {
+    if (member.account != null && ref.read(managedPlusProvider)) {
       return showReminderSheet(context, eventId: event.id, memberId: member.id);
     }
     final notifier = ref.read(manageProvider.notifier);
@@ -470,7 +480,7 @@ class _SessionDuesPageState extends ConsumerState<SessionDuesPage>
         SnackBar(
           content: Text(
             member.whatsapp == null
-                ? '$first belum punya akun dan nomor WhatsApp. Isi nomornya dulu.'
+                ? 'Nomor WhatsApp $first belum diisi. Isi dulu di data member.'
                 : 'WhatsApp tidak bisa dibuka.',
           ),
         ),
@@ -497,7 +507,7 @@ class _SessionDuesPageState extends ConsumerState<SessionDuesPage>
       if (!event.attendanceSaved && sys.timing == DuesTiming.sebelum)
         for (final m in state.members)
           if (event.rsvps[m.id] == Rsvp.ikut && !event.dues.containsKey(m.id))
-            (m, Due(amount: state.pb?.feePerSession ?? 0)),
+            (m, Due(amount: event.feeFor(state.pb?.feePerSession ?? 0))),
     ];
     // Yang buktinya perlu dicek paling atas, sisanya menurut nama.
     rows.sort((a, b) {
@@ -524,6 +534,7 @@ class _SessionDuesPageState extends ConsumerState<SessionDuesPage>
       group.add(r);
     }
     final hasServer = ref.watch(supabaseClientProvider) != null;
+    final plus = ref.watch(managedPlusProvider);
     return Scaffold(
       body: YbNightLayout(
         header: YbNightHeader(
@@ -571,7 +582,12 @@ class _SessionDuesPageState extends ConsumerState<SessionDuesPage>
                         ),
                       ),
                       const SizedBox(height: 14),
-                      YbGroup(children: [_noteRow(context, event)]),
+                      YbGroup(
+                        children: [
+                          _noteRow(context, event),
+                          _expenseRow(context, event),
+                        ],
+                      ),
                     ] else ...[
                       if (!event.attendanceSaved) ...[
                         Container(
@@ -625,6 +641,7 @@ class _SessionDuesPageState extends ConsumerState<SessionDuesPage>
                                   context.push('/sesi/${event.id}/pemakaian'),
                             ),
                           _noteRow(context, event),
+                          _expenseRow(context, event),
                         ],
                       ),
                       if (sys.timing == DuesTiming.setelahTetap &&
@@ -685,6 +702,7 @@ class _SessionDuesPageState extends ConsumerState<SessionDuesPage>
                                           .lateDays(now)
                                     : null,
                                 hasServer: hasServer,
+                                viaApp: plus && member.account != null,
                                 onRemind: recorded && due.remindable
                                     ? () => _remind(context, event, member, due)
                                     : null,
@@ -703,6 +721,13 @@ class _SessionDuesPageState extends ConsumerState<SessionDuesPage>
                               );
                             },
                           ),
+                          // Ditawarkan tepat di bawah yang perlu diingatkan.
+                          if (!plus &&
+                              identical(group, unpaid) &&
+                              event.remindableCount > 0) ...[
+                            const SizedBox(height: 10),
+                            const YbGroup(children: [AutoReminderRow()]),
+                          ],
                         ],
                     ],
                   ],
@@ -715,10 +740,13 @@ class _SessionDuesPageState extends ConsumerState<SessionDuesPage>
                     children: [
                       Expanded(
                         child: FilledButton.icon(
-                          onPressed: () =>
-                              showReminderSheet(context, eventId: event.id),
-                          icon: const Icon(
-                            Icons.notifications_active_outlined,
+                          onPressed: () => plus
+                              ? showReminderSheet(context, eventId: event.id)
+                              : context.push('/sesi/${event.id}/pengingat'),
+                          icon: Icon(
+                            plus
+                                ? Icons.notifications_active_outlined
+                                : Icons.chat_outlined,
                             size: 20,
                           ),
                           label: Text(
@@ -746,6 +774,7 @@ class _DueRow extends StatelessWidget {
     required this.ended,
     required this.late,
     required this.hasServer,
+    required this.viaApp,
     required this.onRemind,
     required this.onEditAmount,
     required this.onPay,
@@ -765,6 +794,10 @@ class _DueRow extends StatelessWidget {
 
   /// Pengingat otomatis hanya ada kalau app tersambung ke server.
   final bool hasServer;
+
+  /// Diingatkan lewat notifikasi app: PB Plus, dan membernya punya akun.
+  /// Selain itu lewat WhatsApp.
+  final bool viaApp;
 
   /// Null kalau iuran ini tidak perlu diingatkan (lunas, bukti terkirim).
   final VoidCallback? onRemind;
@@ -797,7 +830,7 @@ class _DueRow extends StatelessWidget {
         'bukti ditolak',
       if (due.isShort) 'kurang ${formatRupiah(due.remaining)}',
     ].join(' · ');
-    final auto = onRemind == null
+    final auto = onRemind == null || !viaApp
         ? null
         : autoReminderLabel(due, now, ended: ended);
     // Keadaan sekarang lebih berguna daripada jenis member, jadi jenisnya
@@ -929,14 +962,14 @@ class _DueRow extends StatelessWidget {
     ];
   }
 
-  /// Tombol Ingatkan. Yang punya akun: membuka lembar pengingat, juga selama
-  /// jeda. Yang tidak: membuka WhatsApp, dan selama jeda tombolnya mati sambil
-  /// menyebut kapan bisa ditekan lagi.
+  /// Tombol Ingatkan. Lewat app: membuka lembar pengingat, juga selama jeda.
+  /// Lewat WhatsApp: selama jeda tombolnya mati sambil menyebut kapan bisa
+  /// ditekan lagi.
   Widget _remindButton(ButtonStyle style) {
     final recent = due.remindedRecently(now);
     final again = due.remindedAt != null;
     final String label;
-    if (member.account != null) {
+    if (viaApp) {
       label = recent && hasServer || due.remindNextAt != null
           ? 'Atur pengingat'
           : again

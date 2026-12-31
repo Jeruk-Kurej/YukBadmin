@@ -1,3 +1,5 @@
+import 'dart:math' show min;
+
 import '../../pb/data/pb_models.dart';
 
 const monthNames = [
@@ -15,12 +17,10 @@ const monthNames = [
   'Desember',
 ];
 
-/// "Rabu, 18 November"
-String formatDate(DateTime d) =>
-    '${dayNames[d.weekday]}, ${d.day} ${monthNames[d.month - 1]}';
-
-/// "Rabu, 18 November 2026", untuk tagihan dan riwayatnya.
-String formatFullDate(DateTime d) => '${formatDate(d)} ${d.year}';
+/// "Rabu, 18 November 2026". Tahunnya selalu disebut, supaya jelas juga di
+/// sekitar pergantian tahun.
+String formatFullDate(DateTime d) =>
+    '${dayNames[d.weekday]}, ${d.day} ${monthNames[d.month - 1]} ${d.year}';
 
 /// "18 November 2026"
 String formatLongDate(DateTime d) =>
@@ -36,7 +36,7 @@ String attendanceAction(SessionEvent e, DateTime now) => e.attendanceSaved
     ? 'Ubah kehadiran'
     : attendanceOpen(e, now)
     ? 'Catat kehadiran'
-    : 'Lihat konfirmasi';
+    : 'Atur yang ikut';
 
 /// Sudah ada sesi bernama sama yang jamnya bertabrakan.
 bool sessionExists(
@@ -316,6 +316,14 @@ class Due {
   /// Selama bukti transfer menunggu dicek jadwalnya tetap disimpan.
   bool get canSchedule => billable && !paid;
 
+  /// Belum ada uang, bukti, atau pembatalan sama sekali.
+  bool get untouched =>
+      !paid &&
+      received == 0 &&
+      proof == null &&
+      refund == null &&
+      cancelledAt == null;
+
   /// Jeda minimal sebelum iuran yang sama diingatkan lagi.
   static const remindCooldown = Duration(hours: 24);
 
@@ -529,6 +537,7 @@ class DuesSystem {
   const DuesSystem({
     this.timing = DuesTiming.sebelum,
     this.cancelHours = 24,
+    this.payFirst = false,
     this.payDays = 3,
     this.remindUnpaid = true,
     this.autoBill = true,
@@ -545,6 +554,12 @@ class DuesSystem {
 
   /// Batal paling lambat sekian jam sebelum sesi supaya uang kembali.
   final int cancelHours;
+
+  /// Sebelum main: member baru tercatat ikut setelah mengirim bukti bayar.
+  final bool payFirst;
+
+  /// [payFirst] hanya berlaku kalau iurannya memang dibayar sebelum main.
+  bool get asksPaymentFirst => payFirst && timing == DuesTiming.sebelum;
 
   /// Setelah main: batas bayarnya sekian hari setelah sesi.
   final int payDays;
@@ -599,6 +614,7 @@ class DuesSystem {
   DuesSystem copyWith({
     DuesTiming? timing,
     int? cancelHours,
+    bool? payFirst,
     int? payDays,
     bool? remindUnpaid,
     bool? autoBill,
@@ -612,6 +628,7 @@ class DuesSystem {
   }) => DuesSystem(
     timing: timing ?? this.timing,
     cancelHours: cancelHours ?? this.cancelHours,
+    payFirst: payFirst ?? this.payFirst,
     payDays: payDays ?? this.payDays,
     remindUnpaid: remindUnpaid ?? this.remindUnpaid,
     autoBill: autoBill ?? this.autoBill,
@@ -760,6 +777,60 @@ class MatchRecord {
   final int shuttles;
 }
 
+/// Hasil ikut sambil membayar. [full]: tempatnya keburu habis, jadi tidak ada
+/// yang dicatat.
+enum JoinPaid { joined, full, failed }
+
+/// Untuk apa uang PB keluar.
+enum ExpenseKind {
+  lapangan('Sewa lapangan'),
+  shuttlecock('Shuttlecock'),
+  pelatih('Pelatih'),
+  konsumsi('Konsumsi'),
+  lainnya('Lainnya');
+
+  const ExpenseKind(this.label);
+  final String label;
+}
+
+/// Satu pengeluaran PB untuk satu sesi. Hanya pengurus yang melihatnya.
+class Expense {
+  const Expense({
+    required this.id,
+    required this.kind,
+    required this.amount,
+    required this.at,
+    this.note,
+  });
+
+  final String id;
+  final ExpenseKind kind;
+  final int amount;
+  final String? note;
+
+  /// Kapan dicatat.
+  final DateTime at;
+}
+
+/// Pengeluaran paling besar yang bisa dicatat (batas yang sama di server).
+const maxExpense = 100000000;
+
+/// Tagihan paling besar untuk satu orang di satu sesi (batas yang sama di
+/// server).
+const maxDue = 5000000;
+
+/// Lapangan satu sesi kalau pengurus belum mengisinya.
+const defaultCourts = 2;
+
+/// Paling banyak lapangan dalam satu sesi (batas yang sama di server).
+const maxSessionCourts = 20;
+
+/// Pemain paling banyak yang masih nyaman di satu lapangan.
+const idealPerCourt = 8;
+
+/// Kuota yang disarankan untuk [courts] lapangan.
+int idealPlayers(int courts) => courts * idealPerCourt;
+
 /// Jenis sesi yang umum di PB. Nama sesi tetap bisa ditulis bebas.
 const sessionKinds = ['Latihan rutin', 'Sparing', 'Main bareng'];
 
@@ -775,13 +846,16 @@ class SessionEvent {
     this.dues = const {},
     this.attendanceSaved = false,
     this.rsvps = const {},
-    this.courts = 2,
+    this.courts = defaultCourts,
     this.usage = const {},
     this.matches = const [],
     this.billsSent = false,
     this.quota,
     this.waitlist = const [],
     this.promoted = const {},
+    this.enrolled = const {},
+    this.coachFee,
+    this.expenses = const [],
     this.createdAt,
     this.changedAt,
     this.revision,
@@ -825,6 +899,17 @@ class SessionEvent {
   /// Member yang otomatis masuk dari daftar tunggu, untuk pemberitahuan.
   final Set<String> promoted;
 
+  /// Member yang diikutkan pengurus dan kapan. Yang menjawab sendiri tidak ada
+  /// di sini.
+  final Map<String, DateTime> enrolled;
+
+  /// Biaya pelatih per orang di sesi ini, ditambahkan ke iurannya. 0 berarti
+  /// ada pelatih dan sudah termasuk iuran, null berarti tanpa pelatih.
+  final int? coachFee;
+
+  /// Uang PB yang keluar untuk sesi ini, dari yang paling dulu dicatat.
+  final List<Expense> expenses;
+
   /// Kapan sesinya dibuat pengurus. Null untuk data lama yang belum
   /// mencatatnya.
   final DateTime? createdAt;
@@ -841,6 +926,10 @@ class SessionEvent {
   bool get isFull => quota != null && goingCount >= quota!;
 
   int get waitingCount => waitlist.length;
+
+  /// Ikut atau menunggu tempat.
+  bool isListed(String memberId) =>
+      const {Rsvp.ikut, Rsvp.tunggu}.contains(rsvps[memberId]);
 
   /// Urutan di daftar tunggu, mulai dari 1. Null kalau tidak menunggu.
   int? waitPosition(String memberId) {
@@ -859,9 +948,14 @@ class SessionEvent {
   });
 
   /// Pemakaian yang boleh ditagih. Setelah kehadiran dicatat, hanya milik yang
-  /// hadir.
-  Iterable<MapEntry<String, Usage>> get chargeableUsage =>
-      usage.entries.where((u) => !attendanceSaved || attendees.contains(u.key));
+  /// hadir; kalau ada biaya pelatih, yang hadir tanpa main ikut ditagih.
+  Iterable<MapEntry<String, Usage>> get chargeableUsage => [
+    for (final u in usage.entries)
+      if (!attendanceSaved || attendees.contains(u.key)) u,
+    if ((coachFee ?? 0) > 0)
+      for (final id in attendees)
+        if (!usage.containsKey(id)) MapEntry(id, const Usage()),
+  ];
 
   int get goingCount => rsvps.values.where((r) => r == Rsvp.ikut).length;
   int get notGoingCount => rsvps.values.where((r) => r == Rsvp.tidak).length;
@@ -886,7 +980,23 @@ class SessionEvent {
       )
       .fold(0, (sum, d) => sum + d.moneyIn);
   int get outstanding => _active.fold(0, (sum, d) => sum + d.remaining);
+
+  /// Semua tagihan yang masih berlaku, lunas maupun belum.
+  int get billed => _active.fold(0, (sum, d) => sum + d.amount);
   int get unpaidCount => _active.where((d) => !d.paid).length;
+
+  /// Semua pengeluaran sesi ini.
+  int get spent => expenses.fold(0, (sum, x) => sum + x.amount);
+
+  /// Sisa uang sesi ini. Minus kalau pengeluarannya lebih besar.
+  int get balance => collected - spent;
+
+  /// Iuran satu orang di sesi ini: [base] (iuran PB) ditambah pelatihnya.
+  int feeFor(int base) => min(base + (coachFee ?? 0), maxDue);
+
+  /// Iuran [memberId] yang dihitung dari pemakaiannya, dengan pelatihnya.
+  int billFor(String memberId, DuesSystem sys) =>
+      feeFor(sys.billFor(usage[memberId] ?? const Usage()));
 
   /// Belum lunas dan belum mengirim bukti: yang perlu diingatkan, termasuk
   /// yang baru saja diingatkan.
@@ -922,18 +1032,89 @@ class SessionEvent {
     final old = dues[memberId];
     final before = sys.timing == DuesTiming.sebelum;
     if (old == null) {
-      if (before) dues[memberId] = Due(amount: fee);
+      if (before) dues[memberId] = Due(amount: feeFor(fee));
     } else if (old.refund?.status == RefundStatus.selesai && !before) {
       // Uangnya sudah kembali; tagihan baru dibuat setelah main.
       dues.remove(memberId);
     } else {
-      dues[memberId] = rejoin(old, fee);
+      dues[memberId] = rejoin(old, feeFor(fee));
     }
     return copyWith(
       rsvps: {...rsvps, memberId: Rsvp.ikut},
       dues: dues,
       waitlist: [...waitlist]..remove(memberId),
     );
+  }
+
+  /// Yang harus dibayar [memberId] sebelum bisa tercatat ikut, kalau PB
+  /// memintanya ([DuesSystem.payFirst]). 0 berarti boleh langsung menjawab.
+  /// Yang masuk daftar tunggu baru ditagih setelah dapat tempat.
+  ///
+  /// Server memeriksanya sendiri (`pay_first_amount` di
+  /// 20261230110000_uang_sesi.sql), jadi ubah bersamaan.
+  int payFirst(String memberId, DuesSystem sys, int fee) {
+    if (!sys.asksPaymentFirst || isListed(memberId) || isFull) return 0;
+    final due = dues[memberId];
+    if (due == null || due.refund?.status == RefundStatus.selesai) {
+      return feeFor(fee);
+    }
+    return due.awaitingCheck ? 0 : due.remaining;
+  }
+
+  /// Ikut sekaligus mengirim bukti bayarnya.
+  SessionEvent joinPaid(
+    String memberId,
+    PaymentProof proof,
+    DuesSystem sys,
+    int fee,
+  ) {
+    final e = confirm(memberId, sys, fee);
+    final due = e.dues[memberId];
+    if (due == null || due.paid) return e;
+    return e.copyWith(
+      dues: {
+        ...e.dues,
+        memberId: due.copyWith(proof: proof),
+      },
+    );
+  }
+
+  /// Mengganti biaya pelatih. Tagihan yang belum tersentuh ikut berubah; yang
+  /// sudah dibayar, sudah ada buktinya, atau nominalnya pernah diubah sendiri
+  /// tetap.
+  SessionEvent withCoach(int? coachFee, DuesSystem sys, int fee) {
+    final next = copyWith(coachFee: () => coachFee);
+    int amount(SessionEvent e, String id) =>
+        sys.timing == DuesTiming.perOrang ? e.billFor(id, sys) : e.feeFor(fee);
+    return next.copyWith(
+      dues: {
+        for (final MapEntry(key: id, value: due) in dues.entries)
+          id: due.untouched && due.amount == amount(this, id)
+              ? due.copyWith(amount: amount(next, id))
+              : due,
+      },
+    );
+  }
+
+  /// Pengurus mengikutkan [add] dan membatalkan [remove] sekaligus. Yang batal
+  /// didahulukan, jadi antrean yang sudah ada mendapat tempatnya lebih dulu.
+  SessionEvent enroll({
+    Iterable<String> add = const [],
+    Iterable<String> remove = const [],
+    required DateTime now,
+    required DuesSystem sys,
+    required int fee,
+  }) {
+    var e = this;
+    for (final id in remove) {
+      if (e.isListed(id)) e = e.cancel(id, now, sys, fee);
+    }
+    for (final id in add) {
+      if (e.isListed(id)) continue;
+      e = e.confirm(id, sys, fee);
+      e = e.copyWith(enrolled: {...e.enrolled, id: now});
+    }
+    return e;
   }
 
   /// Memasukkan antrean terdepan selama kuota masih ada.
@@ -957,6 +1138,7 @@ class SessionEvent {
   SessionEvent clearRsvp(String memberId, DuesSystem sys, int fee) => copyWith(
     rsvps: {...rsvps}..remove(memberId),
     waitlist: [...waitlist]..remove(memberId),
+    enrolled: {...enrolled}..remove(memberId),
   ).fillFromWaitlist(sys, fee);
 
   /// Iuran member yang batal lalu ikut lagi. Kalau uangnya sudah dikembalikan,
@@ -979,6 +1161,7 @@ class SessionEvent {
       return copyWith(
         rsvps: {...rsvps, memberId: Rsvp.tidak},
         waitlist: [...waitlist]..remove(memberId),
+        enrolled: {...enrolled}..remove(memberId),
       );
     }
     final dues = {...this.dues};
@@ -997,6 +1180,7 @@ class SessionEvent {
     return copyWith(
       rsvps: {...rsvps, memberId: Rsvp.tidak},
       dues: dues,
+      enrolled: {...enrolled}..remove(memberId),
     ).fillFromWaitlist(sys, fee);
   }
 
@@ -1119,6 +1303,9 @@ class SessionEvent {
     int? Function()? quota,
     List<String>? waitlist,
     Set<String>? promoted,
+    Map<String, DateTime>? enrolled,
+    int? Function()? coachFee,
+    List<Expense>? expenses,
     DateTime? changedAt,
     String? revision,
   }) => SessionEvent(
@@ -1138,6 +1325,9 @@ class SessionEvent {
     quota: quota == null ? this.quota : quota(),
     waitlist: waitlist ?? this.waitlist,
     promoted: promoted ?? this.promoted,
+    enrolled: enrolled ?? this.enrolled,
+    coachFee: coachFee == null ? this.coachFee : coachFee(),
+    expenses: expenses ?? this.expenses,
     createdAt: createdAt,
     changedAt: changedAt ?? this.changedAt,
     revision: revision,

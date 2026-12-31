@@ -182,7 +182,7 @@ class _MembersPageState extends ConsumerState<MembersPage> {
                   PlusListRow(
                     icon: Icons.fact_check_outlined,
                     title: 'Rekap kehadiran',
-                    subtitle: 'Berapa kali tiap member hadir',
+                    subtitle: 'Ramainya tiap sesi dan siapa yang jarang datang',
                     onTap: () => context.push('/kelola/rekap-kehadiran'),
                   ),
                 ],

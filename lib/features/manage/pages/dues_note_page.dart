@@ -65,7 +65,7 @@ class _DuesNotePageState extends ConsumerState<DuesNotePage> {
         rows,
         state.members,
         event,
-        state.pb?.feePerSession ?? 0,
+        event.feeFor(state.pb?.feePerSession ?? 0),
       );
       _edited = false;
       _onlyReview = false;

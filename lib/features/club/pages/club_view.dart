@@ -12,10 +12,12 @@ import '../../../core/widgets/yb_widgets.dart';
 import '../../manage/data/manage_models.dart';
 import '../../manage/pages/manage_widgets.dart';
 import '../../pb/data/pb_models.dart';
-import '../../pb/pages/contact_sheet.dart' show hasManagerContact;
+import '../../pb/pages/contact_sheet.dart' show askManager, managerShortName;
+import '../../pb/pages/fee_cards.dart' show FeeNotes;
 import '../data/club_models.dart';
 import '../data/payment_info.dart';
 import 'bill_slip.dart';
+import 'pay_first_sheet.dart';
 import 'session_ticket.dart' show TicketDateStub, TicketEmptyStub;
 
 /// Isi halaman PB untuk member (P19–P28 di Final Design v4): iuran yang belum
@@ -36,6 +38,8 @@ class ClubMemberView extends ConsumerStatefulWidget {
     required this.onRsvp,
     required this.onProof,
     required this.onRefundRequest,
+    required this.onJoinPaid,
+    this.fee,
     this.system = const DuesSystem(),
     this.showContact = true,
     this.paymentInfo,
@@ -48,6 +52,9 @@ class ClubMemberView extends ConsumerStatefulWidget {
   final DateTime now;
   final DuesSystem system;
 
+  /// Iuran per sesi milik keanggotaan ini. Null: dibaca dari [pb].
+  final int? fee;
+
   /// Cara bayar milik keanggotaan ini. Null: dibaca dari [pb].
   final String? paymentInfo;
 
@@ -55,6 +62,9 @@ class ClubMemberView extends ConsumerStatefulWidget {
   final Future<bool> Function(String eventId, Rsvp rsvp) onRsvp;
   final Future<bool> Function(List<String> eventIds, String path) onProof;
   final Future<bool> Function(String eventId, String reason) onRefundRequest;
+
+  /// Ikut sekaligus mengirim bukti, untuk PB yang meminta bayar dulu.
+  final Future<JoinPaid> Function(String eventId, String path) onJoinPaid;
 
   /// Di pratinjau pengurus, tombol hubungi pengurus disembunyikan.
   final bool showContact;
@@ -76,18 +86,11 @@ class _ClubMemberViewState extends ConsumerState<ClubMemberView> {
   Pb get _pb => widget.pb;
   String get _me => widget.memberId;
 
-  /// Nama panggilan pengurus: "Pak Hendra" tetap utuh, "Bryan Carlie"
-  /// cukup "Bryan". Sapaan tidak ditebak dari nama. Pemilik yang baru
-  /// menggantikan belum menampilkan namanya.
-  String get _managerShort {
-    if (_pb.manager.whatsapp.isEmpty) return 'pengurus';
-    final parts = _pb.manager.name.trim().split(RegExp(r'\s+'));
-    const titles = {'pak', 'bu', 'bapak', 'ibu', 'kak', 'mas', 'mbak'};
-    if (parts.length > 1 && titles.contains(parts.first.toLowerCase())) {
-      return '${parts[0]} ${parts[1]}';
-    }
-    return parts.first;
-  }
+  int get _fee => widget.fee ?? _pb.feePerSession;
+  String get _managerShort => managerShortName(_pb);
+
+  /// Yang harus dibayar sebelum bisa ikut [e]. 0 berarti langsung menjawab.
+  int _payFirst(SessionEvent e) => e.payFirst(_me, widget.system, _fee);
 
   void _say(String text) => ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
@@ -104,9 +107,27 @@ class _ClubMemberViewState extends ConsumerState<ClubMemberView> {
     }
   }
 
+  Future<void> _join(SessionEvent e) async {
+    if (_payFirst(e) == 0) return _answer(e, Rsvp.ikut);
+    _billFirst ??= memberDues(widget.events, _me).unpaid.isNotEmpty;
+    await joinWithPayment(
+      context,
+      pb: _pb,
+      event: e,
+      memberId: _me,
+      system: widget.system,
+      fee: _fee,
+      now: widget.now,
+      paymentInfo: widget.paymentInfo,
+      showContact: widget.showContact,
+      onSend: (path) => widget.onJoinPaid(e.id, path),
+      onWait: () => _answer(e, Rsvp.ikut),
+    );
+  }
+
   void _toggle(SessionEvent e, bool on) {
     if (on) {
-      _answer(e, Rsvp.ikut);
+      _join(e);
     } else if (e.rsvps[_me] == Rsvp.ikut) {
       _cancel(e);
     } else {
@@ -123,19 +144,7 @@ class _ClubMemberViewState extends ConsumerState<ClubMemberView> {
     return sent;
   }
 
-  Future<void> _ask() async {
-    if (!hasManagerContact(context, _pb)) return;
-    final manager = _pb.manager;
-    final ok = await openWhatsApp(
-      manager.whatsapp,
-      'Halo ${manager.name}, saya member ${_pb.name}. ',
-    );
-    if (!ok && mounted) {
-      _say(
-        'WhatsApp tidak bisa dibuka. Hubungi ${displayWhatsapp(manager.whatsapp)} secara manual.',
-      );
-    }
-  }
+  Future<void> _ask() => askManager(context, _pb);
 
   Future<void> _cancel(SessionEvent e) async {
     final due = e.dues[_me];
@@ -159,7 +168,7 @@ class _ClubMemberViewState extends ConsumerState<ClubMemberView> {
               Text(
                 late
                     ? 'Sesi mulai dalam ${hoursLeft.ceil()} jam'
-                    : 'Batal ikut sesi ${formatDate(e.start)}?',
+                    : 'Batal ikut sesi ${formatFullDate(e.start)}?',
                 style: YbText.display(size: 22),
               ),
               const SizedBox(height: 8),
@@ -248,6 +257,7 @@ class _ClubMemberViewState extends ConsumerState<ClubMemberView> {
           dues: dues.unpaid,
           memberId: _me,
           system: widget.system,
+          fee: _fee,
           ways: ways,
           now: widget.now,
           pickProof: () async =>
@@ -369,6 +379,7 @@ class _ClubMemberViewState extends ConsumerState<ClubMemberView> {
         event: upcoming.first,
         memberId: _me,
         mine: _mine(upcoming.first),
+        payFirst: _payFirst(upcoming.first),
         now: now,
         pop: pop,
         onToggle: (on) => _toggle(upcoming.first, on),
@@ -383,6 +394,7 @@ class _ClubMemberViewState extends ConsumerState<ClubMemberView> {
                 event: e,
                 memberId: _me,
                 mine: _mine(e),
+                payFirst: _payFirst(e),
                 onToggle: (on) => _toggle(e, on),
                 onDecline: () => _answer(e, Rsvp.tidak),
               ),
@@ -423,11 +435,17 @@ class _ClubMemberViewState extends ConsumerState<ClubMemberView> {
       ),
       fact(
         'Iuran',
-        sys.timing == DuesTiming.perOrang
-            ? '${formatRupiah(sys.matchPrice)} per match, '
-                  '${formatRupiah(sys.shuttlePrice)} per shuttlecock'
-            : '${formatRupiah(_pb.feePerSession)} per sesi',
+        [
+          if (sys.timing == DuesTiming.perOrang)
+            '${formatRupiah(sys.matchPrice)} per match, '
+                '${formatRupiah(sys.shuttlePrice)} per shuttlecock'
+          else
+            '${formatRupiah(_fee)} per sesi',
+          ..._pb.feeNotes,
+        ].join('\n'),
       ),
+      if (sys.asksPaymentFirst)
+        fact('Cara ikut', 'Kirim bukti bayar dulu, baru tercatat ikut'),
       if (sys.timing == DuesTiming.setelahTetap)
         fact('Dibayar', 'Setelah main, kalau kamu hadir'),
       fact('Batas bayar', sys.deadlineRule),
@@ -453,10 +471,12 @@ class _ClubMemberViewState extends ConsumerState<ClubMemberView> {
 }
 
 /// Keterangan di bawah sakelar ikut. `todo`: ada yang perlu dikerjakan member.
+/// [payFirst]: yang harus dibayar sebelum bisa ikut.
 ({String text, bool todo})? _answerNote(
   SessionEvent e,
   String memberId,
   Rsvp? mine,
+  int payFirst,
 ) {
   final due = e.dues[memberId];
   return switch (mine) {
@@ -470,9 +490,16 @@ class _ClubMemberViewState extends ConsumerState<ClubMemberView> {
       text: 'Kuota penuh. Kalau dinyalakan, kamu masuk daftar tunggu.',
       todo: false,
     ),
+    null when payFirst > 0 => (
+      text: 'Bayar ${formatRupiah(payFirst)} dulu untuk ikut',
+      todo: false,
+    ),
     null => (text: 'Belum dijawab', todo: false),
     Rsvp.tidak => (text: 'Kamu tidak ikut', todo: false),
-    Rsvp.ikut when due == null || !due.billable => null,
+    Rsvp.ikut when due == null || !due.billable =>
+      e.enrolled.containsKey(memberId)
+          ? (text: 'Kamu diikutkan pengurus', todo: false)
+          : null,
     Rsvp.ikut when due!.paid => (text: 'Iuran sudah lunas', todo: false),
     Rsvp.ikut when due!.awaitingCheck => (
       text: 'Bukti iuran sedang dicek',
@@ -518,6 +545,7 @@ class _NextSession extends StatelessWidget {
     required this.event,
     required this.memberId,
     required this.mine,
+    required this.payFirst,
     required this.now,
     required this.pop,
     required this.onToggle,
@@ -527,6 +555,7 @@ class _NextSession extends StatelessWidget {
   final SessionEvent event;
   final String memberId;
   final Rsvp? mine;
+  final int payFirst;
   final DateTime now;
   final bool pop;
   final ValueChanged<bool> onToggle;
@@ -545,7 +574,7 @@ class _NextSession extends StatelessWidget {
       _ when going == 0 => 'Belum ada yang ikut',
       _ => '$count pemain ikut',
     };
-    final note = _answerNote(event, memberId, mine);
+    final note = _answerNote(event, memberId, mine, payFirst);
 
     return YbTicket(
       stubWidth: 84,
@@ -676,6 +705,7 @@ class _LaterSession extends StatelessWidget {
     required this.event,
     required this.memberId,
     required this.mine,
+    required this.payFirst,
     required this.onToggle,
     required this.onDecline,
   });
@@ -683,6 +713,7 @@ class _LaterSession extends StatelessWidget {
   final SessionEvent event;
   final String memberId;
   final Rsvp? mine;
+  final int payFirst;
   final ValueChanged<bool> onToggle;
   final VoidCallback onDecline;
 
@@ -697,12 +728,12 @@ class _LaterSession extends StatelessWidget {
       height: 1.2,
     ).copyWith(letterSpacing: 1);
     final on = mine == Rsvp.ikut || mine == Rsvp.tunggu;
-    final note = _answerNote(event, memberId, mine);
+    final note = _answerNote(event, memberId, mine, payFirst);
     // Huruf HP sangat besar: sakelarnya turun ke bawah keterangan sesi.
     final stacked = ybStacked(context);
     final join = MergeSemantics(
       child: Semantics(
-        label: 'Ikut ${event.title}, ${formatDate(start)}',
+        label: 'Ikut ${event.title}, ${formatFullDate(start)}',
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: () => onToggle(!on),
@@ -734,7 +765,7 @@ class _LaterSession extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Semantics(
-            label: formatDate(start),
+            label: formatFullDate(start),
             excludeSemantics: true,
             // Lebarnya sama untuk semua tanggal, supaya tulisan di kanannya
             // sejajar antarbaris.
@@ -761,7 +792,11 @@ class _LaterSession extends StatelessWidget {
                   event.title,
                   style: YbText.body(size: 16, weight: FontWeight.w600),
                 ),
-                Text('${event.timeRange}, ${event.venue}', style: small),
+                Text(
+                  '${event.timeRange}, ${event.venue}, '
+                  '${event.courts}\u00A0lapangan',
+                  style: small,
+                ),
                 if (note != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 2),

@@ -317,6 +317,14 @@ class _DuesSystemPageState extends ConsumerState<DuesSystemPage> {
                               );
                             }
                           },
+                        ),
+                      if (sys.timing == DuesTiming.sebelum)
+                        switchRow(
+                          'Harus bayar dulu',
+                          'Member mengirim bukti transfer dulu, baru tercatat ikut.',
+                          sys.payFirst,
+                          (v) =>
+                              setState(() => _sys = sys.copyWith(payFirst: v)),
                         )
                       else
                         switchRow(
