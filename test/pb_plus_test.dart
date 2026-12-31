@@ -266,23 +266,6 @@ void main() {
       expect(rows.last.percent, 50);
     });
 
-    test('CSV memberi tanda kutip pada koma dan kutip', () {
-      expect(csvCell('Andi, B'), '"Andi, B"');
-      expect(csvCell('Dia "Bos"'), '"Dia ""Bos"""');
-      expect(csvCell(12), '12');
-      final rows = attendanceRecap(
-        members: [Member(id: 'a', name: 'Andi, B', type: MemberType.tetap)],
-        events: [
-          _event('1', _now.subtract(const Duration(days: 1)), {'a'}),
-        ],
-        now: _now,
-      );
-      expect(
-        attendanceCsv(rows),
-        'Member,Hadir,Sesi,Persen\n"Andi, B",1,1,100',
-      );
-    });
-
     test('sesi dengan iuran belum lunas dalam 14 hari terakhir', () {
       final events = [
         SessionEvent(

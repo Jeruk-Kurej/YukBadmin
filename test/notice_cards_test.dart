@@ -49,6 +49,7 @@ SessionEvent _session(
 List<PlayerNotice> _of(
   List<SessionEvent> events, {
   List<(String, DateTime)> followUps = const [],
+  List<({String pbId, bool accepted, DateTime at})> joins = const [],
 }) => playerNotices(
   [
     if (events.isNotEmpty)
@@ -58,11 +59,14 @@ List<PlayerNotice> _of(
         type: MemberType.tetap,
         events: events,
         fee: 30000,
+        // "Pengurus mengingatkan" hanya dari PB Plus.
+        plusUntil: DateTime(2028),
       ),
   ],
   _now,
   const {'freak': 'PB Freak'},
   followUps: followUps,
+  joins: joins,
 );
 
 void main() {
@@ -289,6 +293,20 @@ void main() {
       );
     });
 
+    // Dekat pergantian tahun, "8 Desember" saja bisa rancu.
+    test('kabar di HP menyebut tanggal lengkap dengan tahun', () {
+      String body(Due due) =>
+          _of([_session(DateTime(2026, 12, 8, 19), due: due)]).single.message;
+      expect(
+        body(const Due(amount: 30000)),
+        'PB Freak · Latihan rutin, Selasa, 8 Desember 2026.',
+      );
+      expect(
+        body(Due(amount: 30000, remindedAt: DateTime(2026, 12, 9))),
+        'Rp30.000 untuk Latihan rutin, Selasa, 8 Desember 2026 belum dibayar.',
+      );
+    });
+
     test('bukti yang belum diterima menyebut alasannya', () {
       SessionEvent rejected(String? reason) => _session(
         DateTime(2026, 12, 8, 19),
@@ -337,6 +355,42 @@ void main() {
         'hubungi lagi, atau tandai kalau sudah dibalas.',
       );
       expect(notice.arrived, _now.subtract(const Duration(days: 1)));
+    });
+
+    test('permintaan gabung yang sudah dijawab pengurus', () {
+      PlayerNotice answered({required bool accepted}) => _of(
+        const [],
+        joins: [
+          (
+            pbId: 'freak',
+            accepted: accepted,
+            at: _now.subtract(const Duration(hours: 2)),
+          ),
+        ],
+      ).single;
+
+      final yes = answered(accepted: true);
+      expect(yes.kind, NoticeKind.joinAccepted);
+      expect(yes.title, 'Kamu diterima di PB Freak 🎉');
+      expect(
+        noticeSentence(yes, _now).text,
+        'Kamu diterima! Jadwal dan iurannya sudah ada di PB-ku.',
+      );
+      expect(yes.route, '/pb-ku/freak');
+      expect(noticeAge(yes, _now), '2\u00A0jam lalu');
+
+      final no = answered(accepted: false);
+      expect(no.kind, NoticeKind.joinDeclined);
+      expect(
+        noticeSentence(no, _now).text,
+        'Permintaan gabungmu belum diterima. Tanya dulu ke pengurusnya, lalu '
+        'kirim lagi.',
+      );
+      expect(no.route, '/pb/freak');
+      expect(
+        noticeContents([yes, no]),
+        '1\u00A0permintaan diterima, 1\u00A0permintaan ditolak',
+      );
     });
 
     test('isi yang dilipat disebut, iuran lebih dulu', () {
@@ -497,6 +551,7 @@ class _Club implements MembershipRepository {
       type: MemberType.tetap,
       events: events,
       fee: 30000,
+      plusUntil: DateTime(2028),
     ),
   ];
 }

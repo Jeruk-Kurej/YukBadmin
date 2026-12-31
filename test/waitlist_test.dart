@@ -266,6 +266,7 @@ void main() {
       await tap(tester, find.text('Simpan perubahan'));
       expect(find.text('Isi angka minimal 1, atau kosongkan.'), findsOneWidget);
       await tester.enterText(find.byType(TextFormField).last, '2');
+      await tester.pumpAndSettle();
       await tap(tester, find.text('Simpan perubahan'));
       final e = c.read(manageProvider).events.single;
       expect(e.quota, 2);

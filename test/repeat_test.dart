@@ -145,7 +145,13 @@ void main() {
     expect(tester.takeException(), isNull);
     await tap(find.textContaining('Setiap minggu pada hari').last);
     // Rabu pertama sudah punya Latihan rutin dari jadwal PB, jadi dilewati.
-    expect(find.textContaining('Akan dibuat 4 sesi'), findsOneWidget);
+    expect(
+      find.textContaining(
+        'Akan dibuat 4 sesi, Rabu, 30 Desember 2026 '
+        'sampai Rabu, 20 Januari 2027.',
+      ),
+      findsOneWidget,
+    );
     expect(find.textContaining('1 tanggal dilewati'), findsOneWidget);
 
     // Khusus tiap hari selama setahun: kebanyakan, tidak bisa disimpan.

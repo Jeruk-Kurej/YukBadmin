@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yukbadmin/app/router.dart';
+import 'package:yukbadmin/core/widgets/bar_chart.dart';
 import 'package:yukbadmin/core/widgets/yb_widgets.dart' show YbSwitch;
 import 'package:yukbadmin/features/account/state/phone_alerts.dart';
 import 'package:yukbadmin/features/gear/data/gear_models.dart';
@@ -362,6 +363,7 @@ void main() {
       _FakeStats? repo, {
       Size size = const Size(390, 844),
       double text = 1,
+      DateTime? now,
     }) async {
       tester.platformDispatcher.textScaleFactorTestValue = text;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
@@ -370,7 +372,10 @@ void main() {
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [statsRepositoryProvider.overrideWithValue(repo)],
+          overrides: [
+            statsRepositoryProvider.overrideWithValue(repo),
+            if (now != null) nowProvider.overrideWithValue(() => now),
+          ],
           child: const YukBadminApp(),
         ),
       );
@@ -451,6 +456,90 @@ void main() {
         find.textContaining('Hanya pemain yang mengizinkan'),
         findsOneWidget,
       );
+    });
+
+    /// Kamis, 17 Desember 2026, tengah hari.
+    final thursday = DateTime(2026, 12, 17, 12);
+    WeekStat week(int month, int day, int seen, int taps, int contacts) =>
+        WeekStat(
+          weekStart: DateTime(2026, month, day),
+          impressions: seen,
+          taps: taps,
+          contacts: contacts,
+        );
+    ShopStats weeks(List<WeekStat> weekly) => ShopStats(
+      impressions: 1200,
+      taps: 34,
+      contacts: 6,
+      weekly: weekly,
+      sources: const {StatSource.saran: 30, StatSource.beranda: 10},
+    );
+
+    testWidgets('grafik per minggu: minggu ini terpilih, lalu perkiraannya', (
+      tester,
+    ) async {
+      final repo = _FakeStats()
+        ..stats0 = weeks([
+          week(11, 30, 300, 30, 4),
+          week(12, 7, 500, 50, 6),
+          week(12, 14, 120, 12, 1),
+        ]);
+      await open(tester, repo, size: const Size(390, 2400), now: thursday);
+      final chart = tester.widget<YbBarChart>(find.byType(YbBarChart));
+      expect([for (final c in chart.columns) c.label], ['30', '7', '14', '21']);
+      expect(
+        [for (final c in chart.columns) c.note],
+        ['Nov', 'Des', null, null],
+      );
+      expect(find.text('Minggu ini, 14–20 Desember 2026'), findsOneWidget);
+      expect(find.text('120'), findsOneWidget);
+      // Setengah minggu lagi dari rata-rata 40.
+      expect(
+        find.text('Perkiraan akhir minggu: dibuka 32 kali.'),
+        findsOneWidget,
+      );
+
+      chart.onSelect(3);
+      await tester.pumpAndSettle();
+      expect(find.text('Perkiraan 21–27 Desember 2026'), findsOneWidget);
+      // Rata-rata dua minggu penuh.
+      expect(find.text('400'), findsOneWidget);
+      expect(find.text('40'), findsOneWidget);
+      expect(find.text('Dari rata-rata 2 minggu terakhir.'), findsOneWidget);
+
+      chart.onSelect(1);
+      await tester.pumpAndSettle();
+      expect(find.text('7–13 Desember 2026'), findsOneWidget);
+      expect(
+        find.text('Dibuka 20 kali lebih banyak dari minggu sebelumnya.'),
+        findsOneWidget,
+      );
+      // Padanan tabel untuk grafiknya, dari yang terbaru.
+      expect(find.text('Semua minggu'), findsOneWidget);
+      expect(find.text('30 Nov–6 Des'), findsOneWidget);
+      // Asal pengunjung dengan bagiannya.
+      expect(find.text('75%'), findsOneWidget);
+      expect(find.text('30 kali'), findsOneWidget);
+    });
+
+    testWidgets('minggu pertama: grafik tanpa perkiraan, ada keterangannya', (
+      tester,
+    ) async {
+      final repo = _FakeStats()..stats0 = weeks([week(12, 14, 120, 12, 1)]);
+      await open(
+        tester,
+        repo,
+        size: const Size(320, 2400),
+        text: 1.3,
+        now: thursday,
+      );
+      expect(find.byType(YbBarChart), findsOneWidget);
+      expect(find.text('Perkiraan'), findsNothing);
+      expect(
+        find.text('Perkiraan muncul setelah 2 minggu penuh.'),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('toko tanpa kunjungan melihat keadaan kosong', (tester) async {

@@ -23,7 +23,8 @@ import 'package:yukbadmin/features/pb/data/pb_models.dart';
 import 'package:yukbadmin/features/pb/state/providers.dart';
 import 'package:yukbadmin/main.dart';
 
-const _pb = Pb(
+/// Pengingat lewat app hanya untuk PB Plus.
+final _pb = Pb(
   id: 'pb-uji',
   name: 'PB Uji',
   venue: 'GOR Uji',
@@ -33,12 +34,13 @@ const _pb = Pb(
   quota: 30,
   minLevel: Level.d,
   maxLevel: Level.b,
-  memberTypes: {MemberType.tetap, MemberType.insidental},
+  memberTypes: const {MemberType.tetap, MemberType.insidental},
   feePerSession: 30000,
-  sessions: [],
+  plusUntil: DateTime(2028),
+  sessions: const [],
   about: '',
-  rules: [],
-  manager: PbManager(name: 'Bryan Carlie', whatsapp: '6281234567890'),
+  rules: const [],
+  manager: const PbManager(name: 'Bryan Carlie', whatsapp: '6281234567890'),
   openForNewMembers: true,
   artSeed: 0,
 );
@@ -53,7 +55,8 @@ class _Realtime implements RealtimeSource {
   final events = StreamController<RealtimeChange>.broadcast();
 
   @override
-  Stream<RealtimeChange> changes() => events.stream;
+  Stream<RealtimeChange> changes({required void Function() onConnected}) =>
+      events.stream;
 }
 
 /// Server tiruan: memberi [data] saat dimuat dan mencatat perubahan iuran.
@@ -94,6 +97,7 @@ class _Server {
       'pbs' when r.headers['Accept']?.contains('object') ?? false => {
         ...of('pbs').single,
         'member_count': data.members.length,
+        'plan_until': data.pb!.plusUntil?.toUtc().toIso8601String(),
         'pb_sessions': <Object>[],
         'pb_private': {'payment_info': null},
       },
@@ -416,6 +420,11 @@ void main() {
     Future<void> tap(WidgetTester tester, Finder f) async {
       await tester.ensureVisible(f);
       await tester.pumpAndSettle();
+      // ensureVisible hanya melipat kepala halaman, isinya digeser sendiri.
+      for (var i = 0; i < 8 && f.hitTestable().evaluate().isEmpty; i++) {
+        await tester.drag(find.byType(Scrollable).first, const Offset(0, -160));
+        await tester.pumpAndSettle();
+      }
       await tester.tap(f);
       await tester.pumpAndSettle();
     }

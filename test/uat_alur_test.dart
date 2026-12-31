@@ -226,9 +226,8 @@ void main() {
       expect(rect.bottom, lessThan(screen.bottom - 90));
     }
 
-    testWidgets('kehadiran sesi yang belum harinya tidak bisa disimpan', (
-      tester,
-    ) async {
+    testWidgets('sesi yang belum harinya: yang ikut diatur, kehadirannya belum '
+        'bisa dicatat', (tester) async {
       final c = await start(tester);
       final manage = c.read(manageProvider.notifier)..registerPb(_pb('uji'));
       manage.addMember(name: 'Andi', type: _member);
@@ -243,21 +242,26 @@ void main() {
       c.read(routerProvider).push('/sesi/${later.id}/kehadiran');
       await tester.pumpAndSettle();
       expect(
-        find.textContaining('dicatat mulai Rabu, 30 Desember'),
+        find.textContaining('dicatat mulai Rabu, 30 Desember 2026.'),
         findsOneWidget,
       );
       expect(find.textContaining('Simpan'), findsNothing);
       await tester.tap(find.text('Andi'));
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Ikutkan 1 member'));
+      await tester.pumpAndSettle();
+      final saved = c.read(manageProvider).eventById(later.id)!;
+      expect(saved.goingCount, 1);
+      expect(saved.attendanceSaved, isFalse);
+      expect(saved.attendees, isEmpty);
       c.read(routerProvider).pop();
       await tester.pumpAndSettle();
-      expect(find.textContaining('Buang'), findsNothing);
 
       // Halaman iurannya juga tidak menjanjikan pencatatan.
       c.read(routerProvider).push('/sesi/${later.id}/iuran');
       await tester.pumpAndSettle();
       expect(find.text('Catat kehadiran'), findsNothing);
-      expect(find.text('Lihat konfirmasi'), findsOneWidget);
+      expect(find.text('Atur yang ikut'), findsOneWidget);
       await go(tester, c, '/kelola/jadwal');
 
       // Hari ini boleh dicatat walau jam mainnya nanti malam.
@@ -399,13 +403,7 @@ void main() {
         'Isi nama toko, minimal 3 huruf.',
         'Toko Uji',
       ),
-      (
-        'member',
-        '/member/baru',
-        'Simpan',
-        'Isi nama member.',
-        'Andi',
-      ),
+      ('member', '/member/baru', 'Simpan', 'Isi nama member.', 'Andi'),
     ]) {
       testWidgets('formulir $name: galat hilang begitu isiannya dibetulkan', (
         tester,

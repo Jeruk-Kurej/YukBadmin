@@ -17,6 +17,7 @@ import 'package:yukbadmin/features/gear/data/gear_models.dart';
 import 'package:yukbadmin/features/gear/state/gear_providers.dart';
 import 'package:yukbadmin/features/location/data/player_location.dart';
 import 'package:yukbadmin/features/location/state/location_providers.dart';
+import 'package:yukbadmin/features/manage/data/manage_models.dart';
 import 'package:yukbadmin/features/manage/data/manager_invite.dart';
 import 'package:yukbadmin/features/manage/state/manage_providers.dart';
 import 'package:yukbadmin/features/manage/state/manager_invites.dart';
@@ -24,6 +25,9 @@ import 'package:yukbadmin/features/pb/data/pb_models.dart';
 import 'package:yukbadmin/features/pb/data/pb_repository.dart';
 import 'package:yukbadmin/features/pb/state/providers.dart';
 import 'package:yukbadmin/features/shop/data/shop_offer.dart';
+import 'package:yukbadmin/features/shop/data/stats_models.dart';
+import 'package:yukbadmin/features/shop/data/stats_repository.dart';
+import 'package:yukbadmin/features/shop/state/stats_providers.dart';
 import 'package:yukbadmin/main.dart';
 
 /// Memuat huruf asli app. Huruf bawaan tes jauh lebih lebar, jadi tesnya
@@ -119,6 +123,47 @@ class _LongNames implements PbRepository {
 ///
 /// Daftar halamannya dibaca dari router, jadi halaman baru otomatis ikut
 /// diperiksa.
+/// Statistik toko yang lengkap, angkanya besar.
+class _FullStats extends Fake implements StatsRepository {
+  @override
+  Future<void> impressions(
+    List<({String productId, StatSource source})> rows,
+  ) async {}
+
+  @override
+  Future<List<Interested>> interested(String shopId) async => const [
+    Interested(name: 'Raden Hendrawan Kusumaningrat', taps: 12),
+  ];
+
+  @override
+  Future<ShopStats> stats(String shopId) async {
+    final monday = weekStartOf(DateTime.now());
+    return ShopStats(
+      impressions: 128400,
+      taps: 16420,
+      contacts: 2710,
+      topProducts: const [
+        TopProduct(
+          productId: 'p1',
+          name: 'Raket Falcon 80 Edisi Juara Dunia',
+          taps: 6100,
+          contacts: 1200,
+        ),
+      ],
+      weekly: [
+        for (var i = 0; i < 8; i++)
+          WeekStat(
+            weekStart: DateTime(monday.year, monday.month, monday.day - 7 * i),
+            impressions: 14000 + 900 * i,
+            taps: 1800 + 120 * i,
+            contacts: 240 + 30 * i,
+          ),
+      ],
+      sources: const {StatSource.perlengkapan: 9000, StatSource.saran: 7420},
+    );
+  }
+}
+
 class PageWalk {
   PageWalk(this.tester);
 
@@ -130,6 +175,21 @@ class PageWalk {
   /// Keadaan akunnya, lihat [start].
   bool _fresh = false;
   bool _long = false;
+  bool _paid = false;
+
+  /// Halaman yang isinya berbeda untuk yang berlangganan.
+  static const paidPaths = {
+    PageRole.manager: [
+      '/kelola/paket',
+      '/kelola/laporan-kas',
+      '/kelola/rekap-kehadiran',
+      '/kelola/pengingat-otomatis',
+      '/kelola/iuran',
+      '/kelola/member',
+      '/sesi/:id/pengeluaran',
+    ],
+    PageRole.shop: ['/toko-saya/statistik'],
+  };
 
   /// Semua halaman untuk peran [who]. Akun baru belum punya data, jadi halaman
   /// yang membuka satu data tertentu dilewati.
@@ -142,12 +202,14 @@ class PageWalk {
   /// dan belum ada lomba.
   /// [memberships]: PB yang diikuti, pengganti data contoh. [longNames]: nama
   /// PB, member, toko, dan produknya sangat panjang. [managers]: ajakan jadi
-  /// pengurus dan jawabannya.
+  /// pengurus dan jawabannya. [paid]: PB Plus atau langganan toko, dengan
+  /// riwayat beberapa bulan.
   Future<void> start(
     PageRole who, {
     required double inset,
     bool fresh = false,
     bool longNames = false,
+    bool paid = false,
     List<Membership>? memberships,
     ManagerNews? managers,
     Size size = const Size(390, 844),
@@ -155,6 +217,7 @@ class PageWalk {
   }) async {
     _fresh = fresh;
     _long = longNames;
+    _paid = paid;
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     tester.platformDispatcher.textScaleFactorTestValue = textScale;
@@ -177,6 +240,8 @@ class PageWalk {
             pbRepositoryProvider.overrideWithValue(const _LongNames()),
           if (managers != null)
             managerInvitesProvider.overrideWithValue(_FixedNews(managers)),
+          if (paid && who == PageRole.shop)
+            statsRepositoryProvider.overrideWithValue(_FullStats()),
           if (fresh ? const <Membership>[] : memberships case final list?)
             membershipRepositoryProvider.overrideWithValue(_Memberships(list)),
         ],
@@ -208,7 +273,12 @@ class PageWalk {
       (_long ? const _LongNames() : const SeedPbRepository()).fetchAll,
     );
     final n = c.read(manageProvider.notifier);
-    n.registerPb(pbs!.firstWhere((p) => p.id == 'pb-smash-surabaya'));
+    final pb = pbs!.firstWhere((p) => p.id == 'pb-smash-surabaya');
+    n.registerPb(
+      _paid
+          ? copyPb(pb, plusUntil: DateTime.now().add(const Duration(days: 200)))
+          : pb,
+    );
     if (_fresh) {
       await tester.pumpAndSettle();
       return;
@@ -225,6 +295,21 @@ class PageWalk {
             .id,
     ];
     final now = c.read(nowProvider)();
+    if (_paid) {
+      for (final (i, weeks) in [18, 14, 10, 6, 5, 3, 2].indexed) {
+        final old = n.addEvent(
+          title: 'Latihan rutin',
+          start: DateTime(now.year, now.month, now.day - 7 * weeks, 19),
+          durationMinutes: 120,
+          venue: 'GOR Kertajaya',
+        );
+        n.saveAttendance(old.id, ids.take(3 + i % 4).toSet());
+        n.billAttendees(old.id);
+        n.setPaid(old.id, ids.first, true);
+        n.saveExpense(old.id, kind: ExpenseKind.lapangan, amount: 120000);
+        n.saveExpense(old.id, kind: ExpenseKind.shuttlecock, amount: 1250000);
+      }
+    }
     final past = n.addEvent(
       title: 'Latihan rutin',
       start: DateTime(now.year, now.month, now.day - 4, 8),

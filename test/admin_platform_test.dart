@@ -208,9 +208,9 @@ void main() {
       expect(find.text(question), findsNothing);
       expect(find.text('Simpan'), findsNothing);
 
-      // Kategori (chip), poster, dan teks sama-sama dihitung perubahan.
+      // Kategori, poster, dan teks sama-sama dihitung perubahan.
       for (final change in <Future<void> Function()>[
-        () => tapVisible(tester, find.widgetWithText(YbChoiceChip, 'Lainnya')),
+        () => tapVisible(tester, find.byTooltip('Hapus Ganda putra')),
         () async {
           await tapVisible(tester, find.text('Ganti poster'));
           await tester.tap(find.text('Pilih dari galeri'));

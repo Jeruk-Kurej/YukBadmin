@@ -71,17 +71,7 @@ void main() {
     });
   });
 
-  group('kategori jadi baris sendiri', () {
-    test('dipisah koma, huruf depan besar', () {
-      expect(
-        competitionEvents(
-          'Ganda putra umum, ganda campuran umum,, tunggal U-17 ',
-        ),
-        ['Ganda putra umum', 'Ganda campuran umum', 'Tunggal U-17'],
-      );
-      expect(competitionEvents('  '), isEmpty);
-    });
-
+  group('lapangan kecil di samping kategori', () {
     test('jumlah pemain per sisi dibaca dari namanya', () {
       expect(playersPerSide('Tunggal putra U-17'), 1);
       expect(playersPerSide('ganda campuran'), 2);

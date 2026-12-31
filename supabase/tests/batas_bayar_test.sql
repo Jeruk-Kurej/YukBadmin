@@ -59,6 +59,8 @@ insert into public.pbs (id, name, venue, district, area, quota, min_level, max_l
   values ('pb-batas', 'PB Batas', 'GOR Uji', 'Gubeng', 'Surabaya Timur', 20, 'f', 'c', '{tetap}', 30000, 'Andi', '628122223333',
     '{"timing": "setelahTetap", "cancelHours": 24, "payDays": 3}');
 reset role;
+-- Pengingat lewat app hanya untuk PB Plus.
+update public.pbs set plan_until = now() + interval '30 days' where id = 'pb-batas';
 insert into public.members (id, pb_id, name, type, user_id) values
   ('mb-budi', 'pb-batas', 'Budi Santoso', 'tetap', '99999999-0000-0000-0000-00000000000b');
 insert into public.session_events (id, pb_id, title, start_at, duration_minutes, venue) values

@@ -330,9 +330,39 @@ void main() {
       final c = await openPage(tester);
       await type(tester, 'qwerty');
       expect(find.text('Tempatnya belum ketemu'), findsOneWidget);
+      expect(find.textContaining('link tempatnya dari Google Maps'), findsOne);
       await tester.tap(find.widgetWithText(OutlinedButton, 'Pilih di peta'));
       await tester.pumpAndSettle();
       expect(at(c), '/lokasi/peta');
+    });
+
+    testWidgets('yang dicari tidak ada di daftarnya: ada jalan lain', (
+      tester,
+    ) async {
+      final c = await openPage(tester);
+      await type(tester, 'univ ciput');
+      expect(find.textContaining('link tempatnya dari Google Maps'), findsOne);
+      await tester.tap(find.text('Pilih di peta'));
+      await tester.pumpAndSettle();
+      expect(at(c), '/lokasi/peta');
+    });
+
+    testWidgets('GOR yang di peta disebut gedung tetap ketemu', (tester) async {
+      geo.answer = (q) async => [
+        if (q == 'Gedung amerta')
+          const GeoPlace(
+            latitude: -7.2682,
+            longitude: 112.7845,
+            label: 'Gedung Amerta, Mulyorejo, Surabaya',
+            district: 'Mulyorejo',
+            area: 'Surabaya',
+            name: 'Gedung Amerta',
+            detail: 'Mulyorejo, Surabaya',
+          ),
+      ];
+      await openPage(tester, from: _mulyorejo);
+      await type(tester, 'gor amerta');
+      expect(find.widgetWithText(YbListRow, 'Gedung Amerta'), findsOneWidget);
     });
 
     testWidgets('tanpa internet: bilang begitu, dan bisa dicoba lagi', (

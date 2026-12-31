@@ -147,6 +147,7 @@ void main() {
       type: MemberType.tetap,
       events: [_event(due: due)],
       duesSystem: system,
+      plusUntil: DateTime(2028),
     );
 
     test('hari di ikon sama dengan yang tertulis, jam berapa pun', () {

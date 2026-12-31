@@ -340,11 +340,26 @@ void main() {
           'newOwner',
           'managerInvite',
           'managerAnswer',
+          'enrolled',
           'reschedule',
           'pbClosing',
           'pbSuspended',
+          'joinAccepted',
+          'joinDeclined',
         },
       );
+    });
+
+    test('kabar pengurus dari server juga hanya sekali', () async {
+      final c = await run(server: true);
+      phone.sent.clear();
+      c.read(_alerts.notifier).set([
+        for (final topic in ['gabung', 'bukti', 'batal', 'iuran'])
+          (key: '$topic|pb-2|x|y', title: topic, body: ''),
+      ]);
+      await settle();
+      // Iuran yang belum lunas hanya dihitung app.
+      expect(phone.sent, ['iuran']);
     });
 
     test('dikirim server: app hanya menampilkan yang lain', () async {

@@ -175,6 +175,7 @@ void main() {
             memberId: 'm1',
             type: MemberType.tetap,
             fee: 35000,
+            plusUntil: DateTime(2028),
             events: [
               SessionEvent(
                 id: 'ev',

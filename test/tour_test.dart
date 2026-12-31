@@ -196,12 +196,13 @@ void main() {
       expect(find.text('Halaman PB-mu'), findsNothing);
       expect(c.read(managerGuideSeenProvider), isTrue);
 
-      // Tombol tanda tanya di dashboard mengulang tur.
+      // Sesudah itu turnya diulang dari Akun.
       c.read(routerProvider).go('/kelola/beranda');
       await tester.pumpAndSettle();
       expect(find.text('Baru jadi pengurus?'), findsNothing);
-      await tester.tap(find.byTooltip('Mulai tur pengurus'));
+      c.read(routerProvider).go('/kelola/akun');
       await tester.pumpAndSettle();
+      await tapText(tester, 'Tur pengurus');
       expect(find.text('Kumpulkan member'), findsOneWidget);
     });
 

@@ -39,6 +39,8 @@ insert into public.dues (event_id, member_id, amount) values
   ('en-1', 'mn-akun', 150000), ('en-1', 'mn-tanpa', 150000), ('en-2', 'mn-akun', 50000);
 reset role;
 update public.members set user_id = '66666666-0000-0000-0000-00000000000b' where id = 'mn-akun';
+-- Pengingat lewat app hanya untuk PB Plus.
+update public.pbs set plan_until = now() + interval '30 days' where id = 'pb-notif';
 
 -- ---------------- Pendaftaran HP ----------------
 set role anon;

@@ -140,11 +140,12 @@ void main() {
       double inset,
       String? Function(PageWalk w, String path) check, {
       bool fresh = false,
+      List<String>? paid,
     }) async {
       final problems = <String>[];
       final w = PageWalk(tester);
-      await w.start(who, inset: inset, fresh: fresh);
-      final paths = w.paths(who);
+      await w.start(who, inset: inset, fresh: fresh, paid: paid != null);
+      final paths = paid ?? w.paths(who);
       expect(paths, isNotEmpty);
       for (final path in paths) {
         await w.open(path);
@@ -178,6 +179,19 @@ void main() {
           final owner = w.owner();
           return owner == wanted ? null : 'di balik tombol HP ada $owner';
         }),
+        variant: TargetPlatformVariant.only(TargetPlatform.android),
+      );
+    }
+
+    if (PageWalk.paidPaths[who] case final paid?) {
+      testWidgets(
+        '${who.name} yang berlangganan: tidak ada isi di balik tiga tombol HP',
+        (tester) => walk(
+          tester,
+          _buttons,
+          paid: paid,
+          (w, path) => w.themed() ? null : 'tidak memakai kepala yang setema',
+        ),
         variant: TargetPlatformVariant.only(TargetPlatform.android),
       );
     }

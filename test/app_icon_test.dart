@@ -32,8 +32,14 @@ SessionEvent _event(double daysAgo, Due? due) {
 /// Tanggal [daysAgo] hari lalu, pukul 00.00.
 DateTime _day(int daysAgo) => DateTime(2026, 12, 23 - daysAgo);
 
-Membership _pb(String id, List<SessionEvent> events) =>
-    Membership(pbId: id, memberId: 'm', type: MemberType.tetap, events: events);
+Membership _pb(String id, List<SessionEvent> events) => Membership(
+  pbId: id,
+  memberId: 'm',
+  type: MemberType.tetap,
+  events: events,
+  // Ikon yang ikut mengingatkan hanya untuk PB Plus.
+  plusUntil: DateTime(2028),
+);
 
 class _FakeIcon implements AppIcon {
   final log = <Object?>[];
@@ -131,6 +137,7 @@ void main() {
         pbId: 'b',
         memberId: 'm',
         type: MemberType.tetap,
+        plusUntil: DateTime(2028),
         events: [_event(9, unpaid)],
         duesSystem: DuesSystem(
           timing: DuesTiming.setelahTetap,

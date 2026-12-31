@@ -22,6 +22,8 @@ set request.jwt.claim.sub = '88888888-0000-0000-0000-00000000000a';
 insert into public.pbs (id, name, venue, district, area, quota, min_level, max_level, member_types, fee_per_session, manager_name, manager_whatsapp)
   values ('pb-kur', 'PB Kurang', 'GOR Uji', 'Gubeng', 'Surabaya Timur', 20, 'f', 'c', '{tetap}', 30000, 'Andi', '628122223333');
 reset role;
+-- Pengingat lewat app hanya untuk PB Plus.
+update public.pbs set plan_until = now() + interval '30 days' where id = 'pb-kur';
 insert into public.members (id, pb_id, name, type, user_id) values
   ('mk-budi', 'pb-kur', 'Budi Santoso', 'tetap', '88888888-0000-0000-0000-00000000000b');
 insert into public.session_events (id, pb_id, title, start_at, duration_minutes, venue) values

@@ -12,6 +12,7 @@ import 'package:yukbadmin/features/manage/data/manage_sync.dart';
 import 'package:yukbadmin/features/manage/state/manage_providers.dart';
 import 'package:yukbadmin/features/pb/data/pb_models.dart';
 import 'package:yukbadmin/features/pb/data/pb_repository.dart';
+import 'package:yukbadmin/features/pb/state/join_request_providers.dart';
 import 'package:yukbadmin/features/pb/state/providers.dart';
 
 import 'fake_server.dart';
@@ -25,8 +26,14 @@ final _now = DateTime.now();
 class _Source implements RealtimeSource {
   final controller = StreamController<RealtimeChange>.broadcast();
 
+  /// Mengabarkan sambungannya siap, seperti server.
+  late void Function() connect;
+
   @override
-  Stream<RealtimeChange> changes() => controller.stream;
+  Stream<RealtimeChange> changes({required void Function() onConnected}) {
+    connect = onConnected;
+    return controller.stream;
+  }
 
   void changed(String table, Map<String, Object?> row) =>
       controller.add(RealtimeChange(table, row));
@@ -375,6 +382,64 @@ void main() {
         [('pb-1', 10), ('pb-2', 1)],
       );
       expect(sessionReads(), unorderedEquals(['versi', 'semua']));
+    });
+
+    group('kabar yang terlewat', () {
+      Map<String, Object?> request(String status) => {
+        'id': 'r-1',
+        'pb_id': 'pb-2',
+        'user_id': 'akun-1',
+        'name': 'Bryan',
+        'whatsapp': '6281234567890',
+        'level': null,
+        'status': status,
+        'member_id': null,
+        'created_at': '2026-12-30T00:00:00Z',
+      };
+
+      setUp(() => server.tables['join_requests'] = [request('menunggu')]);
+
+      Future<ProviderContainer> waiting() async {
+        final c = await open();
+        c.listen(joinRequestsProvider, (_, _) {});
+        await _wait(100);
+        clear();
+        return c;
+      }
+
+      test('diterima sebelum tersambung: PB-nya langsung ada', () async {
+        final c = await waiting();
+        server.tables['join_requests'] = [request('diterima')];
+        server.tables['members']!.add(_mine('pb-2', member: 'm-77'));
+        server.tables['session_events']!.add(_session('x-1', pb: 'pb-2'));
+        source.connect();
+        await _wait(realtimeDebounce.inMilliseconds * 2 + 200);
+        expect(
+          [for (final m in c.read(membershipProvider)) m.pbId],
+          ['pb-1', 'pb-2'],
+        );
+      });
+
+      test('tidak ada yang berubah: hanya satu permintaan ringan', () async {
+        await waiting();
+        source.connect();
+        await _wait(realtimeDebounce.inMilliseconds * 2 + 200);
+        expect(
+          [for (final u in server.reads) u.pathSegments.last],
+          ['join_requests'],
+        );
+      });
+
+      test('data PB tadi gagal dimuat: dimuat lagi', () async {
+        server.rejected['GET members'] = ('57014', 'Terlalu lama.');
+        final c = await open();
+        expect(c.read(membershipLoadProvider), MembershipLoad.failed);
+        server.rejected.clear();
+        source.connect();
+        await _wait(realtimeDebounce.inMilliseconds + 300);
+        expect(c.read(membershipLoadProvider), MembershipLoad.ready);
+        expect(c.read(membershipProvider).single.pbId, 'pb-1');
+      });
     });
 
     test('keluar dari PB selagi memuat: PB itu tidak muncul lagi', () async {

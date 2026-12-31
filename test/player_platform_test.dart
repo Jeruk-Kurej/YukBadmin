@@ -757,6 +757,7 @@ void main() {
                     sent.add(reason);
                     return true;
                   },
+                  onJoinPaid: (_, _) async => JoinPaid.joined,
                 ),
               ),
             ),

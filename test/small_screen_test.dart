@@ -119,12 +119,14 @@ void main() {
         PageRole who, {
         bool fresh = false,
         bool longNames = false,
+        bool paid = false,
         List<Membership>? memberships,
         ManagerNews? managers,
       }) => (w = PageWalk(tester)).start(
         who,
         fresh: fresh,
         longNames: longNames,
+        paid: paid,
         memberships: memberships,
         managers: managers,
         inset: 48,
@@ -161,6 +163,14 @@ void main() {
         testWidgets('${who.name} dengan nama panjang', (tester) async {
           await start(tester, who, longNames: true);
           await expectReadable(w.paths(who));
+        }, variant: android);
+      }
+
+      for (final MapEntry(key: who, value: paths)
+          in PageWalk.paidPaths.entries) {
+        testWidgets('${who.name} yang berlangganan', (tester) async {
+          await start(tester, who, longNames: true, paid: true);
+          await expectReadable(paths);
         }, variant: android);
       }
 

@@ -39,7 +39,9 @@ void main() {
     );
     c.read(sessionProvider.notifier).signInDemo();
     final n = c.read(manageProvider.notifier);
-    n.registerPb((await const SeedPbRepository().fetchAll()).first);
+    // Pengingat lewat app hanya untuk PB Plus.
+    final pb = (await const SeedPbRepository().fetchAll()).first;
+    n.registerPb(copyPb(pb, plusUntil: DateTime(2028)));
     final andi = n.addMember(name: 'Andi Pratama', type: MemberType.tetap);
     n.updateMember(andi.copyWith(account: 'akun-andi'));
     final budi = bothKinds
@@ -171,10 +173,7 @@ void main() {
     await tester.pumpAndSettle();
     void expectInk(String label) {
       final text = tester.widget<RichText>(
-        find.descendant(
-          of: find.text(label),
-          matching: find.byType(RichText),
-        ),
+        find.descendant(of: find.text(label), matching: find.byType(RichText)),
       );
       expect(text.text.style!.color, YbColors.ink, reason: label);
     }
@@ -240,12 +239,18 @@ void main() {
   });
 
   testWidgets('layar kecil dan teks besar tidak meluber', (tester) async {
-    final (c, e) = await start(tester, size: const Size(320, 640), textScale: 1.3);
+    final (c, e) = await start(
+      tester,
+      size: const Size(320, 640),
+      textScale: 1.3,
+    );
     expect(tester.takeException(), isNull);
     await tap(tester, 'Ingatkan semua (2)');
     expect(tester.takeException(), isNull);
     await tap(tester, 'Kirim sekarang (1)');
-    c.read(manageProvider.notifier).remind(e, c.read(manageProvider).members.last.id);
+    c
+        .read(manageProvider.notifier)
+        .remind(e, c.read(manageProvider).members.last.id);
     await tester.pumpAndSettle();
     expect(find.text('Lagi besok 10.00'), findsOneWidget);
     expect(tester.takeException(), isNull);

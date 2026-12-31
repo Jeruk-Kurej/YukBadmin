@@ -15,7 +15,8 @@ class FakeServer {
   var offline = false;
   ManageState? pb;
 
-  /// Fungsi yang ditolak server: nama ke (kode, pesan).
+  /// Yang ditolak server, ke (kode, pesan): nama fungsi, atau cara dan nama
+  /// tabelnya, misalnya 'GET members'.
   final rejected = <String, (String, String)>{};
   final answers = <String, Object?>{};
 
@@ -145,6 +146,9 @@ class FakeServer {
       return json(changed ? _rows(r, last) : <Object>[]);
     }
     reads.add(r.url);
+    if (rejected['GET $last'] case (final code, final message)) {
+      return json({'code': code, 'message': message}, 400);
+    }
     final columns = r.url.queryParameters['select'] ?? '';
     for (final c in unknownColumns) {
       if (RegExp('\\b$c\\b').hasMatch(columns)) {

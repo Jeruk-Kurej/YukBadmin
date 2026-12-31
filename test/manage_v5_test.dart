@@ -90,7 +90,7 @@ void main() {
         find.descendant(of: hero, matching: find.text('Iuran lunas')),
         findsOneWidget,
       );
-      expect(find.byTooltip('Mulai tur pengurus'), findsOneWidget);
+      expect(find.byTooltip('Notifikasi'), findsOneWidget);
     });
 
     testWidgets('tidak meluber di layar kecil dan teks besar', (tester) async {
@@ -217,7 +217,9 @@ void main() {
       return {
         '/member/$member': 'Detail member',
         '/sesi/$event/iuran': 'Iuran sesi',
-        '/sesi/$event/kehadiran': 'Kehadiran',
+        '/sesi/$event/pengeluaran': 'Pengeluaran sesi',
+        // Sesinya belum mulai, jadi yang diatur siapa yang ikut.
+        '/sesi/$event/kehadiran': 'Yang ikut',
         '/sesi/$event/pengingat': 'Kirim pengingat',
         '/kelola/profil': 'Profil PB',
         '/kelola/pengurus': 'Pengurus PB',

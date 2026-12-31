@@ -367,7 +367,7 @@ void main() {
       await tester.tap(find.text('Jadwal'));
       await tester.pumpAndSettle();
       // Sesi pertama belum harinya, jadi dibuat satu untuk hari ini.
-      expect(find.text('Lihat konfirmasi'), findsOneWidget);
+      expect(find.text('Atur yang ikut'), findsOneWidget);
       ProviderScope.containerOf(tester.element(find.byType(YukBadminApp)))
           .read(manageProvider.notifier)
           .addEvent(

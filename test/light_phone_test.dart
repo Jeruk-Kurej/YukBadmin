@@ -337,7 +337,7 @@ void main() {
     });
 
     for (final (name, first, page) in const [
-      ('PB Plus', 2, PlusPaywall(scene: PlusScene.member, status: null)),
+      ('PB Plus', 3, PlusPaywall(scene: PlusScene.member, status: null)),
       ('Paket toko', 0, ShopPaywallPage()),
     ]) {
       testWidgets('$name berhenti di adegan awalnya', (tester) async {

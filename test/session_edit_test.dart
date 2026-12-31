@@ -174,7 +174,7 @@ void main() {
       );
       c.read(routerProvider).go('/kelola/jadwal');
       await tester.pumpAndSettle();
-      expect(find.textContaining('Kuota 16'), findsOneWidget);
+      expect(find.textContaining('Kuota\u00A016'), findsOneWidget);
       await tap(tester, find.text('Ubah sesi'));
       expect(find.text('Rabu, 18 November 2026'), findsOneWidget);
       expect(find.text('Ulangi'), findsNothing);

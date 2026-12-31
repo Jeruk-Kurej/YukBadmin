@@ -96,6 +96,7 @@ void main() {
   group('format', () {
     test('rupiah', () {
       expect(formatRupiah(150000), 'Rp150.000');
+      expect(formatRupiah(-45000), '-Rp45.000');
       expect(formatRupiahShort(150000), 'Rp150rb');
       expect(formatRupiahShort(0), 'Rp0');
     });

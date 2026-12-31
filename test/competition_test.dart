@@ -36,24 +36,6 @@ class _Source extends Fake implements CompetitionRepository {
 }
 
 void main() {
-  group('kategori lomba', () {
-    test('pilihan baku dan kategori lain digabung jadi satu teks', () {
-      expect(
-        joinCompetitionCategories({'Beregu', 'Ganda putra'}, ' Veteran 40+ '),
-        'Ganda putra, Beregu, Veteran 40+',
-      );
-      expect(joinCompetitionCategories({'Tunggal putri'}, ''), 'Tunggal putri');
-    });
-
-    test('teks lama dipisah lagi jadi pilihan dan kategori lain', () {
-      final (picked, other) = splitCompetitionCategories(
-        'ganda putra, Ganda campuran, U-15 putri',
-      );
-      expect(picked, {'Ganda putra', 'Ganda campuran'});
-      expect(other, 'U-15 putri');
-    });
-  });
-
   group('tanggal lomba', () {
     test('urutan tanggal diperiksa', () {
       final start = DateTime(2026, 12, 20);
@@ -255,9 +237,11 @@ void main() {
       await pickDay(tester, 'Tanggal mulai', 20);
       await pickDay(tester, 'Tanggal selesai', 21);
       await pickDay(tester, 'Batas pendaftaran', 15);
+      await tapVisible(tester, find.text('Tambah kategori'));
       await tapVisible(tester, find.text('Ganda putra'));
       await tapVisible(tester, find.text('Lainnya').last);
       await type(tester, 'Kategori lain', 'Veteran 40+');
+      await tapVisible(tester, find.text('Tambah 2 kategori'));
       await type(tester, 'Biaya pendaftaran', '50000');
       await type(tester, 'WhatsApp penyelenggara', '081234567890');
       if (poster) {
@@ -738,16 +722,16 @@ void main() {
       expect(c1.approvedAt, isNotNull);
     });
 
-    testWidgets('kategori wajib dipilih, Lainnya wajib diisi', (tester) async {
+    testWidgets('kategori wajib ada, lalu tampil di formulir', (tester) async {
       final c = await start(tester);
       c.read(routerProvider).push('/info-lomba/promosi');
       await tester.pumpAndSettle();
       await tester.tap(find.text('Ajukan untuk ditinjau'));
       await tester.pumpAndSettle();
-      expect(
-        find.text('Pilih minimal satu kategori yang dipertandingkan.'),
-        findsOneWidget,
+      final missing = find.text(
+        'Tambahkan minimal satu kategori yang dipertandingkan.',
       );
+      expect(missing, findsOneWidget);
       expect(
         find.text(
           'Cari tempat lombanya atau tempel link Google Maps, lalu pilih hasilnya.',
@@ -755,13 +739,14 @@ void main() {
         findsOneWidget,
       );
 
-      await tapVisible(tester, find.text('Lainnya'));
-      await tester.tap(find.text('Ajukan untuk ditinjau'));
+      await tapVisible(tester, find.text('Tambah kategori'));
+      await tapVisible(tester, find.text('Ganda bebas'));
+      await tester.enterText(find.byKey(const Key('usia-dari')), '40');
       await tester.pumpAndSettle();
-      expect(
-        find.text('Tulis kategori lainnya, misalnya "Veteran 40+".'),
-        findsOneWidget,
-      );
+      await tapVisible(tester, find.text('Tambah kategori').last);
+      expect(missing, findsNothing);
+      expect(find.text('Ganda bebas'), findsOneWidget);
+      expect(find.text('40 tahun ke atas'), findsOneWidget);
     });
 
     testWidgets('layar kecil dan teks besar: Info Lomba', (tester) async {

@@ -166,8 +166,9 @@ void main() {
   });
 
   group('Kehadiran', () {
-    testWidgets('tanda pilih sesuai platform dan bisa ditekan lewat pembaca '
-        'layar', (tester) async {
+    testWidgets('tanda hadir terbaca dan bisa ditekan lewat pembaca layar', (
+      tester,
+    ) async {
       final semantics = tester.ensureSemantics();
       final c = await start(tester);
       c
@@ -185,15 +186,7 @@ void main() {
           .id;
       unawaited(c.read(routerProvider).push('/sesi/$id/kehadiran'));
       await tester.pumpAndSettle();
-      expect(find.byType(Checkbox), findsNothing);
-      expect(
-        find.byIcon(
-          ybIos
-              ? Icons.radio_button_unchecked_rounded
-              : Icons.check_box_outline_blank_rounded,
-        ),
-        findsOneWidget,
-      );
+      expect(find.text('Belum'), findsOneWidget);
       final row = find.bySemanticsLabel(RegExp('^Andi, '));
       final node = tester.getSemantics(row);
       expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
@@ -201,8 +194,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Simpan 1 hadir'), findsOneWidget);
       expect(
-        find.byIcon(
-          ybIos ? Icons.check_circle_rounded : Icons.check_box_rounded,
+        find.descendant(
+          of: find.byKey(const ValueKey('baris-Andi')),
+          matching: find.text('Hadir'),
         ),
         findsOneWidget,
       );

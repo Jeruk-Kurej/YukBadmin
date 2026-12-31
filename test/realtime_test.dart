@@ -12,6 +12,8 @@ import 'package:yukbadmin/features/content/state/content_providers.dart';
 import 'package:yukbadmin/features/manage/data/manager_invite.dart';
 import 'package:yukbadmin/features/manage/state/manage_providers.dart';
 import 'package:yukbadmin/features/manage/state/manager_invites.dart';
+import 'package:yukbadmin/features/pb/data/join_request.dart';
+import 'package:yukbadmin/features/pb/state/join_request_providers.dart';
 import 'package:yukbadmin/features/pb/state/providers.dart';
 
 final _now = DateTime(2026, 12, 4, 10);
@@ -20,9 +22,13 @@ class _FakeSource implements RealtimeSource {
   final controller = StreamController<RealtimeChange>.broadcast();
   var listens = 0;
 
+  /// Mengabarkan sambungannya siap, seperti server.
+  late void Function() connect;
+
   @override
-  Stream<RealtimeChange> changes() {
+  Stream<RealtimeChange> changes({required void Function() onConnected}) {
     listens++;
+    connect = onConnected;
     return controller.stream;
   }
 }
@@ -41,13 +47,50 @@ class _Invites implements ManagerInvites {
   Object? noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+/// Permintaan gabung di server. [failures] kali berikutnya gagal dibaca.
+class _Joins implements JoinRequestRepository {
+  var status = JoinRequestStatus.menunggu;
+  var fetches = 0;
+  var failures = 0;
+
+  @override
+  String? get account => 'akun-1';
+
+  @override
+  Future<List<JoinRequest>> fetch() async {
+    fetches++;
+    if (failures > 0) {
+      failures--;
+      throw Exception('putus');
+    }
+    return [
+      JoinRequest(
+        id: 'r-1',
+        pbId: 'pb-1',
+        account: 'akun-1',
+        name: 'Bryan',
+        whatsapp: '6281234567890',
+        status: status,
+        createdAt: _now,
+      ),
+    ];
+  }
+
+  @override
+  Object? noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 void main() {
   final binding = TestWidgetsFlutterBinding.ensureInitialized();
   late MemoryLocalStore store;
   late _FakeSource source;
   late DateTime now;
 
-  ProviderContainer make({bool signIn = true, ManagerInvites? invites}) {
+  ProviderContainer make({
+    bool signIn = true,
+    ManagerInvites? invites,
+    JoinRequestRepository? joins,
+  }) {
     store = MemoryLocalStore();
     source = _FakeSource();
     now = _now;
@@ -57,6 +100,8 @@ void main() {
         nowProvider.overrideWithValue(() => now),
         realtimeSourceProvider.overrideWithValue(source),
         if (invites != null) managerInvitesProvider.overrideWithValue(invites),
+        if (joins != null)
+          joinRequestRepositoryProvider.overrideWithValue(joins),
       ],
     );
     addTearDown(c.dispose);
@@ -183,6 +228,97 @@ void main() {
     binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await wait();
     expect(loads, 0);
+  });
+
+  group('tersambung ke server', () {
+    JoinRequestStatus status(ProviderContainer c) =>
+        c.read(joinRequestsProvider).single.status;
+
+    test(
+      'diterima sebelum sambungannya siap: statusnya tetap berubah',
+      () async {
+        final joins = _Joins();
+        final c = make(joins: joins);
+        c.listen(joinRequestsProvider, (_, _) {});
+        await wait();
+        expect(status(c), JoinRequestStatus.menunggu);
+        // Diterima di sela data dimuat dan sambungan siap: tidak ada kabarnya.
+        joins.status = JoinRequestStatus.diterima;
+        source.connect();
+        await wait();
+        expect(status(c), JoinRequestStatus.diterima);
+      },
+    );
+
+    test('app baru dibuka: hanya permintaan gabung yang dibaca lagi', () async {
+      final joins = _Joins();
+      final c = make(joins: joins);
+      c.listen(joinRequestsProvider, (_, _) {});
+      await c.read(articlesProvider.future);
+      await wait();
+      await store.write(CacheKeys.articles, jsonEncode(<Object>[]));
+      final before = joins.fetches;
+      source.connect();
+      await wait();
+      expect(joins.fetches, before + 1);
+      expect(await c.read(articlesProvider.future), isNotEmpty);
+    });
+
+    testWidgets('gagal dibaca: dicoba lagi sampai berhasil', (tester) async {
+      final joins = _Joins();
+      final c = make(joins: joins);
+      c.listen(joinRequestsProvider, (_, _) {});
+      await tester.pump();
+      joins
+        ..status = JoinRequestStatus.diterima
+        ..failures = 2;
+      source.connect();
+      await tester.pump(realtimeDebounce);
+      await tester.pump(realtimeRetry);
+      expect(status(c), JoinRequestStatus.menunggu);
+      await tester.pump(realtimeRetry);
+      await tester.pump(realtimeDebounce);
+      expect(status(c), JoinRequestStatus.diterima);
+    });
+
+    testWidgets('gagal terus: berhenti sesudah beberapa kali', (tester) async {
+      final joins = _Joins();
+      final c = make(joins: joins);
+      c.listen(joinRequestsProvider, (_, _) {});
+      await tester.pump();
+      final before = joins.fetches;
+      joins.failures = 99;
+      source.connect();
+      await tester.pump(realtimeDebounce);
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(realtimeRetry);
+      }
+      expect(joins.fetches, before + 4);
+    });
+
+    test('putus saat app dipakai: semua yang terlewat dibaca lagi', () async {
+      final c = make();
+      source.connect();
+      await c.read(articlesProvider.future);
+      await wait();
+      await store.write(CacheKeys.articles, jsonEncode(<Object>[]));
+      now = now.add(const Duration(minutes: 5));
+      source.connect();
+      await wait();
+      expect(await c.read(articlesProvider.future), isEmpty);
+    });
+
+    test('baru kembali ke app: tidak memuat semuanya dua kali', () async {
+      final c = make();
+      source.connect();
+      await c.read(competitionsProvider.future);
+      await leave(const Duration(minutes: 5));
+      var loads = 0;
+      c.listen(competitionsProvider, (_, _) => loads++);
+      source.connect();
+      await wait();
+      expect(loads, 0);
+    });
   });
 
   test('tabel lain tidak memuat ulang lomba', () async {

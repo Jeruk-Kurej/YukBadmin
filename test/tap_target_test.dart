@@ -61,12 +61,15 @@ void main() {
     return gap >= 0 && gap <= 24 ? null : 'jarak pesan ke bar tombol $gap';
   }
 
-  for (final (who, fresh) in [
-    for (final who in PageRole.values) (who, false),
-    for (final who in PageRole.canBeFresh) (who, true),
+  for (final (who, fresh, paid) in [
+    for (final who in PageRole.values) (who, false, null),
+    for (final who in PageRole.canBeFresh) (who, true, null),
+    for (final e in PageWalk.paidPaths.entries) (e.key, false, e.value),
   ]) {
     testWidgets(
-      '${who.name}${fresh ? ' baru' : ''}: tombol cukup besar dan bernama, '
+      '${who.name}${fresh ? ' baru' : ''}'
+      '${paid == null ? '' : ' yang berlangganan'}: tombol cukup besar dan '
+      'bernama, '
       'pesan di atas bar tombol',
       (tester) async {
         final handle = tester.ensureSemantics();
@@ -75,10 +78,11 @@ void main() {
           who,
           inset: ybIos ? 34 : 48,
           fresh: fresh,
+          paid: paid != null,
           size: ybIos ? _iphone : _android,
         );
         final wrong = <String>[];
-        for (final path in w.paths(who)) {
+        for (final path in paid ?? w.paths(who)) {
           await w.open(path);
           final found = await problems(tester);
           if (await message(tester) case final text?) found.add(text);

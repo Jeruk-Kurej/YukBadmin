@@ -138,6 +138,7 @@ void main() {
         planRequestAlertsProvider.overrideWithValue(const []),
         shopReportAlertsProvider.overrideWithValue(const []),
         pbPlusAlertsProvider.overrideWithValue(const []),
+        managerAlertsProvider.overrideWithValue(const []),
         playerNoticesProvider.overrideWithValue([
           notice(NoticeKind.unpaid, DateTime(2026, 12, 26, 8)),
           notice(NoticeKind.unpaid, DateTime(2026, 12, 20, 8)),

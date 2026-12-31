@@ -232,6 +232,8 @@ void main() {
           memberId: 'm1',
           type: MemberType.tetap,
           events: events,
+          // "Pengurus mengingatkan" hanya dari PB Plus.
+          plusUntil: DateTime(2028),
         ),
       ],
       _now,
