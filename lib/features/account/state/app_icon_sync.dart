@@ -7,11 +7,16 @@ import '../../manage/data/manage_models.dart' show longestLate;
 import '../../manage/state/manage_providers.dart' show nowProvider;
 import '../../pb/state/providers.dart';
 
-/// Batas bayar terlama yang sudah lewat, di semua PB: tanggalnya, pukul 00.00.
-/// Hari penuh sejak itu sama dengan angka "Telat 3 hari" di app.
+/// Batas bayar terlama yang sudah lewat, di semua PB yang memakai PB Plus:
+/// tanggalnya, pukul 00.00. Hari penuh sejak itu sama dengan angka "Telat 3
+/// hari" di app.
+///
+/// Ikon yang ikut mengingatkan adalah fitur PB Plus. Server menghitungnya
+/// dengan aturan yang sama (`due_unpaid_since`), jadi ubah bersamaan.
 DateTime? oldestMissedDeadline(List<Membership> memberships, DateTime now) {
   final late = longestLate([
-    for (final m in memberships) ...m.deadlines(),
+    for (final m in memberships)
+      if (m.isPlus(now)) ...m.deadlines(),
   ], now);
   return late == null ? null : DateTime(now.year, now.month, now.day - late);
 }

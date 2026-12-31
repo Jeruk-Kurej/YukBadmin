@@ -62,29 +62,32 @@ Future<GeoPlace?> addressNear(
   }
 }
 
+/// Tempat main satu PB di hasil pencarian.
+typedef ClubPlace = ({PlayerLocation location, String detail, Pb pb});
+
+/// Kata-kata di [text], huruf kecil semua.
+List<String> wordsOf(String text) =>
+    text.toLowerCase().split(RegExp(r'[^\p{L}\p{N}]+', unicode: true))
+      ..removeWhere((w) => w.isEmpty);
+
+/// Semua kata di [asked] ada di [text], dicocokkan dari awal tiap kata.
+bool mentions(String text, List<String> asked) {
+  final own = wordsOf(text);
+  return asked.every((a) => own.any((w) => w.startsWith(a)));
+}
+
 /// Tempat main PB yang nama tempatnya atau nama PB-nya cocok dengan [query],
 /// dicocokkan dari awal tiap kata. Banyak GOR belum tercatat di
 /// OpenStreetMap, jadi dicari juga di data app.
-List<({PlayerLocation location, String detail})> clubPlaces(
-  List<Pb> pbs,
-  String query, {
-  int max = 3,
-}) {
-  List<String> words(String text) =>
-      text.toLowerCase().split(RegExp(r'[^\p{L}\p{N}]+', unicode: true))
-        ..removeWhere((w) => w.isEmpty);
-  final asked = words(query);
+List<ClubPlace> clubPlaces(List<Pb> pbs, String query, {int max = 3}) {
+  final asked = wordsOf(query);
   if (asked.isEmpty) return const [];
-  bool matches(String text) {
-    final own = words(text);
-    return asked.every((a) => own.any((w) => w.startsWith(a)));
-  }
 
-  final found = <String, ({PlayerLocation location, String detail})>{};
+  final found = <String, ClubPlace>{};
   for (final pb in pbs) {
     if (!pb.isOpen || pb.latitude == null || pb.longitude == null) continue;
-    final byVenue = matches(pb.venue);
-    if (!byVenue && !matches(pb.name)) continue;
+    final byVenue = mentions(pb.venue, asked);
+    if (!byVenue && !mentions(pb.name, asked)) continue;
     final (name, other) = byVenue ? (pb.venue, pb.name) : (pb.name, pb.venue);
     final area = placeLabel(pb.district, pb.area);
     found.putIfAbsent(
@@ -97,6 +100,7 @@ List<({PlayerLocation location, String detail})> clubPlaces(
           area: area,
         ),
         detail: '$other · $area',
+        pb: pb,
       ),
     );
   }

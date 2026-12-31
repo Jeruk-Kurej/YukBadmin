@@ -13,11 +13,13 @@ import '../../../core/widgets/yb_brand.dart';
 import '../../../core/widgets/tab_back.dart';
 import '../../../core/widgets/ticket.dart';
 import '../../../core/widgets/yb_widgets.dart';
+import '../../account/notice_frame.dart' show NoticeBell;
 import '../../club/pages/session_ticket.dart' show TicketDateStub;
 import '../../pb/data/pb_models.dart' show dayNames;
 import '../../pb/state/join_request_providers.dart';
 import '../data/manage_models.dart';
 import '../state/manage_providers.dart';
+import '../state/manager_notices.dart';
 import 'manage_widgets.dart' show PbNumbers;
 import 'pb_picker.dart';
 import '../../moderation/data/moderation.dart' show ModerationTarget;
@@ -144,10 +146,9 @@ class DashboardPage extends ConsumerWidget {
                       ),
                     ),
                     const SizedBox(width: 12),
-                    YbNightIconButton(
-                      icon: Icons.help_outline_rounded,
-                      tooltip: 'Mulai tur pengurus',
-                      onPressed: () => startManagerTour(context, ref),
+                    NoticeBell(
+                      count: ref.watch(managerWaitingProvider),
+                      onPressed: () => context.push('/kelola/notifikasi'),
                     ),
                   ],
                 ),
@@ -518,7 +519,8 @@ String sessionHeadline(SessionEvent e, DateTime now) {
   return '${e.title} · ${time.replaceAll(' ', '\u00A0')}';
 }
 
-/// "Rabu, 18 November", atau "Hari ini" / "Besok" kalau dekat.
+/// "Rabu, 18 Nov", atau "Hari ini" / "Besok" kalau dekat. Tahunnya disebut
+/// kalau bukan tahun ini: "Rabu, 6 Jan 2027".
 String formatSessionDate(DateTime start, [DateTime? now]) {
   final today = now ?? DateTime.now();
   final a = DateTime(today.year, today.month, today.day);
@@ -541,7 +543,9 @@ String formatSessionDate(DateTime start, [DateTime? now]) {
     'Nov',
     'Des',
   ];
-  return '${days[start.weekday - 1]}, ${start.day} ${months[start.month - 1]}';
+  final year = start.year == today.year ? '' : ' ${start.year}';
+  return '${days[start.weekday - 1]}, ${start.day} '
+      '${months[start.month - 1]}$year';
 }
 
 class _ImportBanner extends StatelessWidget {

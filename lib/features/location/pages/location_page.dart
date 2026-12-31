@@ -17,6 +17,7 @@ import '../data/device_location.dart';
 import '../data/location_search.dart';
 import '../data/place_name.dart';
 import '../data/player_location.dart';
+import '../data/venue_search.dart';
 import '../state/location_providers.dart';
 
 /// Memilih lokasi pemain: lokasi HP sekarang, nama tempat yang diketik, titik
@@ -114,7 +115,7 @@ class _LocationPageState extends ConsumerState<LocationPage> {
     try {
       found = isLink
           ? [?await geo.fromMapsLink(text)]
-          : await geo.suggest(text, near: _near);
+          : await geo.findVenue(text, near: _near);
     } on Object {
       // Tetap null: tidak ada internet.
     }
@@ -360,7 +361,7 @@ class _LocationPageState extends ConsumerState<LocationPage> {
   List<Widget> _results() {
     final isLink = looksLikeUrl(_text);
     final clubs = isLink
-        ? const <({PlayerLocation location, String detail})>[]
+        ? const <ClubPlace>[]
         : clubPlaces(ref.watch(pbListProvider).value ?? const <Pb>[], _text);
     final places = [
       for (final p in _places)
@@ -412,10 +413,18 @@ class _LocationPageState extends ConsumerState<LocationPage> {
           title: 'Tempatnya belum ketemu',
           message: isLink
               ? 'Ketik saja nama tempat atau kecamatannya.'
-              : 'Coba nama kecamatan atau kotanya.',
+              : 'Salin link tempatnya dari Google Maps, lalu tempel di atas.',
           actionLabel: 'Pilih di peta',
           onAction: _openMap,
+        )
+      else if (!_loading && !isLink) ...[
+        Text(
+          'Belum ada yang cocok? Tempel link tempatnya dari Google Maps di '
+          'atas.',
+          style: YbText.label(),
         ),
+        YbTextLink(label: 'Pilih di peta', onPressed: _openMap),
+      ],
     ];
   }
 }

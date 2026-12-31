@@ -339,7 +339,7 @@ class _DateBlock extends StatelessWidget {
       min: 11,
     );
     return Semantics(
-      label: formatDate(date),
+      label: formatFullDate(date),
       excludeSemantics: true,
       child: Container(
         width: _width,

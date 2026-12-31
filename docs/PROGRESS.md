@@ -1,6 +1,49 @@
 # YukBadmin: status dan konteks project
 
-Terakhir diperbarui: 30 Desember 2026, oleh Hanzelius. Sebelumnya oleh Bryan.
+Terakhir diperbarui: 31 Desember 2026, oleh Hanzelius. Sebelumnya oleh Bryan.
+
+## Pembaruan 31 Desember 2026: revisi dari UAT pengurus PB
+
+Dari hasil UAT seorang pengurus PB dan catatan Hanzelius. Kebanyakan di mode Pengurus.
+
+**Gabung, notifikasi, dan lokasi**
+
+- **Status gabung langsung berubah** begitu dijawab pengurus. Dulu bisa tetap "menunggu" sampai pemain masuk ulang, karena sambungan realtime yang ditolak server tidak pernah dicoba lagi.
+- **Pengurus punya lonceng dan halaman Notifikasi**, sama seperti pemain: permintaan gabung, bukti transfer, pembatalan setelah bayar, dan lainnya. Dulu tempatnya berisi tanda tanya untuk tur, yang sekarang dibuka dari Akun.
+- **Notifikasi HP** untuk pengurus saat ada yang minta gabung, mengirim bukti, atau batal setelah bayar. Pemain dikabari saat permintaannya dijawab dan saat diikutkan ke sesi.
+- **Mencari tempat main** lebih mudah ketemu. "GOR Amerta" dulu kosong karena di OpenStreetMap namanya "Gedung Amerta".
+
+**Sesi dan kehadiran**
+
+- **Jumlah lapangan** bawaan diisi di Profil PB, muncul di tiap sesi baru, dan bisa diganti per sesi. Kuotanya ikut terisi, 8 orang per lapangan, dan tetap bisa diubah.
+- **Pengurus bisa mengikutkan member** ke sesi, termasuk yang tidak punya akun.
+- **Tanda ikut dan hadir** lebih jelas: seluruh barisnya berwarna.
+- **Kotak tanggal** di Jadwal menulis bulan dan tahunnya. Kalimat lain yang menyebut tanggal sesi juga menulis tahun.
+
+**Uang**
+
+- **Isi iuran** (sewa lapangan, shuttlecock) dan **biaya pelatih** per sesi bisa diisi, dan tampil di halaman PB. Keduanya opsional.
+- **Pengeluaran per sesi**, dengan sisa kasnya paling atas.
+- **Harus bayar dulu** jadi pilihan di Sistem iuran: member baru tercatat ikut setelah mengirim bukti.
+- **Laporan kas dan Rekap kehadiran** punya angka besar di atas, grafik, perkiraan, dan rincian. Bisa disalin atau diekspor ke Excel.
+- **Pengingat lewat app dan ikon yang berubah** hanya untuk PB Plus. PB Gratis mengingatkan lewat WhatsApp.
+- **Daftarkan PB** menawarkan paket kalau kuotanya di atas 35.
+
+**Lainnya**
+
+- **Statistik toko** punya grafik mingguan, perkiraan, dan tabelnya.
+- **Kategori lomba** bisa punya rentang usia dan level sendiri.
+- **Impor catatan** tidak lagi menampilkan nominal dan status lunas yang memang tidak dicatat.
+- **Dibetulkan juga:** halaman PB Plus sekarang ikut diperiksa tes layar kecil, beberapa nama panjang yang patah di sana sudah rapi, dan ekor huruf "p" dan "g" di angka besar tidak terpotong lagi.
+
+**Server:** jalankan lima file di `supabase/migrations/`, dari `20261230100000_kabar_pengurus.sql` sampai `20261230140000_kategori_lomba.sql`, sebelum membagikan APK yang baru. Urutan dan isinya di `docs/SUPABASE.md`.
+
+**Hasil:** 1.940 tes lolos dan `flutter analyze` bersih. SQL-nya sudah diuji di Postgres sementara, juga dengan dijalankan dua kali. Tampilannya sudah dilihat di mode terang, gelap, dan HP kecil dengan huruf besar. Di emulator Android sudah dicoba:
+
+- sebagai pengurus dengan data contoh: Notifikasi, buat sesi dengan lapangan dan pelatih, mengikutkan member, catat pengeluaran, Laporan kas, Rekap kehadiran, Ekspor Excel, dan kategori lomba;
+- sebagai tamu dengan data server yang belum menjalankan SQL ini: mencari "GOR Amerta", Cari PB, dan Perlengkapan beserta jaraknya.
+
+Belum dicoba: notifikasi HP pengurus dan status gabung langsung dengan dua akun di server, HP sungguhan, dan iPhone.
 
 ## Pembaruan 30 Desember 2026: toko terdekat dulu
 

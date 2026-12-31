@@ -62,7 +62,8 @@ class JoinRequestsSection extends ConsumerWidget {
                   children: [
                     IconButton(
                       tooltip: 'Tolak ${r.name}',
-                      onPressed: () => _decline(context, ref, r, remove),
+                      onPressed: () =>
+                          confirmDeclineJoin(context, ref, r, remove),
                       icon: Icon(Icons.close_rounded, color: YbColors.muted),
                     ),
                     FilledButton(
@@ -82,34 +83,38 @@ class JoinRequestsSection extends ConsumerWidget {
       ),
     );
   }
+}
 
-  Future<void> _decline(
-    BuildContext context,
-    WidgetRef ref,
-    JoinRequest r,
-    Future<void> Function(FutureOr<void> Function() commit) remove,
-  ) async {
-    final ok = await confirmDestructive(
-      context,
-      title: 'Tolak permintaan ${r.name}?',
-      message: 'Pemain akan melihat permintaannya ditolak dan bisa mengirim ulang setelah bertanya ke kamu.',
-      confirmLabel: 'Tolak',
-    );
-    if (!ok) return;
-    final requests = ref.read(joinRequestsProvider.notifier);
-    await remove(() async {
-      try {
-        await requests.decline(r);
-      } on Object catch (error) {
-        if (context.mounted) {
-          ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text(joinRequestError(error))));
-        }
-        // Bisa jadi pengurus lain sudah memutuskan lebih dulu.
-        await requests.refresh();
+/// Bertanya dulu, lalu menolak permintaan [r]. [remove] menghilangkan barisnya
+/// dengan gerakan, kalau ada.
+Future<void> confirmDeclineJoin(
+  BuildContext context,
+  WidgetRef ref,
+  JoinRequest r, [
+  Future<void> Function(FutureOr<void> Function() commit)? remove,
+]) async {
+  final ok = await confirmDestructive(
+    context,
+    title: 'Tolak permintaan ${r.name}?',
+    message: 'Pemain akan melihat permintaannya ditolak dan bisa mengirim ulang setelah bertanya ke kamu.',
+    confirmLabel: 'Tolak',
+  );
+  if (!ok || !context.mounted) return;
+  final requests = ref.read(joinRequestsProvider.notifier);
+  Future<void> decline() async {
+    try {
+      await requests.decline(r);
+    } on Object catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(joinRequestError(error))));
       }
-    });
+      // Bisa jadi pengurus lain sudah memutuskan lebih dulu.
+      await requests.refresh();
+    }
   }
+
+  await (remove == null ? decline() : remove(decline));
 }
 
 Future<void> showAcceptJoinSheet(BuildContext context, JoinRequest r) =>

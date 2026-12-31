@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/widgets/nav_area.dart';
+import '../features/pb_plus/attendance_recap_page.dart';
+import '../features/pb_plus/cash_report_page.dart';
 import '../features/pb_plus/pb_plus_page.dart';
 import '../features/pb_plus/pb_plus_report_pages.dart';
 import '../features/account/account_page.dart';
@@ -42,17 +44,20 @@ import '../features/gear/pages/shop_detail_page.dart';
 import '../features/gear/state/gear_providers.dart';
 import '../features/home/home_page.dart';
 import '../features/home/home_shell.dart';
+import '../features/manage/pages/expenses_page.dart';
 import '../features/manage/pages/dues_page.dart';
 import '../features/manage/pages/dues_system_page.dart';
 import '../features/manage/pages/dues_note_page.dart';
 import '../features/manage/pages/import_page.dart';
 import '../features/manage/pages/manage_shell.dart';
+import '../features/manage/pages/manager_notices_page.dart';
 import '../features/manage/pages/managers_page.dart';
 import '../features/manage/pages/members_page.dart';
 import '../features/manage/pages/profile_page.dart';
 import '../features/manage/pages/refunds_page.dart';
 import '../features/manage/pages/register_pb_page.dart';
 import '../features/manage/pages/reminder_page.dart' show ReminderPage;
+import '../features/manage/pages/attendance_page.dart';
 import '../features/manage/pages/sessions_page.dart';
 import '../features/manage/pages/usage_page.dart';
 import '../features/manage/state/manage_providers.dart';
@@ -487,6 +492,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       _Route(path: '/daftar-pb', builder: (_, _) => const RegisterPbPage()),
       _Route(path: '/impor', builder: (_, _) => const ImportPage()),
       _Route(path: '/kelola/pengurus', builder: (_, _) => const ManagersPage()),
+      _Route(
+        path: '/kelola/notifikasi',
+        builder: (_, _) => const ManagerNoticesPage(),
+      ),
       _Route(path: '/kelola/hapus-pb', builder: (_, _) => const ClosePbPage()),
       _Route(path: '/kelola/paket', builder: (_, _) => const PbPlusPage()),
       _Route(
@@ -496,6 +505,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       _Route(
         path: '/kelola/rekap-kehadiran',
         builder: (_, _) => const AttendanceRecapPage(),
+      ),
+      _Route(
+        path: '/kelola/pengingat-otomatis',
+        builder: (_, _) => const AutoReminderPage(),
       ),
       _Route(path: '/kelola/profil', builder: (_, _) => const PbProfilePage()),
       _Route(
@@ -541,6 +554,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/sesi/:id/iuran',
         builder: (_, state) =>
             SessionDuesPage(eventId: state.pathParameters['id']!),
+      ),
+      _Route(
+        path: '/sesi/:id/pengeluaran',
+        builder: (_, state) =>
+            SessionExpensesPage(eventId: state.pathParameters['id']!),
       ),
       _Route(
         path: '/sesi/:id/catat-iuran',

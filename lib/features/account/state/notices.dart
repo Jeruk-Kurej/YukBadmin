@@ -4,7 +4,9 @@ import '../../club/state/club_providers.dart';
 import '../../manage/state/manage_providers.dart'
     show myPbsProvider, nowProvider;
 import '../../manage/state/manager_invites.dart' show managerNewsProvider;
+import '../../pb/data/join_request.dart' show JoinRequestStatus;
 import '../../pb/data/pb_models.dart' show Pb;
+import '../../pb/state/join_request_providers.dart';
 import '../../pb/state/my_joins.dart';
 import '../../pb/state/providers.dart';
 import '../data/activity_feed.dart';
@@ -33,6 +35,14 @@ final playerNoticesProvider = Provider<List<PlayerNotice>>((ref) {
         if (p.newOwner) (id: p.id, name: p.name),
     ],
     managers: ref.watch(managerNewsProvider),
+    joins: [
+      for (final r in ref.watch(myAnsweredJoinsProvider))
+        (
+          pbId: r.pbId,
+          accepted: r.status == JoinRequestStatus.diterima,
+          at: r.decidedAt!,
+        ),
+    ],
     // Pengurusnya melihat kartunya di Beranda Mode Pengurus.
     closing: [
       for (final pb in pbs)

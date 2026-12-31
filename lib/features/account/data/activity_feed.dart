@@ -79,6 +79,7 @@ class PlayerNotice {
     this.due,
     this.deadline,
     this.dues = const [],
+    this.waiting = false,
     this.invite,
     this.answer,
     DateTime? arrived,
@@ -121,6 +122,9 @@ class PlayerNotice {
   /// Semua iuran dalam satu transfer yang kurang. Kosong untuk kabar lain.
   final List<Due> dues;
 
+  /// Diikutkan pengurus, tapi baru dapat daftar tunggu.
+  final bool waiting;
+
   /// Undangan jadi pengurus untuk akun ini.
   final ManagerInvite? invite;
 
@@ -151,6 +155,9 @@ enum NoticeKind {
   managerInvite,
   managerAnswer,
 
+  /// Pengurus mengikutkan member ini ke satu sesi.
+  enrolled,
+
   /// Pengurus mengubah tanggal, jam, atau tempat sesi yang diikuti.
   reschedule,
 
@@ -159,6 +166,10 @@ enum NoticeKind {
 
   /// PB yang diurus dinonaktifkan tim YukBadmin.
   pbSuspended,
+
+  /// Permintaan gabung diterima atau ditolak pengurus.
+  joinAccepted,
+  joinDeclined,
 }
 
 /// Notifikasi pemain dari data PB-ku: sesi 2 hari ke depan yang belum
@@ -168,7 +179,8 @@ enum NoticeKind {
 /// [inherited] berisi PB yang baru diteruskan ke akun ini dan belum diisi
 /// nomor WhatsApp-nya. [managers] berisi undangan jadi pengurus dan
 /// jawabannya; judul dan isinya sama dengan notifikasi HP dari server
-/// (`20261225100000_undangan_pengurus.sql`).
+/// (`20261225100000_undangan_pengurus.sql`). [joins] berisi permintaan gabung
+/// yang baru dijawab pengurus.
 List<PlayerNotice> playerNotices(
   List<Membership> memberships,
   DateTime now,
@@ -178,6 +190,7 @@ List<PlayerNotice> playerNotices(
   ManagerNews managers = const ManagerNews(),
   List<({String id, String name, DateTime deleteAt})> closing = const [],
   List<({String id, String name, DateTime at})> suspended = const [],
+  List<({String pbId, bool accepted, DateTime at})> joins = const [],
 }) {
   // Jam HP bisa sedikit tertinggal dari server.
   DateTime notLater(DateTime t) => t.isAfter(now) ? now : t;
@@ -249,6 +262,20 @@ List<PlayerNotice> playerNotices(
         action: 'Lihat alasannya',
         route: '/kelola/beranda',
       ),
+    for (final j in joins)
+      PlayerNotice(
+        pbId: j.pbId,
+        title: j.accepted
+            ? 'Kamu diterima di ${pbNames[j.pbId] ?? 'PB'} 🎉'
+            : 'Permintaan ke ${pbNames[j.pbId] ?? 'PB'} belum diterima',
+        message: j.accepted
+            ? 'Jadwal dan iurannya sudah ada di PB-ku.'
+            : 'Tanya dulu ke pengurusnya, lalu kirim lagi.',
+        time: j.at,
+        arrived: notLater(j.at),
+        kind: j.accepted ? NoticeKind.joinAccepted : NoticeKind.joinDeclined,
+        route: j.accepted ? null : '/pb/${j.pbId}',
+      ),
     for (final (pbId, since) in followUps)
       PlayerNotice(
         pbId: pbId,
@@ -293,6 +320,26 @@ List<PlayerNotice> playerNotices(
           ),
         );
       }
+      if (e.enrolled[m.memberId] case final at?
+          when e.start.isAfter(now) && e.isListed(m.memberId)) {
+        final waiting = e.rsvps[m.memberId] == Rsvp.tunggu;
+        out.add(
+          PlayerNotice(
+            pbId: m.pbId,
+            title: waiting
+                ? 'Kamu masuk daftar tunggu $name'
+                : 'Kamu diikutkan main di $name 🏸',
+            message:
+                '${e.title} ${formatFullDate(e.start)}, ${_hm(e.start)} di '
+                '${e.venue}. Tidak bisa? Ubah di app.',
+            time: at,
+            arrived: notLater(at),
+            kind: NoticeKind.enrolled,
+            event: e,
+            waiting: waiting,
+          ),
+        );
+      }
       if (e.changedAt case final changed?
           when e.start.isAfter(now) && e.rsvps[m.memberId] == Rsvp.ikut) {
         out.add(
@@ -332,19 +379,20 @@ List<PlayerNotice> playerNotices(
               due: due,
             ),
           );
-        case DueState.short when !_remindedSince(due):
+        case DueState.short when !m.isPlus(now) || !_remindedSince(due):
           final file = due.partProofs.lastOrNull?.split('/').last ?? e.id;
           short.putIfAbsent(file, () => []).add((e, due));
         case DueState.unpaid || DueState.short
-            when due.billable && due.remindedAt != null:
+            when due.billable && due.remindedAt != null && m.isPlus(now):
           // Pengurus menekan Ingatkan: waktunya jadi waktu notifikasi, jadi
           // tiap pengingat baru juga sampai ke HP sebagai notifikasi baru.
+          // Hanya PB Plus; PB Gratis mengingatkan lewat WhatsApp.
           out.add(
             PlayerNotice(
               pbId: m.pbId,
               title: 'Pengurus $name mengingatkan iuran',
               message:
-                  '${due.isShort ? 'Sisa ' : ''}${formatRupiah(due.remaining)} untuk ${e.title}, ${formatDate(e.start)} belum dibayar.',
+                  '${due.isShort ? 'Sisa ' : ''}${formatRupiah(due.remaining)} untuk ${e.title}, ${formatFullDate(e.start)} belum dibayar.',
               time: due.remindedAt!,
               kind: NoticeKind.reminder,
               action: 'Bayar iuran',
@@ -358,7 +406,7 @@ List<PlayerNotice> playerNotices(
             PlayerNotice(
               pbId: m.pbId,
               title: 'Iuran ${formatRupiah(due.amount)} belum dibayar',
-              message: '$name · ${e.title}, ${formatDate(e.start)}.',
+              message: '$name · ${e.title}, ${formatFullDate(e.start)}.',
               time: e.start,
               arrived: e.start.isAfter(now) ? notLater(invited) : null,
               arrivalKnown: !e.start.isAfter(now),
@@ -472,9 +520,11 @@ class NoticeCard {
 
 /// "baru saja", "3 jam lalu", "2 hari lalu", atau tanggalnya kalau sudah lewat
 /// seminggu. Null kalau waktunya tidak diketahui.
-String? noticeAge(PlayerNotice n, DateTime now) {
-  if (!n.arrivalKnown) return null;
-  final t = n.arrived;
+String? noticeAge(PlayerNotice n, DateTime now) =>
+    n.arrivalKnown ? ageText(n.arrived, now) : null;
+
+/// Lihat [noticeAge].
+String ageText(DateTime t, DateTime now) {
   final d = now.difference(t);
   if (d.inMinutes < 60) return 'baru saja';
   if (d.inHours < 24) return '${d.inHours}\u00A0jam lalu';
@@ -509,6 +559,12 @@ String? noticeAge(PlayerNotice n, DateTime now) {
     );
   }
   if (n.kind == NoticeKind.pbClosing) return plain(n.message);
+  if (n.kind == NoticeKind.joinAccepted) {
+    return plain('Kamu diterima! ${n.message}');
+  }
+  if (n.kind == NoticeKind.joinDeclined) {
+    return plain('Permintaan gabungmu belum diterima. ${n.message}');
+  }
   if (n.kind == NoticeKind.pbSuspended) {
     return plain('PB ini dinonaktifkan tim YukBadmin. ${n.message}');
   }
@@ -519,7 +575,7 @@ String? noticeAge(PlayerNotice n, DateTime now) {
       'hubungi lagi, atau tandai kalau sudah dibalas.',
     );
   }
-  final session = _sessionName(e);
+  final session = sessionName(e);
   switch (n.kind) {
     case NoticeKind.session:
       return plain(
@@ -549,6 +605,14 @@ String? noticeAge(PlayerNotice n, DateTime now) {
       return plain(
         'Iuran ${formatRupiah(n.due!.amount)} untuk $session sudah lunas.',
       );
+    case NoticeKind.enrolled:
+      final where = n.waiting
+          ? 'memasukkanmu ke daftar tunggu'
+          : 'mengikutkanmu ke';
+      return plain(
+        'Pengurus $where $session jam\u00A0${_hm(e.start)}. '
+        'Tidak bisa? Ubah jawabanmu.',
+      );
     case NoticeKind.reschedule:
       return plain(
         'Jadwalnya berubah. ${e.title} sekarang ${dayNames[e.start.weekday]}, '
@@ -560,13 +624,15 @@ String? noticeAge(PlayerNotice n, DateTime now) {
         NoticeKind.followUp ||
         NoticeKind.newOwner ||
         NoticeKind.managerInvite ||
-        NoticeKind.managerAnswer:
+        NoticeKind.managerAnswer ||
+        NoticeKind.joinAccepted ||
+        NoticeKind.joinDeclined:
       return plain(n.message);
   }
 }
 
 /// "latihan rutin Selasa, 22 Desember 2026"
-String _sessionName(SessionEvent e) =>
+String sessionName(SessionEvent e) =>
     '${_inSentence(e.title)} ${dayNames[e.start.weekday]}, '
     '${e.start.day}\u00A0${monthNames[e.start.month - 1]}\u00A0${e.start.year}';
 
@@ -584,7 +650,7 @@ String _shortSentence(SessionEvent first, List<Due> dues) {
   final amount = dues.fold(0, (sum, d) => sum + d.amount);
   final what = dues.length > 1
       ? '${dues.length}\u00A0sesi'
-      : _sessionName(first);
+      : sessionName(first);
   return 'Uang untuk $what baru masuk ${formatRupiah(received)} dari '
       '${formatRupiah(amount)}. Transfer sisanya, lalu kirim satu bukti lagi.';
 }
@@ -606,7 +672,7 @@ String _nearDay(DateTime day, DateTime now) {
     0 => 'Hari ini',
     1 => 'Besok',
     2 => 'Lusa',
-    _ => formatDate(day),
+    _ => formatFullDate(day),
   };
 }
 
@@ -621,6 +687,7 @@ String noticeContents(Iterable<PlayerNotice> notices) {
       ({NoticeKind.short}, 'transfer kurang'),
       ({NoticeKind.rejected}, 'bukti perlu diganti'),
       ({NoticeKind.session}, 'ajakan main'),
+      ({NoticeKind.enrolled}, 'kabar diikutkan main'),
       ({NoticeKind.reschedule}, 'jadwal berubah'),
       ({NoticeKind.pbSuspended}, 'PB dinonaktifkan'),
       ({NoticeKind.pbClosing}, 'PB akan dihapus'),
@@ -629,6 +696,8 @@ String noticeContents(Iterable<PlayerNotice> notices) {
       ({NoticeKind.newOwner}, 'serah terima PB'),
       ({NoticeKind.managerInvite}, 'ajakan jadi pengurus'),
       ({NoticeKind.managerAnswer}, 'jawaban ajakan'),
+      ({NoticeKind.joinAccepted}, 'permintaan diterima'),
+      ({NoticeKind.joinDeclined}, 'permintaan ditolak'),
     ])
       // Angka dan kata pertamanya tidak terpisah baris.
       if (count(kinds) case final n when n > 0) '$n\u00A0$label',

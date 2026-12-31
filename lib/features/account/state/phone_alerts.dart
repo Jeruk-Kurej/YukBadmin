@@ -6,8 +6,10 @@ import '../../admin/state/admin_providers.dart';
 import '../../club/state/club_providers.dart';
 import '../../gear/state/gear_providers.dart';
 import '../../manage/data/manage_models.dart' show monthNames;
+import '../../manage/data/manager_notices.dart';
 import '../../manage/state/manage_providers.dart'
     show manageProvider, nowProvider;
+import '../../manage/state/manager_notices.dart';
 import '../../competition/data/competition_models.dart' show shortDate;
 import '../../pb_plus/pb_plus_providers.dart';
 import '../../pb_plus/pb_plus_reports.dart' show eventsWithUnpaid;
@@ -49,6 +51,7 @@ final phoneAlertsProvider = Provider<List<PhoneAlert>>((ref) {
     ...ref.watch(planRequestAlertsProvider),
     ...ref.watch(shopReportAlertsProvider),
     ...ref.watch(pbPlusAlertsProvider),
+    ...ref.watch(managerAlertsProvider),
   ];
 });
 
@@ -79,6 +82,27 @@ final pbPlusAlertsProvider = Provider<List<PhoneAlert>>((ref) {
             'PB Plus ${pb.name} berakhir ${shortDate(status.planUntil!)}. '
             'Perpanjang di Paket PB supaya fiturnya tetap tersedia.',
       ),
+  ];
+});
+
+/// Untuk pengurus: yang minta gabung, bukti transfer, dan pembatalan.
+final managerAlertsProvider = Provider<List<PhoneAlert>>((ref) {
+  final pb = ref.watch(manageProvider.select((s) => s.pb));
+  if (pb == null) return const [];
+  return [
+    for (final n in ref.watch(managerNoticesProvider))
+      if (managerAlertText(n, pb.name) case final text?)
+        (
+          key: [
+            n.kind.topic,
+            pb.id,
+            ?n.event?.id,
+            n.memberId ?? n.request?.id ?? '${n.names.length}',
+            '${n.at?.millisecondsSinceEpoch}',
+          ].join('|'),
+          title: text.title,
+          body: text.body,
+        ),
   ];
 });
 
@@ -179,6 +203,30 @@ final phoneAlertDeliveryProvider = Provider<void>((ref) {
   }, fireImmediately: true);
 });
 
+/// Awal kunci kabar yang sudah dikirim server.
+final _fromServer = {
+  for (final k in const [
+    NoticeKind.reminder,
+    NoticeKind.short,
+    NoticeKind.newOwner,
+    NoticeKind.managerInvite,
+    NoticeKind.managerAnswer,
+    NoticeKind.enrolled,
+    NoticeKind.reschedule,
+    NoticeKind.pbClosing,
+    NoticeKind.pbSuspended,
+    NoticeKind.joinAccepted,
+    NoticeKind.joinDeclined,
+  ])
+    k.name,
+  for (final k in const [
+    ManagerNoticeKind.join,
+    ManagerNoticeKind.proof,
+    ManagerNoticeKind.refund,
+  ])
+    k.topic,
+};
+
 Future<void> _deliver(Ref ref, List<PhoneAlert> current) async {
   if (ref.read(sessionProvider) == null) return;
   final shown = ref.read(shownAlertsProvider);
@@ -194,19 +242,7 @@ Future<void> _deliver(Ref ref, List<PhoneAlert> current) async {
   final byServer = ref.read(pushRegistrationProvider);
   for (final a in fresh) {
     // Kabar yang sudah dikirim server jangan muncul dua kali.
-    if (byServer &&
-        const [
-          NoticeKind.reminder,
-          NoticeKind.short,
-          NoticeKind.newOwner,
-          NoticeKind.managerInvite,
-          NoticeKind.managerAnswer,
-          NoticeKind.reschedule,
-          NoticeKind.pbClosing,
-          NoticeKind.pbSuspended,
-        ].any((k) => a.key.startsWith('${k.name}|'))) {
-      continue;
-    }
+    if (byServer && _fromServer.contains(a.key.split('|').first)) continue;
     await notifier.show(
       id: a.key.hashCode & 0x7fffffff,
       title: a.title,
