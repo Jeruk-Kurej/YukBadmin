@@ -144,7 +144,7 @@ class PlusHints extends ConsumerWidget {
         icon: Icons.hourglass_bottom_rounded,
         title: 'PB Plus berakhir ${shortDate(until)}',
         message:
-            'Perpanjang supaya laporan kas, rekap kehadiran, dan pengurus '
+            'Perpanjang supaya pengingat otomatis, laporan kas, dan pengurus '
             'tambahan tetap tersedia.',
         linkLabel: 'Perpanjang',
       );
@@ -249,6 +249,19 @@ Future<bool> ensureCanAddMembers(BuildContext context, WidgetRef ref) async {
   );
   if (open == true && context.mounted) context.push('/kelola/paket');
   return false;
+}
+
+/// Menawarkan pengingat lewat app di tempat PB Gratis menagih iuran.
+class AutoReminderRow extends StatelessWidget {
+  const AutoReminderRow({super.key});
+
+  @override
+  Widget build(BuildContext context) => PlusListRow(
+    icon: Icons.notifications_active_outlined,
+    title: 'Pengingat otomatis',
+    subtitle: 'Notifikasi ke HP member sampai lunas',
+    onTap: () => context.push('/kelola/pengingat-otomatis'),
+  );
 }
 
 /// Baris menuju fitur Plus. Untuk PB Gratis tampil label "PB Plus" supaya

@@ -65,6 +65,7 @@ Hanya dari `YbColors` di `lib/app/theme.dart` (variabel Figma "YukBadmin Warna v
 | Merek | `YbBrand.nightRaised`, `nightGlow`, warna bulu logo | #1E3A5C, #244B76 | sama | Chip dan panel di atas hero, logo |
 | Sorotan | `accent`, `onAccent`, `accentSoft` | #D5E88A | #D5E88A | Satu sorotan per layar |
 | Status | `success`, `warning`, `error`, `pending` + `…Soft` | | | Hanya untuk arti. Teks di atas `error` memakai `onError` |
+| Grafik | `YbChart.first`, `YbChart.second` | biru #2F5C9E, hijau #7F9A2E | #5B93D6, #8CA62F | Dua deret di grafik batang. Tetap beda bagi yang buta warna, dan tidak berarti baik atau buruk |
 
 Dilarang: ungu, gradasi warna-warni, teks bergradasi, `Colors.white` di atas `primary` atau `error` (di mode gelap keduanya terang).
 
@@ -209,7 +210,7 @@ Sejak 24 Desember 2026 layar baca (artikel, toko, detail lomba) juga berkepala b
 
 ## 5b. Paywall dan action sheet (13 Desember 2026)
 
-- **Fitur berbayar ditandai sebelum ditekan:** baris Laporan kas dan Rekap kehadiran berlabel "PB Plus" untuk PB Gratis (`PlusListRow`), baris Paket toko berlabel "Aktifkan" untuk toko yang belum berlangganan. Yang sudah berlangganan melihat tampilan biasa.
+- **Fitur berbayar ditandai sebelum ditekan:** baris Laporan kas, Rekap kehadiran, dan Pengingat lewat app (`AutoReminderRow`) berlabel "PB Plus" untuk PB Gratis (`PlusListRow`), baris Paket toko berlabel "Aktifkan" untuk toko yang belum berlangganan. Yang sudah berlangganan melihat tampilan biasa.
 - **`YbPaywall`** (`core/widgets/paywall.dart`): layar penuh biru malam, penanda "tanpa paket / dengan paket" yang bergeser, contoh tampilan yang bergerak (selalu berlabel "Contoh"), maskot yang menjelaskan, dan satu tombol limau. Adegan berganti sendiri satu putaran lalu berhenti di adegan awal, selalu bisa digeser, dan diam kalau "kurangi gerakan" aktif.
 - **`showYbActionSheet`** (`core/widgets/action_sheet.dart`): menghapus dengan lebih dari satu cakupan (misalnya sesi berulang) memakai lembar pilihan, bukan dialog berisi chip.
 
@@ -239,6 +240,11 @@ Masukan Hanzelius: beberapa halaman terasa tempelan karena komponen yang sudah a
 | Kartu terlipat per PB | notifikasi beruntun dari PB yang sama | Notifikasi |
 | Kartu tanya | fakta badminton | Tahukah Kamu? dan halamannya |
 | Kartu pemain | tokoh badminton | Tips Legenda dan halamannya |
+| Kotak tanggal limau | tanggal satu sesi | Jadwal pengurus |
+| Papan skor biru malam (`YbCardLook.board`, `ScoreBoard`, `MoneyBoard`) | angka ringkasan satu halaman | Laporan kas, Rekap kehadiran, Pengeluaran, Yang ikut dan Kehadiran |
+| Baris berwarna penuh | ikut atau hadir | Yang ikut dan Kehadiran |
+| Grafik batang (`YbBarChart`) | jumlah per waktu, dengan perkiraannya | Laporan kas, Rekap kehadiran, Statistik toko |
+| Baris berbatang tipis (`YbMeterRow`) | bagian dari satu jumlah | Pengeluaran per jenis, kehadiran tiap member, asal pengunjung toko |
 
 **Notifikasi.** Nama PB jadi kepala kartunya. Notifikasi berurutan dari PB yang sama digabung dalam satu kartu terlipat; begitu disela PB lain atau jedanya jauh, mulai kartu baru, supaya urutan tanggalnya tetap benar. Ditekan, kartunya membuka versi panjang. Yang tinggal dijawab (ajakan main, ajakan jadi pengurus) punya dua tombol bergaris yang sama polosnya, supaya tidak terlihat seolah sudah dijawab. Setelah dijawab, kabarnya hilang dan muncul pesan singkat.
 
@@ -328,6 +334,37 @@ Label status di baris daftar diisi lewat `tag`, bukan `trailing`, supaya ikut tu
 - **Status di Pengurus PB** memakai `YbStatusText`: "Aktif" hijau, "Menunggu jawaban" abu-abu, "Menolak ajakan" kuning, dan "Belum punya akun" abu-abu untuk undangan lama yang hanya berisi nomor. Tong sampah di tiap baris selalu bertanya dulu, termasuk untuk undangan yang sudah ditolak.
 - **Batas paket PB** tetap berlaku. Yang menolak tidak memakan tempat.
 
+### Notifikasi pengurus (30 Desember 2026)
+
+- **Lonceng yang sama untuk pemain dan pengurus** (`NoticeBell`), di kanan atas hero. Dulu di beranda pengurus tempat itu berisi tanda tanya untuk tur. Turnya sekarang dibuka dari Akun, dan pengurus baru tetap ditawari di beranda.
+- **Kartunya juga sama** (`NoticeFrame`): siapa dan kapan, lalu gelembung berisi kabarnya. Yang harus dikerjakan punya satu tombol ("Terima", "Cek bukti", "Ingatkan").
+- **Angka di lonceng** hanya menghitung yang menunggu pengurus, bukan semua kabar.
+
+### Sesi dan kehadiran (30 Desember 2026)
+
+- **Kotak tanggal** di Jadwal pengurus menulis hari, tanggal, bulan, dan tahun ("KAM 31 DES 2026"). Dulu hanya "KAM 31", jadi bulannya harus ditebak.
+- **Yang ikut dan yang hadir terlihat dari jauh:** seluruh barisnya limau muda dengan label "Ikut" atau "Hadir", bukan kotak centang kecil. Sebelum hari sesi halamannya bernama "Yang ikut", sesudahnya "Kehadiran". Bentuknya sama supaya pengurus tidak belajar dua kali.
+- **Jumlah lapangan** diisi dengan tombol kurang dan tambah (`CourtsField`), dan saran kuotanya 8 orang per lapangan. Yang sudah diketik pengurus tidak pernah ditimpa: muncul tautan "Pakai 24 orang untuk 3 lapangan".
+- **Isian opsional yang jarang dipakai**, misalnya pelatih (`CoachField`), berupa sakelar. Kolom nominalnya baru muncul setelah dinyalakan.
+- **Yang belum diisi pengurus tidak ditampilkan dan tidak ditebak**: isi iuran (`FeeCoversField`), jumlah lapangan, dan pelatih di halaman PB hanya muncul kalau ada isinya.
+
+### Laporan dan grafik (31 Desember 2026)
+
+- **Angka terpenting paling atas**, di papan skor biru malam, baru grafik, lalu rinciannya. Tidak perlu menggulir untuk tahu sisa kasnya.
+- **Grafik batang** (`YbBarChart`): batang penuh sudah terjadi, batang bergaris putus-putus perkiraan. Paling banyak dua deret, satu sumbu, dan keterangan warna selalu ada. Satu kolom selalu terpilih, dan angkanya ditulis di halamannya, jadi grafiknya tidak pernah jadi satu-satunya cara membaca nilainya.
+- **Perkiraan selalu disebut perkiraan**, dengan cara menghitungnya. Kalau datanya belum cukup, tertulis kapan perkiraannya muncul, bukan angka karangan.
+- **Angka per baris berjajar lurus** (Masuk, Keluar, Sisa). Di layar kecil satu angka per baris, dan nominal turun ke bawah nama.
+- **Salin dan Ekspor Excel** ada di bar bawah (`ReportBar`), sama di semua laporan.
+
+### Kategori lomba (31 Desember 2026)
+
+- **Satu baris per kategori** (`CategoryField`): nama, lalu usia dan level di bawahnya. Ditekan untuk mengubah, tong sampah untuk menghapus.
+- **Lembarnya** bisa memilih beberapa kategori sekaligus dengan usia dan level yang sama, karena begitulah biasanya lomba dibagi. Usia dan level boleh kosong, artinya untuk semua.
+
+### Paket PB saat mendaftar (30 Desember 2026)
+
+- **Batas PB Gratis disebut di kolom kuotanya**, sejak diketik. Kalau lebih dari 35, pilihan paket muncul di langkah terakhir, berdampingan dengan harganya. Tidak ada yang dipaksa: PB Gratis tetap bisa dipilih, dengan kuota 35.
+
 ### Batas bayar (24 Desember 2026)
 
 - **Kata yang dipakai: "batas bayar"**, bukan "jatuh tempo", "tenggat", atau "deadline".
@@ -341,6 +378,7 @@ Label status di baris daftar diisi lewat `tag`, bukan `trailing`, supaya ikut tu
 - **Ikon app (Android):** logo YukBadmin selalu utuh, ditemani nota "Rp" yang makin gawat menurut lama telatnya, dihitung sejak batas bayar. Belum telat sehari: logo biasa. 1–2 hari: nota di latar kuning. 3–6 hari: oranye, notanya tersulut. 7–13 hari: merah, notanya terbakar. 14–29 hari: hitam penuh api. 30 hari ke atas: membeku di balok es. Kalau menunggak di beberapa PB atau sesi, yang dipakai yang paling lama. Kembali ke logo biasa begitu semuanya lunas. Digambar `tool/mood_icons.py`; gambar kanan notifikasinya sama. Di iPhone tidak ada, karena iOS memunculkan peringatan setiap kali ikon diganti.
 - **Kalimat notifikasi iuran:** ekspresif tetapi cocok untuk semua umur, dan tiap tahap punya rasa sendiri: santai, mengingatkan, menyentil, mendesak, serius, beku. Boleh huruf besar dan satu emoji, tetapi tidak genit, tidak mempermalukan, dan tidak memaksakan lelucon. Isinya selalu dibuka "Dari {nama PB}:", lalu nominal dan sesinya. Teksnya ada di `push_due_reminder` (migrasi `20261224100000`), dan "telat 3 hari" di sana sama dengan yang tertulis di app.
 - **Lembar "Ingatkan"** (`reminder_sheet.dart`): "Kirim sekarang" dan "Pengingat otomatis" dalam satu lembar, sama untuk satu orang dan untuk semua.
+- **Hanya untuk PB Plus** (30 Desember 2026): pengingat lewat app, yang terjadwal, dan ikon yang berubah. Di PB Gratis, "Ingatkan" membuka WhatsApp dengan pesan yang sudah terisi, dan satu baris berlabel "PB Plus" menawarkan yang otomatis.
 
 ## 6. Gerak
 

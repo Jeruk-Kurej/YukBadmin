@@ -31,6 +31,7 @@ class YbRollingText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ClipRect(
+    clipper: const _RollClip(),
     child: AnimatedSwitcher(
       duration: YbMotion.of(context, YbMotion.enter),
       reverseDuration: YbMotion.of(context, YbMotion.exit),
@@ -55,6 +56,19 @@ class YbRollingText extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// Batas gerak [YbRollingText]. Dilebihkan sedikit ke atas dan ke bawah, karena
+/// ekor huruf seperti "g" dan "p" keluar dari baris yang rapat.
+class _RollClip extends CustomClipper<Rect> {
+  const _RollClip();
+
+  @override
+  Rect getClip(Size size) =>
+      Rect.fromLTRB(0, -size.height * 0.2, size.width, size.height * 1.2);
+
+  @override
+  bool shouldReclip(_RollClip oldClipper) => false;
 }
 
 /// Membesar sebentar saat [on] menjadi true, misalnya bintang yang baru

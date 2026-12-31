@@ -1,22 +1,28 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
-import '../../app/theme.dart';
+import '../../core/data/file_share.dart';
+import '../../core/data/spreadsheet.dart';
+import '../../core/widgets/fit_text.dart';
 import '../../core/widgets/yb_brand.dart' show YbNightHeader, YbNightLayout;
 import '../../core/widgets/yb_widgets.dart';
+import '../manage/pages/manage_widgets.dart'
+    show BottomActionBar, YbGlassBottomLayout;
 import '../manage/state/manage_providers.dart';
 import 'pb_plus_paywall.dart';
 import 'pb_plus_providers.dart';
-import 'pb_plus_reports.dart';
 
 /// Kerangka halaman fitur PB Plus: isi asli untuk PB Plus, paywall penuh
 /// untuk PB Gratis.
-class _PlusFeatureScaffold extends ConsumerWidget {
-  const _PlusFeatureScaffold({
+class PlusFeatureScaffold extends ConsumerWidget {
+  const PlusFeatureScaffold({
+    super.key,
     required this.title,
     required this.scene,
     required this.content,
+    this.bar,
   });
 
   final String title;
@@ -25,9 +31,13 @@ class _PlusFeatureScaffold extends ConsumerWidget {
   final PlusScene scene;
   final Widget Function(BuildContext) content;
 
+  /// Tombol di bawah layar, hanya untuk PB Plus.
+  final Widget? bar;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(pbPlusStatusProvider);
+    final plus = async.value?.plus == true;
     final Widget body;
     if (async.isLoading && !async.hasValue) {
       body = const YbLoading();
@@ -40,7 +50,7 @@ class _PlusFeatureScaffold extends ConsumerWidget {
         actionLabel: 'Coba lagi',
         onAction: () => ref.invalidate(pbPlusStatusProvider),
       );
-    } else if (async.value?.plus == true) {
+    } else if (plus) {
       body = content(context);
     } else {
       return PlusPaywall(scene: scene, status: async.value);
@@ -48,10 +58,14 @@ class _PlusFeatureScaffold extends ConsumerWidget {
     return Scaffold(
       body: YbNightLayout(
         header: YbNightHeader(title: title),
-        body: Builder(
-          builder: (context) => ListView(
-            padding: EdgeInsets.fromLTRB(16, 0, 16, ybScrollBottom(context)),
-            children: [body],
+        body: YbGlassBottomLayout(
+          bar: plus ? bar : null,
+          // Builder: jarak bawah dibaca di bawah YbGlassBottomLayout.
+          body: Builder(
+            builder: (context) => ListView(
+              padding: EdgeInsets.fromLTRB(16, 0, 16, ybScrollBottom(context)),
+              children: [body],
+            ),
           ),
         ),
       ),
@@ -59,201 +73,100 @@ class _PlusFeatureScaffold extends ConsumerWidget {
   }
 }
 
-Future<void> _copyCsv(BuildContext context, String csv) async {
-  await Clipboard.setData(ClipboardData(text: csv));
-  if (!context.mounted) return;
-  ScaffoldMessenger.of(context).showSnackBar(
-    const SnackBar(
-      content: Text('Tabel disalin. Tempel di Google Sheets atau Excel.'),
+/// Pengingat lewat app: penawarannya untuk PB Gratis, cara memakainya untuk
+/// PB Plus. Mengaturnya sendiri di iuran tiap sesi.
+class AutoReminderPage extends StatelessWidget {
+  const AutoReminderPage({super.key});
+
+  @override
+  Widget build(BuildContext context) => PlusFeatureScaffold(
+    title: 'Pengingat otomatis',
+    scene: PlusScene.pengingat,
+    content: (context) => YbEmptyState(
+      look: YbCardLook.edged,
+      icon: Icons.notifications_active_outlined,
+      title: 'Pengingat otomatis sudah aktif',
+      message:
+          'Buka iuran satu sesi, tekan Ingatkan, lalu pilih tanggal dan '
+          'jamnya. Berhenti sendiri begitu lunas.',
+      actionLabel: 'Buka Iuran',
+      onAction: () => context.go('/kelola/iuran'),
     ),
   );
 }
 
-/// Laporan kas bulanan: tagihan, lunas, dan belum lunas per bulan.
-class CashReportPage extends ConsumerWidget {
-  const CashReportPage({super.key});
+/// Dua cara membawa laporan keluar dari app: disalin sebagai tabel, atau jadi
+/// berkas Excel lewat lembar bagikan HP.
+class ReportBar extends ConsumerStatefulWidget {
+  const ReportBar({super.key, required this.title, required this.sheets});
+
+  /// Awal nama berkasnya, misalnya "Laporan kas".
+  final String title;
+
+  /// Dibuat saat tombolnya ditekan. Lembar pertama yang disalin.
+  final List<SheetTable> Function() sheets;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return _PlusFeatureScaffold(
-      title: 'Laporan kas',
-      scene: PlusScene.kas,
-      content: (context) {
-        final months = cashReport(ref.watch(manageProvider).events);
-        if (months.isEmpty) {
-          return const YbEmptyState(
-            look: YbCardLook.edged,
-            icon: Icons.account_balance_wallet_outlined,
-            title: 'Belum ada iuran tercatat',
-            message:
-                'Laporan muncul setelah sesi pertama punya iuran. Catat '
-                'kehadiran di sesi, lalu iurannya masuk ke sini.',
-          );
-        }
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (final m in months) ...[
-              _CashCard(
-                label: m.label,
-                sessions: m.sessions,
-                billed: m.billed,
-                collected: m.collected,
-                outstanding: m.outstanding,
-              ),
-              const SizedBox(height: 12),
-            ],
-            OutlinedButton.icon(
-              onPressed: () => _copyCsv(context, cashCsv(months)),
-              icon: const Icon(Icons.copy_rounded),
-              label: const Text('Salin sebagai tabel'),
-            ),
-          ],
-        );
-      },
-    );
-  }
+  ConsumerState<ReportBar> createState() => _ReportBarState();
 }
 
-class _CashCard extends StatelessWidget {
-  const _CashCard({
-    required this.label,
-    required this.sessions,
-    required this.billed,
-    required this.collected,
-    required this.outstanding,
-  });
+class _ReportBarState extends ConsumerState<ReportBar> {
+  final _export = GlobalKey();
+  bool _busy = false;
 
-  final String label;
-  final int sessions;
-  final int billed;
-  final int collected;
-  final int outstanding;
+  void _say(String text) => ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(text)));
 
-  @override
-  Widget build(BuildContext context) {
-    Widget line(String name, int amount, {Color? color}) => Padding(
-      padding: const EdgeInsets.only(top: 6),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              name,
-              style: YbText.body(size: 14, color: YbColors.muted),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Text(
-            formatRupiah(amount),
-            style: YbText.body(size: 15, weight: FontWeight.w600, color: color),
-          ),
-        ],
-      ),
+  Future<void> _copy() async {
+    await Clipboard.setData(
+      ClipboardData(text: tableText(widget.sheets().first)),
     );
-    return YbCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(label, style: YbText.display(size: 17)),
-          const SizedBox(height: 2),
-          Text(
-            '$sessions sesi',
-            style: YbText.body(size: 13, color: YbColors.muted),
-          ),
-          line('Tagihan', billed),
-          line('Lunas', collected, color: YbColors.success),
-          line(
-            'Belum lunas',
-            outstanding,
-            color: outstanding > 0 ? YbColors.warning : null,
-          ),
-        ],
-      ),
-    );
+    if (mounted) _say('Tabel disalin. Tempel di Google Sheets atau Excel.');
   }
-}
 
-/// Rekap kehadiran per member untuk sesi yang sudah dicatat dalam 90 hari.
-class AttendanceRecapPage extends ConsumerWidget {
-  const AttendanceRecapPage({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return _PlusFeatureScaffold(
-      title: 'Rekap kehadiran',
-      scene: PlusScene.kehadiran,
-      content: (context) {
-        final state = ref.watch(manageProvider);
-        final now = ref.watch(nowProvider)();
-        final rows = attendanceRecap(
-          members: state.members,
-          events: state.events,
-          now: now,
-        );
-        if (rows.isEmpty || rows.first.sessions == 0) {
-          return const YbEmptyState(
-            look: YbCardLook.edged,
-            icon: Icons.fact_check_outlined,
-            title: 'Belum ada kehadiran tercatat',
-            message:
-                'Rekap muncul setelah kehadiran satu sesi disimpan. Yang '
-                'dihitung hanya 90 hari terakhir.',
-          );
-        }
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            YbGroup(
-              children: [
-                for (final r in rows)
-                  _RecapTile(
-                    name: r.member.name,
-                    detail: 'Hadir ${r.attended} dari ${r.sessions} sesi',
-                    percent: r.percent,
-                  ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: () => _copyCsv(context, attendanceCsv(rows)),
-              icon: const Icon(Icons.copy_rounded),
-              label: const Text('Salin sebagai tabel'),
-            ),
-          ],
-        );
-      },
-    );
+  Future<void> _share() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final box = _export.currentContext!.findRenderObject()! as RenderBox;
+    final pb = ref.read(manageProvider).pb?.name ?? '';
+    final today = sheetDate(ref.read(nowProvider)());
+    try {
+      await ref.read(fileSharerProvider)(
+        xlsxBytes(widget.sheets()),
+        name: safeFileName('${widget.title} $pb $today', 'xlsx'),
+        origin: box.localToGlobal(Offset.zero) & box.size,
+      );
+    } on Object {
+      if (mounted) {
+        _say('Berkas Excel belum bisa dibuat. Coba lagi, atau pakai Salin.');
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
-}
-
-class _RecapTile extends StatelessWidget {
-  const _RecapTile({
-    required this.name,
-    required this.detail,
-    required this.percent,
-  });
-
-  final String name;
-  final String detail;
-  final int percent;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-    child: Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(name, style: YbText.body(size: 15, weight: FontWeight.w600)),
-              Text(detail, style: YbText.body(size: 13, color: YbColors.muted)),
-            ],
-          ),
+  Widget build(BuildContext context) => BottomActionBar(
+    children: [
+      Expanded(
+        flex: 2,
+        child: OutlinedButton.icon(
+          onPressed: _copy,
+          icon: const Icon(Icons.copy_rounded, size: 20),
+          label: const YbFitLabel('Salin'),
         ),
-        const SizedBox(width: 12),
-        Text('$percent%', style: YbText.display(size: 17)),
-      ],
-    ),
+      ),
+      const SizedBox(width: 10),
+      Expanded(
+        key: _export,
+        flex: 3,
+        child: FilledButton.icon(
+          onPressed: _share,
+          icon: const Icon(Icons.table_view_outlined, size: 20),
+          label: const YbFitLabel('Ekspor Excel'),
+        ),
+      ),
+    ],
   );
 }

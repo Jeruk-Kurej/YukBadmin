@@ -202,6 +202,15 @@ abstract final class YbBrand {
   static const featherBlueLightOnDark = Color(0xFFA9C8EF);
 }
 
+/// Warna grafik: dua deret yang tetap beda bagi yang buta warna, di atas kartu
+/// terang maupun gelap. Bukan warna status, jadi tidak berarti baik atau buruk.
+abstract final class YbChart {
+  static Color get first =>
+      YbColors.isDark ? const Color(0xFF5B93D6) : YbBrand.featherBlue;
+  static Color get second =>
+      YbColors.isDark ? const Color(0xFF8CA62F) : const Color(0xFF7F9A2E);
+}
+
 /// Warna tombol "Masuk dengan Google" menurut pedoman merek Google
 /// (Sign in with Google branding guidelines). Tidak boleh diganti warna app.
 abstract final class GoogleBrand {
