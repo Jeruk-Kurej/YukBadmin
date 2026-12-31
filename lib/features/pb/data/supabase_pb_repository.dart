@@ -1,6 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../location/data/place_name.dart';
+import 'pb_codec.dart' show feeItemsFrom;
 import 'pb_models.dart';
 import 'pb_repository.dart';
 
@@ -66,6 +67,9 @@ Pb pbFromRow(Map<String, dynamic> r) {
     photoPaths: [
       for (final x in (r['photo_urls'] as List? ?? const [])) x as String,
     ],
+    courts: r['courts'] as int?,
+    feeCovers: feeItemsFrom(r['fee_covers']),
+    coachFee: r['coach_fee'] as int?,
     plusUntil: _at(r['plan_until']),
     suspendedAt: _at(r['suspended_at']),
     deleteAt: _at(r['delete_at']),

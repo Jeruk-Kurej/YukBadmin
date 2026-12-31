@@ -1,3 +1,5 @@
+import '../../pb/data/pb_models.dart' show Level;
+
 /// Status lomba di YukBadmin. "Selesai" tidak disimpan; dihitung dari
 /// tanggal selesai ([Competition.isFinished]).
 enum CompetitionStatus {
@@ -217,43 +219,116 @@ const competitionCategoryOptions = [
   'Ganda putra',
   'Ganda putri',
   'Ganda campuran',
+  // Pasangannya boleh siapa saja.
+  'Ganda bebas',
   'Beregu',
 ];
 
-/// Menggabungkan pilihan (urut seperti [competitionCategoryOptions]) dan
-/// kategori lain jadi satu teks, misalnya "Ganda putra, Veteran 40+".
-String joinCompetitionCategories(Set<String> picked, String other) => [
-  for (final o in competitionCategoryOptions)
-    if (picked.contains(o)) o,
-  if (other.trim().isNotEmpty) other.trim(),
-].join(', ');
+/// Panjang teks kategori yang diterima server.
+const maxCategoriesLength = 1000;
 
-/// Kebalikan [joinCompetitionCategories]: bagian yang cocok dengan pilihan
-/// baku jadi pilihan, sisanya jadi kategori lain.
-(Set<String>, String) splitCompetitionCategories(String text) {
-  final picked = <String>{};
-  final other = <String>[];
-  for (final part in text.split(',')) {
-    final p = part.trim();
-    if (p.isEmpty) continue;
-    final known = competitionCategoryOptions
-        .where((o) => o.toLowerCase() == p.toLowerCase())
-        .firstOrNull;
-    if (known != null) {
-      picked.add(known);
-    } else {
-      other.add(p);
+/// Satu kategori yang dipertandingkan. Usia dan level boleh tidak dibatasi.
+class CompetitionCategory {
+  const CompetitionCategory(
+    this.name, {
+    this.minAge,
+    this.maxAge,
+    this.minLevel,
+    this.maxLevel,
+  });
+
+  /// Kebalikan [text]. Yang di dalam kurung tetap jadi bagian nama kalau
+  /// bukan usia atau level, misalnya "Ganda 40+ (biaya per pasangan)".
+  factory CompetitionCategory.parse(String text) {
+    final trimmed = text.trim();
+    final name = trimmed.isEmpty
+        ? ''
+        : trimmed[0].toUpperCase() + trimmed.substring(1);
+    final match = _withLimits.firstMatch(name);
+    if (match == null) return CompetitionCategory(name);
+    int? from, to;
+    Level? low, high;
+    for (final part in match[2]!.split(_dot)) {
+      final age = _age.firstMatch(part);
+      final level = _level.firstMatch(part);
+      if (age != null) {
+        from = int.parse(age[1]!);
+        to = int.parse(age[2] ?? age[1]!);
+      } else if (_upTo.firstMatch(part) case final m?) {
+        to = int.parse(m[1]!);
+      } else if (_andUp.firstMatch(part) case final m?) {
+        from = int.parse(m[1]!);
+      } else if (level != null) {
+        low = Level.values.byName(level[1]!.toLowerCase());
+        high = Level.values.byName((level[2] ?? level[1]!).toLowerCase());
+      } else {
+        return CompetitionCategory(name);
+      }
     }
+    return CompetitionCategory(
+      match[1]!,
+      minAge: from,
+      maxAge: to,
+      minLevel: low,
+      maxLevel: high,
+    );
   }
-  return (picked, other.join(', '));
+
+  static const _dot = ' · ';
+  static final _withLimits = RegExp(r'^(.*\S)\s*\(([^()]+)\)$');
+  static final _age = RegExp(r'^(\d{1,2})(?:–(\d{1,2}))? tahun$');
+  static final _upTo = RegExp(r'^sampai (\d{1,2}) tahun$');
+  static final _andUp = RegExp(r'^(\d{1,2}) tahun ke atas$');
+  static final _level = RegExp(r'^level ([FEDCBAS])(?:–([FEDCBAS]))?$');
+
+  final String name;
+
+  /// Usia dalam tahun, termasuk batasnya. Null berarti tidak dibatasi.
+  final int? minAge;
+  final int? maxAge;
+
+  /// Diisi berdua. Null berarti semua level.
+  final Level? minLevel;
+  final Level? maxLevel;
+
+  /// "17–35 tahun · level D–C". Kosong untuk semua usia dan level.
+  String get limits => [
+    if (minAge != null && maxAge != null)
+      minAge == maxAge ? '$minAge tahun' : '$minAge–$maxAge tahun'
+    else if (maxAge != null)
+      'sampai $maxAge tahun'
+    else if (minAge != null)
+      '$minAge tahun ke atas',
+    if (minLevel != null && maxLevel != null)
+      minLevel == maxLevel
+          ? 'level ${minLevel!.label}'
+          : 'level ${minLevel!.label}–${maxLevel!.label}',
+  ].join(_dot);
+
+  /// Yang disimpan: "Ganda putra (17–35 tahun · level D–C)".
+  String get text => limits.isEmpty ? name : '$name ($limits)';
+
+  @override
+  String toString() => text;
+
+  @override
+  bool operator ==(Object other) =>
+      other is CompetitionCategory &&
+      other.text.toLowerCase() == text.toLowerCase();
+
+  @override
+  int get hashCode => text.toLowerCase().hashCode;
 }
 
-/// Kategori yang dipertandingkan, satu per satu dan berhuruf depan besar:
-/// "Ganda putra umum", "Tunggal putra U-17".
-List<String> competitionEvents(String categories) => [
-  for (final part in categories.split(','))
-    if (part.trim() case final p when p.isNotEmpty)
-      p[0].toUpperCase() + p.substring(1),
+/// Semua kategori jadi satu teks, dipisah koma.
+String joinCompetitionCategories(Iterable<CompetitionCategory> categories) =>
+    categories.map((c) => c.text).join(', ');
+
+/// Kebalikan [joinCompetitionCategories]. Lomba lama yang kategorinya ditulis
+/// bebas ikut terbaca: "ganda putra umum, tunggal putra U-17".
+List<CompetitionCategory> splitCompetitionCategories(String text) => [
+  for (final part in text.split(','))
+    if (part.trim().isNotEmpty) CompetitionCategory.parse(part),
 ];
 
 /// Jumlah pemain di tiap sisi lapangan, dibaca dari nama kategorinya. Null

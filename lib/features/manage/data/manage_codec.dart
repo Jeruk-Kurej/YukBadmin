@@ -118,11 +118,30 @@ Map<String, Object?> eventToJson(SessionEvent e) => {
   'quota': e.quota,
   'waitlist': e.waitlist,
   'promoted': e.promoted.toList(),
+  'enrolled': {
+    for (final x in e.enrolled.entries) x.key: x.value.toIso8601String(),
+  },
+  'coachFee': ?e.coachFee,
+  if (e.expenses.isNotEmpty)
+    'expenses': [
+      for (final x in e.expenses)
+        {
+          'id': x.id,
+          'kind': x.kind.name,
+          'amount': x.amount,
+          'note': x.note,
+          'at': x.at.toIso8601String(),
+        },
+    ],
   'createdAt': e.createdAt?.toIso8601String(),
   'changedAt': e.changedAt?.toIso8601String(),
 };
 
 DateTime? _timeFromJson(Object? v) => v is String ? DateTime.parse(v) : null;
+
+/// Jenis yang belum dikenal versi app ini dibaca sebagai "Lainnya".
+ExpenseKind expenseKindFrom(Object? name) =>
+    ExpenseKind.values.asNameMap()[name] ?? ExpenseKind.lainnya;
 
 SessionEvent eventFromJson(Object? json) {
   final m = json! as Map<String, Object?>;
@@ -142,7 +161,7 @@ SessionEvent eventFromJson(Object? json) {
       for (final r in ((m['rsvps'] as Map<String, Object?>?) ?? {}).entries)
         r.key: Rsvp.values.byName(r.value! as String),
     },
-    courts: (m['courts'] as int?) ?? 2,
+    courts: (m['courts'] as int?) ?? defaultCourts,
     usage: {
       for (final u in ((m['usage'] as Map<String, Object?>?) ?? {}).entries)
         if (u.value case final Map<String, Object?> v)
@@ -164,6 +183,22 @@ SessionEvent eventFromJson(Object? json) {
     quota: m['quota'] as int?,
     waitlist: [for (final w in (m['waitlist'] as List?) ?? []) w as String],
     promoted: {for (final p in (m['promoted'] as List?) ?? []) p as String},
+    enrolled: {
+      for (final x in ((m['enrolled'] as Map<String, Object?>?) ?? {}).entries)
+        x.key: DateTime.parse(x.value! as String),
+    },
+    coachFee: m['coachFee'] as int?,
+    expenses: [
+      for (final x in (m['expenses'] as List?) ?? [])
+        if (x case final Map<String, Object?> v)
+          Expense(
+            id: v['id']! as String,
+            kind: expenseKindFrom(v['kind']),
+            amount: v['amount']! as int,
+            note: v['note'] as String?,
+            at: DateTime.parse(v['at']! as String),
+          ),
+    ],
     createdAt: _timeFromJson(m['createdAt']),
     changedAt: _timeFromJson(m['changedAt']),
   );
@@ -172,6 +207,7 @@ SessionEvent eventFromJson(Object? json) {
 Map<String, Object?> duesSystemToJson(DuesSystem d) => {
   'timing': d.timing.name,
   'cancelHours': d.cancelHours,
+  'payFirst': d.payFirst,
   'payDays': d.payDays,
   'remindUnpaid': d.remindUnpaid,
   'autoBill': d.autoBill,
@@ -189,6 +225,7 @@ DuesSystem duesSystemFromJson(Object? json) {
   return DuesSystem(
     timing: DuesTiming.values.byName(m['timing']! as String),
     cancelHours: m['cancelHours']! as int,
+    payFirst: (m['payFirst'] as bool?) ?? false,
     payDays: (m['payDays'] as int?) ?? const DuesSystem().payDays,
     remindUnpaid: m['remindUnpaid']! as bool,
     autoBill: m['autoBill']! as bool,

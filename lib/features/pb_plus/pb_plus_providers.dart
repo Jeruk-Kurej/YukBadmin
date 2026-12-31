@@ -94,6 +94,15 @@ final pbPlusStatusProvider = FutureProvider.autoDispose<PbPlusStatus?>((
   return status;
 });
 
+/// PB yang sedang dikelola memakai PB Plus. Selama jawaban server belum ada,
+/// misalnya tanpa koneksi, dipakai tanggal yang tersimpan di HP.
+final managedPlusProvider = Provider.autoDispose<bool>((ref) {
+  final status = ref.watch(pbPlusStatusProvider).value;
+  if (status != null) return status.plus;
+  final now = ref.watch(nowProvider)();
+  return ref.watch(manageProvider.select((s) => s.pb?.isPlus(now) ?? false));
+});
+
 /// Pengingat PB Plus yang sudah ditutup pengurus. Kuncinya memuat bulan atau
 /// tanggal berakhir, jadi pengingat yang sama muncul lagi saat keadaannya
 /// berubah.

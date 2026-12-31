@@ -14,6 +14,7 @@ class Membership {
     this.fee = 0,
     this.duesSystem = const DuesSystem(),
     this.paymentInfo,
+    this.plusUntil,
   });
 
   final String pbId;
@@ -27,6 +28,11 @@ class Membership {
   /// Cara bayar iuran PB ini. Di server hanya member dan pengurus yang boleh
   /// membacanya, jadi tidak ikut daftar PB yang umum.
   final String? paymentInfo;
+
+  /// PB Plus berlaku sampai kapan. Null kalau PB Gratis.
+  final DateTime? plusUntil;
+
+  bool isPlus(DateTime now) => plusUntil?.isAfter(now) ?? false;
 
   /// Id member di catatan pengurus.
   final String memberId;
@@ -44,6 +50,7 @@ class Membership {
     fee: fee,
     duesSystem: duesSystem,
     paymentInfo: paymentInfo,
+    plusUntil: plusUntil,
   );
 }
 
@@ -67,6 +74,11 @@ extension MembershipSummary on Membership {
     for (final (event, due) in unpaidDues())
       if (due.remindable) duesSystem.deadlineOf(event, due),
   ];
+
+  /// Yang harus dibayar sebelum bisa ikut sesi [eventId], lihat
+  /// [SessionEvent.payFirst].
+  int payFirst(String eventId) =>
+      eventById(eventId)?.payFirst(memberId, duesSystem, fee) ?? 0;
 
   /// Sesi mendatang yang belum dijawab ikut atau tidak.
   int unansweredCount(DateTime now) =>
@@ -118,6 +130,7 @@ Map<String, Object?> membershipToJson(Membership m) => {
   'fee': m.fee,
   'duesSystem': duesSystemToJson(m.duesSystem),
   'paymentInfo': m.paymentInfo,
+  'plusUntil': m.plusUntil?.toIso8601String(),
 };
 
 /// Teks JSON dari daftar [membershipToJson].
@@ -141,5 +154,9 @@ Membership membershipFromJson(Object? json) {
         ? const DuesSystem()
         : duesSystemFromJson(m['duesSystem']),
     paymentInfo: m['paymentInfo'] as String?,
+    plusUntil: switch (m['plusUntil']) {
+      final String at => DateTime.parse(at),
+      _ => null,
+    },
   );
 }

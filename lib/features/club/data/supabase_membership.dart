@@ -45,7 +45,8 @@ class SupabaseMembership {
         .from('members')
         .select(
           'id, pb_id, type, '
-          'pbs(fee_per_session, dues_system, pb_private(payment_info))',
+          'pbs(fee_per_session, dues_system, plan_until, '
+          'pb_private(payment_info))',
         )
         .eq('user_id', uid)
         .isFilter('archived_at', null);
@@ -63,6 +64,10 @@ class SupabaseMembership {
         fee: (pb?['fee_per_session'] as int?) ?? 0,
         duesSystem: duesSystemFromRow(pb?['dues_system']),
         paymentInfo: paymentInfoFromRow(pb?['pb_private']),
+        plusUntil: switch (pb?['plan_until']) {
+          final String at => DateTime.parse(at).toLocal(),
+          _ => null,
+        },
         events: await _events(pbId, memberId, before?.events ?? const []),
       );
     });
@@ -147,6 +152,18 @@ class SupabaseMembership {
     params: {'p_event': eventId, 'p_reason': reason},
   );
 
+  /// Ikut sambil mengirim bukti bayarnya. False kalau tempatnya sudah penuh;
+  /// server memeriksanya dalam satu langkah, jadi tidak ada yang tercatat
+  /// setengah.
+  Future<bool> joinPaid(String pbId, String eventId, String localPath) async {
+    final [path] = await _uploadProof(pbId, [eventId], localPath);
+    final answer = await client.rpc<String>(
+      'member_join_paid',
+      params: {'p_event': eventId, 'p_path': path},
+    );
+    return answer != 'penuh';
+  }
+
   /// Mengirim satu bukti transfer untuk satu atau beberapa iuran. Fotonya
   /// disimpan di `bukti-transfer/<pb>/<sesi>/<akun>/` tiap sesi dengan nama
   /// berkas yang sama, supaya pengurus tahu itu satu transfer
@@ -154,6 +171,23 @@ class SupabaseMembership {
   /// Semua foto lebih dulu, jadi kalau koneksi putus di tengah jalan tidak ada
   /// iuran yang tercatat setengah.
   Future<void> submitProof(
+    String pbId,
+    List<String> eventIds,
+    String localPath,
+  ) async {
+    final paths = await _uploadProof(pbId, eventIds, localPath);
+    await inParallel(
+      eventIds.indexed.toList(),
+      (item) => client.rpc<void>(
+        'member_submit_proof',
+        params: {'p_event': item.$2, 'p_path': paths[item.$1]},
+      ),
+    );
+  }
+
+  /// Mengunggah foto bukti untuk tiap sesi. Hasilnya path tiap sesi, urut
+  /// seperti [eventIds].
+  Future<List<String>> _uploadProof(
     String pbId,
     List<String> eventIds,
     String localPath,
@@ -173,12 +207,6 @@ class SupabaseMembership {
         await bucket.upload(pathOf(eventId), File(localPath));
       }
     });
-    await inParallel(
-      eventIds,
-      (eventId) => client.rpc<void>(
-        'member_submit_proof',
-        params: {'p_event': eventId, 'p_path': pathOf(eventId)},
-      ),
-    );
+    return [for (final eventId in eventIds) pathOf(eventId)];
   }
 }

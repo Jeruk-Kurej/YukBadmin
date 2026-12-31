@@ -173,7 +173,9 @@ List<Competition> seedCompetitions(DateTime now) {
       startDate: d(18),
       endDate: d(19),
       registrationDeadline: d(11),
-      categories: 'Ganda putra umum, ganda campuran umum, tunggal putra U-17',
+      categories:
+          'Ganda putra (level D–C), Ganda campuran (level D–C), '
+          'Tunggal putra (sampai 17 tahun)',
       entryFee: 150000,
       contactWhatsapp: '6282155550303',
       status: CompetitionStatus.tayang,
@@ -190,7 +192,9 @@ List<Competition> seedCompetitions(DateTime now) {
       startDate: d(32),
       endDate: d(33),
       registrationDeadline: d(25),
-      categories: 'Tunggal putra dan putri SMP, tunggal putra dan putri SMA',
+      categories:
+          'Tunggal putra (13–15 tahun), Tunggal putri (13–15 tahun), '
+          'Tunggal putra (16–18 tahun), Tunggal putri (16–18 tahun)',
       entryFee: 75000,
       contactWhatsapp: '6282155550404',
       status: CompetitionStatus.tayang,
@@ -206,7 +210,8 @@ List<Competition> seedCompetitions(DateTime now) {
       startDate: d(45),
       endDate: d(45),
       registrationDeadline: d(38),
-      categories: 'Ganda putra 40+, ganda campuran 40+ (biaya per pasangan)',
+      categories:
+          'Ganda putra (40 tahun ke atas), Ganda campuran (40 tahun ke atas)',
       entryFee: 100000,
       contactWhatsapp: '6282155550505',
       status: CompetitionStatus.tayang,
