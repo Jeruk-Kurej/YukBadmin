@@ -19,6 +19,7 @@ import '../../../core/data/photo_upload.dart';
 import '../../../core/widgets/photo.dart' show PhotoField, YbPhoto;
 import '../data/competition_models.dart';
 import '../state/competition_providers.dart';
+import 'category_field.dart';
 import 'competition_review.dart' show deleteCompetition;
 import '../../../core/widgets/delete_button.dart' show YbDeleteButton;
 
@@ -82,11 +83,9 @@ class _CompetitionFormPageState extends ConsumerState<CompetitionFormPage> {
           label: _original.city,
           link: _original.mapsUrl,
         );
-  late final (Set<String>, String) _splitCategories =
-      splitCompetitionCategories(_original?.categories ?? '');
-  late final Set<String> _picked = {..._splitCategories.$1};
-  late bool _otherOn = _splitCategories.$2.isNotEmpty;
-  late final _otherCategory = TextEditingController(text: _splitCategories.$2);
+  late List<CompetitionCategory> _categories = splitCompetitionCategories(
+    _original?.categories ?? '',
+  );
   String? _categoryError;
   late final _fee = TextEditingController(
     text: _original == null || _original.entryFee == 0
@@ -112,15 +111,7 @@ class _CompetitionFormPageState extends ConsumerState<CompetitionFormPage> {
   @override
   void dispose() {
     if (_ready) {
-      for (final c in [
-        _title,
-        _organizer,
-        _venue,
-        _otherCategory,
-        _fee,
-        _whatsapp,
-        _url,
-      ]) {
+      for (final c in [_title, _organizer, _venue, _fee, _whatsapp, _url]) {
         c.dispose();
       }
     }
@@ -165,19 +156,13 @@ class _CompetitionFormPageState extends ConsumerState<CompetitionFormPage> {
   }
 
   String? _checkCategories() {
-    if (_picked.isEmpty && !_otherOn) {
-      return 'Pilih minimal satu kategori yang dipertandingkan.';
+    if (_categories.isEmpty) {
+      return 'Tambahkan minimal satu kategori yang dipertandingkan.';
     }
-    if (_otherOn && _otherCategory.text.trim().isEmpty) {
-      return 'Tulis kategori lainnya, misalnya "Veteran 40+".';
-    }
-    final joined = _joinedCategories;
-    if (joined.length > 300) return 'Kategori terlalu panjang, persingkat.';
-    return null;
+    return joinCompetitionCategories(_categories).length > maxCategoriesLength
+        ? 'Kategorinya terlalu banyak. Kurangi beberapa.'
+        : null;
   }
-
-  String get _joinedCategories =>
-      joinCompetitionCategories(_picked, _otherOn ? _otherCategory.text : '');
 
   String? _required(String? v, String message) =>
       (v ?? '').trim().isEmpty ? message : null;
@@ -246,7 +231,7 @@ class _CompetitionFormPageState extends ConsumerState<CompetitionFormPage> {
       startDate: _start!,
       endDate: _end!,
       registrationDeadline: _deadline!,
-      categories: _joinedCategories,
+      categories: joinCompetitionCategories(_categories),
       entryFee: parseRupiah(_fee.text) ?? 0,
       contactWhatsapp: normalizeWhatsapp(_whatsapp.text)!,
       registrationUrl: url.isEmpty ? null : webUri(url).toString(),
@@ -537,60 +522,17 @@ class _CompetitionFormPageState extends ConsumerState<CompetitionFormPage> {
                 const SizedBox(height: 16),
               ],
               const FormSection(3, 'Kategori dan biaya'),
-              const FieldLabel('Kategori'),
-              const SizedBox(height: 4),
-              Text(
-                'Pilih semua yang dipertandingkan.',
-                style: YbText.body(size: 13, color: YbColors.muted),
-              ),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final o in competitionCategoryOptions)
-                    YbChoiceChip(
-                      label: o,
-                      selected: _picked.contains(o),
-                      onTap: () => _edit(() {
-                        _picked.contains(o)
-                            ? _picked.remove(o)
-                            : _picked.add(o);
-                        _categoryError = null;
-                      }),
-                    ),
-                  YbChoiceChip(
-                    label: 'Lainnya',
-                    selected: _otherOn,
-                    onTap: () => _edit(() {
-                      _otherOn = !_otherOn;
-                      _categoryError = null;
-                    }),
-                  ),
-                ],
-              ),
-              if (_otherOn) ...[
-                const SizedBox(height: 12),
-                LabeledField(
-                  label: 'Kategori lain',
-                  helper: 'Kalau lebih dari satu, pisahkan dengan koma.',
-                  child: TextFormField(
-                    autovalidateMode: AutovalidateMode.onUserInteraction,
-                    controller: _otherCategory,
-                    decoration: const InputDecoration(
-                      hintText: 'Misal: Veteran 40+, U-15',
-                    ),
-                    maxLength: 150,
-                    textCapitalization: TextCapitalization.sentences,
-                    onChanged: (_) {
-                      if (_categoryError != null) {
-                        setState(() => _categoryError = null);
-                      }
-                    },
-                  ),
+              LabeledField(
+                label: 'Kategori',
+                helper: 'Usia dan level bisa beda di tiap kategori.',
+                child: CategoryField(
+                  categories: _categories,
+                  onChanged: (v) => _edit(() {
+                    _categories = v;
+                    _categoryError = null;
+                  }),
                 ),
-              ] else
-                const SizedBox(height: 18),
+              ),
               if (_categoryError != null) ...[
                 FieldError(_categoryError!),
                 const SizedBox(height: 16),

@@ -11,6 +11,8 @@ import '../../../core/widgets/fit_text.dart';
 import '../../../core/widgets/motion.dart' show YbMotion, YbRollingText;
 import '../../../core/widgets/nav_area.dart' show YbNavArea;
 import '../../../core/widgets/yb_widgets.dart';
+import '../../pb/data/pb_models.dart' show FeeItem;
+import '../data/manage_models.dart' show maxDue, maxSessionCourts;
 
 /// Membaca isian nominal. Null kalau kosong atau bukan angka.
 int? parseRupiah(String input) {
@@ -451,6 +453,231 @@ class PickerField extends StatelessWidget {
   );
 }
 
+/// Jumlah lapangan, ditambah atau dikurangi satu-satu. Bentuknya sama dengan
+/// kolom isian lain di formulir.
+class CourtsField extends StatelessWidget {
+  const CourtsField({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.onChanged,
+  });
+
+  /// Nama kolomnya untuk pembaca layar.
+  final String label;
+  final int value;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final fewer = value > 1 ? () => onChanged(value - 1) : null;
+    final more = value < maxSessionCourts ? () => onChanged(value + 1) : null;
+    return Container(
+      constraints: const BoxConstraints(minHeight: 52),
+      decoration: BoxDecoration(
+        color: YbColors.surface,
+        border: Border.all(color: YbColors.control),
+        borderRadius: BorderRadius.circular(YbRadius.md),
+      ),
+      child: Row(
+        children: [
+          IconButton(
+            tooltip: 'Kurangi lapangan',
+            onPressed: fewer,
+            icon: const Icon(Icons.remove_rounded),
+          ),
+          Expanded(
+            child: Semantics(
+              label: label,
+              liveRegion: true,
+              child: Text(
+                '$value lapangan',
+                textAlign: TextAlign.center,
+                style: YbText.body(size: 16, weight: FontWeight.w600),
+              ),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Tambah lapangan',
+            onPressed: more,
+            icon: const Icon(Icons.add_rounded),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Kuota member PB. [note] disebut di bawahnya, misalnya batas PB Gratis.
+class MemberQuotaField extends StatelessWidget {
+  const MemberQuotaField({
+    super.key,
+    required this.controller,
+    this.note,
+    this.validator = memberQuotaError,
+  });
+
+  final TextEditingController controller;
+  final String? note;
+  final FormFieldValidator<String> validator;
+
+  @override
+  Widget build(BuildContext context) => LabeledField(
+    label: 'Kuota member',
+    helper: note,
+    child: TextFormField(
+      controller: controller,
+      keyboardType: TextInputType.number,
+      inputFormatters: [
+        FilteringTextInputFormatter.digitsOnly,
+        LengthLimitingTextInputFormatter(4),
+      ],
+      decoration: const InputDecoration(
+        hintText: 'Misal: 30',
+        suffixText: 'orang',
+      ),
+      autovalidateMode: AutovalidateMode.onUserInteraction,
+      validator: validator,
+    ),
+  );
+}
+
+/// Kuota member harus diisi, 1 sampai 1.000. Batas atasnya sama dengan di
+/// server.
+String? memberQuotaError(String? text) {
+  final n = int.tryParse((text ?? '').trim());
+  if (n == null) return 'Isi kuota member.';
+  if (n < 1) return 'Isi angka minimal 1.';
+  if (n > 1000) return 'Maksimal 1.000 member.';
+  return null;
+}
+
+/// Isi iuran per sesi, dipilih pengurus. Boleh kosong: halaman PB lalu tidak
+/// menyebut apa-apa, bukan menebak.
+class FeeCoversField extends StatelessWidget {
+  const FeeCoversField({
+    super.key,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final Set<FeeItem> value;
+  final ValueChanged<Set<FeeItem>> onChanged;
+
+  @override
+  Widget build(BuildContext context) => LabeledField(
+    label: 'Iuran sudah termasuk',
+    optional: true,
+    child: Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final item in FeeItem.values)
+          YbChoiceChip(
+            label: item.label,
+            selected: value.contains(item),
+            onTap: () => onChanged(
+              value.contains(item)
+                  ? ({...value}..remove(item))
+                  : {...value, item},
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
+/// Pelatih, dinyalakan hanya oleh PB yang memakainya, dengan biaya yang
+/// ditambahkan ke iuran tiap pemain.
+class CoachField extends StatefulWidget {
+  const CoachField({
+    super.key,
+    required this.value,
+    required this.onChanged,
+    this.fee,
+  });
+
+  /// Null: tidak ada pelatih. 0: ada, dan sudah termasuk iuran.
+  final int? value;
+  final ValueChanged<int?> onChanged;
+
+  /// Iuran per sesi tanpa pelatihnya, untuk menulis berapa yang dibayar
+  /// pemain. Null kalau iurannya belum diisi atau dihitung per orang.
+  final int? fee;
+
+  @override
+  State<CoachField> createState() => _CoachFieldState();
+}
+
+class _CoachFieldState extends State<CoachField> {
+  late final _amount = TextEditingController(
+    text: switch (widget.value) {
+      final value? when value > 0 => groupRupiah(value),
+      _ => '',
+    },
+  );
+
+  int get _typed => parseRupiah(_amount.text) ?? 0;
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final on = widget.value != null;
+    final total = switch (widget.fee) {
+      final fee? when _typed > 0 && _typed <= maxDue => math.min(
+        fee + _typed,
+        maxDue,
+      ),
+      _ => null,
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        YbSwitchTile(
+          title: Text(
+            'Ada pelatih',
+            style: YbText.body(size: 15, weight: FontWeight.w700),
+          ),
+          subtitle: Text(
+            'Nyalakan kalau sesinya dipandu pelatih.',
+            style: YbText.label(),
+          ),
+          value: on,
+          onChanged: (v) => widget.onChanged(v ? _typed : null),
+        ),
+        const SizedBox(height: 14),
+        if (on)
+          LabeledField(
+            label: 'Biaya pelatih per orang',
+            optional: true,
+            helper: [
+              if (total != null)
+                'Tiap pemain bayar ${formatRupiah(total)} per sesi.',
+              'Kosongkan kalau sudah termasuk iuran.',
+            ].join('\n'),
+            child: TextFormField(
+              key: const Key('biaya-pelatih'),
+              controller: _amount,
+              keyboardType: TextInputType.number,
+              inputFormatters: [RupiahInputFormatter()],
+              decoration: rupiahDecoration(hint: 'Misal: 15.000'),
+              onChanged: (_) => widget.onChanged(_typed),
+              autovalidateMode: AutovalidateMode.onUserInteractionIfError,
+              validator: (v) => (parseRupiah(v ?? '') ?? 0) > maxDue
+                  ? 'Nominal terlalu besar, cek lagi.'
+                  : null,
+            ),
+          ),
+      ],
+    );
+  }
+}
+
 /// Menggulir ke galat pertama di [form], supaya tombol simpan tidak terasa
 /// mati saat galatnya di luar layar. Dipanggil setelah galatnya dipasang.
 void showFirstError(GlobalKey<FormState> form) {
@@ -576,6 +803,188 @@ class YbFormHeader extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Papan skor angka ringkasan: satu angka besar, angka asalnya di bawah, lalu
+/// baris tambahan. Untuk uang pakai [MoneyBoard].
+class ScoreBoard extends StatelessWidget {
+  const ScoreBoard({
+    super.key,
+    required this.label,
+    required this.value,
+    this.short = false,
+    this.parts = const [],
+    this.notes = const [],
+  });
+
+  final String label;
+  final String value;
+
+  /// Angka besarnya kekurangan, bukan sisa: warnanya kuning, bukan limau.
+  final bool short;
+
+  /// Angka asalnya, berdampingan: (nama, isi).
+  final List<(String, String)> parts;
+
+  /// Baris tambahan di bawah, satu hal per baris: (nama, isi).
+  final List<(String, String)> notes;
+
+  @override
+  Widget build(BuildContext context) {
+    final soft = YbColors.onNight.withValues(alpha: 0.75);
+    // Mengecil kalau panjang, tidak pernah patah atau terpotong.
+    Widget fit(Widget child) => FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: child,
+    );
+    final rule = Container(
+      height: 1.5,
+      margin: const EdgeInsets.symmetric(vertical: 12),
+      color: YbColors.onNight.withValues(alpha: 0.24),
+    );
+    return YbCard(
+      look: YbCardLook.board,
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          MergeSemantics(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(label, style: YbText.body(size: 14, color: soft)),
+                fit(
+                  YbRollingText(
+                    value,
+                    style: YbText.score(
+                      size: 48,
+                      color: short ? YbBrand.dueLate : YbColors.accent,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (parts.isNotEmpty) ...[
+            rule,
+            LayoutBuilder(
+              builder: (context, box) {
+                const gap = 16.0;
+                final width =
+                    (box.maxWidth - gap * (parts.length - 1)) / parts.length;
+                final style = YbText.score(size: 24, color: YbColors.onNight);
+                // Sama besar, mengikuti angka yang paling panjang.
+                final size = ybFitSize(
+                  context,
+                  [for (final (_, value) in parts) value],
+                  style,
+                  width,
+                  min: 12,
+                );
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: gap,
+                  children: [
+                    for (final (name, value) in parts)
+                      Expanded(
+                        child: MergeSemantics(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              fit(
+                                Text(
+                                  name,
+                                  style: YbText.body(size: 13, color: soft),
+                                ),
+                              ),
+                              MediaQuery.withNoTextScaling(
+                                child: YbRollingText(
+                                  value,
+                                  style: style.copyWith(fontSize: size),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
+          ],
+          if (notes.isNotEmpty) rule,
+          for (final (i, (name, value)) in notes.indexed)
+            MergeSemantics(
+              child: Padding(
+                padding: EdgeInsets.only(top: i == 0 ? 0 : 6),
+                child: LayoutBuilder(
+                  builder: (context, box) => Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          name,
+                          style: YbText.body(size: 14, color: soft),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: box.maxWidth * 0.6,
+                        ),
+                        child: fit(
+                          Text(
+                            value,
+                            style: YbText.score(
+                              size: 20,
+                              color: YbColors.onNight,
+                            ),
+                            softWrap: false,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// [ScoreBoard] untuk uang.
+class MoneyBoard extends StatelessWidget {
+  const MoneyBoard({
+    super.key,
+    required this.label,
+    required this.amount,
+    this.short = false,
+    this.parts = const [],
+    this.notes = const [],
+  });
+
+  final String label;
+  final int amount;
+
+  /// Lihat [ScoreBoard.short].
+  final bool short;
+
+  /// Angka asalnya: (nama, rupiah).
+  final List<(String, int)> parts;
+
+  /// Baris tambahan di bawah: (nama, rupiah).
+  final List<(String, int)> notes;
+
+  @override
+  Widget build(BuildContext context) => ScoreBoard(
+    label: label,
+    value: formatRupiah(amount),
+    short: short,
+    parts: [for (final (name, value) in parts) (name, formatRupiah(value))],
+    notes: [for (final (name, value) in notes) (name, formatRupiah(value))],
+  );
 }
 
 /// Kotak angka ringkasan, misalnya "24 Member".

@@ -19,8 +19,14 @@ import 'yb_brand.dart' show ybTabReselected;
 
 final _rupiah = NumberFormat.decimalPattern('id_ID');
 
-/// "Rp150.000"
-String formatRupiah(int amount) => 'Rp${_rupiah.format(amount)}';
+/// "Rp150.000", atau "-Rp45.000" kalau minus.
+String formatRupiah(int amount) =>
+    '${amount < 0 ? '-' : ''}Rp${_rupiah.format(amount.abs())}';
+
+/// "Senin", "Senin dan Rabu", "Senin, Rabu, dan Jumat".
+String joinWords(List<String> words) => words.length < 3
+    ? words.join(' dan ')
+    : '${words.take(words.length - 1).join(', ')}, dan ${words.last}';
 
 /// "Rp150rb" atau "Rp1,25jt" untuk ruang sempit. Yang tidak bulat ditulis
 /// lengkap.
@@ -454,12 +460,16 @@ class YbGroup extends StatelessWidget {
     super.key,
     required this.children,
     this.look = YbCardLook.edged,
+    this.dividerInset = 16,
   });
 
   final List<Widget> children;
 
   /// Bayangan padat [YbCardLook.sticker] di sini lebih kecil, 2×3.
   final YbCardLook look;
+
+  /// Jarak garis pemisah dari tepi kartu.
+  final double dividerInset;
 
   @override
   Widget build(BuildContext context) {
@@ -480,8 +490,8 @@ class YbGroup extends StatelessWidget {
             if (i > 0)
               Divider(
                 height: 1,
-                indent: 16,
-                endIndent: 16,
+                indent: dividerInset,
+                endIndent: dividerInset,
                 color: YbColors.line,
               ),
             child,

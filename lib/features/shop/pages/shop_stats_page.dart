@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/data/load_state.dart';
 import '../../../app/theme.dart';
+import '../../../core/widgets/bar_chart.dart';
 import '../../../core/widgets/fit_text.dart';
 import '../../../core/widgets/yb_brand.dart' show YbNightHeader, YbNightLayout;
 import '../../../core/widgets/yb_widgets.dart';
@@ -122,34 +123,26 @@ class _StatsContent extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (stats.weekly.isNotEmpty) ...[
+          _Weeks(weekly: stats.weekly, now: ref.watch(nowProvider)()),
+          const SizedBox(height: 28),
+        ],
         if (stats.topProducts.isNotEmpty) ...[
           const YbSectionTitle('Produk paling sering dibuka'),
           const SizedBox(height: 10),
-          _ProductTable(products: stats.topProducts),
-          const SizedBox(height: 28),
-        ],
-        if (stats.weekly.isNotEmpty) ...[
-          const YbSectionTitle('Per minggu'),
-          const SizedBox(height: 10),
-          _WeekChart(weeks: stats.weekly, now: ref.watch(nowProvider)()),
+          _CountTable(
+            head: 'Produk',
+            rows: [
+              for (final p in stats.topProducts)
+                (name: p.name, taps: p.taps, contacts: p.contacts),
+            ],
+          ),
           const SizedBox(height: 28),
         ],
         if (stats.sources.isNotEmpty) ...[
           const YbSectionTitle('Produk dibuka dari'),
           const SizedBox(height: 10),
-          YbGroup(
-            look: YbCardLook.edged,
-            children: [
-              for (final e in stats.sources.entries)
-                YbListRow(
-                  title: e.key.label,
-                  trailing: Text(
-                    '${_count(e.value)} kali',
-                    style: YbText.body(weight: FontWeight.w600),
-                  ),
-                ),
-            ],
-          ),
+          _Sources(stats.sources),
           const SizedBox(height: 28),
         ],
         switch (stats.level) {
@@ -157,7 +150,7 @@ class _StatsContent extends ConsumerWidget {
             title: 'Statistik lengkap ada di Plus',
             points: const [
               'Produk yang paling sering dibuka',
-              'Grafik per minggu',
+              'Grafik per minggu dan perkiraannya',
               'Pengunjung datang dari mana',
             ],
           ),
@@ -296,12 +289,14 @@ class _Funnel extends StatelessWidget {
   }
 }
 
-/// Produk teratas sebagai tabel kecil: nama, berapa kali dibuka, dan berapa
-/// kali berlanjut ke WhatsApp.
-class _ProductTable extends StatelessWidget {
-  const _ProductTable({required this.products});
+/// Tabel kecil: nama, berapa kali dibuka, dan berapa kali berlanjut ke
+/// WhatsApp. Untuk produk teratas dan untuk tiap minggu.
+class _CountTable extends StatelessWidget {
+  const _CountTable({required this.head, required this.rows});
 
-  final List<TopProduct> products;
+  /// Kepala kolom nama.
+  final String head;
+  final List<({String name, int taps, int contacts})> rows;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -336,7 +331,7 @@ class _ProductTable extends StatelessWidget {
               ],
             ),
           );
-      Text head(String text) => Text(
+      Text title(String text) => Text(
         text,
         style: headStyle.copyWith(fontSize: headSize),
         textScaler: TextScaler.noScaling,
@@ -348,9 +343,9 @@ class _ProductTable extends StatelessWidget {
         child: Column(
           children: [
             ExcludeSemantics(
-              child: row(head('Produk'), head('Dibuka'), head('WhatsApp'), 10),
+              child: row(title(head), title('Dibuka'), title('WhatsApp'), 10),
             ),
-            for (final p in products) ...[
+            for (final p in rows) ...[
               Divider(height: 1, color: YbColors.line),
               Semantics(
                 label:
@@ -380,142 +375,186 @@ class _ProductTable extends StatelessWidget {
   );
 }
 
-/// Dua batang per minggu: dibuka dan WhatsApp. Angkanya ditulis di atas
-/// batang, jadi tidak bergantung pada warna saja.
-class _WeekChart extends StatelessWidget {
-  const _WeekChart({required this.weeks, required this.now});
+/// Grafik per minggu dengan perkiraan minggu depan. Angka minggu yang dipilih
+/// ditulis di bawah grafik, lalu semua minggu dalam tabel.
+class _Weeks extends StatefulWidget {
+  const _Weeks({required this.weekly, required this.now});
 
-  final List<WeekStat> weeks;
+  final List<WeekStat> weekly;
   final DateTime now;
 
-  static const _height = 96.0;
+  @override
+  State<_Weeks> createState() => _WeeksState();
+}
 
-  Color get _contact => YbColors.isDark ? YbColors.accent : YbBrand.limeDot;
+class _WeeksState extends State<_Weeks> {
+  /// Kolom yang dipilih. Null: minggu ini.
+  int? _picked;
 
-  String _range(WeekStat w) {
-    final start = w.weekStart;
+  static String _short(DateTime start) {
     final end = DateTime(start.year, start.month, start.day + 6);
-    final today = DateTime(now.year, now.month, now.day);
-    if (!today.isBefore(start) && !today.isAfter(end)) return 'Minggu ini';
     return start.month == end.month
         ? '${start.day}–${shortDate(end)}'
         : '${shortDate(start)}–${shortDate(end)}';
   }
 
+  static String _spoken(WeekStat w) =>
+      'dibuka ${w.taps} kali, WhatsApp ${w.contacts} kali';
+
+  List<ChartColumn> _columns(List<WeekStat> weeks, WeekForecast? forecast) {
+    final all = [...weeks, ?forecast?.next];
+    // Bulannya ditulis di kolom pertama dan saat berganti.
+    String? month(int i) =>
+        i == 0 || all[i].weekStart.month != all[i - 1].weekStart.month
+        ? shortDate(all[i].weekStart).split(' ').last
+        : null;
+    return [
+      for (final (i, w) in all.indexed)
+        if (i == weeks.length)
+          ChartColumn(
+            label: '${w.weekStart.day}',
+            note: month(i),
+            values: const [0, 0],
+            expected: [w.taps, w.contacts],
+            spoken: '${weekRange(w.weekStart)}, perkiraan ${_spoken(w)}',
+          )
+        else
+          ChartColumn(
+            label: '${w.weekStart.day}',
+            note: month(i),
+            values: [w.taps, w.contacts],
+            expected: [
+              if (forecast?.rest case final rest?
+                  when i == weeks.length - 1) ...[
+                rest.taps,
+                rest.contacts,
+              ],
+            ],
+            spoken: '${weekRange(w.weekStart)}, ${_spoken(w)}',
+          ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
-    final top = weeks.fold(
-      1,
-      (m, w) => [m, w.taps, w.contacts].reduce((a, b) => a > b ? a : b),
-    );
-    Widget bar(int value, Color color) => Expanded(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              _count(value),
-              style: YbText.score(size: 16),
-              softWrap: false,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Container(
-            height: (_height * value / top).clamp(3.0, _height),
-            margin: const EdgeInsets.symmetric(horizontal: 2),
-            decoration: BoxDecoration(
-              color: color,
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(5),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-    Widget key(Color color, String text) => Row(
-      mainAxisSize: MainAxisSize.min,
+    final weeks = weekTimeline(widget.weekly, widget.now);
+    final forecast = weekForecast(widget.weekly, widget.now);
+    final columns = _columns(weeks, forecast);
+    final selected = (_picked ?? weeks.length - 1).clamp(0, columns.length - 1);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Container(
-          width: 12,
-          height: 12,
-          decoration: BoxDecoration(
-            color: color,
-            borderRadius: BorderRadius.circular(3),
-          ),
-        ),
-        const SizedBox(width: 6),
-        Flexible(
-          child: Text(
-            text,
-            style: YbText.body(size: 13, color: YbColors.muted),
-          ),
-        ),
-      ],
-    );
-    return YbCard(
-      look: YbCardLook.edged,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ExcludeSemantics(
-            child: Wrap(
-              spacing: 16,
-              runSpacing: 4,
-              children: [
-                key(YbColors.primary, 'Produk dibuka'),
-                key(_contact, 'WhatsApp ditekan'),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
+        const YbSectionTitle('Per minggu'),
+        const SizedBox(height: 10),
+        YbCard(
+          look: YbCardLook.edged,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (final w in weeks)
-                Expanded(
-                  child: Semantics(
-                    label:
-                        '${_range(w)}, dibuka ${w.taps} kali, '
-                        'WhatsApp ${w.contacts} kali',
-                    excludeSemantics: true,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 6),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          bar(w.taps, YbColors.primary),
-                          bar(w.contacts, _contact),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
+              YbBarChart(
+                label: 'Grafik pengunjung per minggu',
+                series: [
+                  (name: 'Dibuka', color: YbChart.first),
+                  (name: 'WhatsApp', color: YbChart.second),
+                ],
+                columns: columns,
+                selected: selected,
+                onSelect: (i) => setState(() => _picked = i),
+                tickText: _count,
+              ),
+              const SizedBox(height: 16),
+              ..._details(weeks, forecast, selected),
             ],
           ),
-          Divider(height: 1, thickness: 1, color: YbColors.control),
-          const SizedBox(height: 8),
-          ExcludeSemantics(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                for (final w in weeks)
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 3),
-                      child: Text(
-                        _range(w),
-                        textAlign: TextAlign.center,
-                        style: YbText.body(size: 12, color: YbColors.muted),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
+        ),
+        if (weeks.length > 1) ...[
+          const SizedBox(height: 28),
+          const YbSectionTitle('Semua minggu'),
+          const SizedBox(height: 10),
+          _CountTable(
+            head: 'Minggu',
+            rows: [
+              for (final w in weeks.reversed)
+                (name: _short(w.weekStart), taps: w.taps, contacts: w.contacts),
+            ],
           ),
         ],
+      ],
+    );
+  }
+
+  /// Angka minggu yang dipilih, lalu satu kalimat artinya.
+  List<Widget> _details(
+    List<WeekStat> weeks,
+    WeekForecast? forecast,
+    int selected,
+  ) {
+    final guess = selected == weeks.length;
+    final week = guess ? forecast!.next : weeks[selected];
+    final range = weekRange(week.weekStart);
+    final change = guess || selected == 0
+        ? 0
+        : week.taps - weeks[selected - 1].taps;
+    final current = selected == weeks.length - 1;
+    return [
+      Text(
+        guess
+            ? 'Perkiraan $range'
+            : current
+            ? 'Minggu ini, $range'
+            : range,
+        style: YbText.body(weight: FontWeight.w600),
       ),
+      const SizedBox(height: 10),
+      YbStatRow([
+        for (final (value, label) in [
+          (week.impressions, 'Tampil'),
+          (week.taps, 'Dibuka'),
+          (week.contacts, 'WhatsApp'),
+        ])
+          (Text(_count(value), style: YbText.score(size: 26)), label),
+      ], line: YbColors.line),
+      const SizedBox(height: 10),
+      Text(
+        guess
+            ? 'Dari rata-rata ${forecast!.sample} minggu terakhir.'
+            : current && forecast == null
+            ? 'Perkiraan muncul setelah $minForecastWeeks minggu penuh.'
+            : current
+            ? 'Perkiraan akhir minggu: dibuka '
+                  '${_count(week.taps + forecast!.rest.taps)} kali.'
+            : change == 0
+            ? selected == 0
+                  ? 'Minggu paling awal di grafik ini.'
+                  : 'Sama dengan minggu sebelumnya.'
+            : 'Dibuka ${_count(change.abs())} kali lebih '
+                  '${change > 0 ? 'banyak' : 'sedikit'} dari minggu '
+                  'sebelumnya.',
+        style: YbText.body(size: 13, color: YbColors.muted),
+      ),
+    ];
+  }
+}
+
+/// Dari layar mana pemain membuka produk, dengan bagiannya dari semuanya.
+class _Sources extends StatelessWidget {
+  const _Sources(this.sources);
+
+  final Map<StatSource, int> sources;
+
+  @override
+  Widget build(BuildContext context) {
+    final all = sources.values.fold(0, (sum, v) => sum + v);
+    return YbGroup(
+      children: [
+        for (final MapEntry(key: source, value: count) in sources.entries)
+          YbMeterRow(
+            title: source.label,
+            subtitle: '${_count(count)} kali',
+            value: '${(count * 100 / all).round()}%',
+            ratio: count / all,
+          ),
+      ],
     );
   }
 }

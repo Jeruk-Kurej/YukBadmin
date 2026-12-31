@@ -548,6 +548,16 @@ class _WeekBoard extends StatelessWidget {
               ),
             ),
           ],
+          if (pb.courts case final courts?) ...[
+            Divider(height: 1, color: YbColors.line),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              child: Text(
+                'Biasanya $courts\u00A0lapangan per sesi',
+                style: YbText.body(size: 14, color: YbColors.muted),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -782,11 +792,8 @@ class _AcceptsCard extends StatelessWidget {
 }
 
 /// "Senin", "Senin dan Rabu", "Senin, Rabu, dan Jumat".
-String _joinDays(Iterable<int> days) {
-  final names = [for (final d in days.toSet().toList()..sort()) dayNames[d]!];
-  if (names.length < 3) return names.join(' dan ');
-  return '${names.take(names.length - 1).join(', ')}, dan ${names.last}';
-}
+String _joinDays(Iterable<int> days) =>
+    joinWords([for (final d in days.toSet().toList()..sort()) dayNames[d]!]);
 
 /// Satu alasan kecocokan: tanda milik pemain (level atau harinya) dan
 /// penjelasannya.

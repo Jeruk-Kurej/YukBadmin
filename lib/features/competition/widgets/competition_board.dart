@@ -581,7 +581,7 @@ class CompetitionEvents extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final events = competitionEvents(categories);
+    final events = splitCompetitionCategories(categories);
     if (events.isEmpty) return const SizedBox.shrink();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -595,11 +595,23 @@ class CompetitionEvents extends StatelessWidget {
             child: Row(
               children: [
                 _MiniCourt(
-                  players: playersPerSide(event),
-                  mixed: event.toLowerCase().contains('campuran'),
+                  players: playersPerSide(event.name),
+                  mixed: event.name.toLowerCase().contains('campuran'),
                 ),
                 const SizedBox(width: 16),
-                Expanded(child: Text(event, style: YbText.body(size: 16))),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(event.name, style: YbText.body(size: 16)),
+                      if (event.limits case final limits when limits.isNotEmpty)
+                        Text(
+                          limits[0].toUpperCase() + limits.substring(1),
+                          style: YbText.body(size: 14, color: YbColors.muted),
+                        ),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),

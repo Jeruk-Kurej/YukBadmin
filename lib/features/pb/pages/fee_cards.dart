@@ -2,8 +2,25 @@ import 'package:flutter/material.dart';
 
 import '../../../app/theme.dart';
 import '../../../core/widgets/fit_text.dart' show ybFitLines, ybStacked;
-import '../../../core/widgets/yb_widgets.dart' show formatRupiah;
+import '../../../core/widgets/yb_widgets.dart' show formatRupiah, joinWords;
 import '../data/pb_models.dart';
+
+/// Isi iuran per sesi dalam kalimat pendek, satu per hal. Kosong kalau belum
+/// diisi pengurus.
+extension FeeNotes on Pb {
+  List<String> get feeNotes {
+    final covered = [
+      for (final item in FeeItem.values)
+        if (feeCovers.contains(item)) item.label.toLowerCase(),
+      if (coachFee == 0) 'pelatih',
+    ];
+    return [
+      if (covered.isNotEmpty) 'Sudah termasuk ${joinWords(covered)}.',
+      if (coachFee case final fee? when fee > 0)
+        'Ada pelatih, tambah ${formatRupiah(fee)} per orang.',
+    ];
+  }
+}
 
 /// Iuran di Profil PB. Member tetap digambarkan sebagai kartu gantung, member
 /// insidental sebagai tiket sekali main, jadi bedanya langsung terlihat.
@@ -18,7 +35,7 @@ class FeeCards extends StatelessWidget {
     final insidental = pb.memberTypes.contains(MemberType.insidental);
     final monthly = tetap ? pb.monthlyFee : null;
     final note = Text(
-      'Termasuk sewa lapangan. Bayarnya di luar app.',
+      [...pb.feeNotes, 'Bayarnya di luar app.'].join('\n'),
       style: YbText.body(size: 13, color: YbColors.muted),
     );
     // Sampai tepi halaman; dua kartu berbagi lebarnya, kecuali huruf HP

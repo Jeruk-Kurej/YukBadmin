@@ -6,7 +6,8 @@ import '../../../app/theme.dart';
 import '../../../core/widgets/discard_guard.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../../manage/state/manage_providers.dart' show nowProvider;
-import '../../manage/pages/manage_widgets.dart' show openExternal;
+import '../../manage/data/manage_models.dart' show displayWhatsapp;
+import '../../manage/pages/manage_widgets.dart' show openExternal, openWhatsApp;
 import '../data/pb_models.dart';
 import '../state/providers.dart';
 import '../../auth/guest_gate.dart';
@@ -25,6 +26,41 @@ bool hasManagerContact(BuildContext context, Pb pb) {
       ),
     );
   return false;
+}
+
+/// Nama panggilan pengurus: "Pak Hendra" tetap utuh, "Bryan Carlie" cukup
+/// "Bryan". Sapaan tidak ditebak dari nama. Pemilik yang baru menggantikan
+/// belum menampilkan namanya.
+String managerShortName(Pb pb) {
+  if (pb.manager.whatsapp.isEmpty) return 'pengurus';
+  final parts = pb.manager.name.trim().split(RegExp(r'\s+'));
+  const titles = {'pak', 'bu', 'bapak', 'ibu', 'kak', 'mas', 'mbak'};
+  if (parts.length > 1 && titles.contains(parts.first.toLowerCase())) {
+    return '${parts[0]} ${parts[1]}';
+  }
+  return parts.first;
+}
+
+/// Membuka WhatsApp pengurus dengan salam dari member PB-nya.
+Future<void> askManager(BuildContext context, Pb pb) async {
+  if (!hasManagerContact(context, pb)) return;
+  final messenger = ScaffoldMessenger.of(context);
+  final manager = pb.manager;
+  final ok = await openWhatsApp(
+    manager.whatsapp,
+    'Halo ${manager.name}, saya member ${pb.name}. ',
+  );
+  if (ok || !messenger.mounted) return;
+  messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        content: Text(
+          'WhatsApp tidak bisa dibuka. Hubungi '
+          '${displayWhatsapp(manager.whatsapp)} secara manual.',
+        ),
+      ),
+    );
 }
 
 /// P10 Hubungi pengurus.
