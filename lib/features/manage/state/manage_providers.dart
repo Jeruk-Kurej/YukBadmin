@@ -719,7 +719,7 @@ class ManageNotifier extends Notifier<ManageState> {
       pb: pb,
       events: [
         for (final s in pb.sessions)
-          _eventFor(s, _nextDate(now, s), 'Latihan rutin'),
+          _eventFor(pb, s, _nextDate(now, s), 'Latihan rutin'),
       ],
     );
   }
@@ -831,6 +831,7 @@ class ManageNotifier extends Notifier<ManageState> {
                 rsvps: {...e.rsvps}..remove(memberId),
                 waitlist: [...e.waitlist]..remove(memberId),
                 promoted: {...e.promoted}..remove(memberId),
+                enrolled: {...e.enrolled}..remove(memberId),
               )
               .fillFromWaitlist(state.duesSystem, state.pb?.feePerSession ?? 0),
       ],
@@ -843,23 +844,30 @@ class ManageNotifier extends Notifier<ManageState> {
     required DateTime start,
     required int durationMinutes,
     required String venue,
+    int? courts,
     int? quota,
+    int? Function()? coachFee,
   }) => addEvents(
     title: title,
     starts: [start],
     durationMinutes: durationMinutes,
     venue: venue,
+    courts: courts,
     quota: quota,
+    coachFee: coachFee,
   ).first;
 
   /// Satu sesi per tanggal di [starts]. Lebih dari satu berarti berulang dan
-  /// id-nya membawa penanda seri yang sama (lihat [seriesOf]).
+  /// id-nya membawa penanda seri yang sama (lihat [seriesOf]). Lapangan dan
+  /// biaya pelatih yang tidak disebut memakai bawaan PB.
   List<SessionEvent> addEvents({
     required String title,
     required List<DateTime> starts,
     required int durationMinutes,
     required String venue,
+    int? courts,
     int? quota,
+    int? Function()? coachFee,
   }) {
     final series = starts.length > 1 ? _id('k').split('-').last : null;
     final now = ref.read(nowProvider)();
@@ -871,7 +879,9 @@ class ManageNotifier extends Notifier<ManageState> {
           start: start,
           durationMinutes: durationMinutes,
           venue: venue.trim(),
+          courts: courts ?? state.pb?.courts ?? defaultCourts,
           quota: quota,
+          coachFee: coachFee == null ? state.pb?.coachFee : coachFee(),
           createdAt: now,
         ),
     ];
@@ -920,6 +930,8 @@ class ManageNotifier extends Notifier<ManageState> {
     required int durationMinutes,
     required String venue,
     required int? quota,
+    int? courts,
+    int? Function()? coachFee,
     bool withLater = false,
   }) {
     final old = state.eventById(eventId);
@@ -937,15 +949,20 @@ class ManageNotifier extends Notifier<ManageState> {
         )
         .inDays;
     final fee = state.pb?.feePerSession ?? 0;
+    final coach = coachFee == null ? old.coachFee : coachFee();
     final now = ref.read(nowProvider)();
     // Server menandainya sendiri dengan syarat yang sama.
     final news = moved || resized || place != old.venue;
 
     SessionEvent apply(SessionEvent e) {
-      final next = e.copyWith(
+      final priced = coach == old.coachFee
+          ? e
+          : e.withCoach(coach, state.duesSystem, fee);
+      final next = priced.copyWith(
         changedAt: news && e.start.isAfter(now) ? now : null,
         title: name == old.title ? null : name,
         venue: place == old.venue ? null : place,
+        courts: courts == old.courts ? null : courts,
         durationMinutes: resized ? durationMinutes : null,
         start: moved
             ? DateTime(
@@ -991,6 +1008,9 @@ class ManageNotifier extends Notifier<ManageState> {
   Due _newDue(int amount) =>
       Due(amount: amount, billedAt: ref.read(nowProvider)());
 
+  /// Iuran satu orang di [event], dengan pelatihnya.
+  int _feeFor(SessionEvent event) => event.feeFor(state.pb?.feePerSession ?? 0);
+
   void _replaceEvent(SessionEvent event) => state = state.copyWith(
     events: [for (final e in state.events) e.id == event.id ? event : e],
   );
@@ -1002,6 +1022,7 @@ class ManageNotifier extends Notifier<ManageState> {
     final event = state.eventById(eventId);
     final pb = state.pb;
     if (event == null || pb == null) return;
+    final fee = event.feeFor(pb.feePerSession);
     final perOrang = state.duesSystem.timing == DuesTiming.perOrang;
     // Iuran per orang ditagih lewat "Catat pemakaian", jadi tagihan yang ada
     // tidak disentuh saat kehadiran disimpan.
@@ -1012,9 +1033,9 @@ class ManageNotifier extends Notifier<ManageState> {
       for (final id in attendees) {
         final old = event.dues[id];
         if (old == null || old.refund?.status == RefundStatus.selesai) {
-          if (autoBill) dues[id] = _newDue(pb.feePerSession);
+          if (autoBill) dues[id] = _newDue(fee);
         } else {
-          dues[id] = SessionEvent.rejoin(old, pb.feePerSession);
+          dues[id] = SessionEvent.rejoin(old, fee);
         }
       }
       for (final entry in event.dues.entries) {
@@ -1042,7 +1063,8 @@ class ManageNotifier extends Notifier<ManageState> {
         dues: {
           ...event.dues,
           for (final id in event.unbilledAttendees)
-            if (state.memberById(id) != null) id: _newDue(pb.feePerSession),
+            if (state.memberById(id) != null)
+              id: _newDue(event.feeFor(pb.feePerSession)),
         },
       ),
     );
@@ -1124,9 +1146,9 @@ class ManageNotifier extends Notifier<ManageState> {
   /// Mengubah nominal iuran satu member. Kolom lain dibaca dari data terbaru,
   /// bukan dari layar yang mungkin sudah lama terbuka.
   void setAmount(String eventId, String memberId, int amount) {
-    final due =
-        state.eventById(eventId)?.dues[memberId] ??
-        _newDue(state.pb?.feePerSession ?? 0);
+    final event = state.eventById(eventId);
+    if (event == null) return;
+    final due = event.dues[memberId] ?? _newDue(_feeFor(event));
     setDue(eventId, memberId, due.withAmount(amount, ref.read(nowProvider)()));
   }
 
@@ -1157,7 +1179,7 @@ class ManageNotifier extends Notifier<ManageState> {
   void _markPaid(String eventId, String memberId, String? proofPath) {
     final event = state.eventById(eventId);
     if (event == null) return;
-    final due = event.dues[memberId] ?? _newDue(state.pb?.feePerSession ?? 0);
+    final due = event.dues[memberId] ?? _newDue(_feeFor(event));
     final now = ref.read(nowProvider)();
     setDue(
       eventId,
@@ -1207,7 +1229,7 @@ class ManageNotifier extends Notifier<ManageState> {
     final dues = {...event.dues};
     final billed = <String>{};
     for (final u in event.chargeableUsage) {
-      final amount = sys.billFor(u.value);
+      final amount = event.feeFor(sys.billFor(u.value));
       // Match lama bisa masih memuat member yang sudah dihapus.
       if (amount == 0 || state.memberById(u.key) == null) continue;
       var old = dues[u.key];
@@ -1227,6 +1249,62 @@ class ManageNotifier extends Notifier<ManageState> {
           d.refund == null,
     );
     _replaceEvent(event.copyWith(dues: dues, billsSent: true));
+  }
+
+  /// Mencatat pengeluaran sesi, atau mengubah yang ber-[id] itu.
+  void saveExpense(
+    String eventId, {
+    String? id,
+    required ExpenseKind kind,
+    required int amount,
+    String? note,
+  }) {
+    final event = state.eventById(eventId);
+    if (event == null) return;
+    final text = note?.trim() ?? '';
+    Expense entry(String id, DateTime at) => Expense(
+      id: id,
+      kind: kind,
+      amount: amount,
+      note: text.isEmpty ? null : text,
+      at: at,
+    );
+    _replaceEvent(
+      event.copyWith(
+        expenses: [
+          for (final x in event.expenses) x.id == id ? entry(x.id, x.at) : x,
+          if (id == null) entry(_id('x'), ref.read(nowProvider)()),
+        ],
+      ),
+    );
+  }
+
+  void removeExpense(String eventId, String id) {
+    final event = state.eventById(eventId);
+    if (event == null) return;
+    _replaceEvent(
+      event.copyWith(
+        expenses: [
+          for (final x in event.expenses)
+            if (x.id != id) x,
+        ],
+      ),
+    );
+  }
+
+  /// Mengembalikan pengeluaran yang baru dihapus (tombol "Batalkan" di
+  /// snackbar) ke urutannya semula.
+  void restoreExpense(String eventId, Expense expense) {
+    final event = state.eventById(eventId);
+    if (event == null) return;
+    int order(Expense a, Expense b) {
+      final byTime = a.at.compareTo(b.at);
+      return byTime == 0 ? a.id.compareTo(b.id) : byTime;
+    }
+
+    _replaceEvent(
+      event.copyWith(expenses: [...event.expenses, expense]..sort(order)),
+    );
   }
 
   /// Keputusan pengurus atas pengajuan pengembalian.
@@ -1278,6 +1356,29 @@ class ManageNotifier extends Notifier<ManageState> {
     _replaceEvent(event.copyWith(dues: {...event.dues}..remove(memberId)));
   }
 
+  /// Mengikutkan [add] dan membatalkan [remove] sebelum harinya, untuk member
+  /// yang belum atau tidak bisa menjawab sendiri. Hasilnya berapa yang ikut
+  /// dan berapa yang masuk daftar tunggu dari [add].
+  ({int joined, int waiting}) setGoing(
+    String eventId, {
+    Iterable<String> add = const [],
+    Iterable<String> remove = const [],
+  }) {
+    final event = state.eventById(eventId);
+    final pb = state.pb;
+    if (event == null || pb == null) return (joined: 0, waiting: 0);
+    final next = event.enroll(
+      add: add,
+      remove: remove,
+      now: ref.read(nowProvider)(),
+      sys: state.duesSystem,
+      fee: pb.feePerSession,
+    );
+    _replaceEvent(next);
+    int count(Rsvp rsvp) => add.where((id) => next.rsvps[id] == rsvp).length;
+    return (joined: count(Rsvp.ikut), waiting: count(Rsvp.tunggu));
+  }
+
   /// Konfirmasi member ikut atau tidak. Ikut membuat tagihan kalau iuran
   /// dibayar sebelum main; batal mengikuti aturan pembatalan. Null menghapus
   /// jawabannya.
@@ -1300,13 +1401,27 @@ class ManageNotifier extends Notifier<ManageState> {
     _replaceEvent(next);
   }
 
+  /// Member ikut sambil mengirim bukti bayarnya, untuk PB yang meminta bayar
+  /// dulu.
+  JoinPaid joinPaid(String eventId, String memberId, String path) {
+    final event = state.eventById(eventId);
+    final pb = state.pb;
+    if (event == null || pb == null) return JoinPaid.failed;
+    if (event.isFull) return JoinPaid.full;
+    final proof = PaymentProof(path: path, sentAt: ref.read(nowProvider)());
+    _replaceEvent(
+      event.joinPaid(memberId, proof, state.duesSystem, pb.feePerSession),
+    );
+    return JoinPaid.joined;
+  }
+
   /// Member mengirim bukti transfer. Kalau iurannya belum tercatat (bayar
   /// sebelum kehadiran dicatat), iuran dibuat sebesar biaya per sesi.
   void submitProof(String eventId, String memberId, String path) {
     final event = state.eventById(eventId);
     final pb = state.pb;
     if (event == null || pb == null) return;
-    final due = event.dues[memberId] ?? _newDue(pb.feePerSession);
+    final due = event.dues[memberId] ?? _newDue(event.feeFor(pb.feePerSession));
     if (due.paid) return;
     setDue(
       eventId,
@@ -1468,7 +1583,7 @@ class ManageNotifier extends Notifier<ManageState> {
 
   void clear() => state = const ManageState();
 
-  SessionEvent _eventFor(PbSession s, DateTime date, String title) =>
+  SessionEvent _eventFor(Pb pb, PbSession s, DateTime date, String title) =>
       SessionEvent(
         id: _id('s'),
         title: title,
@@ -1482,6 +1597,12 @@ class ManageNotifier extends Notifier<ManageState> {
         durationMinutes:
             (s.endHour * 60 + s.endMinute) - (s.startHour * 60 + s.startMinute),
         venue: s.venue,
+        courts: pb.courts ?? defaultCourts,
+        quota: switch (pb.courts) {
+          final courts? => idealPlayers(courts),
+          null => null,
+        },
+        coachFee: pb.coachFee,
         createdAt: ref.read(nowProvider)(),
       );
 
@@ -1534,6 +1655,10 @@ Pb copyPb(
   List<String>? photoPaths,
   String? paymentInfo,
   bool clearPaymentInfo = false,
+  int? courts,
+  Set<FeeItem>? feeCovers,
+  int? coachFee,
+  bool clearCoachFee = false,
   double? latitude,
   double? longitude,
   bool clearLocation = false,
@@ -1567,6 +1692,9 @@ Pb copyPb(
   logoPath: clearLogo ? null : (logoPath ?? pb.logoPath),
   photoPaths: photoPaths ?? pb.photoPaths,
   paymentInfo: clearPaymentInfo ? null : (paymentInfo ?? pb.paymentInfo),
+  courts: courts ?? pb.courts,
+  feeCovers: feeCovers ?? pb.feeCovers,
+  coachFee: clearCoachFee ? null : (coachFee ?? pb.coachFee),
   plusUntil: plusUntil ?? pb.plusUntil,
   suspendedAt: suspendedAt ?? pb.suspendedAt,
   deleteAt: clearDeleteAt ? null : (deleteAt ?? pb.deleteAt),

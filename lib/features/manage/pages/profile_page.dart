@@ -9,6 +9,9 @@ import '../../competition/state/competition_providers.dart'
     show myUserKeyProvider;
 import '../../pb/data/pb_models.dart';
 import '../../pb/state/providers.dart' show sessionProvider;
+import '../../pb_plus/pb_plus_models.dart' show PbPlusConfig;
+import '../../pb_plus/pb_plus_providers.dart'
+    show managedPlusProvider, pbPlusConfigProvider;
 import '../data/manage_models.dart';
 import '../state/manage_providers.dart';
 import 'location_field.dart';
@@ -77,6 +80,10 @@ class _PbProfilePageState extends ConsumerState<PbProfilePage> {
         '';
   }
 
+  late final _quota = TextEditingController(text: '${_pb.quota}');
+  late int _courts = _pb.courts ?? defaultCourts;
+  late Set<FeeItem> _covers = _pb.feeCovers;
+  late int? _coachFee = _pb.coachFee;
   late bool _open = _pb.openForNewMembers;
   late bool _levelTest = _pb.levelTest;
   late String? _logoPath = _pb.logoPath;
@@ -110,6 +117,7 @@ class _PbProfilePageState extends ConsumerState<PbProfilePage> {
       _whatsapp,
       _foundedYear,
       _paymentInfo,
+      _quota,
     ]) {
       c.dispose();
     }
@@ -156,6 +164,11 @@ class _PbProfilePageState extends ConsumerState<PbProfilePage> {
               whatsapp: normalizeWhatsapp(_whatsapp.text)!,
               photoPath: current.manager.photoPath,
             ),
+            quota: int.parse(_quota.text.trim()),
+            courts: _courts,
+            feeCovers: _covers,
+            coachFee: _coachFee,
+            clearCoachFee: _coachFee == null,
             openForNewMembers: _open,
             levelTest: _levelTest,
             logoPath: _logoPath,
@@ -189,6 +202,18 @@ class _PbProfilePageState extends ConsumerState<PbProfilePage> {
         duration: Duration(seconds: 2),
       ),
     );
+  }
+
+  /// PB Gratis tidak bisa menaikkan kuotanya melewati batas member. Kuota lama
+  /// yang sudah lebih besar dibiarkan, supaya perubahan lain tetap tersimpan.
+  String? _quotaError(String? text, int? freeLimit) {
+    final wrong = memberQuotaError(text);
+    if (wrong != null || freeLimit == null) return wrong;
+    final typed = int.parse(text!.trim());
+    final saved = ref.read(manageProvider).pb?.quota ?? 0;
+    return typed > freeLimit && typed > saved
+        ? 'PB Gratis sampai $freeLimit member. Lebih dari itu perlu PB Plus.'
+        : null;
   }
 
   /// Sampul = foto pertama, jadi ganti menimpa foto pertama.
@@ -226,6 +251,10 @@ class _PbProfilePageState extends ConsumerState<PbProfilePage> {
   }
 
   Widget _page(Pb pb) {
+    final plans = ref.watch(pbPlusConfigProvider).value;
+    final freeLimit = ref.watch(managedPlusProvider)
+        ? null
+        : (plans ?? PbPlusConfig.fallback).memberLimit;
     return Scaffold(
       body: YbNightLayout(
         header: YbNightHeader(
@@ -355,6 +384,35 @@ class _PbProfilePageState extends ConsumerState<PbProfilePage> {
                         onChanged: (v) => _edit(() => _location = v),
                       ),
                     ),
+                    LabeledField(
+                      label: 'Jumlah lapangan per sesi',
+                      helper:
+                          'Terisi otomatis di sesi baru, dan bisa diganti di '
+                          'tiap sesi.',
+                      child: CourtsField(
+                        label: 'Jumlah lapangan per sesi',
+                        value: _courts,
+                        onChanged: (v) => _edit(() => _courts = v),
+                      ),
+                    ),
+                    MemberQuotaField(
+                      controller: _quota,
+                      note: freeLimit == null
+                          ? null
+                          : 'PB Gratis sampai $freeLimit member aktif.',
+                      validator: (v) => _quotaError(v, freeLimit),
+                    ),
+                    if (freeLimit != null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 16),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: YbTextLink(
+                            label: 'Lihat PB Plus',
+                            onPressed: () => context.push('/kelola/paket'),
+                          ),
+                        ),
+                      ),
                     const FormSection(2, 'Tentang PB'),
                     LabeledField(
                       label: 'Deskripsi',
@@ -415,12 +473,21 @@ class _PbProfilePageState extends ConsumerState<PbProfilePage> {
                         validator: (v) {
                           final amount = parseRupiah(v ?? '');
                           if (amount == null) return 'Isi iuran per sesi.';
-                          if (amount > 5000000) {
+                          if (amount > maxDue) {
                             return 'Nominal terlalu besar, cek lagi.';
                           }
                           return null;
                         },
                       ),
+                    ),
+                    FeeCoversField(
+                      value: _covers,
+                      onChanged: (v) => _edit(() => _covers = v),
+                    ),
+                    CoachField(
+                      value: _coachFee,
+                      fee: parseRupiah(_fee.text),
+                      onChanged: (v) => _edit(() => _coachFee = v),
                     ),
                     LabeledField(
                       label: 'Cara bayar iuran',

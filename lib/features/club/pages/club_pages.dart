@@ -443,6 +443,9 @@ class ClubDetailPage extends ConsumerWidget {
                     notifier.submitProof(pbId, eventIds, path),
                 onRefundRequest: (eventId, reason) =>
                     notifier.requestRefund(pbId, eventId, reason),
+                onJoinPaid: (eventId, path) =>
+                    notifier.joinPaid(pbId, eventId, path),
+                fee: membership.fee,
                 system: membership.duesSystem,
                 paymentInfo: membership.paymentInfo,
               ),

@@ -174,6 +174,8 @@ class MembershipNotifier extends Notifier<List<Membership>> {
     }
     final m = state.where((x) => x.pbId == pbId).firstOrNull;
     if (m == null) return false;
+    // Sama dengan server: PB ini meminta bayar dulu (lihat [joinPaid]).
+    if (rsvp == Rsvp.ikut && m.payFirst(eventId) > 0) return false;
     final now = ref.read(nowProvider)();
     _updateEvent(
       pbId,
@@ -185,6 +187,32 @@ class MembershipNotifier extends Notifier<List<Membership>> {
       },
     );
     return true;
+  }
+
+  /// Ikut sekaligus mengirim bukti bayarnya, untuk PB yang meminta bayar dulu.
+  Future<JoinPaid> joinPaid(String pbId, String eventId, String path) async {
+    var full = false;
+    final sent = _sendRemote([eventId], (r) async {
+      full = !await r.joinPaid(pbId, eventId, path);
+    });
+    if (sent != null) {
+      return !await sent
+          ? JoinPaid.failed
+          : full
+          ? JoinPaid.full
+          : JoinPaid.joined;
+    }
+    final m = state.where((x) => x.pbId == pbId).firstOrNull;
+    final event = m?.eventById(eventId);
+    if (m == null || event == null) return JoinPaid.failed;
+    if (event.isFull) return JoinPaid.full;
+    final proof = PaymentProof(path: path, sentAt: ref.read(nowProvider)());
+    _updateEvent(
+      pbId,
+      eventId,
+      (e, me) => e.joinPaid(me, proof, m.duesSystem, m.fee),
+    );
+    return JoinPaid.joined;
   }
 
   /// Batal mendadak: mengajukan pengembalian ke pengurus dengan alasan.

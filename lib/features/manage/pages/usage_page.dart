@@ -54,10 +54,7 @@ class UsagePage extends ConsumerWidget {
 
     final players = [for (final id in event.attendees) ?state.memberById(id)]
       ..sort((a, b) => a.name.compareTo(b.name));
-    final total = players.fold(
-      0,
-      (sum, m) => sum + sys.billFor(event.usage[m.id] ?? const Usage()),
-    );
+    final total = players.fold(0, (sum, m) => sum + event.billFor(m.id, sys));
     final perMatch = sys.usageMode == UsageMode.perMatch;
     final date =
         '${dayNames[event.start.weekday]}, ${event.start.day} ${monthNames[event.start.month - 1].substring(0, 3)}';
@@ -116,7 +113,11 @@ class UsagePage extends ConsumerWidget {
                   _MatchList(event: event, players: players)
                 else ...[
                   Text(
-                    '${players.length} hadir',
+                    [
+                      '${players.length} hadir',
+                      if (event.coachFee case final coach? when coach > 0)
+                        'sudah dengan pelatih ${formatRupiah(coach)}',
+                    ].join(' · '),
                     style: YbText.body(size: 14, color: YbColors.muted),
                   ),
                   const SizedBox(height: 8),
@@ -131,9 +132,7 @@ class UsagePage extends ConsumerWidget {
                             key: ValueKey(m.id),
                             member: m,
                             usage: event.usage[m.id] ?? const Usage(),
-                            bill: sys.billFor(
-                              event.usage[m.id] ?? const Usage(),
-                            ),
+                            bill: event.billFor(m.id, sys),
                             onChanged: (u) => ref
                                 .read(manageProvider.notifier)
                                 .setUsage(eventId, m.id, u),
@@ -700,8 +699,9 @@ class BillSummaryPage extends ConsumerWidget {
     if (event == null) return const MissingSession();
     final rows = [
       for (final u in event.chargeableUsage)
-        if (state.memberById(u.key) case final m? when sys.billFor(u.value) > 0)
-          (m, u.value, sys.billFor(u.value)),
+        if (state.memberById(u.key) case final m?
+            when event.billFor(m.id, sys) > 0)
+          (m, u.value, event.billFor(m.id, sys)),
     ]..sort((a, b) => a.$1.name.compareTo(b.$1.name));
     final total = rows.fold(0, (s, r) => s + r.$3);
 
@@ -742,8 +742,11 @@ class BillSummaryPage extends ConsumerWidget {
                               photoPath: m.photoPath,
                             ),
                             title: m.name,
-                            subtitle:
-                                '${u.matches} match · ${u.shuttles} shuttlecock',
+                            subtitle: [
+                              '${u.matches} match',
+                              '${u.shuttles} shuttlecock',
+                              if ((event.coachFee ?? 0) > 0) 'pelatih',
+                            ].join(' · '),
                             trailing: Text(
                               formatRupiah(bill),
                               style: YbText.body(

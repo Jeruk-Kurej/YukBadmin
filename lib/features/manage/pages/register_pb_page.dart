@@ -6,14 +6,20 @@ import 'package:go_router/go_router.dart';
 import '../../../app/theme.dart';
 import '../../../core/widgets/delete_button.dart';
 import '../../../core/widgets/fit_text.dart';
+import '../../../core/widgets/select_mark.dart';
 import '../../../core/widgets/yb_widgets.dart';
+import '../../payment/payment.dart' show PaymentKind;
+import '../../payment/purchase_channel.dart';
 import '../../pb/data/pb_models.dart';
 import '../../pb/state/providers.dart';
+import '../../pb_plus/pb_plus_models.dart';
+import '../../pb_plus/pb_plus_providers.dart' show pbPlusConfigProvider;
 import '../data/manage_models.dart';
 import '../state/manage_providers.dart';
 import 'location_field.dart';
 import 'venue_field.dart';
 import 'manage_widgets.dart';
+import '../../pb/pages/fee_cards.dart' show FeeNotes;
 import '../../pb/pages/pb_card.dart' show PbPhotoCard;
 import '../../../core/widgets/discard_guard.dart';
 import '../../../core/widgets/photo.dart';
@@ -66,13 +72,19 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
   final _sessionFee = TextEditingController();
   final _monthlyFee = TextEditingController();
   final _foundedYear = TextEditingController();
+  final _quota = TextEditingController(text: '30');
 
   final _levels = <Level>{};
   String? _levelError;
   final _schedules = [_ScheduleDraft()];
   String? _scheduleError;
+  var _courts = defaultCourts;
   final _types = <MemberType>{MemberType.tetap, MemberType.insidental};
-  double _quota = 30;
+  var _covers = const {FeeItem.lapangan};
+  int? _coachFee;
+
+  /// Paket yang dipilih kalau kuotanya melebihi batas PB Gratis.
+  bool _wantPlus = true;
   bool _open = true;
   bool _levelTest = false;
   String? _logoPath;
@@ -97,6 +109,7 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
       _sessionFee,
       _monthlyFee,
       _foundedYear,
+      _quota,
     ]) {
       c.dispose();
     }
@@ -105,6 +118,30 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
 
   int get _fee => parseRupiah(_sessionFee.text) ?? 0;
   int? get _monthly => parseRupiah(_monthlyFee.text);
+
+  PbPlusConfig get _plans =>
+      ref.read(pbPlusConfigProvider).value ?? PbPlusConfig.fallback;
+
+  /// PB Plus bisa dibeli di app ini.
+  bool get _canBuyPlus =>
+      ref.read(purchaseChannelProvider(PaymentKind.pbPlusBulan)) ==
+      PurchaseChannel.inApp;
+
+  int get _typedQuota => int.tryParse(_quota.text.trim()) ?? 0;
+
+  /// Kuota yang diketik melebihi batas member PB Gratis.
+  bool get _overLimit => _typedQuota > _plans.memberLimit;
+
+  /// Mendaftar sambil memilih PB Plus. Paketnya dibayar setelah PB terdaftar.
+  bool get _choosesPlus => _overLimit && _canBuyPlus && _wantPlus;
+
+  String get _quotaNote {
+    final limit = _plans.memberLimit;
+    if (!_overLimit) return 'PB Gratis sampai $limit member aktif.';
+    return _canBuyPlus
+        ? 'Di atas $limit member perlu PB Plus. Paketnya dipilih nanti.'
+        : 'PB Gratis sampai $limit member aktif, jadi kuotanya $limit dulu.';
+  }
 
   void _next() {
     if (_step == 0) {
@@ -134,6 +171,10 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
 
   Pb _build() {
     final user = ref.read(sessionProvider);
+    // Tanpa PB Plus, kuota tidak menjanjikan tempat yang tidak bisa diisi.
+    final quota = _overLimit && !_choosesPlus
+        ? _plans.memberLimit
+        : _typedQuota;
     final sorted = _levels.toList()..sort((a, b) => a.index.compareTo(b.index));
     final venue = _venue.text.trim();
     return Pb(
@@ -143,7 +184,7 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
       district: _location?.district ?? _district.text.trim(),
       area: _location?.area ?? '',
       memberCount: 0,
-      quota: _quota.round(),
+      quota: quota,
       minLevel: sorted.first,
       maxLevel: sorted.last,
       memberTypes: {..._types},
@@ -173,12 +214,19 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
       foundedYear: int.tryParse(_foundedYear.text.trim()),
       levelTest: _levelTest,
       logoPath: _logoPath,
+      courts: _courts,
+      // Iuran yang belum diisi tidak mengaku mencakup apa pun.
+      feeCovers: _fee == 0 ? const {} : _covers,
+      coachFee: _coachFee,
     );
   }
 
   void _submit() {
+    final toPlus = _choosesPlus;
+    final router = GoRouter.of(context);
     ref.read(manageProvider.notifier).registerPb(_build());
-    context.go('/kelola/beranda');
+    router.go('/kelola/beranda');
+    if (toPlus) router.push('/kelola/paket');
   }
 
   /// Membuat PB hanya dengan profil. Level, jadwal, dan iuran memakai nilai
@@ -189,6 +237,9 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
     }
     if (_levels.isEmpty) _levels.addAll(Level.values);
     _schedules.removeWhere((s) => !s.valid);
+    // Paketnya belum dipilih, jadi mulai dari PB Gratis.
+    _wantPlus = false;
+    if (memberQuotaError(_quota.text) != null) _quota.text = '30';
     ref.read(manageProvider.notifier).registerPb(_build());
     final router = GoRouter.of(context);
     ScaffoldMessenger.of(context).showSnackBar(
@@ -210,6 +261,8 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
 
   @override
   Widget build(BuildContext context) {
+    // Batas PB Gratis dibaca dari server, jadi layarnya ikut saat angkanya tiba.
+    ref.watch(pbPlusConfigProvider);
     const titles = ['Daftarkan PB', 'Jadwal dan biaya', 'Periksa data PB'];
     const steps = ['Profil PB', 'Jadwal dan biaya', 'Periksa'];
     return PopScope(
@@ -538,6 +591,18 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
               label: const Text('Tambah jadwal lain'),
             ),
             const SizedBox(height: 18),
+            LabeledField(
+              label: 'Jumlah lapangan per sesi',
+              helper:
+                  'Kuota tiap sesi jadi ${idealPlayers(_courts)} orang, '
+                  '$idealPerCourt orang per lapangan.\n'
+                  'Keduanya bisa diganti di tiap sesi.',
+              child: CourtsField(
+                label: 'Jumlah lapangan per sesi',
+                value: _courts,
+                onChanged: (v) => _edit(() => _courts = v),
+              ),
+            ),
             Text('Biaya', style: YbText.display(size: 17)),
             const SizedBox(height: 10),
             const FieldLabel('Jenis member yang diterima'),
@@ -564,7 +629,6 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
             const SizedBox(height: 14),
             LabeledField(
               label: 'Iuran per sesi',
-              helper: 'Di luar sewa lapangan dan shuttlecock.',
               child: TextFormField(
                 autovalidateMode: AutovalidateMode.onUserInteraction,
                 controller: _sessionFee,
@@ -576,12 +640,21 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
                   if (amount == null) {
                     return 'Isi iuran per sesi. Tulis 0 kalau gratis.';
                   }
-                  if (amount > 5000000) {
+                  if (amount > maxDue) {
                     return 'Nominal terlalu besar, cek lagi.';
                   }
                   return null;
                 },
               ),
+            ),
+            FeeCoversField(
+              value: _covers,
+              onChanged: (v) => _edit(() => _covers = v),
+            ),
+            CoachField(
+              value: _coachFee,
+              fee: parseRupiah(_sessionFee.text),
+              onChanged: (v) => _edit(() => _coachFee = v),
             ),
             if (_types.contains(MemberType.tetap))
               LabeledField(
@@ -598,26 +671,7 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
                       : null,
                 ),
               ),
-            Row(
-              children: [
-                Expanded(child: const FieldLabel('Kuota member')),
-                Text(
-                  '${_quota.round()} orang',
-                  style: YbText.body(
-                    size: 13,
-                    color: YbColors.primary,
-                    weight: FontWeight.w700,
-                  ),
-                ),
-              ],
-            ),
-            Slider(
-              min: 6,
-              max: 80,
-              divisions: 37,
-              value: _quota,
-              onChanged: (v) => _edit(() => _quota = v),
-            ),
+            MemberQuotaField(controller: _quota, note: _quotaNote),
             YbSwitchTile(
               contentPadding: EdgeInsets.zero,
               title: Text(
@@ -660,6 +714,24 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
       children: [
         _StepHint(_stepHints[2]),
         const SizedBox(height: 20),
+        if (_overLimit && _canBuyPlus) ...[
+          const YbSectionTitle('Pilih paket'),
+          const SizedBox(height: 10),
+          _PlanPicker(
+            config: _plans,
+            quota: _typedQuota,
+            plus: _wantPlus,
+            onChanged: (plus) => _edit(() => _wantPlus = plus),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            _wantPlus
+                ? 'Dibayar sesudah PB terdaftar.'
+                : 'Bisa naik ke PB Plus kapan saja.',
+            style: YbText.label(),
+          ),
+          const SizedBox(height: 24),
+        ],
         YbSectionTitle('Pratinjau di Cari PB'),
         const SizedBox(height: 10),
         // Kartu sama dengan di Cari PB; belum bisa dibuka sebelum didaftarkan.
@@ -682,9 +754,11 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
             ),
             _ReviewRow(
               label: 'Jadwal',
-              value: pb.sessions
-                  .map((s) => '${s.dayName} · ${s.timeRange}')
-                  .join('\n'),
+              value: [
+                for (final s in pb.sessions) '${s.dayName} · ${s.timeRange}',
+                '$_courts lapangan, kuota ${idealPlayers(_courts)} '
+                    'per sesi',
+              ].join('\n'),
               onEdit: () => setState(() => _step = 1),
             ),
             _ReviewRow(
@@ -693,6 +767,7 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
                 '${formatRupiah(pb.feePerSession)} per sesi',
                 if (pb.monthlyFee != null)
                   '${formatRupiah(pb.monthlyFee!)} per bulan (member tetap)',
+                ...pb.feeNotes,
               ].join('\n'),
               onEdit: () => setState(() => _step = 1),
             ),
@@ -747,6 +822,109 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// PB Plus atau PB Gratis, untuk PB yang kuotanya melebihi batas PB Gratis.
+class _PlanPicker extends StatelessWidget {
+  const _PlanPicker({
+    required this.config,
+    required this.quota,
+    required this.plus,
+    required this.onChanged,
+  });
+
+  final PbPlusConfig config;
+
+  /// Kuota yang diketik.
+  final int quota;
+  final bool plus;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final tiles = [
+      _tile(true, 'PB Plus', quota, config.priceMonth),
+      _tile(false, 'PB Gratis', config.memberLimit, 0),
+    ];
+    // Huruf HP sangat besar: ditumpuk, supaya tulisannya tidak terpotong.
+    if (ybStacked(context)) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 10,
+        children: tiles,
+      );
+    }
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 10,
+        children: [for (final t in tiles) Expanded(child: t)],
+      ),
+    );
+  }
+
+  Widget _tile(bool value, String name, int members, int price) {
+    final on = value == plus;
+    final amount = formatRupiah(price);
+    void tap() => onChanged(value);
+    return Semantics(
+      container: true,
+      button: true,
+      inMutuallyExclusiveGroup: true,
+      checked: on,
+      label: '$name, kuota $members member, $amount per bulan',
+      excludeSemantics: true,
+      onTap: tap,
+      child: Material(
+        color: on ? YbColors.accentSoft : YbColors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(YbRadius.lg),
+          side: BorderSide(
+            color: on ? YbDepth.popEdge : YbColors.line,
+            width: on ? 2 : 1,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: tap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 12, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        name,
+                        style: YbText.body(size: 15, weight: FontWeight.w700),
+                      ),
+                    ),
+                    SelectMark(selected: on, single: true, size: 22),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    amount,
+                    softWrap: false,
+                    style: YbText.score(size: 30),
+                  ),
+                ),
+                Text('per bulan', style: YbText.label()),
+                const SizedBox(height: 6),
+                Text(
+                  'Kuota $members member',
+                  style: YbText.body(size: 14, weight: FontWeight.w600),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -846,7 +1024,13 @@ class _ReviewRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       hint: 'Tekan untuk mengubah $label',
-      child: YbListRow(title: label, subtitle: value, onTap: onEdit),
+      child: YbListRow(
+        title: label,
+        subtitle: value,
+        // Semua yang akan didaftarkan harus terbaca utuh.
+        subtitleMaxLines: null,
+        onTap: onEdit,
+      ),
     );
   }
 }

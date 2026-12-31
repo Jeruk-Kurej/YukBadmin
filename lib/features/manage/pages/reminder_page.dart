@@ -7,6 +7,8 @@ import '../../../app/theme.dart';
 import '../../../core/widgets/fit_text.dart' show YbFitText;
 import '../../../core/widgets/yb_brand.dart';
 import '../../../core/widgets/yb_widgets.dart';
+import '../../pb_plus/pb_plus_providers.dart' show managedPlusProvider;
+import '../../pb_plus/pb_plus_widgets.dart' show AutoReminderRow;
 import '../data/manage_models.dart';
 import '../state/manage_providers.dart';
 import 'manage_widgets.dart';
@@ -39,7 +41,8 @@ String fillReminder(
   (m) => _value(m[0]!, member, due, deadline),
 );
 
-/// K10 Kirim pengingat lewat WhatsApp, untuk member tanpa akun. WhatsApp dibuka
+/// K10 Kirim pengingat lewat WhatsApp. PB Gratis: untuk semua yang belum bayar.
+/// PB Plus: hanya member tanpa akun, yang lain lewat app. WhatsApp dibuka
 /// per orang, karena satu pesan hanya bisa dikirim ke satu nomor. Yang ditulis
 /// di balon dan yang tombolnya menonjol selalu orang berikutnya yang belum
 /// dikirimi, jadi pengurus tinggal turun satu per satu.
@@ -120,12 +123,13 @@ class _ReminderPageState extends ConsumerState<ReminderPage>
     final now = ref.watch(nowProvider)();
     keepReminderFresh(event, now);
 
-    // Hanya yang belum punya akun: yang punya akun diingatkan lewat app.
+    final plus = ref.watch(managedPlusProvider);
     final unpaid = [
       for (final entry in event.dues.entries)
         if (entry.value.remindable)
           if (state.memberById(entry.key) case final member?)
-            if (member.account == null) (member, entry.value),
+            // PB Plus: yang punya akun diingatkan lewat app.
+            if (!plus || member.account == null) (member, entry.value),
     ];
     final next = unpaid
         .where((u) => u.$1.whatsapp != null && !u.$2.remindedRecently(now))
@@ -147,8 +151,12 @@ class _ReminderPageState extends ConsumerState<ReminderPage>
                   YbEmptyState(
                     look: YbCardLook.edged,
                     icon: Icons.check_circle_outline_rounded,
-                    title: 'Tidak ada yang perlu lewat WhatsApp',
-                    message: 'Member yang punya akun diingatkan lewat app. Yang tanpa akun dan belum bayar akan muncul di sini.',
+                    title: plus
+                        ? 'Tidak ada yang perlu lewat WhatsApp'
+                        : 'Tidak ada yang perlu diingatkan',
+                    message: plus
+                        ? 'Member yang punya akun diingatkan lewat app. Yang tanpa akun dan belum bayar akan muncul di sini.'
+                        : 'Iuran sesi ini sudah lunas, dibatalkan, atau buktinya sedang menunggu dicek.',
                     actionLabel: 'Kembali',
                     onAction: () => context.pop(),
                   )
@@ -194,8 +202,10 @@ class _ReminderPageState extends ConsumerState<ReminderPage>
                   YbSectionTitle('${unpaid.length} penerima', key: _recipients),
                   const SizedBox(height: 4),
                   Text(
-                    'Belum punya akun, jadi lewat WhatsApp. Yang punya akun '
-                    'diingatkan lewat app.',
+                    plus
+                        ? 'Belum punya akun, jadi lewat WhatsApp. Yang punya '
+                              'akun diingatkan lewat app.'
+                        : 'Dikirim satu per satu lewat WhatsApp.',
                     style: YbText.body(size: 14, color: YbColors.muted),
                   ),
                   const SizedBox(height: 12),
@@ -228,6 +238,13 @@ class _ReminderPageState extends ConsumerState<ReminderPage>
                           showListStart(_recipients);
                         },
                       ),
+                    ),
+                  ],
+                  if (!plus) ...[
+                    const SizedBox(height: 20),
+                    const YbGroup(
+                      look: YbCardLook.edged,
+                      children: [AutoReminderRow()],
                     ),
                   ],
                 ],

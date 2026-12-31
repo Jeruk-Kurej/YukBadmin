@@ -42,11 +42,11 @@ class _ImportPageState extends ConsumerState<ImportPage> {
   bool get _hasNotes => _text.text.trim().isNotEmpty && _text.text != _example;
 
   static const _example =
-      '1. Andi Pratama - tetap - 300rb lunas\n'
-      '2. Bella Kusuma - tetap - 300rb belum\n'
-      '3. Cahyo Wibowo (insidental) 150.000\n'
+      '1. Andi Pratama - tetap\n'
+      '2. Bella Kusuma - tetap\n'
+      '3. Cahyo Wibowo (insidental)\n'
       '4. Eko S.?\n'
-      '5. Dewi Anggraini tetap lunas';
+      '5. Dewi Anggraini tetap';
 
   @override
   void dispose() {
@@ -222,7 +222,7 @@ class _ImportPageState extends ConsumerState<ImportPage> {
     tips: const [
       'Satu nama per baris',
       'Tulis "tetap" atau "insidental" kalau ada',
-      'Nominal dan "lunas" atau "belum" ikut terbaca',
+      'Nominal dan "lunas" dilewati. Iuran dicatat di menu Iuran.',
     ],
     photoTitle: 'Foto catatan member',
   );
@@ -294,11 +294,6 @@ class _ImportPageState extends ConsumerState<ImportPage> {
                 const SizedBox(height: 8),
               ],
             ],
-            const SizedBox(height: 4),
-            Text(
-              'Yang disimpan hanya nama dan jenis member. Nominal dan status bayar ditampilkan untuk kamu cocokkan, lalu dicatat per sesi di menu Iuran.',
-              style: YbText.body(size: 13, color: YbColors.muted),
-            ),
             const SizedBox(height: 8),
             TextButton(
               style: TextButton.styleFrom(foregroundColor: YbColors.ink),
@@ -339,12 +334,6 @@ class _ImportRowCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final details = [
-      row.type == MemberType.tetap ? 'Tetap' : 'Insidental',
-      if (row.amount != null) formatRupiah(row.amount!),
-      if (row.paid != null) row.paid! ? 'Lunas' : 'Belum bayar',
-    ].join(' · ');
-
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 10, 4, 10),
       child: Row(
@@ -358,7 +347,11 @@ class _ImportRowCard extends StatelessWidget {
                   style: YbText.body(size: 16, weight: FontWeight.w600),
                 ),
                 Text(
-                  row.needsReview ? row.reason ?? 'Perlu dicek' : details,
+                  row.needsReview
+                      ? row.reason ?? 'Perlu dicek'
+                      : row.type == MemberType.tetap
+                      ? 'Tetap'
+                      : 'Insidental',
                   style: YbText.body(
                     size: 13,
                     color: row.needsReview ? YbColors.warning : YbColors.muted,

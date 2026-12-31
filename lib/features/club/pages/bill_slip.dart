@@ -45,6 +45,9 @@ class BillSlip extends StatefulWidget {
     required this.pickProof,
     required this.onSend,
     required this.onSent,
+    this.fee = 0,
+    this.title,
+    this.sendLabel,
     this.managerName,
     this.onAsk,
   });
@@ -53,6 +56,9 @@ class BillSlip extends StatefulWidget {
   final List<SessionDue> dues;
   final String memberId;
   final DuesSystem system;
+
+  /// Iuran per sesi PB ini tanpa pelatihnya, untuk merinci nominalnya.
+  final int fee;
   final List<PaymentWay> ways;
   final DateTime now;
 
@@ -62,6 +68,10 @@ class BillSlip extends StatefulWidget {
   /// Hasilnya false kalau buktinya gagal terkirim.
   final Future<bool> Function(List<String> eventIds, String path) onSend;
   final VoidCallback onSent;
+
+  /// Pengganti judul dan tombol bawaan, misalnya untuk bayar sebelum ikut.
+  final String? title;
+  final String? sendLabel;
 
   /// Bertanya ke pengurus, untuk PB yang belum menulis cara transfernya.
   final String? managerName;
@@ -84,6 +94,29 @@ class _BillSlipState extends State<BillSlip> {
         ];
 
   PayDeadline _deadline(SessionDue d) => widget.system.deadlineOf(d.$1, d.$2);
+
+  /// Rincian nominal [d]: (nama, rupiah). Kosong kalau tidak ada yang perlu
+  /// dirinci, atau pengurus sudah mengganti nominalnya sendiri.
+  List<(String, int)> _parts(SessionDue d) {
+    final (event, due) = d;
+    final sys = widget.system;
+    final usage = event.usage[widget.memberId] ?? const Usage();
+    final coach = event.coachFee ?? 0;
+    final perPerson = sys.timing == DuesTiming.perOrang;
+    final counted =
+        due.amount == event.feeFor(perPerson ? sys.billFor(usage) : widget.fee);
+    return [
+      for (final (count, name, price) in [
+        (usage.matches, 'match', sys.matchPrice),
+        (usage.shuttles, 'shuttlecock', sys.shuttlePrice),
+      ])
+        if (count > 0) ('$count $name × ${formatRupiah(price)}', count * price),
+      if (counted && coach > 0) ...[
+        if (!perPerson) ('Iuran sesi', due.amount - coach),
+        ('Pelatih', coach),
+      ],
+    ];
+  }
 
   Future<bool> _send() async {
     final ids = [for (final (e, _) in _picked) e.id];
@@ -123,7 +156,9 @@ class _BillSlipState extends State<BillSlip> {
             children: [
               _Head(
                 stage: DueStage.of(late),
-                title: late != null
+                title: widget.title != null
+                    ? widget.title!
+                    : late != null
                     ? lateTitle(late, several: owed.length > 1)
                     : short
                     ? 'Kurang bayar'
@@ -148,8 +183,7 @@ class _BillSlipState extends State<BillSlip> {
                         event: e,
                         due: due,
                         deadline: _deadline((e, due)),
-                        usage: e.usage[widget.memberId],
-                        system: widget.system,
+                        parts: _parts((e, due)),
                         now: widget.now,
                         showAmount: several,
                         picked: several ? !_skipped.contains(e.id) : null,
@@ -195,7 +229,9 @@ class _BillSlipState extends State<BillSlip> {
                       onSubmit: picked.isEmpty ? null : _send,
                       onDone: widget.onSent,
                       child: Text(
-                        again
+                        widget.sendLabel != null
+                            ? widget.sendLabel!
+                            : again
                             ? 'Kirim bukti baru'
                             : short
                             ? 'Kirim bukti sisanya'
@@ -341,8 +377,7 @@ class _DueLine extends StatelessWidget {
     required this.event,
     required this.due,
     required this.deadline,
-    required this.usage,
-    required this.system,
+    required this.parts,
     required this.now,
     required this.showAmount,
     required this.picked,
@@ -352,8 +387,9 @@ class _DueLine extends StatelessWidget {
   final SessionEvent event;
   final Due due;
   final PayDeadline deadline;
-  final Usage? usage;
-  final DuesSystem system;
+
+  /// Rincian nominalnya: (nama, rupiah).
+  final List<(String, int)> parts;
   final DateTime now;
 
   /// False kalau nominal dan batas bayarnya sudah tertulis di kepala nota.
@@ -396,28 +432,19 @@ class _DueLine extends StatelessWidget {
         // Kalau hanya satu, hitungannya sudah ada di bawah.
         if (showAmount && due.received > 0)
           Text('Sudah masuk ${formatRupiah(due.received)}', style: small),
-        if (usage case final u? when u.matches + u.shuttles > 0) ...[
+        if (parts.isNotEmpty) ...[
           const SizedBox(height: 8),
-          for (final (count, name, price) in [
-            (u.matches, 'match', system.matchPrice),
-            (u.shuttles, 'shuttlecock', system.shuttlePrice),
-          ])
-            if (count > 0)
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      '$count $name × ${formatRupiah(price)}',
-                      style: small,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Text(
-                    formatRupiah(count * price),
-                    style: YbText.body(size: 14, weight: FontWeight.w600),
-                  ),
-                ],
-              ),
+          for (final (name, amount) in parts)
+            Row(
+              children: [
+                Expanded(child: Text(name, style: small)),
+                const SizedBox(width: 12),
+                Text(
+                  formatRupiah(amount),
+                  style: YbText.body(size: 14, weight: FontWeight.w600),
+                ),
+              ],
+            ),
         ],
         if (due.proof case PaymentProof(
           status: ProofStatus.ditolak,
@@ -587,43 +614,50 @@ class CopyButton extends StatelessWidget {
   );
 }
 
-/// Lembar setelah bukti transfer dikirim.
-Future<void> showProofSent(BuildContext context, String pbName) =>
-    showModalBottomSheet<void>(
-      context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const YbComicCard(
-                child: SizedBox(height: 172, child: YbSmashScene()),
-              ),
-              const SizedBox(height: 24),
-              Semantics(
-                liveRegion: true,
-                header: true,
-                child: Text('Bukti terkirim', style: YbText.display(size: 24)),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Pengurus $pbName akan mengeceknya. Statusnya jadi lunas '
-                'setelah disetujui.',
-                style: YbText.body(color: YbColors.muted),
-              ),
-              const SizedBox(height: 20),
-              FilledButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: const Text('Oke'),
-              ),
-            ],
+/// Lembar setelah bukti transfer dikirim. [joined]: buktinya sekaligus membuat
+/// member tercatat ikut.
+Future<void> showProofSent(
+  BuildContext context,
+  String pbName, {
+  bool joined = false,
+}) => showModalBottomSheet<void>(
+  context: context,
+  useRootNavigator: true,
+  isScrollControlled: true,
+  useSafeArea: true,
+  showDragHandle: true,
+  builder: (context) => SafeArea(
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const YbComicCard(
+            child: SizedBox(height: 172, child: YbSmashScene()),
           ),
-        ),
+          const SizedBox(height: 24),
+          Semantics(
+            liveRegion: true,
+            header: true,
+            child: Text('Bukti terkirim', style: YbText.display(size: 24)),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            joined
+                ? 'Kamu sudah tercatat ikut. Pengurus $pbName akan '
+                      'mengecek buktinya.'
+                : 'Pengurus $pbName akan mengeceknya. Statusnya jadi '
+                      'lunas setelah disetujui.',
+            style: YbText.body(color: YbColors.muted),
+          ),
+          const SizedBox(height: 20),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Oke'),
+          ),
+        ],
       ),
-    );
+    ),
+  ),
+);

@@ -117,9 +117,6 @@ DuesNoteEntry _match(
   );
 }
 
-/// Batas nominal satu iuran, sama dengan di server.
-const maxDue = 5000000;
-
 final _transferWords = RegExp(
   r'\b(tf|trf|transfer|qris)\b',
   caseSensitive: false,

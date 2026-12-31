@@ -928,6 +928,8 @@ class MemberPreviewPage extends ConsumerWidget {
                     notifier.requestRefund(eventId, member.id, reason);
                     return true;
                   },
+                  onJoinPaid: (eventId, path) async =>
+                      notifier.joinPaid(eventId, member.id, path),
                   system: state.duesSystem,
                 ),
               ],
