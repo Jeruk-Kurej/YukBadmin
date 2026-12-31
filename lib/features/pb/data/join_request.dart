@@ -30,6 +30,7 @@ class JoinRequest {
     this.status = JoinRequestStatus.menunggu,
     this.memberId,
     required this.createdAt,
+    this.decidedAt,
   });
 
   final String id;
@@ -48,18 +49,25 @@ class JoinRequest {
   final String? memberId;
   final DateTime createdAt;
 
-  JoinRequest copyWith({JoinRequestStatus? status, String? memberId}) =>
-      JoinRequest(
-        id: id,
-        pbId: pbId,
-        account: account,
-        name: name,
-        whatsapp: whatsapp,
-        level: level,
-        status: status ?? this.status,
-        memberId: memberId ?? this.memberId,
-        createdAt: createdAt,
-      );
+  /// Kapan diterima, ditolak, atau dibatalkan.
+  final DateTime? decidedAt;
+
+  JoinRequest copyWith({
+    JoinRequestStatus? status,
+    String? memberId,
+    DateTime? decidedAt,
+  }) => JoinRequest(
+    id: id,
+    pbId: pbId,
+    account: account,
+    name: name,
+    whatsapp: whatsapp,
+    level: level,
+    status: status ?? this.status,
+    memberId: memberId ?? this.memberId,
+    createdAt: createdAt,
+    decidedAt: decidedAt ?? this.decidedAt,
+  );
 }
 
 Map<String, Object?> joinRequestToJson(JoinRequest r) => {
@@ -72,6 +80,7 @@ Map<String, Object?> joinRequestToJson(JoinRequest r) => {
   'status': r.status.name,
   'memberId': r.memberId,
   'createdAt': r.createdAt.toIso8601String(),
+  'decidedAt': ?r.decidedAt?.toIso8601String(),
 };
 
 JoinRequest joinRequestFromJson(Object? json) {
@@ -88,6 +97,7 @@ JoinRequest joinRequestFromJson(Object? json) {
     status: JoinRequestStatus.values.byName(m['status']! as String),
     memberId: m['memberId'] as String?,
     createdAt: DateTime.parse(m['createdAt']! as String),
+    decidedAt: DateTime.tryParse(m['decidedAt'] as String? ?? ''),
   );
 }
 
@@ -102,6 +112,7 @@ JoinRequest joinRequestFromRow(Map<String, dynamic> r) => JoinRequest(
   status: JoinRequestStatus.values.byName(r['status'] as String),
   memberId: r['member_id'] as String?,
   createdAt: DateTime.parse(r['created_at'] as String),
+  decidedAt: DateTime.tryParse(r['decided_at'] as String? ?? ''),
 );
 
 /// Sumber data permintaan gabung. Layar hanya mengenal antarmuka ini.
@@ -159,8 +170,14 @@ class LocalJoinRequestRepository implements JoinRequestRepository {
   void _save(List<JoinRequest> all) =>
       writeCached(store, key, [for (final r in all) joinRequestToJson(r)]);
 
-  void _set(String id, JoinRequest Function(JoinRequest r) change) =>
-      _save([for (final r in _all()) r.id == id ? change(r) : r]);
+  void _decide(String id, JoinRequestStatus status, [String? memberId]) =>
+      _save([
+        for (final r in _all())
+          if (r.id == id)
+            r.copyWith(status: status, memberId: memberId, decidedAt: now())
+          else
+            r,
+      ]);
 
   /// Membuang permintaan gabung milik akun ini saat akunnya dihapus.
   void forget() => _save([
@@ -203,11 +220,11 @@ class LocalJoinRequestRepository implements JoinRequestRepository {
 
   @override
   Future<void> cancel(String id) async =>
-      _set(id, (r) => r.copyWith(status: JoinRequestStatus.dibatalkan));
+      _decide(id, JoinRequestStatus.dibatalkan);
 
   @override
   Future<void> decline(String id) async =>
-      _set(id, (r) => r.copyWith(status: JoinRequestStatus.ditolak));
+      _decide(id, JoinRequestStatus.ditolak);
 
   /// Di mode lokal id member dibuat oleh pemanggil; nilai [memberId] wajib.
   @override
@@ -217,10 +234,7 @@ class LocalJoinRequestRepository implements JoinRequestRepository {
     required MemberType type,
   }) async {
     if (memberId == null) throw ArgumentError('memberId wajib di mode lokal');
-    _set(
-      id,
-      (r) => r.copyWith(status: JoinRequestStatus.diterima, memberId: memberId),
-    );
+    _decide(id, JoinRequestStatus.diterima, memberId);
     return memberId;
   }
 }

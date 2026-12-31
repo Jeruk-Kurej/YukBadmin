@@ -3,8 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme.dart';
 import '../../../core/widgets/yb_widgets.dart';
-import '../../location/data/location_search.dart' show placeName;
+import '../../location/data/location_search.dart';
 import '../../location/data/place_name.dart';
+import '../../location/data/venue_search.dart';
+import '../../location/state/location_providers.dart';
+import '../../pb/data/pb_models.dart' show Pb;
+import '../../pb/state/providers.dart' show pbListProvider;
 import '../data/geocoding.dart';
 import 'location_picker.dart';
 import 'manage_widgets.dart' show webUri;
@@ -104,6 +108,10 @@ class _LocationFieldState extends ConsumerState<LocationField> {
   String? _error;
   List<GeoPlace> _results = const [];
 
+  /// Tempat main PB lain yang namanya cocok. Banyak GOR belum tercatat di
+  /// peta.
+  List<ClubPlace> _clubs = const [];
+
   /// [_results] baru saran, jadi alamatnya masih dibaca dari titiknya.
   var _rough = false;
 
@@ -127,6 +135,7 @@ class _LocationFieldState extends ConsumerState<LocationField> {
       _loading = true;
       _error = null;
       _results = const [];
+      _clubs = const [];
     });
     final geo = ref.read(geocodingProvider);
     try {
@@ -155,9 +164,13 @@ class _LocationFieldState extends ConsumerState<LocationField> {
         var found = await geo.search(text);
         // Layanan alamat hanya mengenal nama yang lengkap.
         final rough = found.isEmpty;
-        if (rough) found = await geo.suggest(text);
+        if (rough) found = await geo.findVenue(text, near: _near);
         if (!mounted) return;
-        if (found.isEmpty) {
+        final clubs = clubPlaces(
+          ref.read(pbListProvider).value ?? const <Pb>[],
+          text,
+        );
+        if (found.isEmpty && clubs.isEmpty) {
           setState(
             () => _error = 'Lokasi tidak ditemukan. Coba tambahkan kecamatan atau kotanya, atau tempel link Google Maps.',
           );
@@ -165,7 +178,11 @@ class _LocationFieldState extends ConsumerState<LocationField> {
           widget.onChanged(PbLocation.of(found.single));
         } else {
           setState(() {
-            _results = found;
+            _clubs = clubs;
+            _results = [
+              for (final p in found)
+                if (!clubs.any((c) => samePlace(c.location, p))) p,
+            ];
             _rough = rough;
           });
         }
@@ -181,6 +198,32 @@ class _LocationFieldState extends ConsumerState<LocationField> {
     }
   }
 
+  /// Yang di sekitar pengurusnya didahulukan. Cukup tahu kira-kira daerahnya.
+  (double, double)? get _near {
+    final from = ref.read(playerLocationProvider);
+    if (from == null) return null;
+    double coarse(double degrees) => double.parse(degrees.toStringAsFixed(1));
+    return (coarse(from.latitude), coarse(from.longitude));
+  }
+
+  void _chooseClub(ClubPlace club) {
+    setState(() {
+      _results = const [];
+      _clubs = const [];
+    });
+    final place = club.location;
+    widget.onChanged(
+      PbLocation(
+        latitude: place.latitude,
+        longitude: place.longitude,
+        district: club.pb.district,
+        area: club.pb.area,
+        label: '${club.pb.venue}, ${place.area}',
+        name: club.pb.venue,
+      ),
+    );
+  }
+
   Future<void> _choose(GeoPlace place) async {
     if (_loading) return;
     var chosen = place;
@@ -192,6 +235,7 @@ class _LocationFieldState extends ConsumerState<LocationField> {
     setState(() {
       _loading = false;
       _results = const [];
+      _clubs = const [];
     });
     widget.onChanged(PbLocation.of(chosen));
   }
@@ -217,6 +261,8 @@ class _LocationFieldState extends ConsumerState<LocationField> {
 
   @override
   Widget build(BuildContext context) {
+    // Daftar PB sudah siap saat tombol cari ditekan.
+    if (!widget.pinOnly) ref.listen(pbListProvider, (_, _) {});
     final value = widget.value;
     final error = _error ?? widget.errorText;
     return Column(
@@ -244,13 +290,20 @@ class _LocationFieldState extends ConsumerState<LocationField> {
               errorMaxLines: 3,
             ),
           ),
-        if (_results.isNotEmpty) ...[
+        if (_results.isNotEmpty || _clubs.isNotEmpty) ...[
           const SizedBox(height: 8),
           Text('Pilih lokasi yang benar', style: YbText.label()),
           const SizedBox(height: 6),
           YbGroup(
             look: YbCardLook.soft,
             children: [
+              for (final c in _clubs)
+                YbListRow(
+                  icon: Icons.sports_tennis_rounded,
+                  title: c.location.name,
+                  subtitle: c.detail,
+                  onTap: () => _chooseClub(c),
+                ),
               for (final p in _results)
                 YbListRow(
                   icon: Icons.place_outlined,
@@ -261,6 +314,11 @@ class _LocationFieldState extends ConsumerState<LocationField> {
                   onTap: () => _choose(p),
                 ),
             ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Belum ada yang cocok? Tempel link tempatnya dari Google Maps.',
+            style: YbText.label(),
           ),
         ],
         if (value != null) ...[

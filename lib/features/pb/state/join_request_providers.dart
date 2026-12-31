@@ -44,12 +44,14 @@ class JoinRequestsNotifier extends Notifier<List<JoinRequest>> {
 
   JoinRequestRepository get _repo => ref.read(joinRequestRepositoryProvider);
 
-  Future<void> refresh() async {
+  /// False kalau gagal dibaca. Data terakhir tetap dipakai.
+  Future<bool> refresh() async {
     try {
       final all = await _repo.fetch();
       if (ref.mounted) state = all;
+      return true;
     } on Exception {
-      // Tetap memakai data terakhir; layar menampilkan apa yang ada.
+      return false;
     }
   }
 
@@ -132,6 +134,19 @@ final joinRequestsProvider =
     NotifierProvider<JoinRequestsNotifier, List<JoinRequest>>(
       JoinRequestsNotifier.new,
     );
+
+/// Permintaan akun ini yang dijawab pengurus dalam seminggu terakhir.
+final myAnsweredJoinsProvider = Provider<List<JoinRequest>>((ref) {
+  ref.watch(joinRequestsProvider);
+  final since = ref.watch(nowProvider)().subtract(const Duration(days: 7));
+  return [
+    for (final r in ref.read(joinRequestsProvider.notifier).mine())
+      if ((r.status == JoinRequestStatus.diterima ||
+              r.status == JoinRequestStatus.ditolak) &&
+          (r.decidedAt?.isAfter(since) ?? false))
+        r,
+  ];
+});
 
 /// Permintaan menunggu untuk PB yang sedang diurus.
 final pendingJoinRequestsProvider = Provider<List<JoinRequest>>((ref) {

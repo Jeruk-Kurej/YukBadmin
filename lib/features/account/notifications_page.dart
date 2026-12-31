@@ -1,13 +1,17 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
-import '../../core/widgets/fit_text.dart' show YbFitText, ybCompact, ybStacked;
+import '../../core/widgets/fit_text.dart' show ybStacked;
 import '../../core/widgets/yb_brand.dart';
 import '../../core/widgets/yb_widgets.dart';
+import '../club/data/club_models.dart' show MembershipSummary;
 import '../club/pages/membership_empty.dart';
+import '../club/pages/pay_first_sheet.dart';
 import '../club/state/club_providers.dart';
 import '../manage/data/manage_models.dart';
 import '../manage/state/manage_providers.dart' show manageProvider, nowProvider;
@@ -16,6 +20,7 @@ import '../pb/pages/pb_avatar.dart';
 import '../pb/state/providers.dart';
 import 'data/activity_feed.dart';
 import 'manager_invite_card.dart' show ManagerInviteAnswer, NightLineButton;
+import 'notice_frame.dart';
 import 'state/notices.dart';
 
 /// Notifikasi pemain, dari yang paling baru, seperti pesan dari tiap PB: foto
@@ -118,8 +123,6 @@ class _OlderLine extends StatelessWidget {
   }
 }
 
-/// Dasar gelembung kabar di mode terang dan gelap.
-Color get _night => YbColors.isDark ? YbBrand.nightRaised : YbColors.night;
 Color get _soft => YbColors.onNight.withValues(alpha: 0.78);
 Color get _line => YbColors.onNight.withValues(alpha: 0.24);
 
@@ -176,18 +179,8 @@ class _NoticeCardViewState extends State<_NoticeCardView> {
     final card = widget.card;
     final now = widget.now;
     final name = widget.pb?.name ?? card.latest.pbName ?? 'PB';
-    final age = noticeAge(card.latest, now);
     final shown = card.folds && !_open ? [card.latest] : card.notices;
     final hidden = card.notices.length - 1;
-    final title = YbFitText(
-      name,
-      style: YbText.display(size: 19),
-      minSize: 16,
-      maxLines: 3,
-    );
-    final when = age == null
-        ? null
-        : Text(age, style: YbText.body(size: 13, color: YbColors.muted));
     // PB yang belum membalas dan PB yang diurus belum tentu ada di PB-ku, jadi
     // yang dibuka profilnya.
     void open() => context.push(
@@ -197,112 +190,58 @@ class _NoticeCardViewState extends State<_NoticeCardView> {
             NoticeKind.managerInvite,
             NoticeKind.managerAnswer,
             NoticeKind.pbSuspended,
+            NoticeKind.joinDeclined,
           }.contains(card.latest.kind)
           ? '/pb/${card.pbId}'
           : '/pb-ku/${card.pbId}',
     );
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        ExcludeSemantics(
-          child: GestureDetector(
-            onTap: open,
-            child: PbAvatar(name: name, pb: widget.pb),
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              GestureDetector(
-                onTap: open,
-                behavior: HitTestBehavior.opaque,
-                child: Semantics(
-                  header: true,
-                  // Di layar sempit waktunya di bawah, supaya nama PB utuh.
-                  child: ybCompact(context)
-                      ? Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [title, ?when],
-                        )
-                      : Row(
-                          crossAxisAlignment: CrossAxisAlignment.baseline,
-                          textBaseline: TextBaseline.alphabetic,
-                          children: [
-                            Flexible(child: title),
-                            if (when != null) ...[
-                              const SizedBox(width: 8),
-                              when,
-                            ],
-                          ],
-                        ),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Material(
-                color: _night,
-                clipBehavior: Clip.antiAlias,
-                shape: const RoundedRectangleBorder(
-                  borderRadius: BorderRadius.only(
-                    topLeft: Radius.circular(4),
-                    topRight: Radius.circular(18),
-                    bottomLeft: Radius.circular(18),
-                    bottomRight: Radius.circular(18),
-                  ),
-                ),
-                child: AnimatedSize(
-                  duration: MediaQuery.disableAnimationsOf(context)
-                      ? Duration.zero
-                      : const Duration(milliseconds: 240),
-                  curve: Curves.easeOutCubic,
-                  alignment: Alignment.topCenter,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 13, 16, 16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            for (final (i, n) in shown.indexed) ...[
-                              if (i > 0)
-                                _Between(
-                                  age: noticeAge(n, now),
-                                  previous: noticeAge(shown[i - 1], now),
-                                ),
-                              _NoticeRow(
-                                // Tanpa sesi, misalnya jawaban dua orang atas
-                                // ajakan jadi pengurus.
-                                key: ValueKey((
-                                  n.kind,
-                                  n.event?.id ?? (n.title, n.time),
-                                )),
-                                notice: n,
-                                now: now,
-                              ),
-                            ],
-                          ],
-                        ),
+    return NoticeFrame(
+      avatar: PbAvatar(name: name, pb: widget.pb),
+      title: name,
+      age: noticeAge(card.latest, now),
+      onTap: open,
+      child: AnimatedSize(
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 240),
+        curve: Curves.easeOutCubic,
+        alignment: Alignment.topCenter,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 13, 16, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final (i, n) in shown.indexed) ...[
+                    if (i > 0)
+                      _Between(
+                        age: noticeAge(n, now),
+                        previous: noticeAge(shown[i - 1], now),
                       ),
-                      if (card.folds)
-                        _Fold(
-                          open: _open,
-                          label: _open ? 'Tutup' : 'Lihat $hidden kabar lagi',
-                          contents: _open
-                              ? null
-                              : noticeContents(card.notices.skip(1)),
-                          onTap: _toggle,
-                        ),
-                    ],
-                  ),
-                ),
+                    _NoticeRow(
+                      // Tanpa sesi, misalnya jawaban dua orang atas ajakan
+                      // jadi pengurus.
+                      key: ValueKey((n.kind, n.event?.id ?? (n.title, n.time))),
+                      notice: n,
+                      now: now,
+                    ),
+                  ],
+                ],
               ),
-            ],
-          ),
+            ),
+            if (card.folds)
+              _Fold(
+                open: _open,
+                label: _open ? 'Tutup' : 'Lihat $hidden kabar lagi',
+                contents: _open ? null : noticeContents(card.notices.skip(1)),
+                onTap: _toggle,
+              ),
+          ],
         ),
-      ],
+      ),
     );
   }
 }
@@ -419,66 +358,52 @@ class _NoticeRow extends StatelessWidget {
     final n = notice;
     void open() => context.push(n.route);
     return switch (n.kind) {
-      NoticeKind.session => _Rows(
-        gap: 12,
+      NoticeKind.session => NoticeRows(
         children: [
           _Sentence(n, now),
           _Answer(notice: n),
         ],
       ),
-      NoticeKind.unpaid || NoticeKind.reminder || NoticeKind.short => _Rows(
+      NoticeKind.unpaid ||
+      NoticeKind.reminder ||
+      NoticeKind.short => NoticeRows(
         gap: 10,
         children: [
           _Sentence(n, now),
-          // HP kecil atau huruf besar: tombolnya turun ke bawah nominal.
-          OverflowBar(
-            alignment: MainAxisAlignment.spaceBetween,
-            spacing: 10,
-            overflowSpacing: 10,
-            children: [
-              Text(
-                formatRupiah(n.amount),
-                softWrap: false,
-                style: YbText.score(size: 30, color: YbColors.onNight),
-              ),
-              _LimeButton(
-                label: n.kind == NoticeKind.short ? 'Bayar sisanya' : 'Bayar',
-                onPressed: open,
-              ),
-            ],
+          NoticeAmount(
+            amount: formatRupiah(n.amount),
+            button: NoticeButton(
+              label: n.kind == NoticeKind.short ? 'Bayar sisanya' : 'Bayar',
+              onPressed: open,
+            ),
           ),
         ],
       ),
-      NoticeKind.rejected => _Rows(
-        gap: 12,
+      NoticeKind.rejected => NoticeRows(
         children: [
           _Sentence(n, now),
-          _LimeButton(label: 'Kirim bukti baru', onPressed: open),
+          NoticeButton(label: 'Kirim bukti baru', onPressed: open),
         ],
       ),
-      NoticeKind.followUp => _Rows(
-        gap: 12,
+      NoticeKind.followUp => NoticeRows(
         children: [
           _Sentence(n, now),
           NightLineButton(label: 'Lihat PB tersimpan', onPressed: open),
         ],
       ),
-      NoticeKind.newOwner => _Rows(
-        gap: 12,
+      NoticeKind.newOwner => NoticeRows(
         children: [
           _Sentence(n, now),
           _OpenOwnPb(
             n,
-            button: (open) => _LimeButton(label: n.action!, onPressed: open),
+            button: (open) => NoticeButton(label: n.action!, onPressed: open),
           ),
         ],
       ),
-      NoticeKind.managerInvite => _Rows(
-        gap: 12,
+      NoticeKind.managerInvite => NoticeRows(
         children: [_Sentence(n, now), ManagerInviteAnswer(n.invite!)],
       ),
-      NoticeKind.managerAnswer when !n.answer!.accepted => _Rows(
-        gap: 12,
+      NoticeKind.managerAnswer when !n.answer!.accepted => NoticeRows(
         children: [
           _Sentence(n, now),
           _OpenOwnPb(
@@ -488,20 +413,32 @@ class _NoticeRow extends StatelessWidget {
           ),
         ],
       ),
-      NoticeKind.reschedule || NoticeKind.pbClosing => _Rows(
-        gap: 12,
+      NoticeKind.enrolled ||
+      NoticeKind.reschedule ||
+      NoticeKind.pbClosing => NoticeRows(
         children: [
           _Sentence(n, now),
           NightLineButton(label: 'Lihat jadwal', onPressed: open),
         ],
       ),
-      NoticeKind.pbSuspended => _Rows(
-        gap: 12,
+      NoticeKind.joinAccepted => NoticeRows(
+        children: [
+          _Sentence(n, now),
+          NoticeButton(label: 'Lihat jadwal', onPressed: open),
+        ],
+      ),
+      NoticeKind.joinDeclined => NoticeRows(
+        children: [
+          _Sentence(n, now),
+          NightLineButton(label: 'Buka profil PB', onPressed: open),
+        ],
+      ),
+      NoticeKind.pbSuspended => NoticeRows(
         children: [
           _Sentence(n, now),
           _OpenOwnPb(
             n,
-            button: (open) => _LimeButton(label: n.action!, onPressed: open),
+            button: (open) => NoticeButton(label: n.action!, onPressed: open),
           ),
         ],
       ),
@@ -515,20 +452,6 @@ class _NoticeRow extends StatelessWidget {
       ),
     };
   }
-}
-
-class _Rows extends StatelessWidget {
-  const _Rows({required this.gap, required this.children});
-
-  final double gap;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: gap,
-    children: children,
-  );
 }
 
 class _Sentence extends StatelessWidget {
@@ -601,25 +524,6 @@ class _OpenOwnPbState extends ConsumerState<_OpenOwnPb> {
   Widget build(BuildContext context) => widget.button(_opening ? null : _open);
 }
 
-class _LimeButton extends StatelessWidget {
-  const _LimeButton({required this.label, required this.onPressed});
-
-  final String label;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) => FilledButton(
-    style: FilledButton.styleFrom(
-      backgroundColor: YbColors.accent,
-      foregroundColor: YbColors.onAccent,
-      minimumSize: const Size(0, 44),
-      padding: const EdgeInsets.symmetric(horizontal: 22),
-    ),
-    onPressed: onPressed,
-    child: Text(label),
-  );
-}
-
 /// Dua tombol jawaban. Keduanya sama polosnya sampai salah satu ditekan,
 /// supaya tidak terlihat seolah sudah dijawab.
 class _Answer extends ConsumerStatefulWidget {
@@ -634,6 +538,35 @@ class _Answer extends ConsumerStatefulWidget {
 class _AnswerState extends ConsumerState<_Answer> {
   /// Jawaban yang sedang dikirim.
   Rsvp? _sending;
+
+  /// PB yang meminta bayar dulu membuka notanya, bukan langsung tercatat.
+  Future<void> _join() async {
+    final pbId = widget.notice.pbId;
+    final event = widget.notice.event!;
+    final m = ref
+        .read(membershipProvider)
+        .where((m) => m.pbId == pbId)
+        .firstOrNull;
+    if (m == null || m.payFirst(event.id) == 0) return _answer(Rsvp.ikut);
+    final pb = ref.read(pbByIdProvider(pbId)).value;
+    if (pb == null) {
+      unawaited(context.push(widget.notice.route));
+      return;
+    }
+    final notifier = ref.read(membershipProvider.notifier);
+    await joinWithPayment(
+      context,
+      pb: pb,
+      event: event,
+      memberId: m.memberId,
+      system: m.duesSystem,
+      fee: m.fee,
+      now: ref.read(nowProvider)(),
+      paymentInfo: m.paymentInfo,
+      onSend: (path) => notifier.joinPaid(pbId, event.id, path),
+      onWait: () => notifier.setRsvp(pbId, event.id, Rsvp.ikut),
+    );
+  }
 
   Future<void> _answer(Rsvp rsvp) async {
     if (_sending != null) return;
@@ -685,7 +618,11 @@ class _AnswerState extends ConsumerState<_Answer> {
         NightLineButton(
           label: label,
           chosen: _sending == rsvp,
-          onPressed: _sending == null ? () => _answer(rsvp) : null,
+          onPressed: _sending != null
+              ? null
+              : rsvp == Rsvp.ikut
+              ? _join
+              : () => _answer(rsvp),
         ),
     ];
     // HP kecil dengan huruf besar: ditumpuk, supaya tulisan salah satu tombol
@@ -694,7 +631,7 @@ class _AnswerState extends ConsumerState<_Answer> {
         MediaQuery.textScalerOf(context).scale(1) *
                 (390 / MediaQuery.sizeOf(context).width) >
             1.25) {
-      return _Rows(gap: 8, children: buttons);
+      return NoticeRows(gap: 8, children: buttons);
     }
     return Row(
       spacing: 8,

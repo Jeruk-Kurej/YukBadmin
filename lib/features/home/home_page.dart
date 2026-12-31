@@ -11,6 +11,7 @@ import '../../core/widgets/tour.dart' show TourBanner;
 import '../../core/widgets/yb_brand.dart';
 import '../../core/widgets/yb_widgets.dart';
 import '../account/manager_invite_card.dart';
+import '../account/notice_frame.dart' show NoticeBell;
 import '../account/state/notices.dart';
 import '../club/pages/membership_empty.dart';
 import '../club/data/club_models.dart';
@@ -225,7 +226,7 @@ class _HomeHero extends ConsumerWidget {
                 ),
               ),
               SizedBox(width: 12),
-              _NoticeBell(),
+              _PlayerBell(),
             ],
           ),
           const SizedBox(height: 18),
@@ -1122,33 +1123,16 @@ class _CommunitySection extends ConsumerWidget {
   }
 }
 
-/// Lonceng di kanan atas Beranda menuju Notifikasi. Angkanya jumlah
-/// notifikasi yang perlu tindakan.
-class _NoticeBell extends ConsumerWidget {
-  const _NoticeBell();
+/// Lonceng di kanan atas Beranda menuju Notifikasi.
+class _PlayerBell extends ConsumerWidget {
+  const _PlayerBell();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final count = ref
-        .watch(playerNoticesProvider)
-        .where((n) => n.needsAction)
-        .length;
-    return Badge(
-      isLabelVisible: count > 0,
-      backgroundColor: YbColors.accent,
-      textColor: YbColors.onAccent,
-      offset: const Offset(-2, 2),
-      label: Text(count > 9 ? '9+' : '$count'),
-      child: YbNightIconButton(
-        icon: count > 0
-            ? Icons.notifications_rounded
-            : Icons.notifications_none_rounded,
-        tooltip: count > 0 ? 'Notifikasi, $count perlu tindakan' : 'Notifikasi',
-        onPressed: () async {
-          if (!await requireLogin(context, 'melihat notifikasi')) return;
-          if (context.mounted) context.push('/notifikasi');
-        },
-      ),
-    );
-  }
+  Widget build(BuildContext context, WidgetRef ref) => NoticeBell(
+    count: ref.watch(playerNoticesProvider).where((n) => n.needsAction).length,
+    onPressed: () async {
+      if (!await requireLogin(context, 'melihat notifikasi')) return;
+      if (context.mounted) context.push('/notifikasi');
+    },
+  );
 }
