@@ -3,83 +3,111 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
+import '../../core/widgets/fit_text.dart' show YbFitLabel;
+import '../../core/widgets/half_sheet.dart' show YbSheetTitle;
 import '../pb/state/providers.dart' show sessionProvider;
-import 'state/auth_providers.dart' show afterLoginProvider;
+import 'login_page.dart' show GoogleButton;
+import 'state/auth_providers.dart' show AfterLogin, afterLoginProvider;
 
 /// Sudah masuk. Kalau belum (tamu), lembar ajakan masuk tampil dan hasilnya
 /// false, jadi pemanggil berhenti. Dipakai di setiap tindakan yang butuh akun:
 /// gabung PB, bayar, menghubungi toko, mendaftar lomba, dan sejenisnya.
 ///
-/// [destination] dibuka otomatis setelah tamu itu berhasil masuk.
+/// [destination] dibuka otomatis setelah tamu itu berhasil masuk, dan
+/// [savePb] langsung disimpan. [title] mengganti "Masuk untuk [reason]",
+/// dengan [leading] di kirinya.
 Future<bool> requireLogin(
   BuildContext context,
   String reason, {
   String? destination,
+  String? savePb,
+  String? title,
+  Widget? leading,
 }) async {
-  final signedIn =
-      ProviderScope.containerOf(context).read(sessionProvider) != null;
-  if (signedIn) return true;
+  final container = ProviderScope.containerOf(context);
+  if (container.read(sessionProvider) != null) return true;
+  final after = destination == null
+      ? null
+      : AfterLogin(destination, savePb: savePb);
   await showModalBottomSheet<void>(
     context: context,
     useRootNavigator: true,
     showDragHandle: true,
     isScrollControlled: true,
     useSafeArea: true,
-    builder: (sheet) =>
-        _LoginSheet(reason: reason, outer: context, destination: destination),
+    builder: (_) => _LoginSheet(
+      title: title ?? 'Masuk untuk $reason',
+      message: savePb != null
+          ? 'Masuk dulu, nanti langsung tersimpan.'
+          : after != null
+          ? 'Masuk dulu, nanti langsung terbuka.'
+          : 'Kamu butuh akun untuk ini.',
+      leading: leading,
+      onEmail: () {
+        container.read(afterLoginProvider.notifier).set(after);
+        context.push('/masuk/email');
+      },
+      onGoogle: () => container.read(afterLoginProvider.notifier).set(after),
+    ),
   );
   return false;
 }
 
 class _LoginSheet extends StatelessWidget {
   const _LoginSheet({
-    required this.reason,
-    required this.outer,
-    this.destination,
+    required this.title,
+    required this.message,
+    required this.onEmail,
+    required this.onGoogle,
+    this.leading,
   });
 
-  final String reason;
-  final BuildContext outer;
-  final String? destination;
+  final String title;
+  final String message;
+  final VoidCallback onEmail;
+  final VoidCallback onGoogle;
+  final Widget? leading;
 
   @override
-  Widget build(BuildContext context) {
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('Masuk untuk $reason', style: YbText.display(size: 22)),
-            const SizedBox(height: 8),
-            Text(
-              'Fitur ini hanya tersedia bagi pengguna yang memiliki akun.',
-              style: YbText.body(color: YbColors.muted),
+  Widget build(BuildContext context) => SafeArea(
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          YbSheetTitle(title, subtitle: message, leading: leading),
+          const SizedBox(height: 12),
+          GoogleButton(
+            before: () {
+              onGoogle();
+              Navigator.of(context).pop();
+            },
+          ),
+          const SizedBox(height: 10),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(54),
             ),
-            const SizedBox(height: 20),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(52),
-              ),
-              onPressed: () {
-                ProviderScope.containerOf(context)
-                    .read(afterLoginProvider.notifier)
-                    .set(destination);
-                Navigator.of(context).pop();
-                outer.push('/masuk');
-              },
-              child: const Text('Masuk atau buat akun'),
+            onPressed: () {
+              Navigator.of(context).pop();
+              onEmail();
+            },
+            icon: const Icon(Icons.mail_outline_rounded, size: 20),
+            label: const YbFitLabel('Masuk dengan email'),
+          ),
+          const SizedBox(height: 4),
+          TextButton(
+            style: TextButton.styleFrom(
+              minimumSize: const Size(44, 48),
+              foregroundColor: YbColors.muted,
+              textStyle: YbText.body(size: 14, weight: FontWeight.w600),
             ),
-            const SizedBox(height: 6),
-            TextButton(
-              style: TextButton.styleFrom(minimumSize: const Size(44, 48)),
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Nanti saja'),
-            ),
-          ],
-        ),
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Nanti saja'),
+          ),
+        ],
       ),
-    );
-  }
+    ),
+  );
 }

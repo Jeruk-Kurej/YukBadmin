@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/widgets/tab_back.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../../account/state/account_deletion.dart' show leftoverFilesProvider;
+import '../state/admin_waiting.dart';
 
 /// Mode Admin. Tab Ringkasan ditambahkan saat fiturnya selesai.
 class AdminShell extends ConsumerWidget {
@@ -55,6 +56,7 @@ class AdminShell extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     ref.watch(leftoverFilesProvider);
+    final waiting = ref.watch(adminWaitingProvider);
     return YbTabBack(
       shell: shell,
       child: Scaffold(
@@ -64,6 +66,12 @@ class AdminShell extends ConsumerWidget {
         bottomNavigationBar: YbTabBar(
           tabs: _tabs,
           currentIndex: shell.currentIndex,
+          badges: {
+            if (waiting.pbs > 0) 1: YbTabBadge.count(waiting.pbs),
+            if (waiting.competitions > 0)
+              2: YbTabBadge.count(waiting.competitions),
+            if (waiting.shops > 0) 3: YbTabBadge.count(waiting.shops),
+          },
           onTap: (i) =>
               shell.goBranch(i, initialLocation: i == shell.currentIndex),
         ),

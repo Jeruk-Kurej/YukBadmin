@@ -14,15 +14,32 @@ import 'legend_card.dart';
 /// Tahukah Kamu? memakai [FactCard]. Tips tanpa nama legenda memakai kartu
 /// biasa: topik, judul, ringkasan, lalu penulisnya.
 class ArticleCard extends StatelessWidget {
-  const ArticleCard({super.key, required this.article, required this.width});
+  const ArticleCard({
+    super.key,
+    required this.article,
+    required this.width,
+    this.height = 330,
+    this.alone = false,
+  });
 
   final Article article;
   final double width;
 
+  /// Lihat [LegendTipCard.height] dan [LegendTipCard.alone].
+  final double height;
+  final bool alone;
+
   @override
   Widget build(BuildContext context) {
     final a = article;
-    if (a.isLegend) return LegendTipCard(article: a, width: width);
+    if (a.isLegend) {
+      return LegendTipCard(
+        article: a,
+        width: width,
+        height: height,
+        alone: alone,
+      );
+    }
     if (a.kind == ArticleKind.edukasi) {
       return FactCard(article: a, width: width);
     }
@@ -102,7 +119,7 @@ class ArticleCarouselSection extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 20),
           child: YbSectionTitle(
             kind.label,
             action: 'Lihat semua',
@@ -119,7 +136,7 @@ class ArticleCarouselSection extends ConsumerWidget {
   }
 }
 
-/// Kartu pemain yang digeser. Lebih ramping dan tinggi dari [FactCard].
+/// Kartu legenda yang digeser. Lebih ramping dan tinggi dari [FactCard].
 class _TipCarousel extends StatelessWidget {
   const _TipCarousel(this.articles);
 
@@ -127,12 +144,11 @@ class _TipCarousel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Huruf besar butuh kartu lebih lebar supaya judulnya muat dua baris.
     final large = MediaQuery.textScalerOf(context).scale(1) > 1.2;
     return YbAutoCarousel(
       itemCount: articles.length,
       itemWidth: (viewport) =>
-          (viewport * (large ? 0.7 : 0.56)).clamp(190.0, large ? 280.0 : 230.0),
+          (viewport * 0.78).clamp(220.0, large ? 320.0 : 304.0),
       itemBuilder: (_, i, width, _) =>
           ArticleCard(article: articles[i], width: width),
     );
@@ -154,7 +170,7 @@ class _FactCarousel extends StatelessWidget {
     // Tempat untuk bayangan padat kartunya.
     bottomRoom: 6,
     itemWidth: (viewport) => articles.length == 1
-        ? viewport - YbAutoCarousel.inset * 2 - 3
+        ? viewport - YbAutoCarousel.inset * 2 - FactCardShape.shadow
         : viewport - YbAutoCarousel.inset - 12 - _peek,
     itemBuilder: (_, i, width, _) =>
         FactCard(article: articles[i], width: width),

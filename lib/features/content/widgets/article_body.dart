@@ -6,12 +6,14 @@ import '../../../app/theme.dart';
 import '../data/article_text.dart';
 import '../data/content_models.dart' show Article;
 import 'article_blocks.dart';
+import 'fact_items.dart' show FactItems;
 import 'legend_quote.dart';
 import 'marked_text.dart';
 
 /// Isi artikel, disusun supaya intinya langsung ketemu: kalimat pembuka yang
 /// besar, papan bernomor (Tips Legenda) atau daftar istilah (Tahukah Kamu?),
-/// kotak keliru dan benar, lalu ucapan aslinya. Teksnya bisa dipilih.
+/// kotak keliru dan benar, lalu ucapan aslinya. Papan dan ucapannya selebar
+/// layar, selebihnya berjarak 20 dari tepi. Teksnya bisa dipilih.
 class ArticleBody extends StatelessWidget {
   const ArticleBody(this.body, {super.key, this.legend, this.replace});
 
@@ -41,17 +43,29 @@ class ArticleBody extends StatelessWidget {
         children: [
           for (final (i, part) in parts.indexed) ...[
             if (i > 0) SizedBox(height: _gap(parts[i - 1], part)),
-            part,
+            if (_wide(part))
+              part
+            else
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: part,
+              ),
           ],
         ],
       ),
     );
   }
 
-  /// Judul menempel ke isinya dan menjauh dari bagian sebelumnya.
+  /// Bagian yang latarnya selebar layar.
+  static bool _wide(Widget part) =>
+      part is TipBoard || part is LegendQuote || part is FactItems;
+
+  /// Judul menempel ke isinya dan menjauh dari bagian sebelumnya. Dua bagian
+  /// selebar layar saling menempel.
   static double _gap(Widget above, Widget below) => switch ((above, below)) {
-    (ArticleTitle(), _) => 10,
-    (_, ArticleTitle()) => 28,
+    _ when _wide(above) && _wide(below) => 0,
+    (ArticleTitle(), _) => 6,
+    (_, ArticleTitle()) => 22,
     (MarkedText(), MarkedText()) => 14,
     _ => 22,
   };
@@ -131,15 +145,12 @@ class ArticleBody extends StatelessWidget {
 
   Widget _paragraph(String text, {bool opening = false}) {
     if (opening && text.length <= _shortest) {
-      return MarkedText(
-        text,
-        style: YbText.body(size: 19, weight: FontWeight.w600, height: 1.42),
-      );
+      return MarkedText(text, style: YbText.body(size: 18, height: 1.5));
     }
     final word = _opening.stringMatch(text);
     return MarkedText(
       word == null ? text : '**$word**${text.substring(word.length)}',
-      style: YbText.body(size: 16, height: 1.55),
+      style: YbText.body(size: 16, height: 1.5),
     );
   }
 }

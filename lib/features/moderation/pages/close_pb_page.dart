@@ -7,7 +7,6 @@ import '../../../core/widgets/yb_widgets.dart';
 import '../../manage/data/manage_models.dart' show formatLongDate;
 import '../../manage/pages/managers_page.dart' show HandOverPb;
 import '../../manage/state/manage_providers.dart';
-import '../../pb/pages/pb_avatar.dart';
 import '../../pb_plus/pb_plus_providers.dart' show pbPlusStatusProvider;
 import '../data/moderation.dart';
 import '../state/moderation_providers.dart';
@@ -29,13 +28,9 @@ class ClosePbPage extends ConsumerWidget {
     return ClosePage(
       title: 'Hapus PB',
       name: pb.name,
-      place: '${pb.venue}, ${pb.district}',
-      avatar: PbAvatar(name: pb.name, pb: pb, size: 48),
-      numbers: [
-        ('${state.members.length}', 'Member'),
-        ('${state.events.length}', 'Sesi'),
-        ('$dues', 'Catatan iuran'),
-      ],
+      contents:
+          '${state.members.length} member · ${state.events.length} sesi · '
+          '$dues catatan iuran',
       before: [
         if (blocked)
           YbCard(

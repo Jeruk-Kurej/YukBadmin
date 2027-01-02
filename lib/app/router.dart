@@ -49,6 +49,7 @@ import '../features/manage/pages/dues_page.dart';
 import '../features/manage/pages/dues_system_page.dart';
 import '../features/manage/pages/dues_note_page.dart';
 import '../features/manage/pages/import_page.dart';
+import '../features/manage/pages/dashboard_page.dart';
 import '../features/manage/pages/manage_shell.dart';
 import '../features/manage/pages/manager_notices_page.dart';
 import '../features/manage/pages/managers_page.dart';
@@ -58,6 +59,7 @@ import '../features/manage/pages/refunds_page.dart';
 import '../features/manage/pages/register_pb_page.dart';
 import '../features/manage/pages/reminder_page.dart' show ReminderPage;
 import '../features/manage/pages/attendance_page.dart';
+import '../features/manage/pages/session_page.dart';
 import '../features/manage/pages/sessions_page.dart';
 import '../features/manage/pages/usage_page.dart';
 import '../features/manage/state/manage_providers.dart';
@@ -67,6 +69,12 @@ import '../features/location/pages/location_page.dart';
 import '../features/pb/pages/saved_page.dart';
 import '../features/pb/pages/search_page.dart';
 import '../features/pb/state/providers.dart';
+import '../features/shop/pages/customer_detail_pages.dart';
+import '../features/shop/pages/customer_forms.dart';
+import '../features/shop/pages/customers_page.dart';
+import '../features/shop/pages/product_form_page.dart';
+import '../features/shop/pages/shop_review_page.dart';
+import '../features/shop/pages/customer_widgets.dart' show ShopProPage;
 import '../features/shop/pages/shop_form.dart';
 import '../features/shop/pages/shop_pages.dart';
 import '../features/shop/pages/shop_plan_page.dart';
@@ -465,6 +473,53 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/toko-saya/statistik',
         builder: (_, _) => const ShopStatsPage(),
       ),
+      _Route(
+        path: '/toko-saya/saran',
+        builder: (_, _) => const ShopAdvicePage(),
+      ),
+      _Route(
+        path: '/toko-saya/pengajuan',
+        builder: (_, _) => const ShopReviewPage(),
+      ),
+      _Route(path: '/toko-saya/pro', builder: (_, _) => const ShopProPage()),
+      _Route(
+        path: '/toko-saya/cari-pelanggan',
+        builder: (_, _) => const CustomerSearchPage(),
+      ),
+      _Route(
+        path: '/toko-saya/menunggu/baru',
+        builder: (_, _) => const WaitFormPage(),
+      ),
+      _Route(
+        path: '/toko-saya/servis/baru',
+        builder: (_, state) =>
+            ServiceFormPage(customerId: state.uri.queryParameters['pelanggan']),
+      ),
+      _Route(
+        path: '/toko-saya/servis/:id',
+        builder: (_, state) =>
+            ServiceDetailPage(serviceId: state.pathParameters['id']!),
+      ),
+      _Route(
+        path: '/toko-saya/servis/:id/ubah',
+        builder: (_, state) =>
+            ServiceFormPage(serviceId: state.pathParameters['id']),
+      ),
+      _Route(
+        path: '/toko-saya/pelanggan/:id',
+        builder: (_, state) =>
+            CustomerPage(customerId: state.pathParameters['id']!),
+      ),
+      _Route(
+        path: '/toko-saya/pelanggan/:id/ubah',
+        builder: (_, state) =>
+            CustomerFormPage(customerId: state.pathParameters['id']!),
+      ),
+      _Route(
+        path: '/toko-saya/pelanggan/:id/pembelian',
+        builder: (_, state) =>
+            PurchaseFormPage(customerId: state.pathParameters['id']!),
+      ),
       StatefulShellRoute.indexedStack(
         pageBuilder: (_, state, shell) =>
             _page(state, ShopShell(shell: shell), tabs: true),
@@ -474,6 +529,14 @@ final routerProvider = Provider<GoRouter>((ref) {
               _Route(
                 path: '/toko-saya/produk',
                 builder: (_, _) => const ShopProductsPage(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              _Route(
+                path: '/toko-saya/pelanggan',
+                builder: (_, _) => const CustomersPage(),
               ),
             ],
           ),
@@ -544,6 +607,15 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/member/:id',
         builder: (_, state) =>
             MemberFormPage(memberId: state.pathParameters['id']),
+      ),
+      _Route(
+        path: '/sesi/:id',
+        builder: (_, state) =>
+            SessionPage(eventId: state.pathParameters['id']!),
+      ),
+      _Route(
+        path: '/sesi/:id/ikut',
+        builder: (_, state) => GoingPage(eventId: state.pathParameters['id']!),
       ),
       _Route(
         path: '/sesi/:id/kehadiran',
@@ -658,13 +730,19 @@ final routerProvider = Provider<GoRouter>((ref) {
       }
       return;
     }
-    if (location != '/beranda' ||
+    // Masih di layar yang mengarahkan ke Beranda sendiri setelah selesai.
+    if (location.startsWith('/masuk') ||
+        location.startsWith('/preferensi') ||
+        location.startsWith('/lokasi') ||
         ref.read(pendingPreferencesProvider) ||
         ref.read(signingInProvider)) {
       return;
     }
     ref.read(afterLoginProvider.notifier).set(null);
-    router.push(destination);
+    if (destination.savePb case final pbId?) {
+      ref.read(savedProvider.notifier).add(pbId);
+    }
+    router.push(destination.location);
   });
   router.routerDelegate.addListener(openAfterLogin);
   ref.listen(signingInProvider, (_, _) => openAfterLogin());

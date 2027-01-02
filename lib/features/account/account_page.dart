@@ -7,8 +7,9 @@ import '../../app/platform.dart';
 import '../../app/theme.dart';
 import '../../app/theme_mode.dart';
 import '../../app/tours.dart';
+import '../../core/widgets/covers.dart' show PbCover;
 import '../../core/widgets/discard_guard.dart';
-import '../../core/widgets/fit_text.dart' show YbFitText;
+import '../../core/widgets/fit_text.dart';
 import '../../core/widgets/yb_brand.dart';
 import '../../core/widgets/yb_widgets.dart';
 import '../../core/widgets/photo.dart' show YbPhoto, changePhoto;
@@ -16,21 +17,26 @@ import '../../core/widgets/pull_down.dart'
     show ybPullDownDivider, ybPullDownMenuStyle;
 import '../admin/pages/admin_summary.dart';
 import '../admin/state/admin_providers.dart';
+import 'invite_art.dart';
 import 'manager_invite_card.dart' show ManagerInviteCards;
 import 'state/avatar.dart';
+import '../club/data/club_models.dart' show memberDues;
 import '../club/state/club_providers.dart';
+import '../gear/data/gear_models.dart' show GearCategory, Shop;
+import '../gear/pages/product_art.dart';
 import '../gear/state/gear_providers.dart';
-import '../competition/data/competition_models.dart' show shortDate;
 import '../pb_plus/pb_plus_models.dart';
 import '../pb_plus/pb_plus_providers.dart';
-import '../shop/pages/shop_plan_page.dart' show ShopPlanRow;
-import '../manage/data/manage_models.dart' show DuesSystemLabel;
+import '../shop/data/shop_offer.dart' show ShopOffer, latestPaidOffer;
+import '../shop/pages/shop_plan_page.dart' show ShopPlanRow, shopPlanSummary;
+import '../manage/data/manage_models.dart' show DuesSystemLabel, formatLongDate;
 import '../manage/pages/pb_picker.dart';
 import '../manage/pages/manage_widgets.dart'
     show FieldError, LabeledField, confirmDestructive;
 import '../manage/state/manage_providers.dart';
 import '../pb/data/pb_models.dart';
 import '../pb/pages/level_guide.dart';
+import '../pb/pages/pb_card.dart' show pbBandShade;
 import '../auth/state/auth_providers.dart' show authServiceProvider, nameError;
 import '../pb/state/providers.dart';
 import '../moderation/pages/close_shop_page.dart' show ShopStanding;
@@ -58,14 +64,16 @@ class AccountPage extends ConsumerWidget {
     final profilePublic = ref.watch(profilePublicProvider);
     final shareInterest = ref.watch(shareInterestProvider);
     final isAdmin = ref.watch(isAdminProvider).value ?? false;
+    final pbs = ref.watch(myPbsProvider);
+    final ownsPb =
+        pbs.where((p) => p.id == manage.pb?.id).firstOrNull?.owner ?? true;
     if (user == null && mode == AccountMode.player) {
       return const _GuestAccount();
     }
 
-    final days = prefs.weekdays.toList()..sort();
-    final dayText = days.isEmpty
-        ? 'hari belum dipilih'
-        : days.map((d) => dayShort[d]).join(', ');
+    final unpaid = ref
+        .watch(membershipProvider)
+        .fold(0, (n, m) => n + memberDues(m.events, m.memberId).unpaid.length);
 
     // Ganti mode tetap di tab Akun, supaya tidak terasa dilempar ke tempat lain.
     void switchTo(AccountMode target) => switch (target) {
@@ -125,7 +133,13 @@ class AccountPage extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             YbArcHero(
-              depth: 26,
+              // Baris gantinya sudah membawa ruang sentuh di bawahnya.
+              padding: EdgeInsets.fromLTRB(
+                20,
+                12,
+                20,
+                modeOptions.length < 2 || mode == AccountMode.player ? 20 : 4,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -179,36 +193,45 @@ class AccountPage extends ConsumerWidget {
                     ],
                   ),
                   if (mode == AccountMode.player) ...[
-                    const SizedBox(height: 14),
-                    _LevelPanel(prefs.playLevel),
+                    SizedBox(height: modeOptions.length < 2 ? 20 : 4),
+                    _LevelPanel(prefs),
                   ],
-                  const SizedBox(height: 4),
                 ],
               ),
             ),
+            if (mode == AccountMode.manager)
+              if (manage.pb case final pb?)
+                _PbBand(pb: pb, plan: ref.watch(pbPlusStatusProvider).value),
+            if (mode == AccountMode.shop)
+              if (shop.shop case final s?)
+                _ShopBand(
+                  shop: s,
+                  products: shop.products.length,
+                  plan: shopPlanSummary(shop, ref.watch(nowProvider)()),
+                  offers: shop.offers,
+                ),
             _PageBody(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              padding: const EdgeInsets.symmetric(horizontal: 20),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (mode == AccountMode.player &&
                       user != null &&
                       !user.emailVerified) ...[
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 16),
                     _VerifyBanner(email: user.email),
                   ],
-                  const ManagerInviteCards(padding: EdgeInsets.only(top: 12)),
-                  const SizedBox(height: 24),
+                  const ManagerInviteCards(padding: EdgeInsets.only(top: 16)),
+                  const SizedBox(height: 18),
                   ...switch (mode) {
                     AccountMode.player => [
                       YbSectionTitle('Aktivitas saya'),
                       const SizedBox(height: 10),
                       YbGroup(
-                        look: YbCardLook.edged,
                         children: [
                           YbListRow(
                             key: TourKeys.accountClub,
-                            icon: Icons.calendar_today_outlined,
+                            icon: Icons.calendar_month_outlined,
                             title: 'PB-ku',
                             subtitle: clubCount == 0
                                 ? 'PB tempat kamu jadi member atau pengurus'
@@ -218,13 +241,19 @@ class AccountPage extends ConsumerWidget {
                           YbListRow(
                             icon: Icons.receipt_long_outlined,
                             title: 'Riwayat transaksi',
-                            subtitle: 'Iuran yang sudah dan belum dibayar',
+                            subtitle: 'Semua iuranmu',
+                            tag: unpaid == 0
+                                ? null
+                                : YbStatusText(
+                                    '$unpaid belum',
+                                    tone: YbTagTone.warning,
+                                  ),
                             onTap: () => context.push('/riwayat'),
                           ),
                           YbListRow(
                             icon: Icons.campaign_outlined,
                             title: 'Lombaku',
-                            subtitle: 'Promosikan lomba dan lihat statusnya',
+                            subtitle: 'Lihat status pengajuanmu',
                             onTap: () => context.push('/lombaku'),
                           ),
                           YbListRow(
@@ -238,7 +267,11 @@ class AccountPage extends ConsumerWidget {
                           YbListRow(
                             icon: Icons.tune_rounded,
                             title: 'Preferensi main',
-                            subtitle: [?prefs.area, dayText].join(' · '),
+                            subtitle: [
+                              'Level ${prefs.playLevel.label}',
+                              if (prefs.weekdays.isNotEmpty)
+                                dayList(prefs.weekdays),
+                            ].join(', '),
                             onTap: () => context.push('/preferensi/ubah'),
                           ),
                           YbListRow(
@@ -251,16 +284,15 @@ class AccountPage extends ConsumerWidget {
                       ),
                     ],
                     AccountMode.manager => [
-                      YbSectionTitle(manage.pb?.name ?? 'PB-mu'),
+                      const YbSectionTitle('PB ini'),
                       const SizedBox(height: 10),
                       YbGroup(
-                        look: YbCardLook.edged,
                         children: [
                           YbListRow(
                             icon: Icons.swap_horiz_rounded,
                             title: 'Ganti PB',
-                            subtitle: ref.watch(myPbsProvider).length > 1
-                                ? '${ref.watch(myPbsProvider).length} PB yang kamu urus'
+                            subtitle: pbs.length > 1
+                                ? '${pbs.length} PB yang kamu urus'
                                 : 'Atau daftarkan PB baru',
                             onTap: () => showPbPicker(context),
                           ),
@@ -271,20 +303,21 @@ class AccountPage extends ConsumerWidget {
                             onTap: () => context.push('/kelola/profil'),
                           ),
                           YbListRow(
-                            icon: Icons.account_balance_wallet_outlined,
-                            title: 'Sistem iuran',
-                            subtitle: manage.duesSystem.summary(
-                              manage.pb?.feePerSession ?? 0,
-                            ),
-                            onTap: () => context.push('/kelola/sistem-iuran'),
-                          ),
-                          YbListRow(
+                            key: TourKeys.profileManagers,
                             icon: Icons.groups_outlined,
                             title: 'Pengurus PB',
                             subtitle: manage.helpers == 0
                                 ? 'Baru kamu sendiri'
                                 : 'Kamu dan ${manage.helpers} pengurus lain',
                             onTap: () => context.push('/kelola/pengurus'),
+                          ),
+                          YbListRow(
+                            icon: Icons.account_balance_wallet_outlined,
+                            title: 'Sistem iuran',
+                            subtitle: manage.duesSystem.summary(
+                              manage.pb?.feePerSession ?? 0,
+                            ),
+                            onTap: () => context.push('/kelola/sistem-iuran'),
                           ),
                           YbListRow(
                             icon: Icons.bolt_rounded,
@@ -294,17 +327,32 @@ class AccountPage extends ConsumerWidget {
                             ),
                             onTap: () => context.push('/kelola/paket'),
                           ),
-                          YbListRow(
-                            icon: Icons.campaign_outlined,
-                            title: 'Lombaku',
-                            subtitle: 'Promosikan lomba dan lihat statusnya',
-                            onTap: () => context.push('/lombaku'),
-                          ),
+                          // Hanya pemiliknya, dan belum sedang dihapus.
+                          if (ownsPb && manage.pb?.deleteAt == null)
+                            YbListRow(
+                              icon: YbDeleteButton.icon,
+                              title: 'Hapus PB',
+                              subtitle: 'Bisa dibatalkan selama 7 hari.',
+                              onTap: () => context.push('/kelola/hapus-pb'),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 26),
+                      const YbSectionTitle('Lainnya'),
+                      const SizedBox(height: 10),
+                      YbGroup(
+                        children: [
                           YbListRow(
                             icon: Icons.visibility_outlined,
                             title: 'Lihat sebagai member',
                             subtitle: 'Coba tampilan member PB-mu',
                             onTap: () => context.push('/kelola/lihat-member'),
+                          ),
+                          YbListRow(
+                            icon: Icons.campaign_outlined,
+                            title: 'Lombaku',
+                            subtitle: 'Lihat status pengajuanmu',
+                            onTap: () => context.push('/lombaku'),
                           ),
                           YbListRow(
                             icon: Icons.play_circle_outline_rounded,
@@ -318,27 +366,12 @@ class AccountPage extends ConsumerWidget {
                         ],
                       ),
                     ],
-                    AccountMode.admin => [
-                      const AdminSummaryCard(),
-                      const SizedBox(height: 16),
-                      YbGroup(
-                        look: YbCardLook.edged,
-                        children: [
-                          YbListRow(
-                            icon: Icons.receipt_long_outlined,
-                            title: 'Riwayat pembayaran',
-                            subtitle: 'Lomba, paket toko, dan PB Plus',
-                            onTap: () => context.push('/admin/pembayaran'),
-                          ),
-                        ],
-                      ),
-                    ],
+                    AccountMode.admin => [const AdminSummaryCard()],
                     AccountMode.shop => [
                       const ShopStanding(),
-                      YbSectionTitle(shop.shop?.name ?? 'Tokomu'),
+                      const YbSectionTitle('Toko ini'),
                       const SizedBox(height: 10),
                       YbGroup(
-                        look: YbCardLook.edged,
                         children: [
                           YbListRow(
                             icon: Icons.storefront_outlined,
@@ -350,7 +383,6 @@ class AccountPage extends ConsumerWidget {
                           if (shop.shop?.deleteAt == null)
                             YbListRow(
                               icon: YbDeleteButton.icon,
-                              iconTone: YbTagTone.error,
                               title: 'Hapus toko',
                               subtitle: 'Akunmu tetap ada.',
                               onTap: () => context.push('/toko-saya/hapus'),
@@ -365,36 +397,22 @@ class AccountPage extends ConsumerWidget {
                     if (!manage.hasPb) ...[
                       _RoleInvite(
                         key: roleKey,
-                        icon: Icons.groups_outlined,
+                        art: const CourtArtMini(),
                         title: 'Punya PB sendiri?',
                         subtitle: 'Atur member, jadwal, iuran',
                         semanticLabel: 'Punya PB sendiri? Daftarkan PB',
-                        background: YbColors.night,
-                        foreground: YbColors.onNight,
-                        accent: YbColors.accent,
-                        onAccent: YbColors.onAccent,
-                        // Aksen limau di bayangan, tepi ikon, dan net supaya
-                        // setema dengan kartu toko di atas latar biru malam.
-                        shadow: YbColors.accent,
-                        iconEdge: YbColors.accent,
-                        net: true,
-                        netColor: YbColors.accent.withValues(alpha: 0.35),
+                        night: true,
                         onTap: () => context.push('/daftar-pb'),
                       ),
                       const SizedBox(height: 10),
                     ],
                     if (!shop.hasShop)
                       _RoleInvite(
-                        icon: Icons.storefront_outlined,
+                        art: const GripArtMini(),
                         title: 'Punya toko perlengkapan?',
                         subtitle: 'Tampilkan produkmu di YukBadmin',
                         semanticLabel:
                             'Punya toko perlengkapan? Ajukan kerja sama',
-                        background: YbColors.accent,
-                        foreground: YbColors.onAccent,
-                        accent: YbColors.onAccent,
-                        onAccent: YbColors.accent,
-                        net: true,
                         onTap: () => context.push('/daftar-toko'),
                       ),
                   ],
@@ -403,54 +421,22 @@ class AccountPage extends ConsumerWidget {
                     YbSectionTitle('Privasi'),
                     const SizedBox(height: 10),
                     YbGroup(
-                      look: YbCardLook.edged,
                       children: [
-                        YbSwitchTile(
-                          // Ruang lega di dalam kartu stiker, setara baris
-                          // daftar lain.
-                          contentPadding: const EdgeInsets.fromLTRB(
-                            16,
-                            14,
-                            12,
-                            14,
-                          ),
+                        _PrivacySwitch(
+                          title: 'Profilku terlihat member lain',
+                          note: 'Nama, level, dan kecamatan. Kontak tetap rahasia.',
                           value: profilePublic,
-                          onChanged: (v) =>
-                              ref.read(profilePublicProvider.notifier).set(v),
-                          title: Text(
-                            'Profilku terlihat member lain',
-                            style: YbText.body(
-                              size: 16,
-                              weight: FontWeight.w600,
-                            ),
-                          ),
-                          subtitle: Text(
-                            'Nama, level, dan kecamatanmu. Kontak tetap rahasia.',
-                            style: YbText.body(size: 13, color: YbColors.muted),
-                          ),
+                          onChanged: ref
+                              .read(profilePublicProvider.notifier)
+                              .set,
                         ),
-                        YbSwitchTile(
-                          contentPadding: const EdgeInsets.fromLTRB(
-                            16,
-                            14,
-                            12,
-                            14,
-                          ),
+                        _PrivacySwitch(
+                          title: 'Toko boleh tahu minatku',
+                          note: 'Nama dan jumlah tekan saja. Email, nomor HP, dan PB tidak dibagikan.',
                           value: shareInterest,
-                          onChanged: (v) =>
-                              ref.read(shareInterestProvider.notifier).set(v),
-                          title: Text(
-                            'Izinkan toko melihat produk yang kamu minati',
-                            style: YbText.body(
-                              size: 16,
-                              weight: FontWeight.w600,
-                            ),
-                          ),
-                          subtitle: Text(
-                            'Toko hanya melihat namamu dan jumlah tekan. '
-                            'Email, nomor HP, dan PB-mu tidak dibagikan.',
-                            style: YbText.body(size: 13, color: YbColors.muted),
-                          ),
+                          onChanged: ref
+                              .read(shareInterestProvider.notifier)
+                              .set,
                         ),
                       ],
                     ),
@@ -459,20 +445,10 @@ class AccountPage extends ConsumerWidget {
                   YbSectionTitle('Tampilan'),
                   const SizedBox(height: 10),
                   YbSegmented<ThemeMode>(
-                    options: [
-                      (
-                        ThemeMode.system,
-                        'Sistem',
-                        ybIos
-                            ? Icons.phone_iphone_rounded
-                            : Icons.smartphone_rounded,
-                      ),
-                      const (
-                        ThemeMode.light,
-                        'Terang',
-                        Icons.light_mode_outlined,
-                      ),
-                      const (ThemeMode.dark, 'Gelap', Icons.dark_mode_outlined),
+                    options: const [
+                      (ThemeMode.system, 'Ikut HP', null),
+                      (ThemeMode.light, 'Terang', null),
+                      (ThemeMode.dark, 'Gelap', null),
                     ],
                     selected: themeMode,
                     onChanged: (m) =>
@@ -485,9 +461,9 @@ class AccountPage extends ConsumerWidget {
                     const SizedBox(height: 10),
                     YbSegmented<YbLook>(
                       options: const [
-                        (YbLook.system, 'Sistem', Icons.smartphone_rounded),
-                        (YbLook.ios, 'iOS', Icons.phone_iphone_rounded),
-                        (YbLook.android, 'Android', Icons.android_rounded),
+                        (YbLook.system, 'Ikut HP', null),
+                        (YbLook.ios, 'iOS', null),
+                        (YbLook.android, 'Android', null),
                       ],
                       selected: ref.watch(lookProvider),
                       onChanged: (look) =>
@@ -495,17 +471,15 @@ class AccountPage extends ConsumerWidget {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Khusus admin dan hanya di HP ini. App dimulai ulang '
-                      'dengan gaya yang dipilih.',
+                      'Hanya di HP ini. App akan dimulai ulang.',
                       style: YbText.body(size: 13, color: YbColors.muted),
                     ),
                   ],
-                  const SizedBox(height: 28),
-                  OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size.fromHeight(52),
+                  const SizedBox(height: 16),
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size.fromHeight(48),
                       foregroundColor: YbColors.error,
-                      side: BorderSide(color: YbColors.line),
                     ),
                     onPressed: () async {
                       final ok = await confirmDestructive(
@@ -519,10 +493,8 @@ class AccountPage extends ConsumerWidget {
                       // mulai bersih tanpa menghapus apa pun.
                       ref.read(sessionProvider.notifier).signOut();
                     },
-                    icon: const Icon(Icons.logout_rounded, size: 20),
-                    label: const Text('Keluar'),
+                    child: const Text('Keluar'),
                   ),
-                  const SizedBox(height: 8),
                   // Lebih tenang dari Keluar supaya tidak tertukar. Akunnya
                   // baru dihapus di halaman berikutnya.
                   TextButton(
@@ -568,8 +540,159 @@ typedef _ModeOption = ({
 /// Keterangan baris Paket PB di Akun.
 String _planSubtitle(PbPlusStatus? status) {
   if (status == null) return 'Gratis atau PB Plus';
-  if (status.plus) return 'PB Plus sampai ${shortDate(status.planUntil!)}';
-  return 'PB Gratis · ${status.activeMembers} dari ${status.memberLimit} member aktif';
+  if (status.plus) return 'PB Plus sampai ${formatLongDate(status.planUntil!)}';
+  return 'PB Gratis';
+}
+
+/// PB yang sedang diurus, selebar layar di bawah kepala: sampulnya, namanya,
+/// dan paketnya. Ditekan untuk melihat halamannya seperti pemain.
+class _PbBand extends StatelessWidget {
+  const _PbBand({required this.pb, required this.plan});
+
+  final Pb pb;
+
+  /// Null selama belum terbaca.
+  final PbPlusStatus? plan;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    hint: 'Lihat halaman PB',
+    child: Material(
+      color: YbBrand.courtDeep,
+      clipBehavior: Clip.hardEdge,
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: ExcludeSemantics(child: PbCover(pb: pb, showLamps: false)),
+          ),
+          Positioned.fill(child: DecoratedBox(decoration: pbBandShade())),
+          InkWell(
+            onTap: () => context.push('/pb/${pb.id}'),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 96),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          YbFitText(
+                            pb.name,
+                            minSize: 22,
+                            maxLines: 2,
+                            style: YbText.score(size: 29, color: Colors.white),
+                          ),
+                          if (plan case final plan?)
+                            Text(
+                              '${plan.plus ? 'PB Plus' : 'PB Gratis'} · '
+                              '${plan.activeMembers} dari '
+                              '${plan.memberLimit} member aktif',
+                              style: YbText.body(size: 13, color: Colors.white),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Text(
+                      'Lihat',
+                      style: YbText.body(
+                        size: 13,
+                        weight: FontWeight.w600,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// Toko yang sedang dikelola, di bawah kepala Akun.
+class _ShopBand extends StatelessWidget {
+  const _ShopBand({
+    required this.shop,
+    required this.products,
+    required this.plan,
+    required this.offers,
+  });
+
+  final Shop shop;
+  final int products;
+  final ({String text, bool needsAction}) plan;
+  final List<ShopOffer> offers;
+
+  @override
+  Widget build(BuildContext context) {
+    final running = plan.needsAction ? null : latestPaidOffer(offers);
+    final shown = products.clamp(0, shop.maxProducts);
+    return Semantics(
+      button: true,
+      hint: 'Lihat halaman toko',
+      child: Material(
+        color: YbColors.isDark ? YbBrand.nightRaised : YbBrand.nightOut,
+        child: InkWell(
+          onTap: () => context.push('/toko/${shop.id}'),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+            child: Row(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: SizedBox.square(
+                    dimension: 64,
+                    child: YbPhoto(
+                      path: shop.logoPath ?? shop.coverPath,
+                      thumb: true,
+                      fallback: const ProductArt(category: GearCategory.raket),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      YbFitText(
+                        shop.name,
+                        minSize: 18,
+                        maxLines: 2,
+                        style: YbText.score(size: 25, color: YbColors.onNight),
+                      ),
+                      Text(
+                        running == null
+                            ? plan.text
+                            : 'Paket ${running.plan.label} · $shown dari '
+                                  '${shop.maxProducts} produk',
+                        style: YbText.body(size: 13, color: YbColors.onNight),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Text(
+                  'Lihat',
+                  style: YbText.body(
+                    size: 13,
+                    weight: FontWeight.w600,
+                    color: YbColors.onNight,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// Nama, email, dan mode di kepala Akun. Tombol pensil membuka lembar ubah
@@ -587,7 +710,6 @@ class _NameBlock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final soft = YbColors.onNight.withValues(alpha: 0.75);
     return Row(
       crossAxisAlignment: mode == null
           ? CrossAxisAlignment.center
@@ -603,17 +725,20 @@ class _NameBlock extends StatelessWidget {
               ),
               YbFitText(
                 email,
-                style: YbText.body(size: 14, color: soft),
-                minSize: 14,
+                style: YbText.body(size: 13, color: YbBrand.nightMuted),
+                minSize: 12,
                 maxLines: 2,
               ),
-              if (mode case final mode?) ...[const SizedBox(height: 8), mode],
+              ?mode,
             ],
           ),
         ),
-        YbNightIconButton(
-          icon: Icons.edit_outlined,
+        IconButton(
+          icon: Icon(Icons.edit_outlined, size: 22, color: YbColors.onNight),
           tooltip: 'Ubah nama',
+          alignment: Alignment.centerRight,
+          padding: EdgeInsets.zero,
+          constraints: BoxConstraints(minWidth: ybMinTap, minHeight: ybMinTap),
           onPressed: () => showModalBottomSheet<void>(
             context: context,
             isScrollControlled: true,
@@ -692,7 +817,7 @@ class _NameSheetState extends ConsumerState<_NameSheet> {
       child: SafeArea(
         top: false,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 24, 16, 20),
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
           child: Form(
             key: _form,
             child: Column(
@@ -738,101 +863,153 @@ class _NameSheetState extends ConsumerState<_NameSheet> {
   }
 }
 
-/// Level pemain di antara tujuh level, dengan artinya. Hurufnya tidak berdiri
-/// sendiri: "F" saja mudah terbaca sebagai nilai jelek, padahal artinya
-/// langkah pertama.
+/// Level pemain sebesar papan skor, dengan artinya, lokasi, dan hari mainnya.
+/// Hurufnya tidak berdiri sendiri: "F" saja mudah terbaca sebagai nilai jelek,
+/// padahal artinya langkah pertama.
 class _LevelPanel extends StatelessWidget {
-  const _LevelPanel(this.level);
+  const _LevelPanel(this.prefs);
 
-  final Level level;
+  final PlayerPreferences prefs;
 
   @override
   Widget build(BuildContext context) {
-    final soft = YbText.body(
-      size: 12,
-      color: YbColors.onNight.withValues(alpha: 0.75),
-    );
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
-      decoration: BoxDecoration(
-        color: YbBrand.nightGlow.withValues(alpha: 0.7),
-        borderRadius: BorderRadius.circular(YbRadius.lg),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Wrap: di layar sempit berhuruf besar panduannya turun sebaris.
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 12,
-            children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 7),
+    final level = prefs.playLevel;
+    final compact = ybCompact(context);
+    final area = prefs.area ?? '';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            ExcludeSemantics(
+              child: Container(
+                width: compact ? 66 : 92,
+                height: compact ? 76 : 106,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: YbColors.accent,
+                  borderRadius: BorderRadius.circular(YbRadius.lg),
+                ),
                 child: Text(
-                  'Level ${level.label}',
-                  style: YbText.hero(size: 24, color: YbColors.onNight),
+                  level.label,
+                  textScaler: TextScaler.noScaling,
+                  style: YbText.score(
+                    size: compact ? 68 : 96,
+                    color: YbColors.onAccent,
+                  ).copyWith(height: 0.9),
                 ),
               ),
-              InkWell(
-                onTap: () => showLevelGuide(context, highlight: level),
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(minHeight: ybMinTap),
-                  child: Align(
-                    widthFactor: 1,
-                    heightFactor: 1,
-                    child: Text(
-                      'Panduan level ›',
-                      style: YbText.body(
-                        size: 13,
-                        weight: FontWeight.w600,
-                        color: YbColors.accent,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          Text(
-            levelDescription(level),
-            style: YbText.body(
-              size: 14,
-              color: YbColors.onNight.withValues(alpha: 0.85),
             ),
-          ),
-          const SizedBox(height: 12),
-          Semantics(
-            label:
-                'Urutan level dari F untuk pemula sampai S untuk atlet. '
-                'Levelmu ${level.label}.',
-            excludeSemantics: true,
-            child: Column(
-              children: [
-                LevelScale(from: level),
-                const SizedBox(height: 5),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Flexible(child: Text('Pemula', style: soft)),
-                    const SizedBox(width: 12),
-                    Flexible(
-                      child: Text(
-                        'Atlet',
-                        textAlign: TextAlign.end,
-                        style: soft,
+            SizedBox(width: compact ? 14 : 18),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Wrap: di layar sempit berhuruf besar tautannya turun
+                  // sebaris.
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 12,
+                    children: [
+                      Text(
+                        'Level ${level.label}',
+                        style: YbText.display(
+                          size: 20,
+                          color: YbColors.onNight,
+                        ),
                       ),
+                      InkWell(
+                        onTap: () => showLevelGuide(context, highlight: level),
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(minHeight: ybMinTap),
+                          child: Align(
+                            widthFactor: 1,
+                            heightFactor: 1,
+                            child: Text(
+                              'Arti level',
+                              style: YbText.body(
+                                size: 13,
+                                weight: FontWeight.w600,
+                                color: YbColors.accent,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  Text(
+                    levelMeanings[level]!.$2,
+                    style: YbText.body(size: 13, color: YbBrand.nightMuted),
+                  ),
+                  if (area.isNotEmpty) ...[
+                    const SizedBox(height: 9),
+                    _fact(Icons.place_outlined, area),
+                  ],
+                  if (prefs.weekdays.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    _fact(
+                      Icons.calendar_month_outlined,
+                      dayList(prefs.weekdays),
                     ),
                   ],
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-        ],
-      ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        Semantics(
+          label:
+              'Urutan level dari F untuk pemula sampai S untuk atlet. '
+              'Levelmu ${level.label}.',
+          excludeSemantics: true,
+          child: LevelScale(level),
+        ),
+      ],
     );
   }
+
+  Widget _fact(IconData icon, String text) => Row(
+    children: [
+      Icon(icon, size: 17, color: YbColors.accent),
+      const SizedBox(width: 7),
+      Expanded(
+        child: Text(
+          text,
+          style: YbText.body(size: 13, color: YbColors.onNight),
+        ),
+      ),
+    ],
+  );
+}
+
+/// Satu sakelar di kartu Privasi.
+class _PrivacySwitch extends StatelessWidget {
+  const _PrivacySwitch({
+    required this.title,
+    required this.note,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final String title;
+  final String note;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) => YbSwitchTile(
+    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+    value: value,
+    onChanged: onChanged,
+    title: Text(title, style: YbText.body(size: 15, weight: FontWeight.w600)),
+    subtitle: Padding(
+      padding: const EdgeInsets.only(top: 2),
+      child: Text(note, style: YbText.body(size: 13, color: YbColors.muted)),
+    ),
+  );
 }
 
 /// Mode akun sekarang, sekaligus tombol untuk menggantinya. Mode jarang
@@ -923,34 +1100,27 @@ class _ModeSwitch extends StatelessWidget {
         label: 'Ganti mode, sekarang ${current?.title ?? '-'}',
         excludeSemantics: true,
         onTap: () => menu.isOpen ? menu.close() : menu.open(),
-        child: OutlinedButton(
-          style: OutlinedButton.styleFrom(
-            foregroundColor: YbColors.onNight,
-            // Tema bawaan memberi latar putih; di atas biru malam tombol ini
-            // kapsul kaca supaya teks putihnya terbaca.
-            backgroundColor: Colors.white.withValues(alpha: 0.1),
-            side: BorderSide(color: Colors.white.withValues(alpha: 0.3)),
-            minimumSize: Size(0, ybMinTap),
-            padding: const EdgeInsets.fromLTRB(14, 0, 8, 0),
-          ),
-          onPressed: () => menu.isOpen ? menu.close() : menu.open(),
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(current?.icon ?? Icons.swap_horiz_rounded, size: 18),
-                const SizedBox(width: 6),
-                Text(
-                  current?.title ?? 'Mode',
-                  style: YbText.body(
-                    size: 14,
-                    weight: FontWeight.w600,
-                    color: YbColors.onNight,
+        child: InkWell(
+          onTap: () => menu.isOpen ? menu.close() : menu.open(),
+          child: Container(
+            constraints: BoxConstraints(minHeight: ybMinTap),
+            padding: const EdgeInsets.only(top: 2),
+            alignment: Alignment.topLeft,
+            child: Text.rich(
+              TextSpan(
+                text: 'Mode ${current?.title ?? '-'}',
+                children: [
+                  TextSpan(
+                    text: '  Ganti',
+                    style: TextStyle(color: YbColors.accent),
                   ),
-                ),
-                const Icon(Icons.arrow_drop_down_rounded, size: 22),
-              ],
+                ],
+              ),
+              style: YbText.body(
+                size: 13,
+                weight: FontWeight.w600,
+                color: YbColors.onNight,
+              ),
             ),
           ),
         ),
@@ -1004,8 +1174,8 @@ class _VerifyBanner extends StatelessWidget {
   }
 }
 
-/// Foto profil di hero Akun. Ditekan untuk mengambil, memilih, atau
-/// menghapus foto; tanpa foto tampil inisial.
+/// Foto profil. Ditekan untuk mengambil, memilih, atau menghapus foto; tanpa
+/// foto tampil inisial.
 class _AvatarButton extends ConsumerWidget {
   const _AvatarButton({required this.initials});
 
@@ -1016,14 +1186,12 @@ class _AvatarButton extends ConsumerWidget {
     final avatar = ref.watch(avatarProvider);
     final initialsView = Container(
       alignment: Alignment.center,
-      color: YbBrand.nightRaised,
+      color: YbColors.accent,
+      // Kotaknya tidak ikut membesar, jadi hurufnya juga tidak.
       child: Text(
         initials,
-        style: YbText.body(
-          size: 20,
-          weight: FontWeight.w800,
-          color: YbColors.onNight,
-        ),
+        textScaler: TextScaler.noScaling,
+        style: YbText.score(size: 27, color: YbColors.onAccent),
       ),
     );
 
@@ -1056,51 +1224,14 @@ class _AvatarButton extends ConsumerWidget {
       onTap: edit,
       child: GestureDetector(
         onTap: edit,
-        child: SizedBox(
-          width: 64,
-          height: 64,
-          child: Stack(
-            children: [
-              Container(
-                width: 60,
-                height: 60,
-                clipBehavior: Clip.antiAlias,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: YbColors.onNight.withValues(alpha: 0.55),
-                    width: 2,
-                  ),
-                ),
-                child: ClipOval(
-                  child: avatar == null
-                      ? initialsView
-                      : YbPhoto(
-                          path: avatar,
-                          fallback: initialsView,
-                          thumb: true,
-                        ),
-                ),
-              ),
-              Positioned(
-                right: 0,
-                bottom: 0,
-                child: Container(
-                  width: 24,
-                  height: 24,
-                  decoration: BoxDecoration(
-                    color: YbColors.surface,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: YbColors.night, width: 2),
-                  ),
-                  child: Icon(
-                    Icons.photo_camera_outlined,
-                    size: 13,
-                    color: YbColors.ink,
-                  ),
-                ),
-              ),
-            ],
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(15),
+          child: SizedBox(
+            width: 64,
+            height: 64,
+            child: avatar == null
+                ? initialsView
+                : YbPhoto(path: avatar, fallback: initialsView, thumb: true),
           ),
         ),
       ),
@@ -1108,140 +1239,95 @@ class _AvatarButton extends ConsumerWidget {
   }
 }
 
-/// Ajakan mendaftar peran baru (PB atau toko). Bentuknya sama supaya terbaca
-/// sebagai satu kelompok dengan pola net; warnanya berbeda supaya gampang
-/// dibedakan: toko limau, PB biru malam beraksen limau.
+/// Ajakan mendaftar peran baru: PB di biru malam berbayangan limau, toko di
+/// limau berbayangan gelap.
 class _RoleInvite extends StatelessWidget {
   const _RoleInvite({
     super.key,
-    required this.icon,
+    required this.art,
     required this.title,
     required this.subtitle,
     required this.semanticLabel,
-    required this.background,
-    required this.foreground,
-    required this.accent,
-    required this.onAccent,
     required this.onTap,
-    this.net = false,
-    this.netColor,
-    this.shadow,
-    this.iconEdge,
+    this.artWidth = 84,
+    this.night = false,
   });
 
-  final IconData icon;
+  final Widget art;
+  final double artWidth;
   final String title;
   final String subtitle;
   final String semanticLabel;
-  final Color background;
-  final Color foreground;
-
-  /// Warna bulatan panah dan isinya.
-  final Color accent;
-  final Color onAccent;
   final VoidCallback onTap;
-  final bool net;
 
-  /// Warna garis net; bawaannya samar dari [foreground].
-  final Color? netColor;
-
-  /// Warna bayangan padat dan tepi kotak ikon; bawaannya tepi stiker biasa.
-  final Color? shadow;
-  final Color? iconEdge;
+  /// Biru malam, bukan limau.
+  final bool night;
 
   @override
   Widget build(BuildContext context) {
+    final ink = night ? YbColors.onNight : YbColors.onAccent;
     return Semantics(
       button: true,
       label: semanticLabel,
       excludeSemantics: true,
       onTap: onTap,
       child: Container(
-        margin: const EdgeInsets.only(right: 3, bottom: 5),
-        decoration: YbDepth.pop(background).copyWith(
-          boxShadow: shadow == null
-              ? null
-              : [BoxShadow(color: shadow!, offset: const Offset(3, 5))],
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Stack(
-          children: [
-            if (net)
-              Positioned.fill(
-                child: netColor == null
-                    ? YbNetPattern(color: foreground.withValues(alpha: 0.07))
-                    // Net berwarna hanya di sisi kanan dan memudar ke kiri,
-                    // supaya tidak menabrak tulisan.
-                    : YbNetPattern(color: netColor!, fadeInFrom: 0.45),
-              ),
-            Material(
-              type: MaterialType.transparency,
-              child: InkWell(
-                onTap: onTap,
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 44,
-                        height: 44,
-                        decoration:
-                            YbDepth.pop(
-                              YbColors.surface,
-                              radius: YbRadius.md,
-                              offset: Offset.zero,
-                            ).copyWith(
-                              border: iconEdge == null
-                                  ? null
-                                  : Border.all(color: iconEdge!, width: 2.5),
-                            ),
-                        child: Icon(icon, color: YbColors.ink, size: 24),
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            YbFitText(
-                              title,
-                              style: YbText.display(
-                                size: 16,
-                                color: foreground,
-                              ),
-                              minSize: 16,
-                              maxLines: 4,
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              subtitle,
-                              style: YbText.body(
-                                size: 13,
-                                color: foreground.withValues(alpha: 0.8),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Container(
-                        width: 32,
-                        height: 32,
-                        decoration: BoxDecoration(
-                          color: accent,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          Icons.arrow_forward_rounded,
-                          size: 18,
-                          color: onAccent,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+        margin: const EdgeInsets.only(right: 4, bottom: 4),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(YbRadius.lg),
+          boxShadow: [
+            BoxShadow(
+              color: night ? YbColors.accent : YbDepth.popEdge,
+              offset: const Offset(4, 4),
             ),
           ],
+        ),
+        child: Material(
+          color: night ? YbColors.night : YbColors.accent,
+          borderRadius: BorderRadius.circular(YbRadius.lg),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: ybCompact(context) ? artWidth * 0.7 : artWidth,
+                    child: art,
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        YbFitText(
+                          title,
+                          style: YbText.display(size: 16, color: ink),
+                          minSize: 14,
+                          maxLines: 4,
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          subtitle,
+                          style: YbText.body(
+                            size: 13,
+                            color: night ? YbBrand.nightMuted : ink,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: 22,
+                    color: night ? YbColors.accent : ink,
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -1263,10 +1349,6 @@ class _GuestAccount extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             YbArcHero(
-              depth: 26,
-              // Teks tamu hanya dua baris, jadi sisi bawah busur yang
-              // melengkung ke atas di tepi kiri hampir menyentuh kalimat.
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -1288,25 +1370,23 @@ class _GuestAccount extends ConsumerWidget {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
+              padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
               child: _RoleInvite(
-                icon: Icons.person_add_alt_1_outlined,
+                art: Icon(
+                  Icons.person_add_alt_1_outlined,
+                  size: 30,
+                  color: YbColors.accent,
+                ),
+                artWidth: 34,
                 title: 'Masuk atau buat akun',
                 subtitle: 'Gabung PB, bayar iuran, ikut lomba',
                 semanticLabel: 'Masuk atau buat akun',
-                background: YbColors.night,
-                foreground: YbColors.onNight,
-                accent: YbColors.accent,
-                onAccent: YbColors.onAccent,
-                shadow: YbColors.accent,
-                iconEdge: YbColors.accent,
-                net: true,
-                netColor: YbColors.accent.withValues(alpha: 0.35),
+                night: true,
                 onTap: () => context.push('/masuk'),
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
+              padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
               child: YbGroup(
                 children: [
                   YbListRow(

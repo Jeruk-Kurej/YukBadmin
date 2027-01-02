@@ -139,9 +139,13 @@ class ManagerInviteAnswer extends ConsumerStatefulWidget {
     this.invite, {
     super.key,
     this.back = Colors.transparent,
+    this.onNight = true,
   });
 
   final ManagerInvite invite;
+
+  /// False di kartu terang, misalnya di Notifikasi.
+  final bool onNight;
 
   /// Lihat [NightLineButton.back].
   final Color back;
@@ -202,12 +206,25 @@ class _ManagerInviteAnswerState extends ConsumerState<ManagerInviteAnswer> {
     children: [
       for (final (accept, label) in [(true, 'Terima'), (false, 'Tolak')])
         Expanded(
-          child: NightLineButton(
-            label: label,
-            chosen: _sending == accept,
-            back: widget.back,
-            onPressed: _sending == null ? () => _answer(accept) : null,
-          ),
+          child: widget.onNight
+              ? NightLineButton(
+                  label: label,
+                  chosen: _sending == accept,
+                  back: widget.back,
+                  onPressed: _sending == null ? () => _answer(accept) : null,
+                )
+              : FilledButton(
+                  style: accept
+                      ? null
+                      : FilledButton.styleFrom(
+                          backgroundColor: YbColors.quiet,
+                          foregroundColor: YbColors.ink,
+                        ),
+                  onPressed: _sending == null ? () => _answer(accept) : null,
+                  child: _sending == accept
+                      ? const YbLoading(radius: 10)
+                      : Text(label),
+                ),
         ),
     ],
   );

@@ -205,7 +205,7 @@ class _Gallery extends ConsumerWidget {
       controller: controller,
       slivers: [
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
           sliver: SliverToBoxAdapter(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -234,7 +234,6 @@ class _Gallery extends ConsumerWidget {
           ),
           AsyncValue(hasError: true) => _note(
             YbEmptyState(
-              look: YbCardLook.soft,
               icon: Icons.cloud_off_outlined,
               title: 'Galeri gagal dimuat',
               message: 'Periksa koneksi internet, lalu coba lagi.',
@@ -245,7 +244,6 @@ class _Gallery extends ConsumerWidget {
           AsyncValue(value: final names?) when names.isNotEmpty => _grid(names),
           _ => _note(
             const YbEmptyState(
-              look: YbCardLook.soft,
               icon: Icons.photo_library_outlined,
               title: 'Galerinya masih kosong',
               message: 'Pakai foto sendiri dulu.',
@@ -257,12 +255,12 @@ class _Gallery extends ConsumerWidget {
   }
 
   Widget _note(Widget child) => SliverPadding(
-    padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+    padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
     sliver: SliverToBoxAdapter(child: child),
   );
 
   Widget _grid(List<String> names) => SliverPadding(
-    padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+    padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
     sliver: SliverGrid.builder(
       gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
         maxCrossAxisExtent: 130,

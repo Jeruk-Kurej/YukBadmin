@@ -468,28 +468,12 @@ List<PlayerNotice> playerNotices(
 String _hm(DateTime t) =>
     '${t.hour.toString().padLeft(2, '0')}.${t.minute.toString().padLeft(2, '0')}';
 
-/// Kabar sampai seminggu terakhir. Yang lebih lama turun ke bawah garis, dan
-/// jeda lebih jauh dari ini memisahkan kartu.
+/// Kabar sampai seminggu terakhir. Yang lebih lama turun ke bawah garis.
 const _week = Duration(days: 7);
 
-/// Kabar berurutan dari satu PB: satu kartu di halaman Notifikasi.
-class NoticeCard {
-  NoticeCard._(PlayerNotice first) : notices = [first];
-
-  /// Dari yang paling baru, tidak pernah kosong.
-  final List<PlayerNotice> notices;
-
-  PlayerNotice get latest => notices.first;
-  String get pbId => latest.pbId;
-
-  /// Tiga kabar atau lebih dilipat: hanya [latest] yang langsung terlihat.
-  bool get folds => notices.length > 2;
-}
-
-/// Susunan halaman Notifikasi, dari kabar paling baru. Kabar dari PB yang sama
-/// jadi satu kartu selama tidak diselingi PB lain dan jedanya tidak lebih dari
-/// seminggu.
-({List<NoticeCard> recent, List<NoticeCard> older}) noticeCards(
+/// Susunan halaman Notifikasi, dari kabar paling baru. Yang lewat seminggu
+/// dipisah ke `older`.
+({List<PlayerNotice> recent, List<PlayerNotice> older}) noticeOrder(
   List<PlayerNotice> notices,
   DateTime now,
 ) {
@@ -502,20 +486,14 @@ class NoticeCard {
       final byPb = a.pbId.compareTo(b.pbId);
       return byPb != 0 ? byPb : sessionStart(b).compareTo(sessionStart(a));
     });
-  final recent = <NoticeCard>[];
-  final older = <NoticeCard>[];
-  for (final n in sorted) {
-    final section = now.difference(n.arrived) > _week ? older : recent;
-    final card = section.lastOrNull;
-    if (card != null &&
-        card.pbId == n.pbId &&
-        card.notices.last.arrived.difference(n.arrived) <= _week) {
-      card.notices.add(n);
-    } else {
-      section.add(NoticeCard._(n));
-    }
-  }
-  return (recent: recent, older: older);
+  bool old(PlayerNotice n) => now.difference(n.arrived) > _week;
+  return (
+    recent: [
+      for (final n in sorted)
+        if (!old(n)) n,
+    ],
+    older: sorted.where(old).toList(),
+  );
 }
 
 /// "baru saja", "3 jam lalu", "2 hari lalu", atau tanggalnya kalau sudah lewat
@@ -531,6 +509,29 @@ String ageText(DateTime t, DateTime now) {
   if (d <= _week) return '${d.inDays}\u00A0hari lalu';
   final date = '${t.day}\u00A0${monthNames[t.month - 1].substring(0, 3)}';
   return t.year == now.year ? date : '$date ${t.year}';
+}
+
+/// Judul ajakan main: "Besok latihan rutin jam 08.00." lalu pertanyaannya.
+({String when, String ask}) inviteTitle(SessionEvent e, DateTime now) => (
+  when:
+      '${_nearDay(e.start, now)} ${_inSentence(e.title)} '
+      'jam\u00A0${_hm(e.start)}.',
+  ask: e.isFull ? 'Kuotanya penuh, mau masuk daftar tunggu?' : 'Bisa ikut?',
+);
+
+/// Status iuran di kartunya: sudah telat berapa hari, kurang bayar, atau batas
+/// bayarnya.
+String dueTitle(PlayerNotice n, DateTime now) {
+  if (n.kind == NoticeKind.short) return 'Kurang bayar';
+  final late = n.deadline!.lateDays(now);
+  return late == null ? 'Bayar sebelum ${n.deadline!.label}' : lateTitle(late);
+}
+
+/// Untuk apa iurannya: "Latihan rutin Rabu, 30 Desember 2026".
+String dueNote(PlayerNotice n) {
+  if (n.dues.length > 1) return '${n.dues.length}\u00A0sesi';
+  final e = n.event!;
+  return '${e.title} ${formatFullDate(e.start)}';
 }
 
 /// Kalimat satu kabar. `overdue` menyambung kalimatnya dan ditonjolkan: sudah
@@ -674,32 +675,4 @@ String _nearDay(DateTime day, DateTime now) {
     2 => 'Lusa',
     _ => formatFullDate(day),
   };
-}
-
-/// Isi kabar yang dilipat: "1 iuran belum dibayar, 1 ajakan main". Yang perlu
-/// dibayar disebut lebih dulu.
-String noticeContents(Iterable<PlayerNotice> notices) {
-  int count(Set<NoticeKind> kinds) =>
-      notices.where((n) => kinds.contains(n.kind)).length;
-  return [
-    for (final (kinds, label) in const [
-      ({NoticeKind.unpaid, NoticeKind.reminder}, 'iuran belum dibayar'),
-      ({NoticeKind.short}, 'transfer kurang'),
-      ({NoticeKind.rejected}, 'bukti perlu diganti'),
-      ({NoticeKind.session}, 'ajakan main'),
-      ({NoticeKind.enrolled}, 'kabar diikutkan main'),
-      ({NoticeKind.reschedule}, 'jadwal berubah'),
-      ({NoticeKind.pbSuspended}, 'PB dinonaktifkan'),
-      ({NoticeKind.pbClosing}, 'PB akan dihapus'),
-      ({NoticeKind.paid}, 'iuran lunas'),
-      ({NoticeKind.followUp}, 'PB belum membalas'),
-      ({NoticeKind.newOwner}, 'serah terima PB'),
-      ({NoticeKind.managerInvite}, 'ajakan jadi pengurus'),
-      ({NoticeKind.managerAnswer}, 'jawaban ajakan'),
-      ({NoticeKind.joinAccepted}, 'permintaan diterima'),
-      ({NoticeKind.joinDeclined}, 'permintaan ditolak'),
-    ])
-      // Angka dan kata pertamanya tidak terpisah baris.
-      if (count(kinds) case final n when n > 0) '$n\u00A0$label',
-  ].join(', ');
 }

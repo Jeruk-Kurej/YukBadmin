@@ -1,16 +1,17 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
-import '../../../core/widgets/comic.dart';
-import '../../../core/widgets/fit_text.dart' show ybFitSize;
+import '../../../core/widgets/fit_text.dart' show YbFitLabel, ybFitSize;
 import '../../../core/widgets/photo.dart' show YbPhoto;
 import '../../../core/widgets/shared.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../data/content_models.dart';
 
 /// Kartu Tahukah Kamu?, satu bentuk untuk Beranda, Perlengkapan, dan halaman
-/// daftar: pertanyaannya di panel limau dengan tombol jawabannya, foto
+/// daftar: pertanyaannya di panel limau dengan ajakan melihat jawabannya, foto
 /// artikelnya di balik sekat miring. Tanpa foto, ikon topiknya di biru malam.
 class FactCard extends StatelessWidget {
   const FactCard({super.key, required this.article, required this.width});
@@ -34,19 +35,18 @@ class FactCard extends StatelessWidget {
             onTap: open,
             child: YbShared.custom(
               tag: tag,
-              child: YbComicCard(
-                onTap: open,
-                child: CustomPaint(
-                  painter: YbPanelPainter(
-                    split: shape.split,
-                    slant: FactCardShape.slant,
-                    gutter: FactCardShape.gutter,
-                  ),
+              child: DecoratedBox(
+                decoration: FactCardShape.card,
+                child: Material(
+                  color: Colors.transparent,
+                  borderRadius: BorderRadius.circular(FactCardShape.radius),
+                  clipBehavior: Clip.antiAlias,
                   child: Stack(
+                    // Kartu yang disamakan tingginya ikut penuh.
                     fit: StackFit.passthrough,
                     children: [
                       Positioned(
-                        left: shape.photoLeft,
+                        left: shape.foot,
                         right: 0,
                         top: 0,
                         bottom: 0,
@@ -56,6 +56,12 @@ class FactCard extends StatelessWidget {
                         ),
                       ),
                       FactQuestion(article: a, shape: shape),
+                      Positioned.fill(
+                        child: Material(
+                          color: Colors.transparent,
+                          child: InkWell(onTap: open),
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -80,40 +86,48 @@ class FactCardShape {
   factory FactCardShape.of(BuildContext context, double cardWidth) {
     final scaler = MediaQuery.textScalerOf(context);
     final large = scaler.scale(1) > 1.2;
-    final width = cardWidth - edge * 2;
+    final width = cardWidth;
     return FactCardShape._(
       width: width,
       large: large,
       // Muat judul empat baris, supaya semua kartu di daftar sama tinggi.
-      minHeight:
-          _pad * 2 +
-          scaler.scale(12) * 1.4 +
-          _topicGap +
-          _titleSize(context, large, width) * 1.15 * 4 +
-          _buttonGap +
-          scaler.scale(14) * 1.4 +
-          _buttonPad * 2,
+      minHeight: math.max(
+        196,
+        _pad * 2 +
+            _titleSize(context, large, width) * _titleLine * 4 +
+            _buttonGap +
+            scaler.scale(14) * 1.4,
+      ),
     );
   }
 
-  /// Jarak isi dari tepi luar [YbComicCard]: garis tepinya dan sela di
-  /// dalamnya.
-  static const edge = 3.0;
-  static const slant = 0.06;
-  static const gutter = 5.0;
+  static const radius = 14.0;
 
-  static const _pad = 18.0;
-  static const _topicGap = 6.0;
-  static const _buttonGap = 14.0;
-  static const _buttonPad = 9.0;
+  /// Bayangan padatnya di kanan dan bawah.
+  static const shadow = 4.0;
 
-  static TextStyle _titleStyle(bool large, double width) => YbText.display(
-    size: large || width < 300 ? 17 : 20,
-    color: YbColors.onAccent,
+  /// Kartu limau dengan bayangan padat, tanpa garis tepi.
+  static BoxDecoration get card => BoxDecoration(
+    color: YbPalette.light.accent,
+    borderRadius: BorderRadius.circular(radius),
+    boxShadow: [
+      BoxShadow(color: YbDepth.popEdge, offset: const Offset(shadow, shadow)),
+    ],
   );
 
-  static double _split(bool large) => large ? 0.7 : 0.64;
-  static double _side(bool large) => large ? 14 : 18;
+  static const _pad = 16.0;
+  static const _buttonGap = 14.0;
+  static const _titleLine = 1.16;
+
+  static TextStyle _titleStyle(bool large, double width) => YbText.display(
+    size: large || width < 300 ? 17 : 21,
+    color: YbColors.onAccent,
+    height: _titleLine,
+  );
+
+  /// Bagian lebar panel limau di tepi bawah. Huruf besar butuh panel yang
+  /// lebih lebar.
+  static double _split(bool large) => large ? 0.64 : 1.25 / 2.25;
 
   /// Ukuran judul dalam piksel layar. Kata sepanjang "shuttlecock?" harus utuh
   /// di panelnya, jadi judul mengecil kalau huruf HP sangat besar. Dihitung
@@ -127,7 +141,7 @@ class FactCardShape {
     context,
     ['shuttlecock?', ...text.split(' ')],
     _titleStyle(large, width),
-    width * _split(large) - _side(large) * 2,
+    width * _split(large) - _pad - _right,
     min: 14,
   );
 
@@ -139,16 +153,16 @@ class FactCardShape {
   final bool large;
   final double minHeight;
 
-  double get split => _split(large);
+  /// Jarak tulisan dari ujung bawah sekatnya.
+  static const _right = 8.0;
 
-  /// Ujung atas dan bawah sekat miringnya.
-  double get top => width * (split + slant / 2);
-  double get foot => width * (split - slant / 2);
+  /// Ujung atas dan bawah sekat miringnya. Fotonya terpotong 17 persen.
+  double get foot => width * _split(large);
+  double get top => foot + (width - foot) * 0.17;
   double get lean => top - foot;
-  double get photoLeft => foot + gutter / 2;
 }
 
-/// Topik, pertanyaan, dan tombolnya di panel limau.
+/// Pertanyaan dan ajakannya di panel limau.
 class FactQuestion extends StatelessWidget {
   const FactQuestion({super.key, required this.article, required this.shape});
 
@@ -159,17 +173,16 @@ class FactQuestion extends StatelessWidget {
   Widget build(BuildContext context) {
     final a = article;
     final large = shape.large;
-    final side = FactCardShape._side(large);
     return ConstrainedBox(
       constraints: BoxConstraints(minHeight: shape.minHeight),
       child: Padding(
         padding: EdgeInsets.fromLTRB(
-          side,
           FactCardShape._pad,
-          shape.width * (1 - shape.split) + side,
+          FactCardShape._pad,
+          shape.width - shape.foot + FactCardShape._right,
           FactCardShape._pad,
         ),
-        // Topik di atas dan tombol di bawah, supaya letaknya sama di semua
+        // Judul di atas dan ajakan di bawah, supaya letaknya sama di semua
         // kartu walau panjang judulnya berbeda.
         child: Column(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -177,80 +190,47 @@ class FactQuestion extends StatelessWidget {
           children: [
             Padding(
               padding: const EdgeInsets.only(bottom: FactCardShape._buttonGap),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _LimeTopic(a.topic),
-                  const SizedBox(height: FactCardShape._topicGap),
-                  Text(
+              child: Text(
+                a.title,
+                style: FactCardShape._titleStyle(large, shape.width).copyWith(
+                  fontSize: FactCardShape._titleSize(
+                    context,
+                    large,
+                    shape.width,
                     a.title,
-                    style: FactCardShape._titleStyle(large, shape.width)
-                        .copyWith(
-                          fontSize: FactCardShape._titleSize(
-                            context,
-                            large,
-                            shape.width,
-                            a.title,
-                          ),
-                        ),
-                    textScaler: TextScaler.noScaling,
-                    maxLines: 6,
-                    overflow: TextOverflow.ellipsis,
                   ),
-                ],
+                ),
+                textScaler: TextScaler.noScaling,
+                maxLines: 6,
+                overflow: TextOverflow.ellipsis,
               ),
             ),
-            Container(
-              padding: EdgeInsets.symmetric(
-                horizontal: large ? 12 : 16,
-                vertical: FactCardShape._buttonPad,
-              ),
-              decoration: BoxDecoration(
-                color: YbColors.night,
-                borderRadius: BorderRadius.circular(YbRadius.pill),
-              ),
-              child: Text(
-                a.isQuestion ? 'Lihat jawaban' : 'Baca faktanya',
-                style: YbText.body(
-                  size: 14,
-                  weight: FontWeight.w700,
-                  color: YbColors.onNight,
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: YbFitLabel(
+                    a.isQuestion ? 'Lihat jawabannya' : 'Baca faktanya',
+                    style: YbText.body(
+                      size: 14,
+                      weight: FontWeight.w600,
+                      color: YbColors.onAccent,
+                    ),
+                  ),
                 ),
-              ),
+                const SizedBox(width: 2),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  size: 20,
+                  color: YbColors.onAccent,
+                ),
+              ],
             ),
           ],
         ),
       ),
     );
   }
-}
-
-/// Topik di atas pertanyaan.
-class _LimeTopic extends StatelessWidget {
-  const _LimeTopic(this.topic);
-
-  final ArticleTopic topic;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Icon(topic.icon, size: 15, color: YbColors.onAccent),
-      const SizedBox(width: 6),
-      Flexible(
-        child: Text(
-          topic.label,
-          style: YbText.body(
-            size: 12,
-            weight: FontWeight.w700,
-            color: YbColors.onAccent,
-          ),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-      ),
-    ],
-  );
 }
 
 /// Foto artikelnya, atau ikon topiknya di atas net kalau belum ada foto.
@@ -264,6 +244,7 @@ class FactCardPhoto extends StatelessWidget {
     final icon = Stack(
       fit: StackFit.expand,
       children: [
+        ColoredBox(color: YbColors.night),
         YbNetPattern(color: YbColors.onNight.withValues(alpha: 0.07)),
         Center(
           child: Icon(article.topic.icon, size: 44, color: YbColors.accent),
@@ -276,7 +257,7 @@ class FactCardPhoto extends StatelessWidget {
   }
 }
 
-/// Memotong sisi kiri miring, sejajar sekat di [YbPanelPainter].
+/// Memotong sisi kiri fotonya miring.
 class FactSlant extends CustomClipper<Path> {
   const FactSlant(this.lean);
 

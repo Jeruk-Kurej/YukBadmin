@@ -1,4 +1,7 @@
-import 'package:flutter/foundation.dart' show ValueListenable;
+import 'dart:async' show Timer;
+
+import 'package:flutter/foundation.dart'
+    show ValueListenable, visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -7,9 +10,13 @@ import '../../app/platform.dart' show ybBackIcon;
 import '../../app/smash_splash.dart' show SplashGate;
 import '../../app/theme.dart';
 import '../../core/data/local_store.dart';
-import '../../core/widgets/comic.dart';
+import '../../core/widgets/court_scene.dart';
 import '../../core/widgets/fit_text.dart' show ybFitSize;
+import '../../core/widgets/mascot.dart';
 import '../../core/widgets/yb_brand.dart';
+import '../../core/widgets/yb_widgets.dart' show ybScrollBottom;
+import '../manage/pages/manage_widgets.dart'
+    show BottomActionBar, YbGlassBottomLayout;
 import 'intro_posters.dart';
 
 /// Pengenalan hanya tampil di app sungguhan (dinyalakan di `main.dart`).
@@ -61,8 +68,14 @@ const _slides = [
   ),
 ];
 
-/// Tiga layar pengenalan saat app pertama kali dibuka. Pindah lewat geser
-/// atau "Lanjut"; tidak berjalan sendiri.
+/// Lama satu slide tampil sebelum bergeser sendiri.
+@visibleForTesting
+const introTurn = Duration(seconds: 6);
+
+/// Tiga layar pengenalan saat app pertama kali dibuka. Bergeser sendiri tiap
+/// [introTurn] sampai slide terakhir, dan bisa juga digeser atau lewat tombol.
+/// Orang yang mundur sedang membaca ulang, jadi sejak itu tidak bergeser
+/// sendiri lagi.
 class IntroPage extends ConsumerStatefulWidget {
   const IntroPage({super.key});
 
@@ -84,9 +97,19 @@ class _IntroPageState extends ConsumerState<IntroPage>
   );
   var _index = 0;
 
+  /// Menunggu giliran slide berikutnya. Memakai [Timer], bukan animasi, supaya
+  /// layar tetap diam dan HP lama tidak terus menggambar ulang.
+  Timer? _turn;
+  var _autoplay = true;
+  late final AppLifecycleListener _lifecycle;
+
   @override
   void initState() {
     super.initState();
+    _lifecycle = AppLifecycleListener(
+      onHide: () => _turn?.cancel(),
+      onShow: _waitTurn,
+    );
     _pages.addListener(() => _page.value = _pages.page ?? 0);
   }
 
@@ -98,10 +121,32 @@ class _IntroPageState extends ConsumerState<IntroPage>
     } else if (SplashGate.openOf(context) && _landing.isDismissed) {
       _landing.forward();
     }
+    _waitTurn();
+  }
+
+  /// Mulai menghitung lagi dari awal untuk slide yang sedang tampil.
+  void _waitTurn() {
+    _turn?.cancel();
+    if (!_autoplay ||
+        _index == _slides.length - 1 ||
+        !SplashGate.openOf(context) ||
+        MediaQuery.disableAnimationsOf(context) ||
+        MediaQuery.accessibleNavigationOf(context)) {
+      return;
+    }
+    _turn = Timer(introTurn, () => _goTo(_index + 1));
+  }
+
+  void _onPageChanged(int page) {
+    if (page < _index) _autoplay = false;
+    setState(() => _index = page);
+    _waitTurn();
   }
 
   @override
   void dispose() {
+    _turn?.cancel();
+    _lifecycle.dispose();
     _pages.dispose();
     _page.dispose();
     _landing.dispose();
@@ -146,23 +191,46 @@ class _IntroPageState extends ConsumerState<IntroPage>
     );
   }
 
+  /// Mundur satu slide; di slide pertama tidak ada.
+  Widget _backButton() => _index == 0
+      ? const SizedBox(height: 52)
+      : Padding(
+          padding: const EdgeInsets.only(right: 10),
+          child: IconButton.outlined(
+            tooltip: 'Kembali',
+            onPressed: () => _goTo(_index - 1),
+            style: IconButton.styleFrom(
+              fixedSize: const Size.square(52),
+              foregroundColor: YbColors.ink,
+              side: BorderSide(color: YbColors.line, width: 1.5),
+            ),
+            icon: Icon(ybBackIcon),
+          ),
+        );
+
   Widget _view(BuildContext context) {
     final top = MediaQuery.paddingOf(context).top;
     return Scaffold(
       body: Stack(
         children: [
-          PageView(
-            controller: _pages,
-            onPageChanged: (i) => setState(() => _index = i),
-            children: [
-              for (final (i, slide) in _slides.indexed)
-                _SlideView(
-                  slide: slide,
-                  label: 'Langkah ${i + 1} dari ${_slides.length}',
-                  page: _page,
-                  landing: _landing,
-                ),
-            ],
+          // Tidak bergeser sendiri selama jari masih di layar.
+          Listener(
+            onPointerDown: (_) => _turn?.cancel(),
+            onPointerUp: (_) => _waitTurn(),
+            onPointerCancel: (_) => _waitTurn(),
+            child: PageView(
+              controller: _pages,
+              onPageChanged: _onPageChanged,
+              children: [
+                for (final (i, slide) in _slides.indexed)
+                  _SlideView(
+                    slide: slide,
+                    label: 'Langkah ${i + 1} dari ${_slides.length}',
+                    page: _page,
+                    landing: _landing,
+                  ),
+              ],
+            ),
           ),
           // Penanda langkah dan "Lewati" tetap di tempat saat slide digeser.
           Positioned(
@@ -202,12 +270,30 @@ class _IntroPageState extends ConsumerState<IntroPage>
         top: false,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-          child: FilledButton(
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(52),
-            ),
-            onPressed: _next,
-            child: const Text('Lanjut'),
+          child: Row(
+            children: [
+              if (MediaQuery.disableAnimationsOf(context))
+                _backButton()
+              else
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 240),
+                  curve: Curves.easeOutCubic,
+                  child: _backButton(),
+                ),
+              Expanded(
+                child: FilledButton(
+                  // Biru dan membulat: posternya sendiri sudah berwarna limau.
+                  style: YbButtons.blue.copyWith(
+                    minimumSize: const WidgetStatePropertyAll(
+                      Size.fromHeight(52),
+                    ),
+                    shape: const WidgetStatePropertyAll(StadiumBorder()),
+                  ),
+                  onPressed: _next,
+                  child: const Text('Lanjut'),
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -423,25 +509,21 @@ class _SlideText extends StatelessWidget {
   );
 }
 
-/// Layar sambutan setelah slide: semua yang bisa dilakukan di YukBadmin,
-/// seperti layar "Selamat datang" app bawaan iPhone.
+/// Layar sambutan setelah slide: maskot menyapa, lalu semua yang bisa
+/// dilakukan di YukBadmin.
 class IntroOverviewPage extends ConsumerWidget {
   const IntroOverviewPage({super.key});
 
   static const _features = [
     (Icons.search_rounded, 'Cari PB', 'Sesuai level, jadwal, dan lokasimu.'),
     (
-      Icons.event_available_rounded,
+      Icons.calendar_month_outlined,
       'Ikut sesi',
-      'Konfirmasi hadir dan bayar iuran lewat app.',
+      'Jawab ikut atau tidak, lalu bayar iuran.',
     ),
+    (Icons.group_outlined, 'Kelola PB', 'Catat member, kehadiran, dan iuran.'),
     (
-      Icons.groups_rounded,
-      'Kelola PB',
-      'Catat member, kehadiran, dan iuran PB yang kamu urus.',
-    ),
-    (
-      Icons.storefront_rounded,
+      Icons.storefront_outlined,
       'Perlengkapan',
       'Raket, sepatu, dan shuttlecock dari toko partner.',
     ),
@@ -455,117 +537,119 @@ class IntroOverviewPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     // Tinggi gambar mengikuti layar, supaya daftar di bawahnya tetap terlihat.
-    final screen = MediaQuery.sizeOf(context);
     final top = MediaQuery.paddingOf(context).top;
-    final art = (screen.height * 0.36).clamp(230.0, 420.0) + top;
+    final art = (MediaQuery.sizeOf(context).height * 0.32).clamp(190.0, 360.0);
     return Scaffold(
-      body: ListView(
-        padding: EdgeInsets.zero,
-        children: [
-          SizedBox(
-            height: art,
-            child: Stack(
-              children: [
-                Positioned.fill(
-                  child: YbArcHero.art(
-                    // Pita atas menampung status bar dan tombol kembali.
-                    child: YbSmashScene(band: (top + 62) / art),
-                  ),
-                ),
-                Positioned(
-                  left: 8,
-                  top: top + 4,
-                  child: YbNightIconButton(
-                    icon: ybBackIcon,
-                    tooltip: 'Kembali',
-                    onPressed: () => Navigator.of(context).maybePop(),
-                  ),
-                ),
-              ],
+      body: YbGlassBottomLayout(
+        bar: BottomActionBar(
+          children: [
+            Expanded(
+              child: FilledButton(
+                onPressed: () {
+                  ref.read(introSeenProvider.notifier).markSeen();
+                  context.go('/masuk');
+                },
+                child: const Text('Mulai'),
+              ),
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Semantics(
-                  header: true,
-                  child: Text(
-                    'Selamat datang di YukBadmin',
-                    style: YbText.hero(size: 30),
+          ],
+        ),
+        body: Builder(
+          builder: (context) => ListView(
+            padding: EdgeInsets.only(bottom: ybScrollBottom(context, 16)),
+            children: [
+              SizedBox(
+                height: art,
+                child: YbArcHero.art(
+                  child: Stack(
+                    children: [
+                      const Positioned.fill(
+                        child: YbCourtScene(horizon: 0.2, bright: true),
+                      ),
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: 6,
+                        child: Center(
+                          child: Mascot(
+                            pose: MascotPose.ajak,
+                            height: (art - top + 8).clamp(120.0, art * 0.85),
+                            enter: false,
+                            float: true,
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        left: 16,
+                        top: top + 4,
+                        child: YbNightIconButton(
+                          icon: ybBackIcon,
+                          tooltip: 'Kembali',
+                          onPressed: () => Navigator.of(context).maybePop(),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 20),
-                for (final (icon, title, body) in _features)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 20),
-                    child: MergeSemantics(
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Icon(icon, size: 30, color: YbColors.primary),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  title,
-                                  style: YbText.body(
-                                    size: 16,
-                                    weight: FontWeight.w700,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  body,
-                                  style: YbText.body(color: YbColors.muted),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                const SizedBox(height: 4),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Icon(
-                      Icons.info_outline_rounded,
-                      size: 18,
-                      color: YbColors.muted,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
+                    Semantics(
+                      header: true,
                       child: Text(
-                        'YukBadmin tidak menyediakan pemesanan lapangan. Tempat '
-                        'dan jadwal main diatur oleh tiap PB.',
-                        style: YbText.label(),
+                        'Selamat datang di YukBadmin',
+                        style: YbText.hero(size: 27),
                       ),
+                    ),
+                    const SizedBox(height: 8),
+                    for (final (i, (icon, title, body))
+                        in _features.indexed) ...[
+                      if (i > 0) const Divider(height: 1),
+                      MergeSemantics(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          child: Row(
+                            children: [
+                              SizedBox(
+                                width: 26,
+                                child: Icon(
+                                  icon,
+                                  size: 23,
+                                  color: YbColors.primary,
+                                ),
+                              ),
+                              const SizedBox(width: 14),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      title,
+                                      style: YbText.body(
+                                        weight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    Text(body, style: YbText.label()),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 12),
+                    Text(
+                      'Tempat dan jadwal main diatur tiap PB, bukan YukBadmin.',
+                      style: YbText.label(),
                     ),
                   ],
                 ),
-              ],
-            ),
-          ),
-        ],
-      ),
-      bottomNavigationBar: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-          child: FilledButton(
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(52),
-            ),
-            onPressed: () {
-              ref.read(introSeenProvider.notifier).markSeen();
-              context.go('/masuk');
-            },
-            child: const Text('Mulai'),
+              ),
+            ],
           ),
         ),
       ),

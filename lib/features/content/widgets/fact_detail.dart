@@ -1,9 +1,9 @@
+import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/material.dart';
 
 import '../../../app/theme.dart';
-import '../../../core/widgets/comic.dart' show paintPrintDots;
 import '../../../core/widgets/mascot.dart';
 import '../../../core/widgets/photo.dart' show YbPhoto, ZoomablePhoto;
 import '../../../core/widgets/shared.dart';
@@ -12,9 +12,11 @@ import '../../../core/widgets/yb_brand.dart'
 import '../data/content_models.dart';
 import 'article_art.dart' show TopicTile;
 import 'fact_card.dart';
+import 'fact_items.dart' show FactNumber;
+import 'legend_card.dart' show YbPhotoBack;
 
 /// Kepala Detail Tahukah Kamu?: pertanyaannya di biru malam, lalu jawabannya
-/// langsung di pita limau di bawahnya. Lanjutan [FactCard], dengan foto yang
+/// langsung di panel limau di bawahnya. Lanjutan [FactCard], dengan foto yang
 /// sama.
 class FactHeader extends StatelessWidget {
   const FactHeader({super.key, required this.article, this.tag});
@@ -24,15 +26,18 @@ class FactHeader extends StatelessWidget {
   /// Penanda kartu yang dibuka (lihat [YbShared]).
   final String? tag;
 
-  static const _photo = 236.0;
-  static const _padding = EdgeInsets.fromLTRB(16, YbSheetHeader.topGap, 16, 0);
+  /// Tinggi fotonya di bawah status bar.
+  static double _photo(BuildContext context) =>
+      math.min(396, MediaQuery.sizeOf(context).height * 0.5);
+  static const _padding = EdgeInsets.fromLTRB(20, YbSheetHeader.topGap, 20, 0);
 
   @override
   Widget build(BuildContext context) {
     final a = article;
+    final photo = _photo(context);
     return YbSheetHeader(
       padding: _padding,
-      coverHeight: _photo,
+      coverHeight: photo,
       cover: a.cardPhoto == null
           ? null
           : ZoomablePhoto(
@@ -49,14 +54,31 @@ class FactHeader extends StatelessWidget {
         flight: (flight) => _FactFlight(flight, article: a),
         child: header,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          YbNightBar(title: a.kind.label),
-          SizedBox(height: a.cardPhoto == null ? 16 : _photo - 92),
-          _Question(article: a),
-        ],
-      ),
+      child: a.cardPhoto == null
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                YbNightBar(title: a.kind.label),
+                const SizedBox(height: 16),
+                _Question(article: a),
+              ],
+            )
+          : ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: photo - YbSheetHeader.topGap,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const YbPhotoBack(),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 60),
+                    child: _Question(article: a),
+                  ),
+                ],
+              ),
+            ),
     );
   }
 }
@@ -83,12 +105,16 @@ class _Question extends StatelessWidget {
       children: [
         Expanded(
           child: Padding(
-            padding: const EdgeInsets.only(bottom: 14),
+            padding: const EdgeInsets.only(bottom: 20),
             child: Semantics(
               header: true,
               child: Text(
                 article.title,
-                style: YbText.hero(size: 28, color: YbColors.onNight),
+                style: YbText.display(
+                  size: 28,
+                  color: YbColors.onNight,
+                  height: 1.12,
+                ),
               ),
             ),
           ),
@@ -98,7 +124,7 @@ class _Question extends StatelessWidget {
             padding: const EdgeInsets.only(left: 4),
             child: still
                 ? Transform.translate(
-                    offset: const Offset(4, 16),
+                    offset: const Offset(4, 0),
                     child: const Mascot(
                       pose: MascotPose.tunjukBawah,
                       height: _mascot,
@@ -118,7 +144,7 @@ class _Question extends StatelessWidget {
   static const _mascot = 136.0;
 }
 
-/// [FactCard] yang membuka menjadi [FactHeader]: sekat putihnya berputar
+/// [FactCard] yang membuka menjadi [FactHeader]: sekat miringnya berputar
 /// rebah, panel pertanyaan di kirinya menjadi pita jawaban di bawah, dan
 /// fotonya memenuhi bagian di atasnya.
 class _FactFlight extends StatelessWidget {
@@ -154,9 +180,8 @@ class _FactFlight extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final shape = FactCardShape.of(context, card.width);
-    final inside = Size(shape.width, card.height - FactCardShape.edge * 2);
     final top = MediaQuery.paddingOf(context).top;
-    final lean = _AnswerBand._lean(page.width);
+    final photoHeight = FactHeader._photo(context) + top;
     final hasPhoto = article.cardPhoto != null;
     final photo = FactCardPhoto(article: article);
     final question = FactQuestion(article: article, shape: shape);
@@ -167,7 +192,9 @@ class _FactFlight extends StatelessWidget {
       padding: padding,
       child: Align(
         alignment: Alignment.topCenter,
-        child: YbNightBar(title: article.kind.label),
+        child: hasPhoto
+            ? const YbPhotoBack()
+            : YbNightBar(title: article.kind.label),
       ),
     );
     final title = Padding(
@@ -178,39 +205,32 @@ class _FactFlight extends StatelessWidget {
       ),
     );
     final answer = _Answer(article: article);
-    final closed = YbDepth.pop(YbColors.night);
+    final closed = FactCardShape.card;
     final open = BoxDecoration(color: YbColors.night);
     return AnimatedBuilder(
       animation: progress,
       builder: (context, _) {
         final t = progress.value;
-        // Tepi dan bayangannya hilang di awal, lembar halaman di bawah pita
-        // baru terbuka sesudahnya.
+        // Bayangannya hilang di awal.
         final early = (t / 0.4).clamp(0.0, 1.0);
         final late = ((t - 0.4) / 0.6).clamp(0.0, 1.0);
         final size = Size.lerp(card, page, t)!;
-        final edge = (1 - early) * FactCardShape.edge;
-        final height = size.height - edge * 2;
-        final from = Offset.lerp(
-          Offset(shape.top, 0),
-          band.topLeft + Offset(0, lean),
-          t,
-        )!;
+        final height = size.height;
+        final from = Offset.lerp(Offset(shape.top, 0), band.topLeft, t)!;
         final to = Offset.lerp(
-          Offset(shape.foot, inside.height),
+          Offset(shape.foot, card.height),
           band.topRight,
           t,
         )!;
-        final low = band.top + lean;
+        final low = band.top;
         return Container(
           // Setelah kartunya terbuka, birunya hanya di belakang gambar: di
           // belakang semuanya ia terlihat sebagai garis tipis di tepi.
           decoration: early < 1
               ? BoxDecoration.lerp(closed, open, early)
               : null,
-          padding: EdgeInsets.all(edge / 2),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular((1 - t) * (YbRadius.lg - 1.5)),
+            borderRadius: BorderRadius.circular((1 - t) * FactCardShape.radius),
             child: Stack(
               children: [
                 Positioned(
@@ -221,12 +241,12 @@ class _FactFlight extends StatelessWidget {
                   child: ColoredBox(color: YbColors.night),
                 ),
                 Positioned(
-                  left: shape.photoLeft * (1 - Curves.easeOut.transform(early)),
+                  left: shape.foot * (1 - Curves.easeOut.transform(early)),
                   top: 0,
                   right: 0,
                   height: lerpDouble(
                     height,
-                    hasPhoto ? FactHeader._photo + top : band.top,
+                    hasPhoto ? photoHeight : band.top,
                     late,
                   ),
                   child: hasPhoto
@@ -253,15 +273,12 @@ class _FactFlight extends StatelessWidget {
                 Positioned.fill(
                   child: ClipPath(
                     clipper: _BelowLine(from, to),
-                    child: CustomPaint(
-                      painter: _LimePainter(
-                        top: band.top * t,
-                        dotsFrom: lerpDouble(0.45, _AnswerBand._dotsFrom, t)!,
-                      ),
+                    child: ColoredBox(
+                      color: YbPalette.light.accent,
                       child: Stack(
                         children: [
                           YbFlyingText(
-                            size: inside,
+                            size: card,
                             opacity: ybCardText(t),
                             child: question,
                           ),
@@ -273,16 +290,6 @@ class _FactFlight extends StatelessWidget {
                           ),
                         ],
                       ),
-                    ),
-                  ),
-                ),
-                Positioned.fill(
-                  child: CustomPaint(
-                    painter: _LinePainter(
-                      from,
-                      to,
-                      sheet: lean * late,
-                      below: YbColors.bg,
                     ),
                   ),
                 ),
@@ -328,85 +335,18 @@ class _BelowLine extends CustomClipper<Path> {
   bool shouldReclip(_BelowLine old) => old.from != from || old.to != to;
 }
 
-/// Isi panel limau: warnanya dan titik cetaknya.
-class _LimePainter extends CustomPainter {
-  const _LimePainter({required this.top, required this.dotsFrom});
-
-  final double top;
-  final double dotsFrom;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.drawColor(YbPalette.light.accent, BlendMode.srcOver);
-    canvas.translate(0, top);
-    paintPrintDots(canvas, Size(size.width, size.height - top), from: dotsFrom);
-  }
-
-  @override
-  bool shouldRepaint(_LimePainter old) =>
-      old.top != top || old.dotsFrom != dotsFrom;
-}
-
-/// Sekat putih, dan lembar halaman yang mulai terlihat miring di bawah pita.
-class _LinePainter extends CustomPainter {
-  const _LinePainter(
-    this.from,
-    this.to, {
-    required this.sheet,
-    required this.below,
-  });
-
-  final Offset from;
-  final Offset to;
-  final double sheet;
-  final Color below;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (sheet > 0) {
-      canvas.drawPath(
-        Path()
-          ..moveTo(0, size.height)
-          ..lineTo(size.width, size.height - sheet)
-          ..lineTo(size.width, size.height)
-          ..close(),
-        Paint()..color = below,
-      );
-    }
-    // Lewat jauh dari tepi, supaya ujungnya tidak pernah terlihat.
-    final past = (to - from) * 4;
-    canvas.drawLine(
-      from - past,
-      to + past,
-      Paint()
-        ..color = YbColors.onNight
-        ..strokeWidth = _AnswerBand._line,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_LinePainter old) =>
-      old.from != from || old.to != to || old.sheet != sheet;
-}
-
-/// Pita limau miring berisi jawabannya, dengan sekat putih dan titik cetak
-/// yang sama dengan kartunya.
+/// Panel limau berisi jawabannya. Yang jawabannya sebuah angka tampil besar
+/// seperti papan skor; selebihnya kalimat jawabannya.
 class _AnswerBand extends StatelessWidget {
   const _AnswerBand({required this.article});
 
   final Article article;
 
-  static const _dotsFrom = 0.74;
-  static const _line = 5.0;
-
   @override
-  Widget build(BuildContext context) => CustomPaint(
-    painter: _BandPainter(below: YbColors.bg),
+  Widget build(BuildContext context) => ColoredBox(
+    color: YbPalette.light.accent,
     child: _Answer(article: article),
   );
-
-  /// Selisih tinggi sisi kiri dan kanan pita.
-  static double _lean(double width) => (width * 0.06).clamp(18.0, 40.0);
 }
 
 class _Answer extends StatelessWidget {
@@ -416,75 +356,52 @@ class _Answer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final lean = _AnswerBand._lean(MediaQuery.sizeOf(context).width);
+    final big = FactNumber.of(article);
     return Padding(
-      padding: EdgeInsets.fromLTRB(16, lean + 14, 16, lean + 16),
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (article.isQuestion) ...[
+          if (big == null)
             Text(
-              'Jawabannya',
-              style: YbText.display(size: 18, color: YbColors.onAccent),
+              article.summary,
+              style: YbText.display(
+                size: 21,
+                color: YbColors.onAccent,
+                height: 1.25,
+              ),
+            )
+          else ...[
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(text: big.number),
+                    TextSpan(
+                      text: ' ${big.unit}',
+                      style: YbText.score(size: 38, color: YbColors.onAccent),
+                    ),
+                  ],
+                ),
+                style: YbText.score(size: 96, color: YbColors.onAccent),
+              ),
             ),
-            const SizedBox(height: 4),
+            if (big.line.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text(
+                big.line,
+                style: YbText.body(
+                  size: 16,
+                  weight: FontWeight.w600,
+                  color: YbColors.onAccent,
+                ),
+              ),
+            ],
           ],
-          Text(
-            article.summary,
-            style: YbText.body(
-              size: 17,
-              weight: FontWeight.w600,
-              color: YbColors.onAccent,
-              height: 1.45,
-            ),
-          ),
         ],
       ),
     );
   }
-}
-
-class _BandPainter extends CustomPainter {
-  const _BandPainter({required this.below});
-
-  /// Warna halaman di bawah pita.
-  final Color below;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-    final lean = _AnswerBand._lean(w);
-    canvas.drawPath(
-      Path()
-        ..moveTo(0, h)
-        ..lineTo(w, h - lean)
-        ..lineTo(w, h + 1)
-        ..lineTo(0, h + 1)
-        ..close(),
-      Paint()..color = below,
-    );
-    final band = Path()
-      ..moveTo(0, lean)
-      ..lineTo(w, 0)
-      ..lineTo(w, h - lean)
-      ..lineTo(0, h)
-      ..close();
-    canvas.drawPath(band, Paint()..color = YbPalette.light.accent);
-    canvas.save();
-    canvas.clipPath(band);
-    paintPrintDots(canvas, size, from: _AnswerBand._dotsFrom);
-    canvas.restore();
-    // Sekatnya sedikit lewat tepi layar supaya ujungnya tidak terlihat.
-    canvas.drawLine(
-      Offset(-8, lean + 8 * lean / w),
-      Offset(w + 8, -8 * lean / w),
-      Paint()
-        ..color = YbColors.onNight
-        ..strokeWidth = _AnswerBand._line,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_BandPainter old) => old.below != below;
 }

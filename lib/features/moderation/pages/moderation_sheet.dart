@@ -125,9 +125,9 @@ class _ModerationSheetState extends State<_ModerationSheet> {
       top: false,
       child: SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(
-          16,
           20,
-          16,
+          20,
+          20,
           16 + MediaQuery.viewInsetsOf(context).bottom,
         ),
         child: Column(

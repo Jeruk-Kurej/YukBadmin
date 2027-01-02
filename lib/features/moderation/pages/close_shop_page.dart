@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/widgets/yb_widgets.dart';
 import '../../gear/state/gear_providers.dart';
 import '../../manage/data/manage_models.dart' show formatLongDate;
 import '../../manage/state/manage_providers.dart' show nowProvider;
@@ -28,13 +27,8 @@ class CloseShopPage extends ConsumerWidget {
     return ClosePage(
       title: 'Hapus toko',
       name: shop.name,
-      place: shop.district.isEmpty ? shop.address : shop.district,
-      avatar: YbAvatar(shop.initials, size: 48, photoPath: shop.logoPath),
-      numbers: [
-        ('${own.products.length}', 'Produk'),
-        ('$photos', 'Foto produk'),
-        ('$left', 'Hari paket'),
-      ],
+      contents:
+          '${own.products.length} produk · $photos foto · $left hari paket',
       now: 'Toko dan produknya hilang dari Perlengkapan.',
       until: now.add(closingGrace),
       gone: [
