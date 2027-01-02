@@ -6,7 +6,7 @@ import 'package:yukbadmin/core/widgets/bar_chart.dart';
 
 /// Tiga bulan lalu satu bulan perkiraan.
 const _columns = [
-  ChartColumn(label: 'Okt', note: '2026', values: [100, 40], spoken: 'Oktober'),
+  ChartColumn(label: 'Okt', values: [100, 40], spoken: 'Oktober'),
   ChartColumn(label: 'Nov', values: [0, 0], spoken: 'November'),
   ChartColumn(
     label: 'Des',
@@ -16,7 +16,6 @@ const _columns = [
   ),
   ChartColumn(
     label: 'Jan',
-    note: '2027',
     values: [0, 0],
     expected: [90, 30],
     spoken: 'Januari, perkiraan',
@@ -24,9 +23,7 @@ const _columns = [
 ];
 
 class _Host extends StatefulWidget {
-  const _Host({this.average});
-
-  final (String, int)? average;
+  const _Host();
 
   @override
   State<_Host> createState() => _HostState();
@@ -49,8 +46,6 @@ class _HostState extends State<_Host> {
           columns: _columns,
           selected: selected,
           onSelect: (i) => setState(() => selected = i),
-          tickText: (v) => '$v',
-          average: widget.average,
         ),
       ),
     ),
@@ -58,27 +53,6 @@ class _HostState extends State<_Host> {
 }
 
 void main() {
-  group('angka sumbu', () {
-    test('paling banyak empat garis dengan angka bulat', () {
-      expect(chartTicks(0), [0, 1]);
-      expect(chartTicks(1), [0, 1]);
-      expect(chartTicks(12), [0, 5, 10, 15]);
-      expect(chartTicks(20), [0, 10, 20]);
-      expect(chartTicks(90000), [0, 50000, 100000]);
-      expect(chartTicks(1340000), [0, 500000, 1000000, 1500000]);
-      expect(chartTicks(3), [0, 1, 2, 3]);
-    });
-
-    test('rupiah ringkas', () {
-      expect(compactRupiah(0), '0');
-      expect(compactRupiah(500), '500');
-      expect(compactRupiah(50000), '50 rb');
-      expect(compactRupiah(1500000), '1,5 jt');
-      expect(compactRupiah(2000000), '2 jt');
-      expect(compactRupiah(1250000000), '1,25 M');
-    });
-  });
-
   testWidgets('menekan satu kolom memilihnya', (tester) async {
     await tester.pumpWidget(const _Host());
     await tester.pumpAndSettle();
@@ -119,12 +93,10 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('keterangan warna, perkiraan, dan rata-rata tertulis', (
-    tester,
-  ) async {
-    await tester.pumpWidget(const _Host(average: ('Rata-rata 50', 50)));
+  testWidgets('keterangan warna dan perkiraan tertulis', (tester) async {
+    await tester.pumpWidget(const _Host());
     await tester.pumpAndSettle();
-    for (final text in ['Masuk', 'Keluar', 'Perkiraan', 'Rata-rata 50']) {
+    for (final text in ['Masuk', 'Keluar', 'Perkiraan']) {
       expect(find.text(text), findsOneWidget);
     }
   });
@@ -135,7 +107,7 @@ void main() {
     tester.platformDispatcher.textScaleFactorTestValue = 1.3;
     addTearDown(tester.view.reset);
     addTearDown(tester.platformDispatcher.clearAllTestValues);
-    await tester.pumpWidget(const _Host(average: ('Rata-rata 50', 50)));
+    await tester.pumpWidget(const _Host());
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });

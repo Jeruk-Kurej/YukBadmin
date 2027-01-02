@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:yukbadmin/core/widgets/money.dart';
 import 'package:yukbadmin/app/router.dart';
 import 'package:yukbadmin/features/account/state/phone_alerts.dart';
 import 'package:yukbadmin/features/manage/data/manage_models.dart';
@@ -350,24 +351,28 @@ void main() {
       notifier.saveAttendance(event.id, ids.toSet());
     }
 
+    /// Angka besar "aktif dari batas" di kepala Paket PB.
+    Finder activeCount(int active, int limit) => find.byWidgetPredicate(
+      (w) => w is YbBigCount && w.value == active && w.unit == 'dari $limit',
+    );
+
     testWidgets('Paket PB: Gratis, bayar bulanan (demo), lalu jadi Plus', (
       tester,
     ) async {
       final c = await start(tester);
       c.read(routerProvider).push('/kelola/paket');
       await tester.pumpAndSettle();
-      expect(find.text('PB Gratis'), findsOneWidget);
-      expect(find.text('Member aktif 0 dari 35'), findsOneWidget);
+      expect(find.text('PB Gratis, member aktif'), findsOneWidget);
+      expect(activeCount(0, 35), findsOneWidget);
       // Beda kedua paket dalam satu tabel, dan paket sendiri ditandai.
       expect(find.text('Gratis'), findsOneWidget);
       expect(find.text('Tanpa batas'), findsOneWidget);
-      expect(find.text('Paketmu'), findsOneWidget);
+      // Diperiksa di akhir, supaya alur bayar di bawah tetap teruji.
       // Satu tombol bayar yang harganya mengikuti pilihan.
       expect(find.text('Bayar Rp49.000'), findsOneWidget);
 
       await tap(tester, find.text('Bayar Rp49.000'));
-      expect(find.text('PB Plus'), findsWidgets);
-      expect(find.textContaining('Berlaku sampai'), findsOneWidget);
+      expect(find.textContaining('PB Plus, berlaku sampai'), findsOneWidget);
       expect(c.read(manageProvider).pb!.isPlus(_now), isTrue);
       expect(find.text('Perpanjang Rp49.000'), findsOneWidget);
       // Fitur Plus bisa langsung dibuka dari sini.
@@ -404,7 +409,7 @@ void main() {
         await tester.pumpAndSettle();
         c.read(routerProvider).push('/kelola/paket');
         await tester.pumpAndSettle();
-        expect(find.text('Member aktif 35 dari 35'), findsOneWidget);
+        expect(activeCount(35, 35), findsOneWidget);
         expect(find.textContaining('Batas tercapai'), findsOneWidget);
         expect(c.read(limitSinceProvider), _now);
 
@@ -475,7 +480,14 @@ void main() {
       c.read(manageProvider.notifier).extendPlusLocal(1, _now);
       c.read(routerProvider).push('/kelola/rekap-kehadiran');
       await tester.pumpAndSettle();
-      expect(find.text('Hadir 1 dari 1 sesi'), findsNWidgets(2));
+      // Barisnya berupa meteran; hitungannya ada di label pembaca layar.
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Semantics && w.properties.label == 'hadir 1 dari 1 sesi',
+        ),
+        findsNWidgets(2),
+      );
       expect(find.text('100%'), findsNWidgets(2));
     });
 

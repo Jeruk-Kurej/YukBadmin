@@ -127,10 +127,7 @@ void main() {
       await tester.pumpAndSettle();
       router.push('/notifikasi');
       await tester.pumpAndSettle();
-      expect(find.text('PB Smash Surabaya'), findsOneWidget);
-      // Kabar dari PB yang sama dilipat jadi satu kartu; buka dulu.
-      await tester.tap(find.byIcon(Icons.keyboard_arrow_down_rounded).first);
-      await tester.pumpAndSettle();
+      expect(find.text('PB Smash Surabaya'), findsWidgets);
       expect(find.textContaining('belum membalas sejak'), findsOneWidget);
       await tester.ensureVisible(find.text('Lihat PB tersimpan'));
       await tester.pumpAndSettle();
@@ -169,7 +166,7 @@ void main() {
       // Membuka Detail PB, bukan lembar penanda status.
       expect(find.text('Hubungi lagi lewat WhatsApp'), findsNothing);
       // Akun contoh sudah member PB Smash, jadi bar bawah membuka PB-ku.
-      expect(find.text('Buka di PB-ku'), findsOneWidget);
+      expect(find.text('Jadwal dan iuranku'), findsOneWidget);
     });
 
     testWidgets('layar kecil dan teks besar tidak meluber', (tester) async {

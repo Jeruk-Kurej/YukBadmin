@@ -188,7 +188,8 @@ void main() {
 
       await tapBubble(tester, 'Lanjut');
       expect(find.text('Ajak pengurus lain'), findsOneWidget);
-      expect(location(c), '/kelola/profil');
+      // Pengurus PB kini ada di Akun pengurus.
+      expect(location(c), '/kelola/akun');
 
       await tapBubble(tester, 'Lanjut');
       expect(find.text('Halaman PB-mu'), findsOneWidget);

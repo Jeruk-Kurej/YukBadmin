@@ -156,18 +156,18 @@ void main() {
     ) async {
       final c = await pumpApp(tester);
       await signInWithEmail(tester);
-      expect(find.text('Atur preferensi mainmu'), findsOneWidget);
+      expect(find.text('Atur preferensi main'), findsOneWidget);
       await tester.tap(find.text('Lewati'));
       await tester.pumpAndSettle();
-      expect(find.text('Halo, Bryan'), findsOneWidget);
+      expect(find.textContaining('main, Bryan!'), findsOneWidget);
 
       c.read(sessionProvider.notifier).signOut();
       await tester.pumpAndSettle();
       expect(find.text('Masuk dengan email'), findsOneWidget);
 
       await signInWithEmail(tester);
-      expect(find.text('Atur preferensi mainmu'), findsNothing);
-      expect(find.text('Halo, Bryan'), findsOneWidget);
+      expect(find.text('Atur preferensi main'), findsNothing);
+      expect(find.textContaining('main, Bryan!'), findsOneWidget);
     });
   });
 }

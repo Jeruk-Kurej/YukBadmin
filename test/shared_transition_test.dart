@@ -2,15 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yukbadmin/app/router.dart';
+import 'package:yukbadmin/core/widgets/covers.dart' show PbCover;
 import 'package:yukbadmin/core/widgets/motion.dart';
 import 'package:yukbadmin/core/widgets/photo.dart';
 import 'package:yukbadmin/core/widgets/shared.dart';
 import 'package:yukbadmin/core/widgets/tab_back.dart';
-import 'package:yukbadmin/core/widgets/ticket.dart';
+import 'package:yukbadmin/features/club/data/club_models.dart';
+import 'package:yukbadmin/features/club/data/club_repository.dart';
 import 'package:yukbadmin/features/club/pages/club_pages.dart';
-import 'package:yukbadmin/features/club/pages/session_ticket.dart';
+import 'package:yukbadmin/features/club/state/club_providers.dart';
 import 'package:yukbadmin/features/competition/pages/competition_pages.dart';
-import 'package:yukbadmin/features/competition/widgets/competition_card.dart';
+import 'package:yukbadmin/features/competition/widgets/competition_feed.dart';
 import 'package:yukbadmin/features/content/pages/article_pages.dart';
 import 'package:yukbadmin/features/content/widgets/fact_card.dart';
 import 'package:yukbadmin/features/content/widgets/legend_card.dart';
@@ -18,6 +20,7 @@ import 'package:yukbadmin/features/gear/pages/gear_feed_page.dart';
 import 'package:yukbadmin/features/gear/pages/product_detail_page.dart';
 import 'package:yukbadmin/features/gear/pages/shop_detail_page.dart';
 import 'package:yukbadmin/features/manage/state/manage_providers.dart';
+import 'package:yukbadmin/features/pb/data/pb_models.dart';
 import 'package:yukbadmin/features/pb/pages/detail_page.dart';
 import 'package:yukbadmin/features/pb/pages/pb_card.dart';
 import 'package:yukbadmin/features/pb/state/providers.dart';
@@ -25,6 +28,23 @@ import 'package:yukbadmin/main.dart';
 
 class _Reduced extends FakeAccessibilityFeatures {
   const _Reduced() : super(disableAnimations: true);
+}
+
+/// Anggota dua PB, karena PB-ku langsung membuka halamannya kalau hanya satu.
+class _TwoPbs implements MembershipRepository {
+  const _TwoPbs();
+
+  @override
+  List<Membership> forUser(String email, DateTime now) => [
+    ...const SeedMembershipRepository().forUser(email, now),
+    const Membership(
+      pbId: 'pb-kok-kuning',
+      memberId: 'saya',
+      type: MemberType.insidental,
+      fee: 25000,
+      events: [],
+    ),
+  ];
 }
 
 /// Kartu yang ditekan membesar menjadi kepala halamannya, lalu kembali ke
@@ -47,6 +67,7 @@ void main() {
         overrides: [
           mapTilesEnabledProvider.overrideWithValue(false),
           nowProvider.overrideWithValue(() => DateTime(2026, 11, 16, 10)),
+          membershipRepositoryProvider.overrideWithValue(const _TwoPbs()),
         ],
         child: const YukBadminApp(),
       ),
@@ -75,12 +96,18 @@ void main() {
   final cards = [
     ('kartu PB', '/cari', PbPhotoCard, PbDetailPage),
     ('kartu produk', '/perlengkapan', ProductCard, ProductDetailPage),
-    ('toko', '/produk/p-falcon-80', ShopTile, ShopDetailPage),
+    ('toko', '/perlengkapan', ShopPhotoCard, ShopDetailPage),
     ('Tahukah Kamu?', '/artikel?jenis=edukasi', FactCard, ArticleDetailPage),
     ('Tips Legenda', '/artikel?jenis=tips', LegendTipCard, ArticleDetailPage),
-    ('info lomba', '/info-lomba', CompetitionCard, CompetitionDetailPage),
-    ('tiket sesi', '/beranda', SessionTicket, ClubDetailPage),
-    ('tiket PB-ku', '/pb-ku', YbTicket, ClubDetailPage),
+    ('info lomba', '/info-lomba', CompetitionLead, CompetitionDetailPage),
+    ('lomba lain', '/info-lomba', CompetitionRow, CompetitionDetailPage),
+    (
+      'lomba selesai',
+      '/info-lomba',
+      FinishedCompetitionRow,
+      CompetitionDetailPage,
+    ),
+    ('foto PB di PB-ku', '/pb-ku', PbCover, ClubDetailPage),
   ];
 
   for (final (name, from, card, page) in cards) {
@@ -112,10 +139,11 @@ void main() {
 
   testWidgets('kepala PB-ku membuka menjadi foto Profil PB', (tester) async {
     final c = await start(tester);
-    await show(tester, find.byType(SessionTicket));
-    await tester.tap(find.byType(SessionTicket).first);
+    c.read(routerProvider).go('/pb-ku');
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Profil PB'));
+    await tester.tap(find.byType(PbCover).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Info PB'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.byType(YbFlying), findsOneWidget);
@@ -130,7 +158,7 @@ void main() {
       expect(find.byType(YbFlying), findsOneWidget, reason: '$page');
       await tester.pumpAndSettle();
     }
-    expect(find.byType(SessionTicket), findsWidgets);
+    expect(find.byType(ClubListPage), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -358,7 +386,9 @@ void main() {
     await tester.pump();
     expect(_shown(tester, PbPhotoCard), 1);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Main malam'));
+    c
+        .read(filterProvider.notifier)
+        .set(const PbFilter(query: 'smash', dayParts: {DayPart.malam}));
     await tester.pump();
     expect(_shown(tester, PbPhotoCard), 0);
     await tester.pumpAndSettle();

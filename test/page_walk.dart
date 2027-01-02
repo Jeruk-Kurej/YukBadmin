@@ -27,6 +27,7 @@ import 'package:yukbadmin/features/pb/state/providers.dart';
 import 'package:yukbadmin/features/shop/data/shop_offer.dart';
 import 'package:yukbadmin/features/shop/data/stats_models.dart';
 import 'package:yukbadmin/features/shop/data/stats_repository.dart';
+import 'package:yukbadmin/features/shop/state/customer_providers.dart';
 import 'package:yukbadmin/features/shop/state/stats_providers.dart';
 import 'package:yukbadmin/main.dart';
 
@@ -126,6 +127,9 @@ class _LongNames implements PbRepository {
 /// Statistik toko yang lengkap, angkanya besar.
 class _FullStats extends Fake implements StatsRepository {
   @override
+  Future<void> visit(String shopId) async {}
+
+  @override
   Future<void> impressions(
     List<({String productId, StatSource source})> rows,
   ) async {}
@@ -140,6 +144,7 @@ class _FullStats extends Fake implements StatsRepository {
     final monday = weekStartOf(DateTime.now());
     return ShopStats(
       impressions: 128400,
+      visits: 31250,
       taps: 16420,
       contacts: 2710,
       topProducts: const [
@@ -188,7 +193,11 @@ class PageWalk {
       '/kelola/member',
       '/sesi/:id/pengeluaran',
     ],
-    PageRole.shop: ['/toko-saya/statistik'],
+    PageRole.shop: [
+      '/toko-saya/statistik',
+      '/toko-saya/saran',
+      '/toko-saya/pelanggan',
+    ],
   };
 
   /// Semua halaman untuk peran [who]. Akun baru belum punya data, jadi halaman
@@ -343,7 +352,8 @@ class PageWalk {
       return;
     }
     final now = c.read(nowProvider)();
-    const plan = ShopPlan.plus;
+    // Pro: semua layar pelanggan terisi.
+    const plan = ShopPlan.pro;
     n.localSendOffer(
       ShopOffer(
         id: 'tawar-1',
@@ -370,6 +380,27 @@ class PageWalk {
       ),
     );
     await tester.pumpAndSettle();
+    final book = c.read(customerBookProvider.notifier);
+    final name = _long ? 'Andi Nugroho Wicaksono Kusumawardhana' : 'Andi';
+    final service = await book.addService(
+      name: name,
+      phone: '6281211112222',
+      promoOk: true,
+      racket: 'Falcon 80',
+      item: 'BG-66',
+      tension: 24,
+      price: 45000,
+      promisedAt: now.add(const Duration(days: 1)),
+    );
+    await book.markDone(service);
+    await book.addWait(
+      name: 'Sinta',
+      phone: '6281233334444',
+      promoOk: true,
+      item: c.read(ownShopProvider).products.first.name,
+      productId: c.read(ownShopProvider).products.first.id,
+    );
+    await tester.pumpAndSettle();
   }
 
   /// Mengganti ':id' dengan data contoh. Rute baru yang punya parameter perlu
@@ -392,6 +423,10 @@ class PageWalk {
       '/info-lomba/:id/ubah' ||
       '/admin/lomba/:id' => 'l-1',
       '/toko-saya/produk/:id' => c.read(ownShopProvider).products.first.id,
+      _ when path.startsWith('/toko-saya/servis/') =>
+        c.read(customerBookProvider).services.first.id,
+      _ when path.startsWith('/toko-saya/pelanggan/') =>
+        c.read(customerBookProvider).customers.first.id,
       '/member/:id' || '/kelola/lihat-member/:id' => m.members.first.id,
       _ when path.startsWith('/sesi/') => m.lastRecorded!.id,
       _ => fail('$path: tambahkan contoh id untuk rute ini di tes ini'),
@@ -434,6 +469,7 @@ class PageWalk {
     '/kelola/iuran',
     '/kelola/akun',
     '/toko-saya/produk',
+    '/toko-saya/pelanggan',
     '/toko-saya/akun',
     '/admin/konten',
     '/admin/pb',

@@ -6,6 +6,7 @@ import 'package:yukbadmin/app/router.dart';
 import 'package:yukbadmin/core/data/photo_upload.dart';
 import 'package:yukbadmin/core/widgets/photo.dart';
 import 'package:yukbadmin/core/widgets/yb_widgets.dart';
+import 'package:yukbadmin/features/admin/pages/article_form_page.dart';
 import 'package:yukbadmin/features/admin/state/admin_providers.dart';
 import 'package:yukbadmin/features/content/data/content_models.dart';
 import 'package:yukbadmin/features/content/data/fact_gallery.dart';
@@ -49,7 +50,14 @@ void main() {
   String location(ProviderContainer c) =>
       c.read(routerProvider).routerDelegate.currentConfiguration.uri.path;
 
+  /// Isian di halaman formulir, yang tampil seperti hasilnya.
   Finder field(String label) => find.descendant(
+    of: find.byKey(ValueKey(label)),
+    matching: find.byType(TextField),
+  );
+
+  /// Isian di lembar satu poin atau jenis.
+  Finder itemField(String label) => find.descendant(
     of: find.widgetWithText(LabeledField, label),
     matching: find.byType(TextFormField),
   );
@@ -91,7 +99,7 @@ void main() {
     await tester.tap(find.text('Konten'));
     await tester.pumpAndSettle();
     expect(location(c), '/admin/konten');
-    expect(find.textContaining('tips legenda ·'), findsOneWidget);
+    expect(find.textContaining(RegExp(r'^Tips Legenda \d+$')), findsOneWidget);
   });
 
   testWidgets('admin menulis tips baru lalu terbit', (tester) async {
@@ -125,7 +133,7 @@ void main() {
     await c.read(articlesProvider.future);
     c.read(routerProvider).push('/admin/konten/a-1');
     await tester.pumpAndSettle();
-    await tapVisible(tester, find.text('Tambah foto'));
+    await tapVisible(tester, find.text('Tambah foto legenda'));
     await tester.tap(find.text('Pilih dari galeri'));
     await tester.pumpAndSettle();
 
@@ -178,11 +186,13 @@ void main() {
   Article saved(ProviderContainer c, String id) =>
       c.read(articlesProvider).value!.firstWhere((a) => a.id == id);
 
-  /// Kotak isian poin ke-[n] di formulir.
-  Finder point(int n, Finder f) => find.descendant(
-    of: find.ancestor(of: find.text('Poin $n'), matching: find.byType(YbCard)),
-    matching: f,
-  );
+  /// Menutup lembar poin atau jenis dengan isinya.
+  Future<void> doneItem(WidgetTester tester) async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Selesai'));
+    await tester.pumpAndSettle();
+  }
 
   testWidgets('poin tips: kosong dari awal, gambarnya hanya unggahan sendiri', (
     tester,
@@ -194,12 +204,17 @@ void main() {
     expect(saved(c, 'a-1').items.map((i) => i.imagePath), everyElement(isNull));
 
     // Langsung ke kamera atau galeri HP, tanpa pilihan gambar siap pakai.
-    await pickFromGallery(tester, point(1, find.text('Tambah gambar')));
-    expect(point(1, find.byType(ArticlePicture)), findsOneWidget);
-    await tapVisible(tester, point(1, find.byTooltip('Hapus gambar')));
-    expect(point(1, find.text('Tambah gambar')), findsOneWidget);
+    final name = saved(c, 'a-1').items.first.name;
+    await tapVisible(tester, find.text(name));
+    expect(find.text('Poin 1'), findsOneWidget);
+    await pickFromGallery(tester, find.text('Tambah gambar'));
+    expect(find.byType(ArticlePicture), findsOneWidget);
+    await tapVisible(tester, find.byTooltip('Hapus gambar'));
+    expect(find.text('Tambah gambar'), findsOneWidget);
+    // Pesannya di atas lembar, jadi bisa ditekan.
     await tester.tap(find.text('Batalkan'));
     await tester.pumpAndSettle();
+    await doneItem(tester);
     await tester.tap(find.text('Simpan'));
     await tester.pumpAndSettle();
     expect(saved(c, 'a-1').items.map((i) => i.imagePath), [
@@ -220,7 +235,7 @@ void main() {
     await tester.pumpAndSettle();
     await fillFact(tester);
     await tapVisible(tester, find.text('Tambah jenis'));
-    await tester.enterText(field('Nama jenis'), 'Head heavy');
+    await tester.enterText(itemField('Nama jenis'), 'Head heavy');
     await tester.pumpAndSettle();
     return c;
   }
@@ -230,12 +245,10 @@ void main() {
   ) async {
     final uploader = _Uploader();
     final c = await newKind(tester, uploader: uploader);
-    final before = c.read(articlesProvider).value!.length;
-    await tester.tap(find.text('Terbitkan'));
-    await tester.pumpAndSettle();
+    // Lembarnya menahan jenis yang belum bergambar.
+    await doneItem(tester);
     final error = find.textContaining('Pilih gambarnya');
     expect(error.hitTestable(), findsOneWidget);
-    expect(c.read(articlesProvider).value!.length, before);
 
     await tapVisible(tester, find.text('Pilih gambar'));
     expect(find.bySemanticsLabel('Kendur'), findsOneWidget);
@@ -252,6 +265,7 @@ void main() {
     await tester.tapAt(const Offset(195, 30));
     await tester.pumpAndSettle();
 
+    await doneItem(tester);
     await tester.tap(find.text('Terbitkan'));
     await tester.pumpAndSettle();
     final a = c
@@ -271,13 +285,9 @@ void main() {
           .firstWhere((a) => a.items.firstOrNull?.name == 'Head heavy');
       c.read(routerProvider).push('/admin/konten/${fact.id}');
       await tester.pumpAndSettle();
-      Finder kind(Finder f) => find.descendant(
-        of: find.ancestor(
-          of: find.text('Jenis 1'),
-          matching: find.byType(YbCard),
-        ),
-        matching: f,
-      );
+      await tapVisible(tester, find.text('Head heavy'));
+      Finder kind(Finder f) =>
+          find.descendant(of: find.byType(ArticleItemSheet), matching: f);
       final change = kind(find.widgetWithText(OutlinedButton, 'Ganti gambar'));
       final reset = kind(find.widgetWithText(TextButton, 'Reset'));
       String shown() =>
@@ -326,6 +336,7 @@ void main() {
     final uploader = _Uploader();
     await newKind(tester, uploader: uploader);
     await ownPicture(tester, find.text('Pilih gambar'));
+    await doneItem(tester);
     await tester.tap(find.text('Terbitkan'));
     await tester.pumpAndSettle();
     expect(uploader.sent, ['artikel-media/fakta/legenda-uji.jpg']);
@@ -366,19 +377,14 @@ void main() {
     await tester.enterText(field('Isi'), 'Tarik napas, lalu rencanakan.');
     await tester.enterText(field('Judul daftar poin'), '2 cara tetap tenang');
     await tapVisible(tester, find.text('Tambah poin'));
+    await doneItem(tester);
+    expect(find.textContaining('Isi judul poinnya'), findsOneWidget);
+    await tester.enterText(itemField('Judul poin'), 'Napas');
+    await doneItem(tester);
     await tapVisible(tester, find.text('Tambah poin'));
-
-    await tester.tap(find.text('Terbitkan'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('Isi judul poinnya'), findsNWidgets(2));
-
-    await tester.enterText(point(1, find.byType(TextFormField)).first, 'Napas');
-    await tester.enterText(point(2, find.byType(TextFormField)).first, 'Lihat');
-    await tester.enterText(
-      point(2, find.byType(TextFormField)).last,
-      'Lihat senarmu.',
-    );
-    await tester.pumpAndSettle();
+    await tester.enterText(itemField('Judul poin'), 'Lihat');
+    await tester.enterText(itemField('Penjelasan'), 'Lihat senarmu.');
+    await doneItem(tester);
     await tester.tap(find.text('Terbitkan'));
     await tester.pumpAndSettle();
     final a = c
@@ -400,9 +406,10 @@ void main() {
     await pickFromGallery(tester, find.text('Tambah sampul'));
     await tester.enterText(field('Judul daftar'), 'Macam-macam raket');
     await tapVisible(tester, find.text('Tambah jenis'));
-    await tester.enterText(field('Nama jenis'), 'Head heavy');
+    await tester.enterText(itemField('Nama jenis'), 'Head heavy');
     await tester.pumpAndSettle();
     await ownPicture(tester, find.text('Pilih gambar'));
+    await doneItem(tester);
     await tester.tap(find.text('Terbitkan'));
     await tester.pumpAndSettle();
 
@@ -423,8 +430,7 @@ void main() {
     await tester.pumpAndSettle();
     await fillFact(tester);
     await tapVisible(tester, find.text('Tambah jenis'));
-    await tester.tap(find.text('Terbitkan'));
-    await tester.pumpAndSettle();
+    await doneItem(tester);
     final error = find.textContaining('Isi nama jenisnya');
     // Boleh turun baris, supaya contohnya tidak terpotong.
     expect(tester.renderObject<RenderParagraph>(error).maxLines, 3);
@@ -441,13 +447,20 @@ void main() {
     c.read(routerProvider).push('/admin/konten/baru?jenis=edukasi');
     await tester.pumpAndSettle();
     await tapVisible(tester, find.text('Tambah jenis'));
-    await tester.enterText(field('Nama jenis'), 'Head heavy');
+    await tester.enterText(itemField('Nama jenis'), 'Head heavy');
     await tester.pumpAndSettle();
-    await tapVisible(tester, find.byTooltip('Hapus jenis'));
+    await tapVisible(tester, find.text('Pilih gambar'));
+    await tester.tap(find.bySemanticsLabel('Kendur'));
+    await tester.pumpAndSettle();
+    await doneItem(tester);
+
+    await tapVisible(tester, find.text('Head heavy'));
+    await tapVisible(tester, find.text('Hapus jenis'));
     expect(find.text('Hapus jenis ini?'), findsOneWidget);
     await tester.tap(find.text('Hapus').last);
     await tester.pumpAndSettle();
-    expect(field('Nama jenis'), findsNothing);
+    expect(find.text('Head heavy'), findsNothing);
+    expect(itemField('Nama jenis'), findsNothing);
   });
 
   testWidgets('ganti ke Tips tidak membawa sampul dan jenis', (tester) async {
@@ -457,8 +470,12 @@ void main() {
     await tester.pumpAndSettle();
     await pickFromGallery(tester, find.text('Tambah sampul'));
     await tapVisible(tester, find.text('Tambah jenis'));
-    await tester.enterText(field('Nama jenis'), 'Head heavy');
+    await tester.enterText(itemField('Nama jenis'), 'Head heavy');
     await tester.pumpAndSettle();
+    await tapVisible(tester, find.text('Pilih gambar'));
+    await tester.tap(find.bySemanticsLabel('Kendur'));
+    await tester.pumpAndSettle();
+    await doneItem(tester);
     await tapVisible(tester, find.text('Tips Legenda'));
     await tester.tap(find.text('Pilih topik'));
     await tester.pumpAndSettle();
@@ -540,18 +557,18 @@ void main() {
     c.read(routerProvider).push('/admin/konten/${first.id}');
     await tester.pumpAndSettle();
 
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Turunkan'));
-    await tester.pumpAndSettle();
+    await tapVisible(tester, find.text('Turunkan dari app'));
     expect(find.text('Turunkan artikel?'), findsOneWidget);
     await tester.tap(find.text('Turunkan').last);
     await tester.pumpAndSettle();
     expect(c.read(articleByIdProvider(first.id)).value!.hidden, isTrue);
     expect(find.textContaining('Sedang diturunkan'), findsOneWidget);
 
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Tayangkan lagi'));
-    await tester.pumpAndSettle();
+    await tapVisible(tester, find.text('Tayangkan lagi'));
     expect(c.read(articleByIdProvider(first.id)).value!.hidden, isFalse);
 
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 3000));
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Hapus artikel'));
     await tester.pumpAndSettle();
     expect(find.text('Hapus artikel?'), findsOneWidget);
@@ -559,6 +576,53 @@ void main() {
     await tester.pumpAndSettle();
     expect(c.read(articleByIdProvider(first.id)).value, isNull);
     expect(location(c), '/admin/konten');
+  });
+
+  testWidgets('pratinjau: kartu, artikel, lalu simpan dari sana', (
+    tester,
+  ) async {
+    final c = await start(tester);
+    final first = (await c.read(articlesProvider.future)).first;
+    c.read(routerProvider).go('/admin/konten');
+    await tester.pumpAndSettle();
+    c.read(routerProvider).push('/admin/konten/${first.id}');
+    await tester.pumpAndSettle();
+    await tester.enterText(field('Judul'), 'Judul yang baru');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pratinjau'));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('Begini tampilannya', findRichText: true),
+      findsOneWidget,
+    );
+    expect(find.text('Judul yang baru').hitTestable(), findsNothing);
+    expect(find.text('Judul yang baru'), findsOneWidget);
+    await tester.tap(find.text('Artikel'));
+    await tester.pumpAndSettle();
+    expect(find.text('Judul yang baru'), findsOneWidget);
+
+    // Kembali mengubah: tulisannya masih ada dan belum tersimpan.
+    await tester.tap(find.text('Ubah lagi'));
+    await tester.pumpAndSettle();
+    expect(find.text('Judul yang baru'), findsOneWidget);
+    expect(saved(c, first.id).title, first.title);
+
+    await tester.tap(find.text('Pratinjau'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Simpan'));
+    await tester.pumpAndSettle();
+    expect(saved(c, first.id).title, 'Judul yang baru');
+    expect(location(c), '/admin/konten');
+  });
+
+  testWidgets('pratinjau menunggu isian wajib', (tester) async {
+    final c = await start(tester);
+    c.read(routerProvider).push('/admin/konten/baru');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pratinjau'));
+    await tester.pumpAndSettle();
+    expect(find.text('Isi judulnya.'), findsOneWidget);
+    expect(find.text('Ubah lagi'), findsNothing);
   });
 
   testWidgets('layar kecil dan teks besar: Konten dan formulir', (

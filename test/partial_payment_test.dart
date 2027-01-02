@@ -250,7 +250,7 @@ void main() {
       expect(n.amount, 20000);
       expect(n.message, contains('Rp40.000 dari Rp60.000'));
       expect(noticeSentence(n, _now).text, contains('Rp40.000 dari Rp60.000'));
-      expect(noticeContents([n]), contains('transfer kurang'));
+      expect(dueTitle(n, _now), 'Kurang bayar');
     });
 
     test('diingatkan setelah itu: sisanya saja yang disebut', () {

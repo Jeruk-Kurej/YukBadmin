@@ -212,7 +212,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('member melihat kuota penuh, masuk daftar tunggu, lalu '
+    testWidgets('pratinjau member: kuota penuh, daftar tunggu, lalu '
         'keluar', (tester) async {
       final c = await start(tester);
       final n = c.read(manageProvider.notifier)..registerPb(_pb);
@@ -224,23 +224,18 @@ void main() {
 
       c.read(routerProvider).push('/kelola/lihat-member/${andi.id}');
       await tester.pumpAndSettle();
-      expect(find.text('Kuota penuh (1/1 pemain ikut)'), findsOneWidget);
-      expect(
-        find.text('Kuota penuh. Kalau dinyalakan, kamu masuk daftar tunggu.'),
-        findsOneWidget,
-      );
-      await tap(tester, find.text('Ikut sesi ini'));
+      expect(find.text('1 dari 1 pemain'), findsOneWidget);
+      // Hanya melihat: menjawabnya dari HP member sendiri.
+      expect(find.text('Masuk daftar tunggu'), findsNothing);
+      n.setRsvp(event.id, andi.id, Rsvp.ikut);
+      await tester.pumpAndSettle();
       expect(c.read(manageProvider).events.single.rsvps[andi.id], Rsvp.tunggu);
-      expect(
-        find.text(
-          'Daftar tunggu ke-1. Kamu otomatis ikut kalau ada yang batal.',
-        ),
-        findsOneWidget,
-      );
+      expect(find.text('Antrean ke-1'), findsOneWidget);
       // Belum ditagih selama menunggu.
       expect(find.text('Kirim bukti transfer'), findsNothing);
 
-      await tap(tester, find.text('Ikut sesi ini'));
+      n.setRsvp(event.id, andi.id, Rsvp.tidak);
+      await tester.pumpAndSettle();
       final after = c.read(manageProvider).events.single;
       expect(after.rsvps[andi.id], Rsvp.tidak);
       expect(after.waitlist, isEmpty);
@@ -259,20 +254,29 @@ void main() {
 
       c.read(routerProvider).go('/kelola/jadwal');
       await tester.pumpAndSettle();
-      expect(find.text('Konfirmasi: 1/1 ikut · 1 menunggu'), findsOneWidget);
+      expect(find.textContaining('1 dari 1 pemain'), findsOneWidget);
 
-      await tap(tester, find.text('Ubah sesi'));
-      await tester.enterText(find.byType(TextFormField).last, '0');
+      // Antreannya disebut di halaman sesi.
+      await tap(tester, find.text('Buka sesi'));
+      expect(find.text('1 ikut'), findsOneWidget);
+      expect(find.text('1 menunggu'), findsOneWidget);
+
+      await tap(tester, find.byTooltip('Ubah sesi'));
+      await tester.enterText(find.byKey(const Key('kuota')), '0');
       await tap(tester, find.text('Simpan perubahan'));
       expect(find.text('Isi angka minimal 1, atau kosongkan.'), findsOneWidget);
-      await tester.enterText(find.byType(TextFormField).last, '2');
+      await tester.enterText(find.byKey(const Key('kuota')), '2');
       await tester.pumpAndSettle();
       await tap(tester, find.text('Simpan perubahan'));
       final e = c.read(manageProvider).events.single;
       expect(e.quota, 2);
       expect(e.rsvps[budi.id], Rsvp.ikut);
       expect(e.promoted, {budi.id});
-      expect(find.text('Konfirmasi: 2/2 ikut'), findsOneWidget);
+      expect(find.text('2 ikut'), findsOneWidget);
+      expect(find.textContaining('menunggu'), findsNothing);
+      await tester.tap(find.byTooltip('Kembali').last);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('2 dari 2 pemain'), findsOneWidget);
 
       // Kuota di formulir Buat sesi.
       // Tombol di kepala halaman tersembunyi setelah halaman digulir, jadi
@@ -281,12 +285,11 @@ void main() {
         showCreateSessionSheet(tester.element(find.byType(SchedulePage))),
       );
       await tester.pumpAndSettle();
-      // Kolom terakhir di lembar Buat sesi adalah kuota.
-      final field = find.byType(TextFormField).last;
+      final field = find.byKey(const Key('kuota'));
       await tester.ensureVisible(field);
       await tester.pumpAndSettle();
       await tester.enterText(field, '16');
-      await tap(tester, find.text('Simpan sesi'));
+      await tap(tester, find.widgetWithText(FilledButton, 'Buat sesi').last);
       final created = c.read(manageProvider).events.last;
       expect(created.quota, 16);
     });

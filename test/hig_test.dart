@@ -139,7 +139,7 @@ void main() {
     });
 
     for (final brightness in Brightness.values) {
-      testWidgets('kartu bertepi tegas tanpa bayangan (${brightness.name})', (
+      testWidgets('kartu bertepi tipis tanpa bayangan (${brightness.name})', (
         tester,
       ) async {
         YbColors.use(brightness);
@@ -168,7 +168,7 @@ void main() {
                       )
                       .shape!
                   as RoundedRectangleBorder;
-          expect(shape.side, BorderSide(color: YbDepth.popEdge, width: 1.5));
+          expect(shape.side, YbDepth.hairline);
           final shadows = tester
               .widgetList<DecoratedBox>(
                 find.descendant(of: card, matching: find.byType(DecoratedBox)),
@@ -180,8 +180,8 @@ void main() {
         }
       });
 
-      testWidgets('kartu formulir bergaris rambut; bayangan hanya di mode '
-          'terang (${brightness.name})', (tester) async {
+      testWidgets('kartu formulir bergaris rambut tanpa bayangan '
+          '(${brightness.name})', (tester) async {
         YbColors.use(brightness);
         addTearDown(() => YbColors.use(Brightness.light));
         await tester.pumpWidget(
@@ -207,8 +207,8 @@ void main() {
                         .shape!)
                     as RoundedRectangleBorder)
                 .side;
-        expect(side(find.byType(YbCard)).color, YbColors.line);
-        expect(side(find.byType(YbGroup)).color, YbColors.line);
+        expect(side(find.byType(YbCard)), YbDepth.hairline);
+        expect(side(find.byType(YbGroup)), YbDepth.hairline);
 
         final box = tester.widget<DecoratedBox>(
           find
@@ -219,7 +219,7 @@ void main() {
               .first,
         );
         final shadows = (box.decoration as BoxDecoration).boxShadow ?? [];
-        expect(shadows.isEmpty, brightness == Brightness.dark);
+        expect(shadows, isEmpty);
         // Daftar berkelompok tetap datar seperti Settings iOS.
         final groupShadows = tester
             .widgetList<DecoratedBox>(
@@ -305,7 +305,7 @@ void main() {
         setUp(() => YbColors.use(brightness));
         tearDown(() => YbColors.use(Brightness.light));
 
-        testWidgets('ikon baris dalam lingkaran primarySoft', (tester) async {
+        testWidgets('ikon baris biru tanpa lingkaran', (tester) async {
           await tester.pumpWidget(
             wrap(
               YbGroup(
@@ -319,12 +319,12 @@ void main() {
               ),
             ),
           );
-          final circle = tester.widget<Container>(
-            find.byKey(const Key('yb-row-icon')),
-          );
           expect(
-            (circle.decoration as BoxDecoration).color,
-            YbColors.primarySoft,
+            find.descendant(
+              of: find.byKey(const Key('yb-row-icon')),
+              matching: find.byType(DecoratedBox),
+            ),
+            findsNothing,
           );
           final icon = tester.widget<Icon>(
             find.byIcon(Icons.help_outline_rounded),
@@ -346,12 +346,12 @@ void main() {
               ),
             ),
           );
-          final circle = tester.widget<Container>(
-            find.byKey(const Key('yb-row-icon')),
-          );
           expect(
-            (circle.decoration as BoxDecoration).color,
-            YbColors.successSoft,
+            find.descendant(
+              of: find.byKey(const Key('yb-row-icon')),
+              matching: find.byType(DecoratedBox),
+            ),
+            findsNothing,
           );
           expect(
             tester.widget<Icon>(find.byIcon(Icons.check_rounded)).color,

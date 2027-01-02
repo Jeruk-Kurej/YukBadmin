@@ -42,22 +42,24 @@ void main() {
     await openAccount(tester);
     final scale = find.byType(LevelScale);
     expect(scale, findsOneWidget);
-    for (final control in [InkWell, GestureDetector, DecoratedBox]) {
-      final inside = find.descendant(of: scale, matching: find.byType(control));
-      // Satu-satunya hiasan adalah garis di bawah level pemain.
-      expect(inside, control == DecoratedBox ? findsOneWidget : findsNothing);
+    for (final control in [InkWell, GestureDetector]) {
+      expect(
+        find.descendant(of: scale, matching: find.byType(control)),
+        findsNothing,
+      );
     }
-    // Huruf makin besar dari F ke S.
-    final heights = [
-      for (final level in Level.values)
-        tester
-            .getSize(
-              find.descendant(of: scale, matching: find.text(level.label)),
-            )
-            .height,
-    ];
-    expect(heights, orderedEquals([...heights]..sort()));
-    expect(heights.last, greaterThan(heights.first * 1.5));
+    // Ketujuhnya berurutan, dan hanya level pemain yang menyala limau.
+    Finder letter(Level level) =>
+        find.descendant(of: scale, matching: find.text(level.label));
+    final x = [for (final l in Level.values) tester.getCenter(letter(l)).dx];
+    expect(x, orderedEquals([...x]..sort()));
+    expect(
+      [
+        for (final l in Level.values)
+          if (tester.widget<Text>(letter(l)).style!.color == YbColors.accent) l,
+      ],
+      [Level.f],
+    );
 
     final node = find.semantics.byLabel(RegExp(r'Levelmu [F-S]\.')).evaluate();
     expect(node.single.getSemanticsData().actions, 0);
@@ -68,10 +70,9 @@ void main() {
     tester,
   ) async {
     await openAccount(tester);
-    await tester.tap(find.text('Panduan level ›'));
+    await tester.tap(find.text('Arti level'));
     await tester.pumpAndSettle();
     expect(find.text('Arti level F sampai S'), findsOneWidget);
-    expect(find.textContaining('Kalau PB menulis D–B'), findsOneWidget);
     expect(find.text('Levelmu'), findsOneWidget);
 
     final list = find
@@ -81,7 +82,14 @@ void main() {
         )
         .first;
     for (final (name, detail) in levelMeanings.values) {
-      await tester.scrollUntilVisible(find.text(detail), 80, scrollable: list);
+      await tester.scrollUntilVisible(
+        find.descendant(
+          of: find.byType(DraggableScrollableSheet),
+          matching: find.text(detail),
+        ),
+        80,
+        scrollable: list,
+      );
       expect(
         find.descendant(
           of: find.byType(DraggableScrollableSheet),
@@ -102,7 +110,7 @@ void main() {
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await openAccount(tester, size: const Size(320, 640));
     expect(tester.takeException(), isNull);
-    await tester.tap(find.text('Panduan level ›'));
+    await tester.tap(find.text('Arti level'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
@@ -132,7 +140,7 @@ void main() {
       tester,
     ) async {
       await openAccount(tester, size: const Size(360, 800));
-      await tester.tap(find.text('Panduan level ›'));
+      await tester.tap(find.text('Arti level'));
       await tester.pumpAndSettle();
       final sheet = find.byType(DraggableScrollableSheet);
       // Bagian yang menipis di tepi bawah lembar.
@@ -150,7 +158,10 @@ void main() {
       // Tiga level pertama langsung terbaca, sisanya ditandai masih ada.
       final bottom = tester.getRect(sheet).bottom;
       for (final level in [Level.f, Level.e, Level.d]) {
-        final row = find.text(levelMeanings[level]!.$2);
+        final row = find.descendant(
+          of: sheet,
+          matching: find.text(levelMeanings[level]!.$2),
+        );
         expect(tester.getRect(row).bottom, lessThan(bottom), reason: '$level');
       }
       expect(edge(), paints..rect());

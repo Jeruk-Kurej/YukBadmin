@@ -79,14 +79,13 @@ void main() {
     c.read(routerProvider).push('/member/$id');
     await tester.pumpAndSettle();
 
-    expect(find.text('Foto mengikuti akunnya'), findsOneWidget);
-    expect(find.text('Ubah foto'), findsNothing);
-    expect(find.byType(PhotoCircle), findsNothing);
+    expect(find.textContaining('foto mengikuti akunnya'), findsOneWidget);
+    expect(find.byTooltip('Ubah foto member'), findsNothing);
     expect(find.byIcon(Icons.photo_camera_outlined), findsNothing);
     expect(
       tester
-          .widgetList<YbAvatar>(find.byType(YbAvatar))
-          .any((a) => a.photoPath == '/hp/foto/brian.jpg'),
+          .widgetList<YbPhoto>(find.byType(YbPhoto))
+          .any((a) => a.path == '/hp/foto/brian.jpg'),
       isTrue,
     );
   });
@@ -106,8 +105,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       tester
-          .widgetList<YbAvatar>(find.byType(YbAvatar))
-          .any((a) => a.photoPath == '/hp/foto/baru.jpg'),
+          .widgetList<YbPhoto>(find.byType(YbPhoto))
+          .any((a) => a.path == '/hp/foto/baru.jpg'),
       isTrue,
     );
 
@@ -125,9 +124,8 @@ void main() {
     c.read(routerProvider).push('/member/${m.id}');
     await tester.pumpAndSettle();
 
-    expect(find.text('Tambah foto'), findsOneWidget);
-    expect(find.text('Foto mengikuti akunnya'), findsNothing);
-    await tester.tap(find.byType(PhotoCircle));
+    expect(find.textContaining('mengikuti akunnya'), findsNothing);
+    await tester.tap(find.byTooltip('Tambah foto member'));
     await tester.pumpAndSettle();
     expect(find.text('Pilih dari galeri'), findsOneWidget);
   });
@@ -165,7 +163,7 @@ void main() {
     final id = addLinked(c);
     c.read(routerProvider).push('/member/$id');
     await tester.pumpAndSettle();
-    expect(find.text('Foto mengikuti akunnya'), findsOneWidget);
+    expect(find.textContaining('foto mengikuti akunnya'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

@@ -7,7 +7,6 @@ import 'package:yukbadmin/core/widgets/yb_widgets.dart';
 import 'package:yukbadmin/features/account/data/activity_feed.dart';
 import 'package:yukbadmin/features/club/data/club_models.dart';
 import 'package:yukbadmin/features/club/data/club_repository.dart';
-import 'package:yukbadmin/features/club/pages/bill_slip.dart';
 import 'package:yukbadmin/features/club/state/club_providers.dart';
 import 'package:yukbadmin/features/manage/data/manage_models.dart';
 import 'package:yukbadmin/features/manage/pages/location_field.dart';
@@ -130,6 +129,14 @@ void main() {
   }
 
   Future<void> show(WidgetTester tester, Finder finder) async {
+    // Baris di bawah layar daftar belum dibangun.
+    if (finder.evaluate().isEmpty) {
+      await tester.scrollUntilVisible(
+        finder,
+        150,
+        scrollable: find.byType(Scrollable).first,
+      );
+    }
     await tester.ensureVisible(finder);
     await tester.pumpAndSettle();
   }
@@ -180,7 +187,7 @@ void main() {
 
       await tap(tester, find.text('Lanjut'));
       expect(
-        find.textContaining('Sudah termasuk sewa lapangan dan shuttlecock.'),
+        find.textContaining('Termasuk sewa lapangan dan shuttlecock.'),
         findsWidgets,
       );
       expect(
@@ -226,13 +233,12 @@ void main() {
         'dimatikan', (tester) async {
       await start(tester, managed: _pb(coachFee: 15000));
       await go(tester, '/kelola/jadwal');
-      expect(find.text('Pelatih Rp15.000 per orang'), findsOneWidget);
       await tap(tester, find.text('Buat sesi'));
       await show(tester, coachField);
       expect(find.textContaining('Tiap pemain bayar Rp45.000'), findsOneWidget);
       await tap(tester, find.text('Ada pelatih'));
       expect(coachField, findsNothing);
-      await tap(tester, find.text('Simpan sesi'));
+      await tap(tester, find.widgetWithText(FilledButton, 'Buat sesi').last);
       expect(c.read(manageProvider).events.last.coachFee, isNull);
     });
 
@@ -244,7 +250,8 @@ void main() {
       final e = c.read(manageProvider).events.single;
       n.setGoing(e.id, add: [andi.id]);
       await go(tester, '/kelola/jadwal');
-      await tap(tester, find.text('Ubah sesi'));
+      await tap(tester, find.text('Buka sesi'));
+      await tap(tester, find.byTooltip('Ubah sesi'));
       await tap(tester, find.text('Ada pelatih'));
       await type(tester, coachField, '20000');
       await tap(tester, find.text('Simpan perubahan'));
@@ -282,8 +289,8 @@ void main() {
           tester,
           _pb(feeCovers: {FeeItem.lapangan}, coachFee: 15000),
         ),
-        'Sudah termasuk sewa lapangan.\n'
-        'Ada pelatih, tambah Rp15.000 per orang.\n'
+        'Termasuk sewa lapangan. '
+        'Ada pelatih, tambah Rp15.000 per orang. '
         'Bayarnya di luar app.',
       );
     });
@@ -318,7 +325,13 @@ void main() {
       // Nominal wajib diisi.
       await tap(tester, find.text('Simpan'));
       expect(find.text('Isi nominalnya.'), findsOneWidget);
-      await tap(tester, chip('Shuttlecock'));
+      await tap(
+        tester,
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.text('Shuttlecock'),
+        ),
+      );
       await type(tester, find.byKey(const Key('nominal')), '20000');
       await type(tester, find.byKey(const Key('catatan')), 'Setengah slop');
       await tap(tester, find.text('Simpan'));
@@ -329,14 +342,14 @@ void main() {
         (ExpenseKind.shuttlecock, 20000, 'Setengah slop'),
       );
       expect(find.text('Setengah slop'), findsOneWidget);
-      expect(find.text('Sisa kas'), findsOneWidget);
+      expect(find.textContaining('Sisa kas,'), findsOneWidget);
       expect(find.bySemanticsLabel(RegExp('Rp10.000')), findsWidgets);
 
       // Lebih besar daripada yang masuk.
       await tap(tester, find.text('Catat pengeluaran'));
       await type(tester, find.byKey(const Key('nominal')), '50000');
       await tap(tester, find.text('Simpan'));
-      expect(find.text('Kurang'), findsOneWidget);
+      expect(find.textContaining('Kas kurang,', skipOffstage: false), findsOneWidget);
 
       c.read(routerProvider).go('/sesi/${e.id}/iuran');
       await tester.pumpAndSettle();
@@ -355,7 +368,7 @@ void main() {
       expect(c.read(manageProvider).events.single.spent, 100000);
 
       await tap(tester, find.text('Sewa lapangan'));
-      await tap(tester, find.byTooltip('Hapus pengeluaran'));
+      await tap(tester, find.text('Hapus pengeluaran'));
       expect(c.read(manageProvider).events.single.expenses, isEmpty);
       await tester.tap(find.text('Batalkan'));
       await tester.pumpAndSettle();
@@ -388,9 +401,9 @@ void main() {
       await tester.pumpAndSettle();
       await tap(tester, find.byTooltip('Sistem iuran'));
       await tap(tester, find.text('Harus bayar dulu'));
-      await tap(tester, find.text('Setelah main, harga tetap'));
+      await tap(tester, find.text('Bayar setelah main'));
       expect(find.text('Harus bayar dulu'), findsNothing);
-      await tap(tester, find.text('Sebelum main, harga tetap'));
+      await tap(tester, find.text('Bayar sebelum main'));
       await tap(tester, find.text('Simpan'));
       expect(c.read(manageProvider).duesSystem.payFirst, isTrue);
     });
@@ -442,38 +455,36 @@ void main() {
     SessionEvent mine([String id = 's1']) =>
         c.read(membershipProvider).single.eventById(id)!;
 
-    testWidgets('menyalakan sakelar membuka nota, dan baru tercatat ikut '
+    testWidgets('menjawab ikut membuka lembar bukti, dan baru tercatat ikut '
         'setelah buktinya terkirim', (tester) async {
       await openClub(tester, [event(coachFee: 15000)]);
       expect(find.text('Bayar Rp45.000 dulu untuk ikut'), findsOneWidget);
-      await tap(tester, find.text('Ikut sesi ini'));
-      expect(find.text('Bayar dulu, baru ikut'), findsOneWidget);
-      expect(find.byType(BillSlip), findsOneWidget);
+      await tap(tester, find.text('Ikut main'));
+      expect(find.text('Kirim bukti & ikut'), findsOneWidget);
       expect(find.text('Rp15.000'), findsOneWidget);
       expect(mine().rsvps, isEmpty);
 
       // Ditutup tanpa membayar: jawabannya tidak berubah.
       await tester.tapAt(const Offset(195, 20));
       await tester.pumpAndSettle();
-      expect(find.byType(BillSlip), findsNothing);
+      expect(find.text('Kirim bukti & ikut'), findsNothing);
       expect(mine().rsvps, isEmpty);
 
-      await tap(tester, find.text('Ikut sesi ini'));
+      await tap(tester, find.text('Ikut main'));
+      await tap(tester, find.text('Galeri'));
       await tap(tester, find.text('Kirim bukti & ikut'));
-      await tap(tester, find.text('Pilih dari galeri'));
-      expect(find.text('Bukti terkirim'), findsOneWidget);
       expect(mine().rsvps['saya'], Rsvp.ikut);
       expect(mine().dues['saya']!.awaitingCheck, isTrue);
       expect(mine().dues['saya']!.amount, 45000);
     });
 
-    testWidgets('berlaku juga di sesi berikutnya', (tester) async {
+    testWidgets('berlaku juga di sesi lain', (tester) async {
       await openClub(tester, [
         event(rsvps: {'saya': Rsvp.tidak}),
         event(id: 's2', day: 25),
       ]);
-      await tap(tester, find.byType(YbSwitch).last);
-      expect(find.text('Bayar dulu, baru ikut'), findsOneWidget);
+      await tap(tester, find.text('Ikut'));
+      expect(find.text('Kirim bukti & ikut'), findsOneWidget);
       expect(mine('s2').rsvps, isEmpty);
     });
 
@@ -482,7 +493,9 @@ void main() {
         event(rsvps: {'saya': Rsvp.tidak}),
         event(id: 's2', day: 25, rsvps: {'saya': Rsvp.ikut}),
       ]);
-      await tap(tester, find.byType(YbSwitch).last);
+      // Barisnya ditekan, jawabannya diubah dari lembar yang ikut.
+      await tap(tester, find.text('Kamu ikut'));
+      await tap(tester, find.text('Ubah').last);
       expect(
         find.text('Batal ikut sesi Rabu, 25 November 2026?'),
         findsOneWidget,
@@ -493,12 +506,12 @@ void main() {
       await openClub(tester, [
         event(quota: 1, rsvps: {'lain': Rsvp.ikut}),
       ]);
-      await tap(tester, find.text('Ikut sesi ini'));
-      expect(find.byType(BillSlip), findsNothing);
+      await tap(tester, find.text('Masuk daftar tunggu'));
+      expect(find.text('Kirim bukti & ikut'), findsNothing);
       expect(mine().rsvps['saya'], Rsvp.tunggu);
     });
 
-    testWidgets('dari Notifikasi pun notanya dibuka dulu', (tester) async {
+    testWidgets('dari Notifikasi pun lembarnya dibuka dulu', (tester) async {
       await start(
         tester,
         pbs: [copyPb(_pb(), id: 'pb-1')],
@@ -516,15 +529,11 @@ void main() {
       );
       c.read(routerProvider).push('/notifikasi');
       await tester.pumpAndSettle();
-      final yes = find.text('Ikut');
-      if (yes.evaluate().isEmpty) {
-        await tap(tester, find.text('PB Uji').first);
-      }
-      await tap(tester, yes);
-      expect(find.text('Bayar dulu, baru ikut'), findsOneWidget);
+      await tap(tester, find.text('Ikut main'));
+      expect(find.text('Kirim bukti & ikut'), findsOneWidget);
       expect(mine().rsvps, isEmpty);
+      await tap(tester, find.text('Galeri'));
       await tap(tester, find.text('Kirim bukti & ikut'));
-      await tap(tester, find.text('Pilih dari galeri'));
       expect(mine().rsvps['saya'], Rsvp.ikut);
     });
 
@@ -544,21 +553,18 @@ void main() {
       c.read(routerProvider).push('/pb-ku/pb-1');
       await tester.pumpAndSettle();
       await show(tester, find.text('Aturan iuran'));
+      expect(find.textContaining('termasuk sewa lapangan'), findsOneWidget);
       expect(
-        find.textContaining('Sudah termasuk sewa lapangan.'),
-        findsOneWidget,
-      );
-      expect(
-        find.text('Kirim bukti bayar dulu, baru tercatat ikut'),
+        find.text('Kamu tercatat ikut setelah buktinya terkirim'),
         findsOneWidget,
       );
     });
 
-    testWidgets('notanya muat di layar kecil dengan huruf besar', (
+    testWidgets('lembarnya muat di layar kecil dengan huruf besar', (
       tester,
     ) async {
       await openClub(tester, [event(coachFee: 15000)], small: true);
-      await tap(tester, find.text('Ikut sesi ini'));
+      await tap(tester, find.text('Ikut main'));
       await show(tester, find.text('Kirim bukti & ikut'));
       expect(tester.takeException(), isNull);
     });

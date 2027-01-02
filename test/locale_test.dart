@@ -108,7 +108,14 @@ void main() {
     }
 
     await tap(find.byIcon(Icons.calendar_today_outlined));
-    expect(find.text('Tanggal sesi'), findsOneWidget);
+    // Judulnya sama dengan label kolom di lembar di belakangnya.
+    expect(
+      find.descendant(
+        of: find.byType(DatePickerDialog),
+        matching: find.text('Tanggal sesi'),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('Batal'), findsOneWidget);
     expect(find.text('Cancel'), findsNothing);
     expect(tester.takeException(), isNull);
@@ -122,7 +129,13 @@ void main() {
           )
           .first,
     );
-    expect(find.text('Jam mulai'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(TimePickerDialog),
+        matching: find.text('Jam mulai'),
+      ),
+      findsOneWidget,
+    );
     // Tes berjalan sebagai Android; roda jam iOS dites di platform_test.
     expect(find.byType(TimePickerDialog), findsOneWidget);
     expect(find.text('Batal'), findsOneWidget);

@@ -6,9 +6,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yukbadmin/core/widgets/photo.dart';
 import 'package:yukbadmin/app/router.dart';
+import 'package:yukbadmin/core/widgets/yb_brand.dart';
 import 'package:yukbadmin/core/widgets/yb_widgets.dart';
+import 'package:yukbadmin/features/admin/pages/admin_competitions_page.dart';
 import 'package:yukbadmin/features/admin/state/admin_providers.dart';
 import 'package:yukbadmin/features/competition/widgets/competition_card.dart';
+import 'package:yukbadmin/features/competition/widgets/competition_feed.dart';
 import 'package:yukbadmin/features/manage/pages/manage_widgets.dart';
 import 'package:yukbadmin/features/payment/payment.dart';
 import 'package:yukbadmin/features/payment/purchase_channel.dart';
@@ -234,8 +237,8 @@ void main() {
       await type(tester, 'Penyelenggara', 'Panitia Uji');
       await pickLocation(tester);
       await renameVenue(tester, 'GOR Uji');
-      await pickDay(tester, 'Tanggal mulai', 20);
-      await pickDay(tester, 'Tanggal selesai', 21);
+      await pickDay(tester, 'Mulai', 20);
+      await pickDay(tester, 'Selesai', 21);
       await pickDay(tester, 'Batas pendaftaran', 15);
       await tapVisible(tester, find.text('Tambah kategori'));
       await tapVisible(tester, find.text('Ganda putra'));
@@ -259,27 +262,27 @@ void main() {
       tester,
     ) async {
       final c = await start(tester);
-      expect(find.widgetWithText(YbSectionTitle, 'Info lomba'), findsOneWidget);
+      expect(find.byType(CompetitionSection), findsOneWidget);
       // Lomba yang sudah lewat tidak tampil.
       expect(find.text('Turnamen Akhir Pekan Mulyorejo'), findsNothing);
 
       await tapVisible(
         tester,
         find.descendant(
-          of: find.widgetWithText(YbSectionTitle, 'Info lomba'),
+          of: find.byType(CompetitionSection),
           matching: find.text('Lihat semua'),
         ),
       );
       expect(find.text('Promosikan lombamu'), findsOneWidget);
       final first = c.read(publicCompetitionsProvider).value!.first;
-      await tester.tap(find.text(first.title).first);
+      await tester.tap(find.byType(CompetitionLead));
       await tester.pumpAndSettle();
-      expect(find.text('oleh ${first.organizer}'), findsOneWidget);
+      expect(find.text('oleh ${first.organizer} · Promosi'), findsOneWidget);
       await tester.ensureVisible(find.text('Hubungi penyelenggara'));
       expect(find.text('Hubungi penyelenggara'), findsOneWidget);
     });
 
-    final section = find.widgetWithText(YbSectionTitle, 'Info lomba');
+    final section = find.byType(CompetitionSection);
     final promote = find.text('Promosikan di sini');
     String where(ProviderContainer c) => c.read(routerProvider).state.uri.path;
 
@@ -293,15 +296,16 @@ void main() {
       await tester.pumpAndSettle();
       expect(section, findsOneWidget);
       expect(find.text('Belum ada lomba'), findsOneWidget);
-      expect(find.byType(CompetitionCard), findsNothing);
+      expect(find.text('Lihat lomba'), findsNothing);
       // Halaman "Lihat semua" juga kosong, jadi tautannya tidak perlu.
       expect(
         find.descendant(of: section, matching: find.text('Lihat semua')),
         findsNothing,
       );
       expect(
+        // Setelah Tips Legenda, sesuai urutan Beranda.
         tester.getTopLeft(section).dy,
-        lessThan(
+        greaterThan(
           tester
               .getTopLeft(find.widgetWithText(YbSectionTitle, 'Tips Legenda'))
               .dy,
@@ -327,14 +331,14 @@ void main() {
       tester,
     ) async {
       final c = await start(tester);
+      // Ada lomba: seksinya hanya memuat lomba terdekat.
       expect(find.text('Belum ada lomba'), findsNothing);
-      await tapVisible(tester, promote);
-      expect(where(c), '/lombaku');
-
-      c.read(routerProvider).go('/beranda');
-      await tester.pumpAndSettle();
-      c.read(routerProvider).push('/info-lomba');
-      await tester.pumpAndSettle();
+      expect(promote, findsNothing);
+      await tapVisible(
+        tester,
+        find.descendant(of: section, matching: find.text('Lihat semua')),
+      );
+      expect(where(c), '/info-lomba');
       await tapVisible(tester, find.text('Promosikan lombamu'));
       expect(where(c), '/lombaku');
     });
@@ -357,7 +361,7 @@ void main() {
       source.answer = () async => seedCompetitions(_now);
       await tapVisible(tester, find.text('Coba lagi'));
       expect(find.text('Info lomba gagal dimuat'), findsNothing);
-      expect(find.byType(CompetitionCard), findsWidgets);
+      expect(find.text('Lihat lomba'), findsOneWidget);
     });
 
     testWidgets(
@@ -393,19 +397,18 @@ void main() {
 
         c.read(routerProvider).go('/beranda');
         await tester.pumpAndSettle();
-        expect(
-          find.descendant(
-            of: find.byType(CompetitionCard),
-            matching: find.text('Uji Open'),
+        c.read(routerProvider).push('/info-lomba');
+        await tester.pumpAndSettle();
+        final row = find.ancestor(
+          of: find.text('Uji Open'),
+          matching: find.byWidgetPredicate(
+            (w) => w is CompetitionRow || w is CompetitionLead,
           ),
-          findsOneWidget,
         );
-        // Kartu lomba berposter menampilkan posternya.
+        expect(row, findsOneWidget);
+        // Lomba berposter menampilkan posternya.
         expect(
-          find.descendant(
-            of: find.byType(CompetitionCard),
-            matching: find.byType(YbPhoto),
-          ),
+          find.descendant(of: row, matching: find.byType(YbPhoto)),
           findsOneWidget,
         );
       },
@@ -431,8 +434,8 @@ void main() {
         findsOneWidget,
       );
 
-      await tapVisible(tester, find.text('Perbaiki dan ajukan ulang'));
-      await tester.tap(find.text('Ajukan ulang'));
+      await tapVisible(tester, find.text('Perbaiki dan ajukan lagi'));
+      await tester.tap(find.text('Ajukan lagi'));
       await tester.pumpAndSettle();
       expect(
         c.read(competitionByIdProvider(id)).value!.status,
@@ -535,8 +538,8 @@ void main() {
           findsOneWidget,
         );
 
-        await pickDay(tester, 'Tanggal mulai', 20);
-        await pickDay(tester, 'Tanggal selesai', 18);
+        await pickDay(tester, 'Mulai', 20);
+        await pickDay(tester, 'Selesai', 18);
         await pickDay(tester, 'Batas pendaftaran', 15);
         await tester.tap(find.text('Ajukan untuk ditinjau'));
         await tester.pumpAndSettle();
@@ -618,7 +621,7 @@ void main() {
       final c = await start(tester);
       c.read(routerProvider).push('/lombaku');
       await tester.pumpAndSettle();
-      expect(find.text('Belum ada lomba yang kamu promosikan'), findsOneWidget);
+      expect(find.text('Punya lomba?\nKabari pemain'), findsOneWidget);
       await tester.tap(find.text('Promosikan lomba'));
       await tester.pumpAndSettle();
       await fillForm(tester, title: 'Lomba Saya');
@@ -637,12 +640,18 @@ void main() {
       final c = await start(tester, admin: true);
       c.read(routerProvider).go('/admin/lomba');
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Lainnya'));
+      // Keterangan di layar kosong segmen Tinjau juga menyebutnya.
+      await tapVisible(
+        tester,
+        find.descendant(
+          of: find.byType(YbNightSegmented<AdminCompetitionGroup>),
+          matching: find.text('Lainnya'),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(find.text('Turnamen Akhir Pekan Mulyorejo'), findsOneWidget);
 
-      await tester.tap(find.text('Tambah'));
-      await tester.pumpAndSettle();
+      await tapVisible(tester, find.text('Tambah'));
       await fillForm(tester, title: 'Lomba Admin', poster: false);
       await tester.tap(find.text('Tayangkan'));
       await tester.pumpAndSettle();

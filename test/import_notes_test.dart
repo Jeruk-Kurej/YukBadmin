@@ -58,10 +58,7 @@ void main() {
     tester,
   ) async {
     final c = await open(tester);
-    expect(
-      find.text('Nominal dan "lunas" dilewati. Iuran dicatat di menu Iuran.'),
-      findsOneWidget,
-    );
+    expect(find.text('Iuran dicatat terpisah, di menu Iuran'), findsOneWidget);
     await tester.enterText(
       find.byType(TextField),
       'Andi Pratama - tetap - 300rb lunas\n'

@@ -83,13 +83,13 @@ void main() {
       const YbGroup(children: [SizedBox(height: 80)]),
     );
     final top = (edge * 3).round();
-    // Garis tepinya 1,5 titik: 4 piksel penuh di layar iPhone.
-    for (var y = top; y < top + 4; y++) {
-      expect(colors[y], YbDepth.popEdge, reason: 'piksel ${y - top}');
+    // Garis tepinya 1 titik: 3 piksel penuh di layar iPhone.
+    for (var y = top; y < top + 3; y++) {
+      expect(colors[y], YbColors.edge, reason: 'piksel ${y - top}');
     }
   });
 
-  testWidgets('tidak ada garis gelap di batas kepala dan isi', (tester) async {
+  testWidgets('batas kepala dan isi bersih, tanpa garis lain', (tester) async {
     for (final extra in [0.0, 0.17, 0.4, 0.5, 0.81]) {
       final (colors, edge) = await _column(
         tester,
@@ -97,8 +97,14 @@ void main() {
         headerExtra: extra,
       );
       final y = (edge * 3).round();
+      // Piksel tepat di batasnya boleh campuran kedua warna.
       for (var i = y - 6; i < y + 6; i++) {
-        expect(colors[i], YbColors.bg, reason: 'tinggi +$extra, piksel $i');
+        if (i == y || i == y - 1) continue;
+        expect(
+          colors[i],
+          i < y ? YbColors.night : YbColors.bg,
+          reason: 'tinggi +$extra, piksel $i',
+        );
       }
     }
   });
@@ -274,10 +280,13 @@ void main() {
         final c = await start(tester);
         c.read(routerProvider).push(route);
         await tester.pumpAndSettle();
-        expect(find.byType(YbNightHeader), findsOneWidget);
+        // Judul dan tombol kembalinya; kepalanya bisa dari YbNightHeader atau
+        // langsung YbSheetHeader.
+        expect(find.byType(YbNightBar), findsOneWidget);
+        expect(find.byType(YbSheetHeader), findsOneWidget);
         await tester.tap(find.byTooltip('Kembali').first);
         await tester.pumpAndSettle();
-        expect(find.byType(YbNightHeader), findsNothing);
+        expect(find.byType(YbNightBar), findsNothing);
       });
     }
 

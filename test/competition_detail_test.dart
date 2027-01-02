@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:yukbadmin/app/router.dart';
 import 'package:yukbadmin/features/competition/data/competition_models.dart';
 import 'package:yukbadmin/features/competition/state/competition_providers.dart';
-import 'package:yukbadmin/features/competition/widgets/competition_board.dart';
+import 'package:yukbadmin/features/competition/widgets/competition_poster.dart';
 import 'package:yukbadmin/features/manage/pages/manage_widgets.dart'
     show BottomActionBar;
 import 'package:yukbadmin/features/manage/state/manage_providers.dart';
@@ -129,17 +129,20 @@ void main() {
       return c;
     }
 
-    testWidgets('papan skor memuat hari mulai dan selesai', (tester) async {
+    testWidgets('hari main, batas daftar, dan biayanya sebaris', (
+      tester,
+    ) async {
       await open(tester, _lomba());
-      final board = find.byType(CompetitionScoreboard);
-      expect(find.descendant(of: board, matching: find.text('10')), findsOne);
-      expect(find.descendant(of: board, matching: find.text('11')), findsOne);
-      expect(find.text('Minggu–Senin'), findsOne);
-      expect(find.text('Januari 2027'), findsOne);
-      expect(find.text('17 hari lagi'), findsOne);
-      expect(find.text('Rp150.000'), findsOne);
-      expect(find.text('3 Jan'), findsOne);
-      expect(find.text('Minggu, 10 hari lagi'), findsOne);
+      expect(find.text('10–11 Januari'), findsOne);
+      expect(find.text('3 Januari'), findsOne);
+      expect(find.text('150rb'), findsOne);
+      // Tanpa poster: nama dan tanggalnya di poster bawaan.
+      final art = find.byType(CompetitionArt);
+      expect(find.descendant(of: art, matching: find.text('10–11')), findsOne);
+      expect(
+        find.descendant(of: art, matching: find.text('Januari 2027')),
+        findsOne,
+      );
       expect(find.text('Tunggal putra U-17'), findsOne);
     });
 
@@ -148,13 +151,9 @@ void main() {
         tester,
         _lomba(end: DateTime(2027, 1, 10), fee: 0, categories: 'Beregu'),
       );
-      final board = find.byType(CompetitionScoreboard);
-      expect(find.descendant(of: board, matching: find.text('10')), findsOne);
-      expect(
-        find.descendant(of: board, matching: find.text('11')),
-        findsNothing,
-      );
-      expect(find.text('Minggu'), findsOne);
+      final art = find.byType(CompetitionArt);
+      expect(find.descendant(of: art, matching: find.text('10')), findsOne);
+      expect(find.text('10 Januari'), findsOne);
       expect(find.text('Gratis'), findsOne);
     });
 
@@ -163,7 +162,8 @@ void main() {
         tester,
         _lomba(start: DateTime(2026, 12, 31), end: DateTime(2027, 1, 1)),
       );
-      expect(find.text('31 Des 2026 – 1 Jan 2027'), findsOne);
+      // Di poster bawaan dan di bawah judulnya.
+      expect(find.text('31 Des 2026–1 Jan 2027'), findsNWidgets(2));
     });
 
     testWidgets('tombol daftar hanya selama pendaftaran buka', (tester) async {
@@ -180,15 +180,20 @@ void main() {
         now: DateTime(2027, 1, 5),
       );
       expect(find.text('Ditutup'), findsOne);
-      expect(find.text('Terakhir 3 Jan'), findsOne);
       expect(find.text('Daftar di situs'), findsNothing);
       expect(find.text('Hubungi penyelenggara'), findsOne);
     });
 
-    testWidgets('lomba selesai: tidak ada bilah tombol', (tester) async {
+    testWidgets('lomba selesai: diajak melihat lomba lain', (tester) async {
       await open(tester, _lomba(), now: DateTime(2027, 1, 20));
+      expect(find.text('Lomba ini sudah selesai'), findsOne);
+      expect(find.text('10–11 Januari 2027'), findsOne);
+      expect(find.text('Daftar terakhir'), findsNothing);
+      expect(find.text('Hubungi penyelenggara'), findsNothing);
+      await tester.tap(find.text('Lihat lomba lain'));
+      await tester.pumpAndSettle();
+      expect(find.text('Info lomba'), findsOne);
       expect(find.text('Sudah selesai'), findsOne);
-      expect(find.byType(BottomActionBar), findsNothing);
     });
 
     testWidgets('lomba sendiri: statusnya, bukan tombol hubungi', (
@@ -214,7 +219,9 @@ void main() {
       final handle = tester.ensureSemantics();
       final c = await open(tester, _lomba(), size: const Size(390, 640));
       expect(
-        find.bySemanticsLabel('Minggu–Senin, 10–11 Jan 2027. 17 hari lagi'),
+        find.bySemanticsLabel(
+          'Main, Minggu–Senin, 10–11 Januari 2027. 17 hari lagi',
+        ),
         findsOne,
       );
       await tester.drag(find.byType(Scrollable).first, const Offset(0, -900));

@@ -104,15 +104,18 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// Tombol pengingat lewat app (bukan WhatsApp).
+  final lewatApp = RegExp(r'^Ingatkan (?!.*WhatsApp)');
+
   group('PB Gratis', () {
     testWidgets('yang punya akun juga dihubungi lewat WhatsApp', (
       tester,
     ) async {
       final opened = <String>[];
       final (c, id) = await start(tester, opened: opened);
-      expect(find.text('Chat WhatsApp'), findsNWidgets(2));
-      expect(find.text('Ingatkan'), findsNothing);
-      await tap(tester, find.text('Chat WhatsApp'));
+      expect(find.byTooltip(RegExp(r'lewat WhatsApp$')), findsNWidgets(2));
+      expect(find.byTooltip(lewatApp), findsNothing);
+      await tap(tester, find.byTooltip('Ingatkan Andi Pratama lewat WhatsApp'));
       expect(opened.single, contains('6281211110001'));
       expect(find.text('Kirim sekarang'), findsNothing);
       final dues = c.read(manageProvider).eventById(id)!.dues;
@@ -123,7 +126,7 @@ void main() {
       tester,
     ) async {
       await start(tester, andiPhone: null);
-      await tap(tester, find.text('Chat WhatsApp'));
+      await tap(tester, find.byTooltip('Ingatkan Andi Pratama lewat WhatsApp'));
       expect(
         find.text('Nomor WhatsApp Andi belum diisi. Isi dulu di data member.'),
         findsOneWidget,
@@ -138,8 +141,14 @@ void main() {
         expect(find.text('Kirim pengingat'), findsOneWidget);
         expect(find.text('2 penerima'), findsOneWidget);
         expect(find.textContaining('Yang punya akun'), findsNothing);
-        expect(find.text('Andi Pratama'), findsOneWidget);
-        expect(find.text('Budi Santoso'), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('penerima-Andi Pratama')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('penerima-Budi Santoso')),
+          findsOneWidget,
+        );
       },
     );
 
@@ -147,10 +156,11 @@ void main() {
       'pengingat otomatis ditawarkan di tempatnya, berlabel PB Plus',
       (tester) async {
         final (c, _) = await start(tester);
-        final row = find.widgetWithText(PlusListRow, 'Pengingat otomatis');
+        final row = find.widgetWithText(AutoReminderRow, 'Pengingat otomatis');
         expect(row, findsOneWidget);
+        // Di baris datar labelnya berupa tulisan, bukan kotak PlusBadge.
         expect(
-          find.descendant(of: row, matching: find.byType(PlusBadge)),
+          find.descendant(of: row, matching: find.text('PB Plus')),
           findsOneWidget,
         );
         await tap(tester, row);
@@ -210,8 +220,8 @@ void main() {
   group('PB Plus', () {
     testWidgets('dikirim lewat app, tanpa penawaran PB Plus', (tester) async {
       await start(tester, plusUntil: _plus);
-      expect(find.text('Ingatkan'), findsOneWidget);
-      expect(find.text('Chat WhatsApp'), findsOneWidget);
+      expect(find.byTooltip(lewatApp), findsOneWidget);
+      expect(find.byTooltip(RegExp(r'lewat WhatsApp$')), findsOneWidget);
       expect(find.text('Pengingat otomatis'), findsNothing);
       await tap(tester, find.text('Ingatkan semua (2)'));
       expect(find.text('Kirim sekarang (1)'), findsOneWidget);

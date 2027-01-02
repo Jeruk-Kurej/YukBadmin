@@ -246,29 +246,28 @@ void main() {
         findsOneWidget,
       );
       expect(find.textContaining('Simpan'), findsNothing);
-      await tester.tap(find.text('Andi'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Ikutkan 1 member'));
-      await tester.pumpAndSettle();
+      // Dari sini diarahkan ke "Atur yang ikut".
+      await tap(tester, find.widgetWithText(FilledButton, 'Atur yang ikut'));
+      await tap(tester, find.byKey(const ValueKey('ikut-Andi')));
+      await tap(tester, find.widgetWithText(FilledButton, 'Simpan'));
       final saved = c.read(manageProvider).eventById(later.id)!;
       expect(saved.goingCount, 1);
       expect(saved.attendanceSaved, isFalse);
       expect(saved.attendees, isEmpty);
-      c.read(routerProvider).pop();
-      await tester.pumpAndSettle();
+      // Sesudah disimpan, layarnya sudah kembali ke Jadwal.
+      expect(find.byType(SchedulePage), findsOneWidget);
 
       // Halaman iurannya juga tidak menjanjikan pencatatan.
       c.read(routerProvider).push('/sesi/${later.id}/iuran');
       await tester.pumpAndSettle();
       expect(find.text('Catat kehadiran'), findsNothing);
-      expect(find.text('Atur yang ikut'), findsOneWidget);
       await go(tester, c, '/kelola/jadwal');
 
       // Hari ini boleh dicatat walau jam mainnya nanti malam.
       final today = at(DateTime(2026, 12, 25, 19));
       c.read(routerProvider).push('/sesi/${today.id}/kehadiran');
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Andi'));
+      await tester.tap(find.byKey(const ValueKey('baris-Andi')));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Simpan 1 hadir'));
       await tester.pumpAndSettle();
@@ -296,7 +295,7 @@ void main() {
       // Jam mengikuti jadwal rutin PB di hari itu.
       expect(find.text('18.30'), findsOneWidget);
       expect(find.text('22.00'), findsOneWidget);
-      await tap(tester, find.text('Simpan sesi'));
+      await tap(tester, find.widgetWithText(FilledButton, 'Buat sesi').last);
       expect(
         find.text('Latihan rutin di tanggal dan jam itu sudah ada.'),
         findsOneWidget,
@@ -304,9 +303,8 @@ void main() {
       expect(c.read(manageProvider).events, hasLength(1));
 
       await tap(tester, find.byKey(const Key('ulangi')));
-      await tap(tester, find.text('Setiap minggu pada hari Rabu').last);
       expect(find.textContaining('1 tanggal dilewati'), findsOneWidget);
-      await tap(tester, find.text('Simpan sesi'));
+      await tap(tester, find.widgetWithText(FilledButton, 'Buat sesi').last);
       final starts = c.read(manageProvider).events.map((e) => e.start);
       expect(starts.toSet(), hasLength(starts.length));
       expect(starts.length, greaterThan(1));
@@ -323,6 +321,8 @@ void main() {
       final fields = find.byType(TextFormField);
       await tester.enterText(fields.at(0), 'Raket Uji 80');
       await tester.enterText(fields.at(1), '450000');
+      // Menu tempel dari kolom yang aktif menutupi bar tombol.
+      FocusManager.instance.primaryFocus?.unfocus();
       await tester.pumpAndSettle();
       await tester.tap(find.text('Simpan produk'));
       await tester.pumpAndSettle();
@@ -435,9 +435,10 @@ void main() {
       await go(tester, c, '/toko-saya/produk');
       expect(find.text('Pengajuan sedang ditinjau'), findsOneWidget);
       expect(find.text('Aktifkan'), findsNothing);
-      await tap(tester, find.text('Paket toko'));
-      await tap(tester, find.text('Lihat paket toko'));
-      expect(c.read(routerProvider).state.uri.path, '/toko-saya/paket');
+      await tap(tester, find.text('Lihat pengajuan'));
+      expect(c.read(routerProvider).state.uri.path, '/toko-saya/pengajuan');
+      c.read(routerProvider).push('/toko-saya/paket');
+      await tester.pumpAndSettle();
       // Belum punya paket, jadi belum ada yang diganti.
       expect(find.text('Minta ganti paket'), findsNothing);
       expect(find.text('Minta paket'), findsOneWidget);
@@ -465,9 +466,12 @@ void main() {
       c.read(routerProvider).push('/toko-saya/paket');
       await tester.pumpAndSettle();
       // 25 Des ke 25 Jan: 31 hari, sama dengan hitungan PB Plus.
-      expect(find.textContaining('31\u00A0hari'), findsOneWidget);
+      expect(find.text('31'), findsOneWidget);
+      expect(find.text('hari lagi'), findsOneWidget);
       expect(find.byType(ShopPlanPage), findsOneWidget);
-      await tap(tester, find.text('Plus').last);
+      await reveal(tester, find.textContaining('Minta ganti').last);
+      await tester.tap(find.textContaining('Minta ganti').last);
+      await tester.pumpAndSettle();
       expect(find.text('Kirim permintaan'), findsOneWidget);
     });
 
@@ -482,8 +486,8 @@ void main() {
       await repo.create(pbId: pbId, name: 'Sinta', whatsapp: '081234567891');
       await c.read(joinRequestsProvider.notifier).refresh();
       await go(tester, c, '/kelola/beranda');
-      await tap(tester, find.text('1 permintaan gabung menunggu'));
-      expect(c.read(routerProvider).state.uri.path, '/kelola/member');
+      // Di dasbor permintaannya jadi angka di lonceng.
+      expect(find.byTooltip('Notifikasi, 1 perlu tindakan'), findsOneWidget);
 
       await go(tester, c, '/kelola/akun');
       await tap(tester, find.text('Lombaku'));
@@ -511,7 +515,7 @@ void main() {
           );
       await c.read(joinRequestsProvider.notifier).refresh();
       await go(tester, c, '/kelola/member');
-      await tap(tester, find.text('Terima'));
+      await tap(tester, find.text('Jawab'));
       await tap(tester, find.widgetWithText(FilledButton, 'Terima').last);
       expect(
         find.text('Permintaan sudah diputuskan.').hitTestable(),

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yukbadmin/app/router.dart';
 import 'package:yukbadmin/app/theme.dart';
+import 'package:yukbadmin/core/widgets/money.dart';
 import 'package:yukbadmin/core/widgets/yb_brand.dart';
 import 'package:yukbadmin/features/admin/state/admin_providers.dart';
 import 'package:yukbadmin/features/manage/pages/manage_widgets.dart'
@@ -86,11 +87,14 @@ void main() {
         find.descendant(of: hero, matching: find.text(_pb.name)),
         findsOneWidget,
       );
+      expect(find.byTooltip('Notifikasi'), findsOneWidget);
       expect(
-        find.descendant(of: hero, matching: find.text('Iuran lunas')),
+        find.descendant(
+          of: hero,
+          matching: find.textContaining('Latihan berikutnya'),
+        ),
         findsOneWidget,
       );
-      expect(find.byTooltip('Notifikasi'), findsOneWidget);
     });
 
     testWidgets('tidak meluber di layar kecil dan teks besar', (tester) async {
@@ -137,25 +141,44 @@ void main() {
       tester,
     ) async {
       await withSessions(tester, size: const Size(390, 6000), count: 23);
-      expect(find.textContaining(RegExp(r'^Sesi \d+$')), findsNWidgets(10));
-      expect(find.text('Sesi 1'), findsOneWidget);
-      expect(find.text('Sesi 11'), findsNothing);
+      // Barisnya menyebut tanggal, jadi dikenali lewat kunci sesinya.
+      final events = ProviderScope.containerOf(
+        tester.element(find.byType(YukBadminApp)),
+      ).read(manageProvider).events;
+      Finder row(String title) => find.byKey(
+        ValueKey('iuran-${events.firstWhere((e) => e.title == title).id}'),
+      );
+      final rows = find.byWidgetPredicate((w) {
+        final key = w.key;
+        return key is ValueKey<String> && key.value.startsWith('iuran-');
+      });
+      expect(rows, findsNWidgets(10));
+      expect(row('Sesi 1'), findsOneWidget);
+      expect(row('Sesi 11'), findsNothing);
       await tester.tap(find.byTooltip('Halaman berikutnya'));
       await tester.pumpAndSettle();
-      expect(find.text('Sesi 1'), findsNothing);
-      expect(find.text('Sesi 11'), findsOneWidget);
+      expect(row('Sesi 1'), findsNothing);
+      expect(row('Sesi 11'), findsOneWidget);
     });
 
-    testWidgets('angka belasan juta: keduanya tetap sama besar dan sejajar', (
+    testWidgets('angka belasan juta: tidak terpotong dan tidak bertumpuk', (
       tester,
     ) async {
       await withSessions(tester, size: const Size(320, 640), count: 15);
-      final collected = tester.getRect(find.text('Rp15.750.000'));
-      final outstanding = tester.getRect(find.text('Rp2.250.000'));
-      expect(collected.height, moreOrLessEquals(outstanding.height));
-      expect(collected.top, moreOrLessEquals(outstanding.top));
-      expect(collected.right, lessThan(outstanding.left));
-      expect(outstanding.right, lessThan(320 - 16));
+      // Yang belum masuk jadi angka besar, yang terkumpul di bawah batangnya.
+      final big = find.byWidgetPredicate(
+        (w) => w is YbBigMoney && w.amount == 2250000,
+      );
+      final outstanding = tester.getRect(big);
+      final collected = tester.getRect(
+        find.text('Rp15.750.000 sudah terkumpul'),
+      );
+      final total = tester.getRect(find.text('dari Rp18.000.000'));
+      expect(outstanding.bottom, lessThan(collected.top));
+      expect(collected.overlaps(total), isFalse);
+      for (final rect in [outstanding, collected, total]) {
+        expect(rect.right, lessThanOrEqualTo(320 - 16));
+      }
       expect(tester.takeException(), isNull);
     });
   });
@@ -219,7 +242,8 @@ void main() {
         '/sesi/$event/iuran': 'Iuran sesi',
         '/sesi/$event/pengeluaran': 'Pengeluaran sesi',
         // Sesinya belum mulai, jadi yang diatur siapa yang ikut.
-        '/sesi/$event/kehadiran': 'Yang ikut',
+        '/sesi/$event/ikut': 'Atur yang ikut',
+        '/sesi/$event/kehadiran': 'Kehadiran',
         '/sesi/$event/pengingat': 'Kirim pengingat',
         '/kelola/profil': 'Profil PB',
         '/kelola/pengurus': 'Pengurus PB',
@@ -236,6 +260,14 @@ void main() {
       for (final MapEntry(key: path, value: title) in paths(c).entries) {
         c.read(routerProvider).push(path);
         await tester.pumpAndSettle();
+        // Profil PB berkepala sampul foto, bukan biru malam.
+        if (path == '/kelola/profil') {
+          expect(find.byType(YbNightHeader), findsNothing);
+          expect(find.text('Sampul'), findsOneWidget);
+          c.read(routerProvider).pop();
+          await tester.pumpAndSettle();
+          continue;
+        }
         final header = find.byType(YbNightHeader);
         expect(header, findsOneWidget, reason: path);
         expect(
@@ -248,8 +280,13 @@ void main() {
       }
       c.read(routerProvider).push('/member/baru');
       await tester.pumpAndSettle();
-      expect(find.byType(YbNightHeader), findsNothing);
-      expect(find.text('Tambah member'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(YbNightHeader),
+          matching: find.text('Tambah member'),
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('tidak meluber di layar kecil dan teks besar', (tester) async {
@@ -377,7 +414,12 @@ void main() {
         }
         c.read(routerProvider).push(route);
         await tester.pumpAndSettle();
-        expect(find.byType(YbFormHeader), findsOneWidget, reason: route);
+        // Tambah member kini berkepala biru malam.
+        expect(
+          find.byType(route == '/member/baru' ? YbNightHeader : YbFormHeader),
+          findsOneWidget,
+          reason: route,
+        );
         expect(tester.takeException(), isNull, reason: route);
         c.read(routerProvider).pop();
         await tester.pumpAndSettle();

@@ -164,8 +164,8 @@ void main() {
       await tester.pumpAndSettle();
       c.read(routerProvider).go('/kelola/member');
       await tester.pumpAndSettle();
-      expect(find.text('Permintaan gabung (1)'), findsOneWidget);
-      await tester.tap(find.text('Terima').first);
+      expect(find.text('Rina Pratiwi mau gabung'), findsOneWidget);
+      await tester.tap(find.text('Jawab'));
       await tester.pumpAndSettle();
       expect(find.text('Mungkin sama'), findsOneWidget);
       final confirm = find.descendant(
@@ -183,7 +183,7 @@ void main() {
       final members = c.read(manageProvider).members;
       expect(members, hasLength(1), reason: 'tidak ada nama dobel');
       expect(members.single.account, 'rina@contoh.id');
-      expect(find.text('Permintaan gabung (1)'), findsNothing);
+      expect(find.text('Rina Pratiwi mau gabung'), findsNothing);
       final requests = await repo.fetch();
       expect(
         requests.where((r) => r.status == JoinRequestStatus.diterima),
@@ -205,11 +205,19 @@ void main() {
       await tester.pumpAndSettle();
       c.read(routerProvider).go('/kelola/member');
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Tolak Rina Pratiwi'));
+      expect(find.text('Rina Pratiwi mau gabung'), findsOneWidget);
+      await tester.tap(find.text('Jawab'));
       await tester.pumpAndSettle();
+      final decline = find.widgetWithText(FilledButton, 'Tolak');
+      await tester.ensureVisible(decline);
+      await tester.pumpAndSettle();
+      await tester.tap(decline);
+      await tester.pumpAndSettle();
+      // Ditanya dulu sebelum ditolak.
+      expect(find.text('Tolak permintaan Rina Pratiwi?'), findsOneWidget);
       await tester.tap(find.text('Tolak').last);
       await tester.pumpAndSettle();
-      expect(find.text('Permintaan gabung (1)'), findsNothing);
+      expect(find.text('Rina Pratiwi mau gabung'), findsNothing);
       final r = (await c.read(joinRequestRepositoryProvider).fetch()).single;
       expect(r.status, JoinRequestStatus.ditolak);
     });

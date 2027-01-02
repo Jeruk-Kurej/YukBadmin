@@ -87,7 +87,7 @@ void main() {
           ShopPlan.plus.maxProducts,
           ShopPlan.pro.maxProducts,
         ],
-        [5, 10, 25],
+        [5, 25, 50],
       );
       expect(Pricing.shopMonthly, 49000);
     });
@@ -404,16 +404,20 @@ void main() {
           .registerPb((await const SeedPbRepository().fetchAll()).first);
       c.read(routerProvider).go('/akun');
       await tester.pumpAndSettle();
-      final button = tester.widget<OutlinedButton>(
-        find.ancestor(
-          of: find.byIcon(Icons.arrow_drop_down_rounded),
-          matching: find.byType(OutlinedButton),
-        ),
+      // Ditulis langsung di kepala biru malam, tanpa kotak berlatar putih.
+      final mode = find.bySemanticsLabel('Ganti mode, sekarang Pemain');
+      expect(mode, findsOneWidget);
+      for (final box in tester.widgetList<Material>(
+        find.descendant(of: mode, matching: find.byType(Material)),
+      )) {
+        expect(box.color, isNot(YbColors.surface));
+      }
+      final word = tester.widget<Text>(
+        find.descendant(of: mode, matching: find.byType(Text)).first,
       );
-      final bg = button.style!.backgroundColor!.resolve({});
-      // Teksnya putih (onNight); latar putih membuat teksnya hilang.
-      expect(bg, isNot(YbColors.surface));
-      expect(bg!.a, lessThan(0.5));
+      final color = word.style?.color ?? word.textSpan?.style?.color;
+      expect(color, isNotNull);
+      expect(color!.computeLuminance(), greaterThan(0.5));
     });
 
     testWidgets('admin melihat mode Admin di dropdown', (tester) async {
@@ -460,8 +464,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Bayar Rp147.000'));
       await tester.pumpAndSettle();
-      expect(find.text('Paket Plus'), findsOneWidget);
-      expect(find.textContaining('1 dari 10 produk'), findsOneWidget);
+      expect(find.textContaining('Paket Plus sampai'), findsOneWidget);
+      expect(find.textContaining('1 dari 25 produk'), findsOneWidget);
       final log = await c.read(paymentLogProvider.future);
       expect(log.first.kind, PaymentKind.penawaranToko);
       expect(log.first.amount, 147000);
@@ -528,7 +532,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Paket toko'));
       await tester.pumpAndSettle();
-      expect(find.text('Pengajuan sedang ditinjau'), findsOneWidget);
+      // Di pita toko dan di baris Paket toko.
+      expect(find.text('Pengajuan sedang ditinjau'), findsNWidgets(2));
       // Belum ada yang bisa diaktifkan selama pengajuannya ditinjau.
       expect(find.text('Aktifkan'), findsNothing);
       await tester.tap(find.text('Paket toko'));
@@ -540,17 +545,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(ShopPlanPage), findsOneWidget);
       expect(
-        find.text(
-          'Belum ada penawaran. Tim YukBadmin akan menghubungimu lewat '
-          'WhatsApp.',
-        ),
+        find.textContaining('Tim YukBadmin akan menghubungimu lewat WhatsApp'),
         findsOneWidget,
       );
     });
 
-    testWidgets('paywall toko: tiga adegan muat di layar kecil', (
-      tester,
-    ) async {
+    testWidgets('paywall toko muat di layar kecil', (tester) async {
       tester.platformDispatcher.textScaleFactorTestValue = 1.3;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       final c = await start(tester);
@@ -561,16 +561,9 @@ void main() {
       await tester.pumpAndSettle();
       c.read(routerProvider).push('/toko-saya/kenalan');
       await tester.pumpAndSettle();
-      for (final headline in [
-        'Produkmu tampil di depan pemain',
-        'Pajang sampai 25 produk',
-        'Tahu produk mana yang dilirik',
-      ]) {
-        expect(find.text(headline), findsOneWidget);
-        expect(tester.takeException(), isNull);
-        await tester.drag(find.byType(PageView), const Offset(-300, 0));
-        await tester.pumpAndSettle();
-      }
+      expect(find.text('Produkmu tampil di depan pemain'), findsOneWidget);
+      expect(find.text('Lihat paket toko'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('masa coba Plus tampil di halaman Paket dan Akun', (
@@ -584,9 +577,11 @@ void main() {
           .localSendOffer(_offer(ShopPlan.plus, discount: 49000), _now);
       c.read(routerProvider).go('/toko-saya/paket');
       await tester.pumpAndSettle();
-      expect(find.widgetWithText(YbTag, 'Masa coba'), findsOneWidget);
-      expect(find.textContaining('Berlaku sampai'), findsWidgets);
-      expect(find.textContaining('1 dari 10 produk tampil'), findsWidgets);
+      expect(
+        find.textContaining('Paket Plus, masa coba sampai'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('1 dari 25 produk tampil'), findsOneWidget);
       c.read(routerProvider).go('/toko-saya/akun');
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Paket toko'));
@@ -605,8 +600,8 @@ void main() {
       c.read(routerProvider).go('/toko-saya/produk');
       await tester.pumpAndSettle();
       expect(find.byType(ShopSubscriptionCard), findsNothing);
-      expect(find.text('Paket toko'), findsOneWidget);
-      await tester.tap(find.text('Paket toko'));
+      expect(find.text('Penawaran menunggu dibayar'), findsOneWidget);
+      await tester.tap(find.text('Lihat paket'));
       await tester.pumpAndSettle();
       expect(find.byType(ShopPlanPage), findsOneWidget);
       expect(find.text('Penawaran kerja sama'), findsOneWidget);
@@ -692,7 +687,7 @@ void main() {
       }
 
       Future<void> openSheet(WidgetTester tester) async {
-        final ask = find.text('Minta ganti paket');
+        final ask = find.text('Minta ganti ke Plus');
         for (var i = 0; i < 20 && ask.evaluate().isEmpty; i++) {
           await tester.drag(find.byType(ListView).last, const Offset(0, -300));
           await tester.pumpAndSettle();
@@ -719,18 +714,23 @@ void main() {
         expect(basic.onTap, isNull);
         expect(find.text('Paketmu sekarang'), findsOneWidget);
         // Beda tiap paket dari yang sedang berlaku langsung tertulis.
-        expect(find.text('+5 produk, tambah Rp20rb per bulan'), findsOneWidget);
         expect(
-          find.text('+20 produk, tambah Rp70rb per bulan'),
+          find.text('+20 produk, tambah Rp20rb per bulan'),
+          findsOneWidget,
+        );
+        expect(
+          find.text('+45 produk, tambah Rp70rb per bulan'),
           findsOneWidget,
         );
 
-        // Tanpa memilih paket: ditolak dengan pesan.
-        await tester.ensureVisible(find.text('Kirim permintaan'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Kirim permintaan'));
-        await tester.pumpAndSettle();
-        expect(find.text('Pilih paket yang kamu inginkan.'), findsOneWidget);
+        // Paket di tombol yang ditekan langsung terpilih, tapi belum terkirim.
+        final plus = tester.widget<InkWell>(
+          find.descendant(
+            of: find.byKey(const Key('paket-plus')),
+            matching: find.byType(InkWell),
+          ),
+        );
+        expect(plus.onTap, isNotNull);
         expect(c.read(ownShopProvider).shop!.planRequest, isNull);
 
         await tester.ensureVisible(find.byKey(const Key('paket-plus')));
@@ -754,7 +754,7 @@ void main() {
           ),
           findsOneWidget,
         );
-        expect(find.text('Minta ganti paket'), findsNothing);
+        expect(find.text('Minta ganti ke Plus'), findsNothing);
 
         await tester.ensureVisible(find.text('Batalkan permintaan'));
         await tester.pumpAndSettle();
@@ -763,7 +763,7 @@ void main() {
         await tester.tap(find.text('Batalkan permintaan').last);
         await tester.pumpAndSettle();
         expect(c.read(ownShopProvider).shop!.planRequest, isNull);
-        expect(find.text('Minta ganti paket'), findsOneWidget);
+        expect(find.text('Minta ganti ke Plus'), findsOneWidget);
       });
 
       testWidgets('admin melihat permintaan lalu mengirim penawaran', (
@@ -777,7 +777,8 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text('Aktif'));
         await tester.pumpAndSettle();
-        expect(find.textContaining('Minta ganti paket'), findsOneWidget);
+        expect(find.text('Perlu ditindak'), findsOneWidget);
+        expect(find.text('Minta ganti ke Pro'), findsOneWidget);
         await tester.tap(find.text('Toko Uji Grip'));
         await tester.pumpAndSettle();
         expect(find.text('Minta ganti ke Pro'), findsOneWidget);
@@ -836,11 +837,16 @@ void main() {
       c.read(ownShopProvider.notifier).localReject('Foto produk buram');
       c.read(routerProvider).go('/toko-saya/paket');
       await tester.pumpAndSettle();
-      expect(find.text('Pengajuan ditolak'), findsOneWidget);
-      expect(find.textContaining('Foto produk buram'), findsOneWidget);
-      await tester.tap(find.text('Ajukan ulang'));
+      expect(find.text('Pengajuan belum diterima'), findsOneWidget);
+      await tester.tap(find.text('Lihat alasannya'));
       await tester.pumpAndSettle();
-      expect(find.text('Pengajuan sedang ditinjau'), findsOneWidget);
+      expect(find.text('Belum diterima'), findsOneWidget);
+      expect(find.textContaining('Foto produk buram'), findsOneWidget);
+      await tester.tap(find.text('Perbaiki dan ajukan lagi'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Simpan dan ajukan lagi'));
+      await tester.pumpAndSettle();
+      expect(c.read(ownShopProvider).shop!.status, ShopStatus.menungguTinjauan);
     });
 
     testWidgets('admin mengirim penawaran untuk pengajuan toko', (
@@ -930,7 +936,8 @@ void main() {
       final target = (await c.read(shopsProvider.future)).first;
       c.read(routerProvider).go('/admin/toko');
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Aktif'));
+      // "Aktif 4" kalau tidak ada yang perlu ditindak.
+      await tester.tap(find.textContaining(RegExp(r'^Aktif( \d+)?$')));
       await tester.pumpAndSettle();
       expect(find.textContaining('Aktif sampai'), findsWidgets);
       unawaited(c.read(routerProvider).push('/admin/toko/${target.id}'));
@@ -938,7 +945,7 @@ void main() {
 
       Future<void> tap(Finder f) async {
         for (var i = 0; i < 20 && f.evaluate().isEmpty; i++) {
-          await tester.drag(find.byType(ListView).last, const Offset(0, -300));
+          await tester.drag(find.byType(SingleChildScrollView).last, const Offset(0, -300));
           await tester.pumpAndSettle();
         }
         await tester.ensureVisible(f);
@@ -951,7 +958,7 @@ void main() {
       await tap(find.text('Dugaan penipuan'));
       await tap(find.text('Nonaktifkan'));
       expect(c.read(hiddenShopsProvider), contains(target.id));
-      await tester.drag(find.byType(ListView).last, const Offset(0, 5000));
+      await tester.drag(find.byType(SingleChildScrollView).last, const Offset(0, 5000));
       await tester.pumpAndSettle();
       expect(find.text('Sedang nonaktif'), findsOneWidget);
       expect(find.text('Dugaan penipuan'), findsOneWidget);
@@ -1014,12 +1021,16 @@ void main() {
       await tester.pumpAndSettle();
       unawaited(c.read(routerProvider).push('/toko-saya/hapus'));
       await tester.pumpAndSettle();
-      final button = find.widgetWithText(OutlinedButton, 'Hapus toko');
-      for (var i = 0; i < 20 && button.evaluate().isEmpty; i++) {
+      final button = find.ancestor(
+        of: find.text('Hapus toko'),
+        matching: find.bySubtype<FilledButton>(),
+      );
+      final typed = find.byType(TextField);
+      for (var i = 0; i < 20 && typed.evaluate().isEmpty; i++) {
         await tester.drag(find.byType(ListView).last, const Offset(0, -300));
         await tester.pumpAndSettle();
       }
-      await tester.ensureVisible(find.byType(TextField));
+      await tester.ensureVisible(typed);
       await tester.enterText(find.byType(TextField), name);
       await tester.pumpAndSettle();
       await tester.ensureVisible(button);

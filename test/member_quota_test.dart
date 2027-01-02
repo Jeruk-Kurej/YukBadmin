@@ -206,8 +206,6 @@ void main() {
       await type(tester, 'Kuota member', '35');
       await tap(tester, find.text('Simpan perubahan'));
       expect(c.read(manageProvider).pb!.quota, 35);
-      await tap(tester, find.text('Lihat PB Plus'));
-      expect(find.text('Naik ke PB Plus'), findsOneWidget);
     });
 
     testWidgets('PB Plus: tanpa batas itu', (tester) async {

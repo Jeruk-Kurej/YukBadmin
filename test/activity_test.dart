@@ -145,8 +145,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Riwayat transaksi'));
       await tester.pumpAndSettle();
-      expect(find.text('Sudah dibayar'), findsOneWidget);
-      expect(find.textContaining('toko partner'), findsOneWidget);
+      expect(find.textContaining('Belum lunas, '), findsOneWidget);
+      expect(find.textContaining('Belanja di toko'), findsOneWidget);
 
       await tester.tap(find.text('Lunas').first);
       await tester.pumpAndSettle();

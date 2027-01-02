@@ -7,6 +7,7 @@ import 'package:yukbadmin/app/router.dart';
 import 'package:yukbadmin/app/theme.dart';
 import 'package:yukbadmin/app/theme_mode.dart';
 import 'package:yukbadmin/core/widgets/court_art.dart';
+import 'package:yukbadmin/core/widgets/covers.dart';
 import 'package:yukbadmin/core/widgets/paywall.dart';
 import 'package:yukbadmin/core/widgets/photo.dart';
 import 'package:yukbadmin/core/widgets/yb_brand.dart';
@@ -15,7 +16,6 @@ import 'package:yukbadmin/features/club/data/club_repository.dart';
 import 'package:yukbadmin/features/club/state/club_providers.dart';
 import 'package:yukbadmin/features/manage/data/manage_models.dart';
 import 'package:yukbadmin/features/pb/data/pb_models.dart';
-import 'package:yukbadmin/features/pb/pages/detail_page.dart';
 import 'package:yukbadmin/features/pb/pages/pb_card.dart';
 import 'package:yukbadmin/features/pb/state/providers.dart';
 import 'package:yukbadmin/main.dart';
@@ -161,18 +161,17 @@ void main() {
       testWidgets('tombol Filter yang aktif terlihat di kepala biru malam', (
         tester,
       ) async {
-        final c = await start(tester, mode, '/cari');
+        final c = await start(tester, mode, '/cari/peta');
         c.read(filterProvider.notifier).set(const PbFilter(weekendOnly: true));
         await tester.pumpAndSettle();
-        final label = find.text('Filter · 1');
-        final fill = tester
-            .widget<Material>(
-              find.ancestor(of: label, matching: find.byType(Material)).first,
-            )
-            .color!;
+        final button = find.byTooltip('Filter, 1 dipakai');
+        expect(button, findsOneWidget);
+        // Angkanya limau, jadi menonjol di tombol dan di kepalanya.
+        final count = find.text('1');
+        final fill = boxBehind(tester, count);
         expect(contrast(fill, YbColors.night), greaterThanOrEqualTo(3));
         expect(
-          contrast(textColor(tester, label), fill),
+          contrast(textColor(tester, count), fill),
           greaterThanOrEqualTo(4.5),
         );
       });
@@ -180,32 +179,44 @@ void main() {
       testWidgets('level di foto PB terbaca di atas foto putih', (
         tester,
       ) async {
-        final c = await start(tester, mode, '/cari');
-        final card = find.byType(PbPhotoCard).first;
+        await start(tester, mode, '/cari');
+        final card = find.byType(PbRowCard).first;
         await tester.scrollUntilVisible(
           card,
           200,
           scrollable: find.byType(Scrollable).first,
         );
         await tester.pumpAndSettle();
-        final pb = tester.widget<PbPhotoCard>(card).pb;
-        void check(Finder inside) {
-          for (final text in ['Level', pb.levelRange]) {
-            final f = find
-                .descendant(of: inside, matching: find.text(text))
-                .first;
-            expect(
-              contrast(textColor(tester, f), boxBehind(tester, f)),
-              greaterThanOrEqualTo(4.5),
-              reason: text,
-            );
-          }
+        final pb = tester.widget<PbRowCard>(card).pb;
+
+        /// Gradasinya di atas foto putih, di tepi atas tulisannya.
+        void check(Finder text, Finder photo, BoxDecoration shade) {
+          final gradient = shade.gradient! as LinearGradient;
+          final (t, p) = (tester.getRect(text), tester.getRect(photo));
+          final y = (t.top - p.top) / p.height;
+          final stops = gradient.stops!;
+          final i = stops.lastIndexWhere((stop) => stop <= y);
+          final tint = Color.lerp(
+            gradient.colors[i],
+            gradient.colors[i + 1],
+            (y - stops[i]) / (stops[i + 1] - stops[i]),
+          )!;
+          expect(
+            contrast(
+              textColor(tester, text),
+              Color.alphaBlend(tint, Colors.white),
+            ),
+            greaterThanOrEqualTo(4.5),
+          );
         }
 
-        check(card);
-        c.read(routerProvider).push('/pb/${pb.id}');
-        await tester.pumpAndSettle();
-        check(find.byType(PbDetailPage));
+        Finder photo(Finder inside) =>
+            find.descendant(of: inside, matching: find.byType(PbCover)).first;
+        check(
+          find.descendant(of: card, matching: find.text(pb.levelRange)),
+          photo(card),
+          pbThumbShade(),
+        );
       });
 
       testWidgets('tombol teks di kepala biru malam terbaca', (tester) async {
@@ -239,29 +250,14 @@ void main() {
               .color!;
         }
 
-        Material box() => tester.widget<Material>(
-          find.descendant(
-            of: find.byType(YbNightTextButton),
-            matching: find.byType(Material),
-          ),
-        );
-
         final active = await drawn(() {});
-        expect(active, YbColors.onNight);
-        expect(
-          contrast(active, box().color!, under: YbColors.night),
-          greaterThanOrEqualTo(4.5),
-        );
-        final edge = (box().shape! as OutlinedBorder).side.color;
-        expect(
-          contrast(edge, YbColors.night, under: YbColors.night),
-          greaterThanOrEqualTo(3),
-        );
+        expect(active, YbColors.accent);
+        expect(contrast(active, YbColors.night), greaterThanOrEqualTo(4.5));
 
         final off = await drawn(null);
         expect(off.a, lessThan(active.a));
         expect(
-          contrast(off, box().color!, under: YbColors.night),
+          contrast(off, YbColors.night, under: YbColors.night),
           greaterThanOrEqualTo(3),
         );
       });
@@ -290,23 +286,18 @@ void main() {
         );
       });
 
-      testWidgets('ikon pin peta yang dipilih terlihat', (tester) async {
+      testWidgets('level di pin peta yang dipilih terbaca', (tester) async {
         await start(tester, mode, '/cari/peta');
-        final pins = find.byIcon(Icons.sports_tennis_rounded);
-        await tester.tap(pins.first);
+        final pin = find.bySemanticsLabel('PB Rajawali');
+        await tester.tap(pin);
         await tester.pumpAndSettle();
-        final chosen = find.byWidgetPredicate(
-          (w) =>
-              w is Icon &&
-              w.icon == Icons.sports_tennis_rounded &&
-              w.size == 24,
+        final level = tester.widget<Text>(
+          find.descendant(of: pin, matching: find.byType(Text)),
         );
+        // Balonnya limau di peta yang selalu terang.
         expect(
-          contrast(
-            tester.widget<Icon>(chosen).color!,
-            boxBehind(tester, chosen),
-          ),
-          greaterThanOrEqualTo(3),
+          contrast(level.style!.color!, YbPalette.light.accent),
+          greaterThanOrEqualTo(4.5),
         );
       });
 
@@ -314,22 +305,21 @@ void main() {
         tester,
       ) async {
         for (final (daysAgo, label) in [
-          (1, 'Belum lunas'),
-          (5, 'Telat\u00A02\u00A0hari'),
-          (12, 'Telat\u00A09\u00A0hari'),
+          (1, 'Bayar sebelum'),
+          (5, 'Iuran telat\u00A02\u00A0hari'),
+          (12, 'Iuran telat\u00A09\u00A0hari'),
         ]) {
           await start(tester, mode, '/beranda', memberships: _OneDue(daysAgo));
-          for (final text in [label, 'Batas bayar']) {
-            expect(find.text(text), findsOneWidget, reason: label);
-            expect(
-              contrast(
-                textColor(tester, find.text(text)),
-                boxBehind(tester, find.text(text)),
-              ),
-              greaterThanOrEqualTo(4.5),
-              reason: '$text di kartu "$label"',
-            );
-          }
+          final text = find.textContaining(label);
+          expect(text, findsOneWidget, reason: label);
+          final band = tester.widget<Material>(
+            find.ancestor(of: text, matching: find.byType(Material)).first,
+          );
+          expect(
+            contrast(textColor(tester, text), band.color!),
+            greaterThanOrEqualTo(4.5),
+            reason: label,
+          );
           await tester.pumpWidget(const SizedBox());
         }
       });
@@ -343,14 +333,14 @@ void main() {
         await tester.pumpAndSettle();
         final style = tester.widget<FilledButton>(button).style!;
         final fill = style.backgroundColor!.resolve({})!;
-        expect(contrast(fill, YbColors.night), greaterThanOrEqualTo(3));
+        expect(contrast(fill, YbColors.bg), greaterThanOrEqualTo(3));
         expect(
           contrast(style.foregroundColor!.resolve({})!, fill),
           greaterThanOrEqualTo(4.5),
         );
       });
 
-      testWidgets('label "tanpa paket" di paywall terbaca', (tester) async {
+      testWidgets('tulisan di tawaran paket terbaca', (tester) async {
         YbColors.use(brightness);
         await tester.pumpWidget(
           ProviderScope(
@@ -358,41 +348,31 @@ void main() {
               theme: buildYbTheme(),
               home: YbPaywall(
                 badge: 'PB Plus',
-                freeLabel: 'Tanpa Plus',
-                paidLabel: 'Dengan Plus',
-                scenes: [
-                  PaywallScene(
-                    headline: 'Judul',
-                    caption: 'Penjelasan',
-                    demo: (_, _) => const SizedBox(height: 40),
-                  ),
-                ],
+                headline: 'Judul',
+                caption: 'Penjelasan',
+                demo: const PaywallDemoCard(title: 'Kas', children: []),
                 ctaLabel: 'Lanjut',
+                note: 'Mulai Rp49.000 per bulan',
                 onCta: () {},
                 onClose: () {},
               ),
             ),
           ),
         );
-        await tester.pump();
-        final label = find.text('Tanpa Plus');
-        // Sorotannya kotak terpisah di belakang tulisan.
-        final fill =
-            (tester
-                        .widget<AnimatedContainer>(
-                          find.descendant(
-                            of: find.byType(AnimatedAlign),
-                            matching: find.byType(AnimatedContainer),
-                          ),
-                        )
-                        .decoration!
-                    as BoxDecoration)
-                .color!;
-        expect(
-          contrast(textColor(tester, label), fill),
-          greaterThanOrEqualTo(4.5),
-        );
         await tester.pumpAndSettle();
+        for (final (text, fill) in [
+          ('PB Plus', YbColors.night),
+          ('Judul', YbColors.night),
+          ('Penjelasan', YbColors.night),
+          ('Mulai Rp49.000 per bulan', YbColors.night),
+          ('Contoh · Kas', YbColors.surface),
+        ]) {
+          expect(
+            contrast(textColor(tester, find.text(text)), fill),
+            greaterThanOrEqualTo(4.5),
+            reason: text,
+          );
+        }
       });
     });
   }

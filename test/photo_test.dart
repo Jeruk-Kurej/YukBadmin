@@ -94,6 +94,12 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// Tombol "Sampul" di kepala Profil PB.
+  Finder coverButton() => find.ancestor(
+    of: find.text('Sampul'),
+    matching: find.byWidgetPredicate((w) => w is TextButton),
+  );
+
   test('path foto lama dicari di folder app yang sekarang', () {
     expect(
       resolvePhotoPath('/app-lama/Documents/foto/1.jpg', '/app-baru/Documents'),
@@ -112,12 +118,12 @@ void main() {
     await tester.pumpAndSettle();
     c.read(routerProvider).push('/member/baru');
     await tester.pumpAndSettle();
-    expect(find.text('Tambah foto'), findsOneWidget);
+    expect(find.byTooltip('Tambah foto member'), findsOneWidget);
 
-    await tap(tester, find.byTooltip('Ubah foto member'));
+    await tap(tester, find.byTooltip('Tambah foto member'));
     expect(find.text('Hapus foto'), findsNothing);
     await tap(tester, find.text('Pilih dari galeri'));
-    expect(find.text('Ubah foto'), findsOneWidget);
+    expect(find.byTooltip('Ubah foto member'), findsOneWidget);
 
     await tester.enterText(find.byType(TextFormField).first, 'Andi Pratama');
     await tap(tester, find.text('Simpan'));
@@ -131,7 +137,7 @@ void main() {
     await tap(tester, find.text('Hapus foto'));
     expect(find.text('Hapus foto ini?'), findsOneWidget);
     await tap(tester, find.text('Hapus foto'));
-    expect(find.text('Tambah foto'), findsOneWidget);
+    expect(find.byTooltip('Tambah foto member'), findsOneWidget);
     await tap(tester, find.text('Simpan'));
     expect(c.read(manageProvider).members.single.photoPath, isNull);
   });
@@ -147,7 +153,14 @@ void main() {
     await tap(tester, find.text('Ambil foto'));
     await tap(tester, find.byTooltip('Tambah foto'));
     await tap(tester, find.text('Pilih dari galeri'));
-    expect(find.text('Sampul'), findsOneWidget);
+    // Penanda foto pertama di deretan foto; tombol di sampul juga "Sampul".
+    expect(
+      find.descendant(
+        of: find.byType(PhotoStrip),
+        matching: find.text('Sampul'),
+      ),
+      findsOneWidget,
+    );
 
     await tap(tester, find.text('Simpan perubahan'));
     expect(c.read(manageProvider).pb!.photoPaths, [
@@ -173,13 +186,13 @@ void main() {
     await tester.pumpAndSettle();
     c.read(routerProvider).push('/member/baru');
     await tester.pumpAndSettle();
-    await tap(tester, find.byTooltip('Ubah foto member'));
+    await tap(tester, find.byTooltip('Tambah foto member'));
     await tap(tester, find.text('Ambil foto'));
     expect(
       find.textContaining('Izinkan akses kamera atau galeri'),
       findsOneWidget,
     );
-    expect(find.text('Tambah foto'), findsOneWidget);
+    expect(find.byTooltip('Tambah foto member'), findsOneWidget);
   });
 
   testWidgets('form toko dengan sampul di layar kecil dan teks besar', (
@@ -190,10 +203,11 @@ void main() {
     final c = await start(tester, size: const Size(320, 640));
     c.read(routerProvider).go('/daftar-toko');
     await tester.pumpAndSettle();
-    await tap(tester, find.text('Tambah sampul'));
+    await tap(tester, find.text('Sampul'));
     await tap(tester, find.text('Pilih dari galeri'));
-    expect(find.text('Ganti sampul'), findsOneWidget);
-    expect(find.byTooltip('Hapus sampul'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tap(tester, find.text('Sampul'));
+    expect(find.text('Hapus foto'), findsOneWidget);
   });
 
   testWidgets('pengurus membuka Ubah profil dari Detail PB lalu ganti sampul', (
@@ -206,11 +220,11 @@ void main() {
     expect(find.text('Gabung'), findsNothing);
     expect(find.text('Kelola PB'), findsOneWidget);
     await tap(tester, find.byTooltip('Ubah profil PB'));
-    expect(find.text('Tambah sampul'), findsOneWidget);
+    expect(coverButton(), findsOneWidget);
 
-    await tap(tester, find.text('Tambah sampul'));
+    await tap(tester, coverButton());
     await tap(tester, find.text('Pilih dari galeri'));
-    await tap(tester, find.text('Ganti sampul'));
+    await tap(tester, coverButton());
     await tap(tester, find.text('Ambil foto'));
     await tap(tester, find.text('Simpan perubahan'));
     // Ganti menimpa foto pertama, bukan menambah.
@@ -219,17 +233,13 @@ void main() {
     if (find.byTooltip('Ubah profil PB').evaluate().isNotEmpty) {
       await tap(tester, find.byTooltip('Ubah profil PB'));
     }
-    // Lembar gantinya hanya soal sumber foto; menghapus punya tombol sendiri.
-    await tap(tester, find.text('Ganti sampul'));
+    // Menghapus sampul lewat lembar yang sama, dan ditanya dulu.
+    await tap(tester, coverButton());
+    await tap(tester, find.text('Hapus foto'));
+    expect(find.text('Hapus foto ini?'), findsOneWidget);
+    await tap(tester, find.text('Hapus foto'));
+    await tap(tester, coverButton());
     expect(find.text('Hapus foto'), findsNothing);
-    await tester.tapAt(const Offset(195, 20));
-    await tester.pumpAndSettle();
-    await tap(tester, find.byTooltip('Hapus sampul'));
-    expect(find.text('Tambah sampul'), findsOneWidget);
-    await tap(tester, find.text('Batalkan'));
-    expect(find.text('Ganti sampul'), findsOneWidget);
-    await tap(tester, find.byTooltip('Hapus sampul'));
-    expect(find.text('Tambah sampul'), findsOneWidget);
   });
 
   testWidgets('foto di formulir dihapus: yang di bawahnya diam di tempat', (
@@ -308,7 +318,7 @@ void main() {
     expect(find.byTooltip('Ubah profil PB'), findsOneWidget);
     c.read(routerProvider).go('/kelola/profil');
     await tester.pumpAndSettle();
-    expect(find.text('Tambah sampul'), findsOneWidget);
+    expect(coverButton(), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

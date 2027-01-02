@@ -100,8 +100,8 @@ void main() {
 
       await tester.tap(pin('PB Rajawali'));
       await tester.pumpAndSettle();
-      // Nama muncul di label pin dan di kartu bawah.
-      expect(find.text('PB Rajawali'), findsNWidgets(2));
+      // Pinnya berisi level, namanya ada di kartu.
+      expect(find.text('PB Rajawali'), findsOneWidget);
       expect(find.textContaining('Tekan pin'), findsNothing);
 
       await tester.tap(find.text('PB Rajawali').last);
@@ -153,7 +153,7 @@ void main() {
           .read(filterProvider.notifier)
           .set(const PbFilter(levels: {Level.s}));
       await tester.pumpAndSettle();
-      expect(find.text('Filter · 1'), findsOneWidget);
+      expect(find.byTooltip('Filter, 1 dipakai'), findsOneWidget);
       expect(pin('PB Garuda Muda'), findsOneWidget);
       expect(pin('PB Rajawali'), findsNothing);
 
@@ -207,7 +207,7 @@ void main() {
       expect(find.text('Peta PB'), findsOneWidget);
       await tester.tap(pin('PB Rajawali'));
       await tester.pumpAndSettle();
-      expect(find.text('PB Rajawali'), findsNWidgets(2));
+      expect(find.text('PB Rajawali'), findsOneWidget);
     });
   });
 }

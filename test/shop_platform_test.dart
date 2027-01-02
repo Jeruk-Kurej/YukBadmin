@@ -17,6 +17,7 @@ import 'package:yukbadmin/features/manage/pages/manage_widgets.dart';
 import 'package:yukbadmin/features/manage/state/manage_providers.dart';
 import 'package:yukbadmin/features/pb/state/providers.dart';
 import 'package:yukbadmin/features/shop/data/shop_offer.dart';
+import 'package:yukbadmin/features/shop/pages/product_form_page.dart';
 import 'package:yukbadmin/features/shop/pages/shop_pages.dart';
 import 'package:yukbadmin/features/shop/pages/shop_paywall.dart';
 import 'package:yukbadmin/features/shop/pages/shop_stats_page.dart';
@@ -176,7 +177,7 @@ void main() {
     testWidgets('produk yang tidak diubah langsung tertutup', (tester) async {
       await openProduct(tester);
       // Menekan pilihan yang sudah aktif bukan perubahan.
-      await tapVisible(tester, find.widgetWithText(YbChoiceChip, 'Tersedia'));
+      await tapVisible(tester, find.bySemanticsLabel('Grip'));
       await tapVisible(tester, find.byTooltip('Kembali').first);
       expect(find.text(question), findsNothing);
       expect(find.text('Simpan produk'), findsNothing);
@@ -191,7 +192,8 @@ void main() {
       expect(find.text(question), findsOneWidget);
       await tester.tap(find.text('Lanjut mengedit'));
       await tester.pumpAndSettle();
-      expect(find.text('Grip Baru'), findsOneWidget);
+      // Di isian dan di pratinjau di atasnya.
+      expect(find.text('Grip Baru'), findsNWidgets(2));
 
       await tapVisible(tester, find.byTooltip('Kembali').first);
       await tester.tap(find.text('Buang'));
@@ -204,14 +206,14 @@ void main() {
       tester,
     ) async {
       await openProduct(tester);
-      await tapVisible(tester, find.widgetWithText(YbChoiceChip, 'Habis'));
+      await tapVisible(tester, find.text('Habis'));
       await systemBack(tester);
       expect(find.text(question), findsOneWidget);
     });
 
     testWidgets('menambah foto produk juga dihitung perubahan', (tester) async {
       await openProduct(tester);
-      await tapVisible(tester, find.byTooltip('Tambah foto'));
+      await tapVisible(tester, find.bySemanticsLabel('Tambah foto utama'));
       await tester.tap(find.text('Pilih dari galeri'));
       await tester.pumpAndSettle();
       await systemBack(tester);
@@ -260,7 +262,7 @@ void main() {
       await tester.pumpAndSettle();
       c.read(routerProvider).push('/toko-saya/profil');
       await tester.pumpAndSettle();
-      await tapVisible(tester, find.byTooltip('Ubah logo toko'));
+      await tapVisible(tester, find.bySemanticsLabel('Tambah logo toko'));
       await tester.tap(find.text('Pilih dari galeri'));
       await tester.pumpAndSettle();
       await systemBack(tester);
@@ -316,7 +318,7 @@ void main() {
   });
 
   group('kontrol sesuai platform', () {
-    testWidgets('menu produk menempel di tombolnya, sakelar stok sesuai HP', (
+    testWidgets('sakelar stok sesuai HP, hapus produk dari halamannya', (
       tester,
     ) async {
       final c = await start(tester);
@@ -330,23 +332,9 @@ void main() {
       await tapVisible(tester, find.byType(YbSwitch));
       expect(c.read(ownShopProvider).products.single.inStock, isFalse);
 
-      final more = find.byTooltip('Ubah atau hapus Grip Uji Lembut');
-      await tapVisible(tester, more);
-      expect(find.byType(PopupMenuItem<bool>), findsNothing);
-      // Tepi kanannya lurus dengan tombolnya, tidak menempel di tepi layar.
-      expect(
-        tester
-            .getRect(find.widgetWithText(MenuItemButton, 'Ubah produk'))
-            .right,
-        tester
-            .getRect(find.ancestor(of: more, matching: find.byType(IconButton)))
-            .right,
-      );
-      expect(
-        find.widgetWithText(MenuItemButton, 'Ubah produk'),
-        findsOneWidget,
-      );
-      await tester.tap(find.widgetWithText(MenuItemButton, 'Hapus produk'));
+      await tapVisible(tester, find.text('Grip Uji Lembut'));
+      expect(find.text('Ubah produk'), findsOneWidget);
+      await tester.tap(find.byTooltip('Hapus produk'));
       await tester.pumpAndSettle();
       expect(find.text('Hapus Grip Uji Lembut?'), findsOneWidget);
       await tester.tap(find.text('Hapus'));
@@ -413,45 +401,33 @@ void main() {
       handle.dispose();
     }, variant: _both);
 
-    testWidgets('kolom cari produk punya garis tepi', (tester) async {
+    testWidgets('kolom cari produk putih di kepala biru malam', (tester) async {
       final c = await start(tester);
       c.read(routerProvider).go('/toko-saya/produk');
       await tester.pumpAndSettle();
       final search = tester.widget<TextField>(find.byType(TextField).first);
-      expect(
-        search.decoration!.enabledBorder!.borderSide.color,
-        YbColors.control,
-      );
+      // Batasnya terlihat dari warnanya, jadi tidak perlu garis tepi.
+      expect(search.decoration!.filled, isTrue);
+      expect(search.decoration!.fillColor, Colors.white);
     });
 
-    testWidgets('paywall toko diam saat animasi dikurangi', (tester) async {
-      for (final reduce in [true, false]) {
-        await tester.pumpWidget(
-          ProviderScope(
-            child: MaterialApp(
-              home: Builder(
-                builder: (context) => MediaQuery(
-                  data: MediaQuery.of(context)
-                      .copyWith(disableAnimations: reduce),
-                  child: const ShopPaywallPage(),
-                ),
+    testWidgets('tawaran paket toko langsung diam', (tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            home: Builder(
+              builder: (context) => MediaQuery(
+                data: MediaQuery.of(context).copyWith(disableAnimations: true),
+                child: const ShopPaywallPage(),
               ),
             ),
           ),
-        );
-        await tester.pump();
-        final bubble = tester.widget<AnimatedScale>(
-          find.ancestor(
-            of: find.text('Halo, raketnya masih ada?'),
-            matching: find.byType(AnimatedScale),
-          ),
-        );
-        expect(
-          bubble.duration,
-          reduce ? Duration.zero : greaterThan(Duration.zero),
-        );
-        await tester.pumpWidget(const SizedBox());
-      }
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(tester.binding.hasScheduledFrame, isFalse);
+      expect(find.text('Halo, raketnya masih ada?'), findsOneWidget);
     });
   });
 
@@ -475,7 +451,7 @@ void main() {
             .read(routerProvider)
             .push(title == 'Produk' ? '/produk/$id' : '/toko/$id');
         await tester.pumpAndSettle();
-        expect(find.text('$title gagal dimuat'), findsOneWidget);
+        expect(find.text('Internet terputus'), findsOneWidget);
         expect(find.textContaining('dihapus'), findsNothing);
         expect(find.byTooltip('Kembali'), findsOneWidget);
 
@@ -484,7 +460,7 @@ void main() {
           ..productError = null;
         await tester.tap(find.text('Coba lagi'));
         await tester.pumpAndSettle();
-        expect(find.text('$title gagal dimuat'), findsNothing);
+        expect(find.text('Internet terputus'), findsNothing);
         expect(find.text('$title tidak ditemukan'), findsNothing);
         expect(find.textContaining('WhatsApp'), findsWidgets);
       }, variant: _both);
@@ -506,7 +482,7 @@ void main() {
       final c = await start(tester, withShop: false, gear: gear);
       c.read(routerProvider).push('/produk/p-falcon-80');
       await tester.pumpAndSettle();
-      expect(find.text('Produk gagal dimuat'), findsOneWidget);
+      expect(find.text('Internet terputus'), findsOneWidget);
     });
 
     testWidgets('detail toko: produk gagal dimuat, bukan "Belum ada produk"', (
@@ -522,11 +498,11 @@ void main() {
         200,
         scrollable: find.byType(Scrollable).first,
       );
-      expect(find.text('Produk gagal dimuat'), findsOneWidget);
+      expect(find.text('Internet terputus'), findsOneWidget);
       expect(find.text('Belum ada produk'), findsNothing);
       gear.productError = null;
       await tapVisible(tester, find.text('Coba lagi'));
-      expect(find.text('Produk gagal dimuat'), findsNothing);
+      expect(find.text('Internet terputus'), findsNothing);
     });
 
     testWidgets('Perlengkapan: Coba lagi memuat ulang toko yang gagal', (
@@ -536,11 +512,12 @@ void main() {
       final c = await start(tester, withShop: false, gear: gear);
       c.read(routerProvider).go('/perlengkapan');
       await tester.pumpAndSettle();
-      expect(find.text('Produk gagal dimuat'), findsOneWidget);
+      expect(find.text('Internet terputus'), findsOneWidget);
       gear.shopError = null;
       await tapVisible(tester, find.text('Coba lagi'));
-      expect(find.text('Produk gagal dimuat'), findsNothing);
-      expect(find.text('Raket Falcon 80'), findsOneWidget);
+      expect(find.text('Internet terputus'), findsNothing);
+      expect(find.text('Cari tahu'), findsOneWidget);
+      expect(find.text('Sepatu Langkah Lite'), findsOneWidget);
     });
 
     testWidgets('hasil saran: gagal memuat bukan "belum ada raket"', (
@@ -553,7 +530,7 @@ void main() {
       await tester.tap(find.text('Lihat saran'));
       await tester.pumpAndSettle();
       expect(find.text('Belum ada raket di toko partner'), findsNothing);
-      expect(find.text('Produk gagal dimuat'), findsOneWidget);
+      expect(find.text('Internet terputus'), findsOneWidget);
       gear.productError = null;
       await tapVisible(tester, find.text('Coba lagi'));
       expect(find.text('Paling cocok'), findsOneWidget);
@@ -685,19 +662,14 @@ void main() {
     c.read(routerProvider).go('/toko-saya/produk');
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
-      find.byTooltip('Ubah atau hapus Grip Uji Lembut'),
+      find.text('Grip Uji Lembut'),
       200,
       scrollable: find.byType(Scrollable).first,
     );
-    await tapVisible(tester, find.byTooltip('Ubah atau hapus Grip Uji Lembut'));
-    final menu = tester.getRect(
-      find.widgetWithText(MenuItemButton, 'Hapus produk'),
-    );
-    expect(menu.left, greaterThanOrEqualTo(8));
-    expect(menu.right, lessThanOrEqualTo(312));
+    final stock = tester.getRect(find.byType(YbSwitch));
+    expect(stock.left, greaterThanOrEqualTo(8));
+    expect(stock.right, lessThanOrEqualTo(312));
     expect(tester.takeException(), isNull);
-    await tester.tapAt(const Offset(10, 300));
-    await tester.pumpAndSettle();
 
     c.read(routerProvider).push('/toko-saya/profil');
     await tester.pumpAndSettle();

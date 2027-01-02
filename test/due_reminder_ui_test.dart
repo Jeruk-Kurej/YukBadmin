@@ -73,10 +73,26 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  // Tombol ingatkan berupa ikon; salurannya disebut di tooltip.
+  const viaAppTip = 'Ingatkan Andi Pratama';
+  const chatTip = 'Ingatkan Budi Santoso lewat WhatsApp';
+  const chatAgainTip = 'Ingatkan Budi Santoso lagi lewat WhatsApp';
+  Finder remindButton(String tooltip) => find.ancestor(
+    of: find.byTooltip(tooltip),
+    matching: find.byType(IconButton),
+  );
+
+  Future<void> tapTip(WidgetTester tester, String tooltip) async {
+    await tester.ensureVisible(find.byTooltip(tooltip));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip(tooltip));
+    await tester.pumpAndSettle();
+  }
+
   testWidgets('tombol per member menyesuaikan saluran', (tester) async {
     await start(tester);
-    expect(find.text('Ingatkan'), findsOneWidget);
-    expect(find.text('Chat WhatsApp'), findsOneWidget);
+    expect(find.byTooltip(viaAppTip), findsOneWidget);
+    expect(find.byTooltip(chatTip), findsOneWidget);
     expect(find.text('Ingatkan semua (2)'), findsOneWidget);
   });
 
@@ -84,19 +100,27 @@ void main() {
     tester,
   ) async {
     await start(tester);
-    final sizes = {
-      for (final label in ['Ingatkan', 'Chat WhatsApp', 'Tandai lunas'])
-        for (final e in find.widgetWithText(OutlinedButton, label).evaluate())
-          (e.size!.width.round(), e.size!.height.round()),
+    Set<(int, int)> sizesOf(Finder f) => {
+      for (final e in f.evaluate())
+        (e.size!.width.round(), e.size!.height.round()),
     };
-    expect(sizes, hasLength(1));
+    final remind = {
+      ...sizesOf(remindButton(viaAppTip)),
+      ...sizesOf(remindButton(chatTip)),
+    };
+    final pay = sizesOf(find.widgetWithText(FilledButton, 'Tandai lunas'));
+    expect(find.widgetWithText(FilledButton, 'Tandai lunas'), findsNWidgets(2));
+    expect(remind, hasLength(1));
+    expect(pay, hasLength(1));
+    // Tombol ikon dan tombol tulisan berbeda lebar, tingginya tetap sama.
+    expect(remind.single.$2, pay.single.$2);
   });
 
   testWidgets('Ingatkan satu member lewat app mencatat dan mengunci tombol', (
     tester,
   ) async {
     final (c, e) = await start(tester);
-    await tap(tester, 'Ingatkan');
+    await tapTip(tester, viaAppTip);
     // Membuka lembarnya saja belum mengirim apa pun.
     expect(dueOf(c, e, 'Andi').remindedAt, isNull);
     await tap(tester, 'Kirim sekarang');
@@ -106,7 +130,7 @@ void main() {
     expect(find.text('Diingatkan baru saja'), findsOneWidget);
     // Selama jeda, tombol kirimnya mati: menekannya tidak mengubah waktu.
     now = now.add(const Duration(hours: 2));
-    await tap(tester, 'Ingatkan lagi');
+    await tapTip(tester, 'Ingatkan Andi Pratama lagi');
     await tester.tap(
       find.text('Bisa dikirim lagi besok 10.00'),
       warnIfMissed: false,
@@ -119,7 +143,7 @@ void main() {
   testWidgets('layar yang dibiarkan terbuka berubah sendiri sampai bisa '
       'diingatkan lagi', (tester) async {
     final (c, e) = await start(tester, bothKinds: false);
-    await tap(tester, 'Ingatkan');
+    await tapTip(tester, viaAppTip);
     await tap(tester, 'Kirim sekarang');
     // Semua masih dalam jeda: tombol bawah tetap bisa ditekan.
     await tap(tester, 'Ingatkan semua (1)');
@@ -151,16 +175,20 @@ void main() {
     final budi = c.read(manageProvider).members.last;
     c.read(manageProvider.notifier).remind(e, budi.id);
     await tester.pumpAndSettle();
-    expect(find.text('Chat WhatsApp'), findsNothing);
-    final locked = find.widgetWithText(OutlinedButton, 'Lagi besok 10.00');
-    expect(tester.widget<OutlinedButton>(locked).onPressed, isNull);
+    expect(find.byTooltip(chatTip), findsNothing);
+    final locked = remindButton(chatAgainTip);
+    expect(tester.widget<IconButton>(locked).onPressed, isNull);
+    expect(find.text('Bisa diingatkan lagi besok 10.00'), findsOneWidget);
     // Tombol bawah untuk semua yang belum bayar, juga yang masih jeda.
     expect(find.text('Ingatkan semua (2)'), findsOneWidget);
 
     now = now.add(const Duration(hours: 24));
     await tester.pump(const Duration(minutes: 1));
     await tester.pumpAndSettle();
-    expect(find.text('WhatsApp lagi'), findsOneWidget);
+    expect(
+      tester.widget<IconButton>(remindButton(chatAgainTip)).onPressed,
+      isNotNull,
+    );
     expect(find.text('Ingatkan semua (2)'), findsOneWidget);
   });
 
@@ -171,16 +199,17 @@ void main() {
       n.remind(e, m.id);
     }
     await tester.pumpAndSettle();
-    void expectInk(String label) {
+    void expectColor(String label, Color color) {
       final text = tester.widget<RichText>(
         find.descendant(of: find.text(label), matching: find.byType(RichText)),
       );
-      expect(text.text.style!.color, YbColors.ink, reason: label);
+      expect(text.text.style!.color, color, reason: label);
     }
 
-    expectInk('Lagi besok 10.00');
-    await tap(tester, 'Ingatkan lagi');
-    expectInk('Bisa dikirim lagi besok 10.00');
+    // Di baris, jedanya ditulis sebagai keterangan, bukan tulisan tombol.
+    expectColor('Bisa diingatkan lagi besok 10.00', YbColors.muted);
+    await tapTip(tester, 'Ingatkan Andi Pratama lagi');
+    expectColor('Bisa dikirim lagi besok 10.00', YbColors.ink);
   });
 
   testWidgets('Ingatkan semua: yang tanpa akun lewat halaman WhatsApp', (
@@ -194,13 +223,18 @@ void main() {
     expect(dueOf(c, e, 'Budi').remindedAt, isNull);
     expect(find.text('1 pengingat terkirim'), findsOneWidget);
     // Tetap di halaman iuran.
-    expect(find.text('Belum bayar (2)'), findsOneWidget);
+    expect(find.textContaining('2 belum bayar'), findsOneWidget);
 
     // Halaman WhatsApp hanya memuat yang tanpa akun.
     await tap(tester, 'Ingatkan semua (2)');
     await tap(tester, 'Ingatkan lewat WhatsApp');
     expect(find.text('Kirim pengingat'), findsOneWidget);
-    expect(find.text('Budi Santoso'), findsOneWidget);
+    // Namanya di balon pesan dan di daftar penerima.
+    expect(find.text('1 penerima'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('penerima-Budi Santoso')),
+      findsOneWidget,
+    );
     expect(find.text('Andi Pratama'), findsNothing);
   });
 
@@ -216,6 +250,7 @@ void main() {
     expect(find.text('Tanpa iuran (2)'), findsOneWidget);
     expect(find.textContaining('Belum bayar'), findsNothing);
     expect(find.textContaining('Ingatkan'), findsNothing);
+    expect(find.byTooltip(RegExp('^Ingatkan')), findsNothing);
     expect(find.text('Tandai lunas'), findsNothing);
     expect(c.read(manageProvider).eventById(e)!.unpaidCount, 0);
     expect(c.read(manageProvider).paidPercent, isNull);
@@ -233,9 +268,10 @@ void main() {
     await start(tester, bothKinds: false);
     await tap(tester, 'Ingatkan semua (1)');
     expect(find.textContaining('WhatsApp'), findsNothing);
+    expect(find.byTooltip(RegExp('WhatsApp')), findsNothing);
     await tap(tester, 'Kirim sekarang (1)');
     expect(find.text('1 pengingat terkirim'), findsOneWidget);
-    expect(find.text('Belum bayar (1)'), findsOneWidget);
+    expect(find.textContaining('1 belum bayar'), findsOneWidget);
   });
 
   testWidgets('layar kecil dan teks besar tidak meluber', (tester) async {
@@ -252,7 +288,7 @@ void main() {
         .read(manageProvider.notifier)
         .remind(e, c.read(manageProvider).members.last.id);
     await tester.pumpAndSettle();
-    expect(find.text('Lagi besok 10.00'), findsOneWidget);
+    expect(find.text('Bisa diingatkan lagi besok 10.00'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

@@ -22,6 +22,7 @@ import 'package:yukbadmin/main.dart';
 class _FakeStats implements StatsRepository {
   final records = <(String, StatKind, StatSource)>[];
   final batches = <List<({String productId, StatSource source})>>[];
+  final visits = <String>[];
   bool failing = false;
   Object? statsError;
   ShopStats stats0 = const ShopStats(impressions: 0, taps: 0, contacts: 0);
@@ -46,6 +47,12 @@ class _FakeStats implements StatsRepository {
   }
 
   @override
+  Future<void> visit(String shopId) async {
+    if (failing) throw Exception('server galat');
+    visits.add(shopId);
+  }
+
+  @override
   Future<ShopStats> stats(String shopId) async {
     if (statsError != null) throw statsError!;
     return stats0;
@@ -57,6 +64,18 @@ class _FakeStats implements StatsRepository {
 
 void main() {
   group('ShopStats.fromJson', () {
+    test('membaca berapa kali halaman toko dibuka', () {
+      final s = ShopStats.fromJson({'visits': 48});
+      expect(s.visits, 48);
+      expect(s.isEmpty, isFalse);
+    });
+
+    test('server lama belum mengirim kunjungan toko', () {
+      final s = ShopStats.fromJson({'impressions': 0});
+      expect(s.visits, isNull);
+      expect(s.isEmpty, isTrue);
+    });
+
     test('membaca angka, produk teratas, tren, dan sumber', () {
       final s = ShopStats.fromJson({
         'impressions': 120,
@@ -236,6 +255,38 @@ void main() {
       await close(tester);
     });
 
+    testWidgets('membuka halaman toko dicatat sekali', (tester) async {
+      final repo = _FakeStats();
+      final c = await start(tester, repo);
+      c.read(routerProvider).go('/toko/toko-gesit');
+      await tester.pumpAndSettle();
+      expect(repo.visits, ['toko-gesit']);
+      // Lokasi yang berganti menggambar ulang halaman, bukan kunjungan baru.
+      c
+          .read(playerLocationProvider.notifier)
+          .set(
+            const PlayerLocation(
+              latitude: -7.2775,
+              longitude: 112.7924,
+              name: 'Mulyorejo',
+              area: 'Mulyorejo, Surabaya',
+            ),
+          );
+      await tester.pumpAndSettle();
+      expect(repo.visits, ['toko-gesit']);
+      await close(tester);
+    });
+
+    testWidgets('server galat tidak mengubah halaman toko', (tester) async {
+      final repo = _FakeStats()..failing = true;
+      final c = await start(tester, repo);
+      c.read(routerProvider).go('/toko/toko-gesit');
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Tanya stok via WhatsApp'), findsOneWidget);
+      await close(tester);
+    });
+
     testWidgets('server galat tidak mengubah layar produk', (tester) async {
       final repo = _FakeStats()..failing = true;
       final c = await start(tester, repo);
@@ -253,11 +304,11 @@ void main() {
       c.read(routerProvider).go('/akun');
       await tester.pumpAndSettle();
       expect(c.read(shareInterestProvider), isFalse);
-      final label = find.text('Izinkan toko melihat produk yang kamu minati');
+      final label = find.text('Toko boleh tahu minatku');
       await tester.ensureVisible(label);
       await tester.pumpAndSettle();
       expect(
-        find.textContaining('Email, nomor HP, dan PB-mu tidak dibagikan'),
+        find.textContaining('Email, nomor HP, dan PB tidak dibagikan'),
         findsOneWidget,
       );
       await tester.tap(label);
@@ -282,9 +333,7 @@ void main() {
       tester.view.physicalSize = const Size(320, 640);
       c.read(routerProvider).go('/akun');
       await tester.pumpAndSettle();
-      await tester.ensureVisible(
-        find.text('Izinkan toko melihat produk yang kamu minati'),
-      );
+      await tester.ensureVisible(find.text('Toko boleh tahu minatku'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       await close(tester);
@@ -413,8 +462,8 @@ void main() {
           contacts: 6,
         );
       await open(tester, repo, size: const Size(320, 640), text: 1.3);
-      expect(find.text('kali produkmu tampil di layar'), findsOneWidget);
-      final locked = find.text('Statistik lengkap ada di Plus');
+      expect(find.text('Produk tampil'), findsOneWidget);
+      final locked = find.text('Lihat paket Plus');
       for (var i = 0; i < 10 && locked.evaluate().isEmpty; i++) {
         await tester.drag(find.byType(Scrollable).last, const Offset(0, -200));
         await tester.pumpAndSettle();
@@ -424,7 +473,35 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Plus lengkap, nama peminat ada di Pro', (tester) async {
+    testWidgets('Basic juga melihat berapa kali halaman toko dibuka', (
+      tester,
+    ) async {
+      final repo = _FakeStats()
+        ..stats0 = const ShopStats(
+          level: StatsLevel.basic,
+          impressions: 120,
+          visits: 48,
+          taps: 34,
+          contacts: 6,
+        );
+      await open(tester, repo, size: const Size(320, 640), text: 1.3);
+      expect(
+        find.text('Halaman toko dibuka, 30 hari terakhir'),
+        findsOneWidget,
+      );
+      expect(find.text('48'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('server lama: kunjungan toko tidak ditulis nol', (
+      tester,
+    ) async {
+      await open(tester, _FakeStats()..stats0 = filled);
+      expect(find.textContaining('Halaman toko dibuka'), findsNothing);
+      expect(find.text('Produk dibuka, 30 hari terakhir'), findsOneWidget);
+    });
+
+    testWidgets('Plus lengkap dengan nama peminat', (tester) async {
       final repo = _FakeStats()
         ..stats0 = ShopStats(
           level: StatsLevel.plus,
@@ -432,11 +509,12 @@ void main() {
           taps: filled.taps,
           contacts: filled.contacts,
           topProducts: filled.topProducts,
-        );
+        )
+        ..interested0 = const [Interested(name: 'Fira Peminat', taps: 3)];
       await open(tester, repo, size: const Size(390, 1600));
       expect(find.text('Raket Uji A'), findsOneWidget);
-      expect(find.text('Nama peminat ada di Pro'), findsOneWidget);
-      expect(find.text('Peminat'), findsNothing);
+      expect(find.text('Peminat'), findsOneWidget);
+      expect(find.text('Fira Peminat'), findsOneWidget);
     });
 
     testWidgets('menampilkan angka, produk teratas, sumber, dan peminat', (
@@ -445,17 +523,14 @@ void main() {
       final repo = _FakeStats()
         ..stats0 = filled
         ..interested0 = const [Interested(name: 'Fira Peminat', taps: 3)];
-      await open(tester, repo);
+      await open(tester, repo, size: const Size(390, 1800));
       expect(find.byType(ShopStatsPage), findsOneWidget);
       expect(find.text('120'), findsOneWidget);
       expect(find.text('34'), findsWidgets);
       expect(find.text('Raket Uji A'), findsOneWidget);
-      expect(find.text('Saran'), findsOneWidget);
+      expect(find.text('Saran perlengkapan'), findsOneWidget);
       expect(find.text('Fira Peminat'), findsOneWidget);
-      expect(
-        find.textContaining('Hanya pemain yang mengizinkan'),
-        findsOneWidget,
-      );
+      expect(find.text('Yang mengizinkan namanya dilihat'), findsOneWidget);
     });
 
     /// Kamis, 17 Desember 2026, tengah hari.
@@ -486,40 +561,39 @@ void main() {
         ]);
       await open(tester, repo, size: const Size(390, 2400), now: thursday);
       final chart = tester.widget<YbBarChart>(find.byType(YbBarChart));
-      expect([for (final c in chart.columns) c.label], ['30', '7', '14', '21']);
       expect(
-        [for (final c in chart.columns) c.note],
-        ['Nov', 'Des', null, null],
+        [for (final c in chart.columns) c.label],
+        ['30 Nov', '7 Des', '14 Des', '21 Des'],
       );
-      expect(find.text('Minggu ini, 14–20 Desember 2026'), findsOneWidget);
-      expect(find.text('120'), findsOneWidget);
-      // Setengah minggu lagi dari rata-rata 40.
       expect(
-        find.text('Perkiraan akhir minggu: dibuka 32 kali.'),
+        find.text('14–20 Desember 2026: dibuka 12 kali, WhatsApp 1 kali.'),
         findsOneWidget,
       );
+      // Setengah minggu lagi dari rata-rata 40: 12 + 20.
+      expect(chart.columns[2].values, [12]);
+      expect(chart.columns[2].expected, [20]);
 
       chart.onSelect(3);
       await tester.pumpAndSettle();
-      expect(find.text('Perkiraan 21–27 Desember 2026'), findsOneWidget);
       // Rata-rata dua minggu penuh.
-      expect(find.text('400'), findsOneWidget);
-      expect(find.text('40'), findsOneWidget);
-      expect(find.text('Dari rata-rata 2 minggu terakhir.'), findsOneWidget);
+      expect(
+        find.text(
+          'Perkiraan 21–27 Desember 2026: dibuka 40 kali, dari rata-rata 2 '
+          'minggu terakhir.',
+        ),
+        findsOneWidget,
+      );
 
       chart.onSelect(1);
       await tester.pumpAndSettle();
-      expect(find.text('7–13 Desember 2026'), findsOneWidget);
       expect(
-        find.text('Dibuka 20 kali lebih banyak dari minggu sebelumnya.'),
+        find.text('7–13 Desember 2026: dibuka 50 kali, WhatsApp 6 kali.'),
         findsOneWidget,
       );
-      // Padanan tabel untuk grafiknya, dari yang terbaru.
-      expect(find.text('Semua minggu'), findsOneWidget);
-      expect(find.text('30 Nov–6 Des'), findsOneWidget);
-      // Asal pengunjung dengan bagiannya.
-      expect(find.text('75%'), findsOneWidget);
-      expect(find.text('30 kali'), findsOneWidget);
+      // Asal pengunjung dengan angkanya.
+      expect(find.text('Saran perlengkapan'), findsOneWidget);
+      expect(find.text('30'), findsOneWidget);
+      expect(find.text('10'), findsOneWidget);
     });
 
     testWidgets('minggu pertama: grafik tanpa perkiraan, ada keterangannya', (
@@ -536,7 +610,7 @@ void main() {
       expect(find.byType(YbBarChart), findsOneWidget);
       expect(find.text('Perkiraan'), findsNothing);
       expect(
-        find.text('Perkiraan muncul setelah 2 minggu penuh.'),
+        find.textContaining('Perkiraan muncul setelah 2 minggu penuh.'),
         findsOneWidget,
       );
       expect(tester.takeException(), isNull);
@@ -584,6 +658,8 @@ void main() {
     ) async {
       final c = await open(tester, _FakeStats());
       c.read(routerProvider).go('/toko-saya/produk');
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Statistik pengunjung'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Statistik pengunjung'));
       await tester.pumpAndSettle();

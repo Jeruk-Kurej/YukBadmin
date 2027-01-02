@@ -15,6 +15,8 @@ import 'package:yukbadmin/features/pb/data/pb_models.dart';
 import 'package:yukbadmin/features/pb/state/providers.dart';
 import 'package:yukbadmin/main.dart';
 
+import 'test_helpers.dart';
+
 /// Pengurus mengikutkan member sebelum hari sesi, yang punya akun maupun yang
 /// tidak, lalu tanda hadir di hari sesinya.
 
@@ -155,7 +157,7 @@ void main() {
           'Pengurus mengikutkanmu ke latihan rutin Rabu, 18 November 2026 '
           'jam 19.00. Tidak bisa? Ubah jawabanmu.',
         );
-        expect(noticeContents([notice]), '1\u00A0kabar diikutkan main');
+        expect(notice.kind, NoticeKind.enrolled);
       });
 
       test('daftar tunggu disebut apa adanya', () {
@@ -209,68 +211,79 @@ void main() {
     }
 
     Future<void> tap(WidgetTester tester, Finder finder) async {
-      await tester.ensureVisible(finder);
-      await tester.pumpAndSettle();
+      await reveal(tester, finder);
       await tester.tap(finder);
       await tester.pumpAndSettle();
     }
 
-    Finder row(String name) => find.ancestor(
-      of: find.text(name),
-      matching: find.byKey(ValueKey('baris-$name')),
+    Finder row(String name) => find.byKey(ValueKey('baris-$name'));
+    // Keterangan di barisnya, bukan tulisan tombol Ikut atau Tidak.
+    Finder mark(String name, String label) => find.descendant(
+      of: row(name),
+      matching: find.byWidgetPredicate(
+        (w) => w is Text && w.data == label && w.semanticsLabel == null,
+      ),
     );
-    Finder mark(String name, String label) =>
-        find.descendant(of: row(name), matching: find.text(label));
+    Finder going(String name) => find.byKey(ValueKey('ikut-$name'));
+    Finder notGoing(String name) => find.byKey(ValueKey('tidak-$name'));
+    final save = find.widgetWithText(FilledButton, 'Simpan');
+    bool canSave(WidgetTester tester) =>
+        tester.widget<FilledButton>(save).onPressed != null;
+
+    // Dari Jadwal: buka sesinya dulu, lalu tombol di halaman sesi.
+    Future<void> openFromSchedule(WidgetTester tester, String action) async {
+      await tap(tester, find.text('Buka sesi'));
+      await tap(tester, find.widgetWithText(FilledButton, action));
+    }
+
+    Future<void> openGoing(WidgetTester tester) =>
+        openFromSchedule(tester, 'Atur yang ikut');
+    // Sesudah disimpan halamannya kembali ke halaman sesi.
+    Future<void> reopenGoing(WidgetTester tester) =>
+        tap(tester, find.widgetWithText(FilledButton, 'Atur yang ikut'));
 
     testWidgets('sebelum harinya: pilih nama, lalu ikutkan sekaligus', (
       tester,
     ) async {
       await start(tester);
-      await tap(tester, find.text('Atur yang ikut'));
-      expect(find.text('Yang ikut'), findsOneWidget);
-      expect(find.textContaining('Tekan nama untuk mengikutkan'), findsOne);
-      expect(mark('Andi', 'Belum'), findsOneWidget);
+      await openGoing(tester);
+      expect(find.text('Atur yang ikut'), findsWidgets);
+      expect(mark('Andi', 'Belum jawab'), findsOneWidget);
       // Belum ada yang dipilih, jadi belum ada yang bisa disimpan.
-      expect(
-        tester
-            .widget<FilledButton>(
-              find.widgetWithText(FilledButton, 'Ikutkan member'),
-            )
-            .onPressed,
-        isNull,
-      );
+      expect(canSave(tester), isFalse);
 
-      await tap(tester, find.text('Andi'));
-      await tap(tester, find.text('Citra'));
+      await tap(tester, going('Andi'));
+      await tap(tester, going('Citra'));
       expect(mark('Andi', 'Ikut'), findsOneWidget);
-      expect(mark('Budi', 'Belum'), findsOneWidget);
-      await tap(tester, find.text('Ikutkan 2 member'));
+      expect(mark('Budi', 'Belum jawab'), findsOneWidget);
+      await tap(tester, save);
       expect(event().rsvps, {andi.id: Rsvp.ikut, citra.id: Rsvp.ikut});
-      expect(find.text('2 member diikutkan.'), findsOneWidget);
+      expect(find.text('2 member ikut.'), findsOneWidget);
 
-      // Tetap di halamannya, dan bisa dibatalkan dengan cara yang sama.
-      await tap(tester, find.text('Citra'));
-      expect(mark('Citra', 'Batal'), findsOneWidget);
-      await tap(tester, find.text('Batalkan 1 member'));
-      expect(event().rsvps[citra.id], Rsvp.tidak);
+      // Dibuka lagi, dan bisa dibatalkan dengan cara yang sama.
+      await reopenGoing(tester);
+      await tap(tester, notGoing('Citra'));
       expect(mark('Citra', 'Tidak ikut'), findsOneWidget);
+      await tap(tester, save);
+      expect(event().rsvps[citra.id], Rsvp.tidak);
     });
 
     testWidgets('kuota penuh dan daftar tunggu dikabarkan', (tester) async {
       await start(tester, quota: 1);
-      await tap(tester, find.text('Atur yang ikut'));
-      await tap(tester, find.text('Andi'));
-      await tap(tester, find.text('Budi'));
+      await openGoing(tester);
+      await tap(tester, going('Andi'));
+      await tap(tester, going('Budi'));
       expect(
         find.text('Kuotanya 1 orang. Sisanya masuk daftar tunggu.'),
         findsOneWidget,
       );
-      await tap(tester, find.text('Ikutkan 2 member'));
+      await tap(tester, save);
       expect(
-        find.text('1 member diikutkan, 1 masuk daftar tunggu.'),
+        find.text('1 member ikut, 1 masuk daftar tunggu.'),
         findsOneWidget,
       );
-      expect(mark('Budi', 'Menunggu'), findsOneWidget);
+      await reopenGoing(tester);
+      expect(mark('Budi', 'Daftar tunggu'), findsOneWidget);
     });
 
     testWidgets('member yang punya akun disebut langsung dikabari', (
@@ -285,12 +298,11 @@ void main() {
         type: MemberType.tetap,
       );
       await tester.pumpAndSettle();
-      await tap(tester, find.text('Atur yang ikut'));
+      await openGoing(tester);
+      await tap(tester, going('Dewi'));
+      await tap(tester, save);
       expect(
-        find.descendant(
-          of: row('Andi'),
-          matching: find.textContaining('Tanpa akun'),
-        ),
+        find.text('1 member ikut. Yang punya akun langsung dikabari.'),
         findsOneWidget,
       );
       expect(
@@ -300,23 +312,17 @@ void main() {
         ),
         findsNothing,
       );
-      await tap(tester, find.text('Dewi'));
-      await tap(tester, find.text('Ikutkan 1 member'));
-      expect(
-        find.text('1 member diikutkan. Yang punya akun langsung dikabari.'),
-        findsOneWidget,
-      );
     });
 
     testWidgets('jawaban member selagi halamannya terbuka tidak membalik '
         'pilihan pengurus', (tester) async {
       await start(tester);
-      await tap(tester, find.text('Atur yang ikut'));
-      await tap(tester, find.text('Andi'));
+      await openGoing(tester);
+      await tap(tester, going('Andi'));
       n.setRsvp(e.id, andi.id, Rsvp.ikut);
       await tester.pumpAndSettle();
       expect(mark('Andi', 'Ikut'), findsOneWidget);
-      expect(find.text('Ikutkan member'), findsOneWidget);
+      expect(canSave(tester), isFalse);
     });
 
     testWidgets('yang sudah bayar ditanya dulu sebelum dibatalkan', (
@@ -326,9 +332,9 @@ void main() {
       n.setGoing(e.id, add: [andi.id]);
       n.markCash(e.id, andi.id);
       await tester.pumpAndSettle();
-      await tap(tester, find.text('Atur yang ikut'));
-      await tap(tester, find.text('Andi'));
-      await tap(tester, find.text('Batalkan 1 member'));
+      await openGoing(tester);
+      await tap(tester, notGoing('Andi'));
+      await tap(tester, save);
       expect(find.text('Batalkan yang sudah bayar?'), findsOneWidget);
       expect(event().rsvps[andi.id], Rsvp.ikut);
       await tap(tester, find.text('Ya, batalkan'));
@@ -338,8 +344,8 @@ void main() {
 
     testWidgets('keluar sebelum disimpan ditanya dulu', (tester) async {
       await start(tester);
-      await tap(tester, find.text('Atur yang ikut'));
-      await tap(tester, find.text('Andi'));
+      await openGoing(tester);
+      await tap(tester, going('Andi'));
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.textContaining('Buang'), findsWidgets);
@@ -352,9 +358,9 @@ void main() {
       await start(tester, at: DateTime(2026, 11, 16, 19));
       n.setGoing(e.id, add: [andi.id]);
       await tester.pumpAndSettle();
-      await tap(tester, find.text('Catat kehadiran'));
+      await openFromSchedule(tester, 'Catat kehadiran');
       expect(mark('Andi', 'Hadir'), findsOneWidget);
-      expect(mark('Budi', 'Belum'), findsOneWidget);
+      expect(mark('Budi', 'Tidak hadir'), findsOneWidget);
       expect(
         tester
             .getSemantics(row('Andi'))
@@ -364,19 +370,15 @@ void main() {
         CheckedState.isTrue,
       );
       // Barisnya ikut berwarna, bukan hanya tandanya.
-      Color? tint(String name) =>
-          (tester
-                      .widget<Ink>(
-                        find.descendant(
-                          of: row(name),
-                          matching: find.byType(Ink),
-                        ),
-                      )
-                      .decoration!
-                  as BoxDecoration)
-              .color;
+      Color? tint(String name) => tester
+          .widget<Material>(
+            find
+                .descendant(of: row(name), matching: find.byType(Material))
+                .first,
+          )
+          .color;
       expect(tint('Andi'), isNot(tint('Budi')));
-      await tap(tester, find.text('Budi'));
+      await tap(tester, row('Budi'));
       expect(mark('Budi', 'Hadir'), findsOneWidget);
       await tap(tester, find.text('Simpan 2 hadir'));
       expect(event().attendees, {andi.id, budi.id});
@@ -392,9 +394,9 @@ void main() {
       tester.platformDispatcher.textScaleFactorTestValue = 1.3;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       await start(tester, size: const Size(320, 640), quota: 1);
-      await tap(tester, find.text('Atur yang ikut'));
-      await tap(tester, find.text('Andi'));
-      await tap(tester, find.text('Budi'));
+      await openGoing(tester);
+      await tap(tester, going('Andi'));
+      await tap(tester, going('Budi'));
       expect(tester.takeException(), isNull);
     });
   });

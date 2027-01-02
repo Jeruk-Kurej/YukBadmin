@@ -28,6 +28,35 @@ Future<void> signInWithEmail(
   await tester.pumpAndSettle();
 }
 
+/// Menggulir seperti jari sampai [finder] benar-benar bisa ditekan.
+/// `ensureVisible` saja bisa menaruhnya di luar layar pada halaman yang
+/// kepalanya ikut tergulir.
+Future<void> reveal(WidgetTester tester, Finder finder) async {
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+  final view = tester.view.physicalSize / tester.view.devicePixelRatio;
+  final middle = Offset(view.width / 2, view.height / 2);
+  for (var i = 0; i < 30 && finder.hitTestable().evaluate().isEmpty; i++) {
+    final below = tester.getCenter(finder).dy > middle.dy;
+    await tester.dragFrom(middle, Offset(0, below ? -120 : 120));
+    await tester.pumpAndSettle();
+  }
+}
+
+/// Mengisi tanggal di pemilih Material lewat mode ketik.
+Future<void> enterDate(WidgetTester tester, DateTime date) async {
+  final dialog = find.byType(DatePickerDialog);
+  final words = MaterialLocalizations.of(tester.element(dialog));
+  await tester.tap(find.byTooltip(words.inputDateModeButtonLabel));
+  await tester.pumpAndSettle();
+  await tester.enterText(
+    find.descendant(of: dialog, matching: find.byType(TextField)),
+    words.formatCompactDate(date),
+  );
+  await tester.tap(find.text(words.okButtonLabel));
+  await tester.pumpAndSettle();
+}
+
 /// Tab "Cari PB" di tab bar. Beranda juga punya tombol "Cari PB" di hero,
 /// jadi teks saja tidak cukup untuk memilih tab.
 Finder get cariPbTab =>

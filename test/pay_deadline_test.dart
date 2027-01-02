@@ -194,9 +194,10 @@ void main() {
           due,
           _afterPlay.deadlineOf(event, due),
         ),
-        'Halo Budi, iuran PB Freak untuk sesi Selasa, 8 Desember 2026 sebesar '
-        'Rp30.000 belum kami terima. Batas bayarnya Jumat, 11 Desember 2026. '
-        'Mohon dibayar ya. Terima kasih.',
+        'Halo Budi, iuran PB Freak Rp30.000 belum masuk.\n\n'
+        'Sesi: Selasa, 8 Desember 2026\n'
+        'Batas bayar: Jumat, 11 Desember 2026\n\n'
+        'Terima kasih.',
       );
     });
   });

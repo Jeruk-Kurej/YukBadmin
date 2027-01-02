@@ -55,8 +55,8 @@ void main() {
     tester,
   ) async {
     final c = await open(tester, '/tersimpan');
-    expect(find.text('Belum ada PB tersimpan'), findsOneWidget);
-    expect(find.textContaining('kanan atas'), findsOneWidget);
+    expect(find.text('Simpan PB yang kamu suka'), findsOneWidget);
+    expect(find.textContaining('Tekan bintang di halaman PB'), findsOneWidget);
     expect(find.textContaining('Status gabung'), findsNothing);
 
     // Bintangnya memang ada di halaman PB.

@@ -295,30 +295,54 @@ void main() {
   ];
 
   group('Perlengkapan', () {
-    const invite = 'Urutkan dari yang terdekat';
+    const invite = 'Isi lokasi';
+
+    // Daftar lengkap satu kategori, lewat fotonya di kepala halaman.
+    Future<void> grips(WidgetTester tester) async {
+      await tester.tap(find.text('Grip'));
+      await tester.pumpAndSettle();
+    }
 
     testWidgets('stok ada dulu, lalu terdekat, lalu yang belum bertitik', (
       tester,
     ) async {
       await open(tester, '/perlengkapan', from: _malang);
-      expect(shown(tester), ['Grip D', 'Grip C', 'Grip A', 'Grip B', 'Grip E']);
-      expect(said('Malang · < 1 km'), findsNWidgets(2));
-      expect(said('Malang · 9,2 km'), findsOneWidget);
-      expect(said('Surabaya · 77 km'), findsOneWidget);
-      expect(find.text('Gubeng'), findsOneWidget);
-      expect(find.text('Terdekat dari'), findsOneWidget);
       expect(find.text('Alun-alun Malang'), findsOneWidget);
       expect(find.text(invite), findsNothing);
+      // Toko yang paling dekat, lalu semuanya berurutan.
+      expect(find.text('Toko terdekat'), findsOneWidget);
+      expect(
+        find.text('Klojen, Malang\u00A0· <\u00A01\u00A0km'),
+        findsOneWidget,
+      );
+      await grips(tester);
+      expect(shown(tester), ['Grip D', 'Grip C', 'Grip A', 'Grip B', 'Grip E']);
+    });
+
+    testWidgets('semua toko urut dari yang terdekat', (tester) async {
+      await open(tester, '/perlengkapan', from: _malang);
+      await tester.tap(find.text('Lihat semua').first);
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widgetList<ShopPhotoCard>(find.byType(ShopPhotoCard))
+            .map((card) => card.shop.id),
+        ['t-1', 't-2', 't-3', 't-4'],
+      );
+      await tester.tap(find.text('Lihat semua barang'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ShopPhotoCard), findsOneWidget);
     });
 
     testWidgets('belum ada lokasi: urut nama, dan bisa diisi dari sana', (
       tester,
     ) async {
       final c = await open(tester, '/perlengkapan', recent: [_malang]);
+      // Tanpa lokasi, tokonya tidak disebut terdekat.
+      expect(find.text('Toko'), findsOneWidget);
+      expect(find.textContaining('km'), findsNothing);
+      await grips(tester);
       expect(shown(tester), ['Grip A', 'Grip B', 'Grip C', 'Grip D', 'Grip E']);
-      // Kotanya tetap terbaca, jadi pemain tahu tokonya di mana.
-      expect(find.text('Surabaya'), findsOneWidget);
-      expect(find.textContaining(' km'), findsNothing);
 
       await tester.tap(find.text(invite));
       await tester.pumpAndSettle();
@@ -331,7 +355,7 @@ void main() {
       expect(shown(tester).first, 'Grip D');
     });
 
-    testWidgets('belum ada toko yang bertitik: urutannya tidak disebut', (
+    testWidgets('belum ada toko yang bertitik: urut nama, tanpa jarak', (
       tester,
     ) async {
       await open(
@@ -342,8 +366,7 @@ void main() {
         products: [_product('Grip B', _old), _product('Grip A', _old)],
       );
       expect(shown(tester), ['Grip A', 'Grip B']);
-      expect(find.text('Terdekat dari'), findsNothing);
-      expect(find.text(invite), findsNothing);
+      expect(find.textContaining('km'), findsNothing);
     });
 
     testWidgets('kota yang tertulis di kartu bisa dicari', (tester) async {
@@ -362,6 +385,7 @@ void main() {
         from: _malang,
         size: const Size(390, 844),
       );
+      await grips(tester);
       final price = find.descendant(
         of: find.byType(ProductCard).first,
         matching: find.text('Rp25.000'),
@@ -395,21 +419,14 @@ void main() {
         textScale: 1.3,
       );
       expect(tester.takeException(), isNull);
-      // Kota dan jaraknya terbaca utuh: turun baris per kata, tanpa kata yang
-      // patah di tengah atau terpotong.
-      final place = said('Kabupaten Kepulauan Tanimbar · 2.058 km');
-      final words = tester.renderObjectList<RenderParagraph>(
-        find.descendant(of: place, matching: find.byType(RichText)),
+      // Tempat dan jaraknya terbaca utuh di kartu tokonya.
+      await tester.tap(find.text('Lihat semua').first);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      final place = tester.renderObject<RenderParagraph>(
+        find.textContaining('Kabupaten Kepulauan Tanimbar\u00A0· 2.058'),
       );
-      expect(words, isNotEmpty);
-      for (final word in words) {
-        expect(word.didExceedMaxLines, isFalse);
-        expect(
-          word.getMinIntrinsicWidth(double.infinity),
-          lessThanOrEqualTo(word.size.width),
-          reason: word.text.toPlainText(),
-        );
-      }
+      expect(place.didExceedMaxLines, isFalse);
     });
   });
 
@@ -449,6 +466,6 @@ void main() {
     await open(tester, '/saran', from: _malang, products: [racket]);
     await tester.tap(find.text('Lihat saran'));
     await tester.pumpAndSettle();
-    expect(said('Toko Arjuno\nMalang · 9,2 km'), findsOneWidget);
+    expect(find.text('Toko Arjuno · 9,2\u00A0km'), findsOneWidget);
   });
 }

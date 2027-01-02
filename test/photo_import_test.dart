@@ -9,8 +9,10 @@ import 'package:yukbadmin/features/manage/state/manage_providers.dart';
 import 'package:yukbadmin/features/pb/data/pb_models.dart';
 import 'package:yukbadmin/features/pb/state/providers.dart';
 import 'package:yukbadmin/main.dart';
+import 'package:yukbadmin/features/pb_plus/pb_plus_page.dart';
 import 'package:yukbadmin/features/pb_plus/pb_plus_models.dart';
 import 'package:yukbadmin/features/pb_plus/pb_plus_providers.dart';
+import 'test_helpers.dart';
 
 /// Picker palsu: tidak membuka kamera, langsung memberi path contoh.
 class _FakePicker implements PhotoPicker {
@@ -234,7 +236,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Lihat PB Plus'));
       await tester.pumpAndSettle();
-      expect(find.text('Foto catatan dibaca AI'), findsOneWidget);
+      expect(find.byType(PbPlusPage), findsOneWidget);
     });
 
     testWidgets('PB Plus tidak melihat hitungan percobaan', (tester) async {
@@ -297,6 +299,7 @@ void main() {
         reader: _FakeReader(error: 'Gagal membaca foto. Coba lagi.'),
         size: const Size(320, 640),
       );
+      await reveal(tester, find.text('Foto'));
       await tester.tap(find.text('Foto'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Kamera'));

@@ -298,7 +298,7 @@ void main() {
                   find
                       .ancestor(
                         of: find.text(a.personName!),
-                        matching: find.byType(ClipPath),
+                        matching: find.byType(LegendName),
                       )
                       .first,
                 ),
@@ -476,16 +476,21 @@ void main() {
       // Setelah push, lokasi router tetap Beranda; cek isi layarnya.
       expect(section('Tips Legenda'), findsNothing);
       final tips = c.read(visibleArticlesProvider(ArticleKind.tips)).value!;
-      // Daftar memakai kartu Beranda yang sama, disusun dua kolom.
+      // Yang pertama selebar halaman, dua berikutnya berdampingan.
       final quote = find.text(legendQuote(tips.first));
       expect(quote, findsOneWidget);
       expect(find.byType(LegendTipCard), findsWidgets);
       expect(find.text('Semua'), findsOneWidget);
-      if (tips.length > 1) {
-        expect(
-          tester.getTopLeft(find.text(legendQuote(tips[1]))).dy,
-          tester.getTopLeft(quote).dy,
+      if (tips.length > 2) {
+        Rect card(int i) => tester.getRect(
+          find.ancestor(
+            of: find.text(legendQuote(tips[i])),
+            matching: find.byType(LegendTipCard),
+          ),
         );
+        expect(card(1).top, greaterThan(card(0).bottom));
+        expect(card(2).top, card(1).top);
+        expect(card(2).left, greaterThan(card(1).right));
       }
 
       await tester.tap(quote);
@@ -515,7 +520,7 @@ void main() {
       expect(find.text(tip.personRole!), findsOneWidget);
     });
 
-    testWidgets('Tahukah Kamu? tidak tampil di Perlengkapan', (tester) async {
+    testWidgets('satu Tahukah Kamu? di dasar Perlengkapan', (tester) async {
       final c = await start(tester);
       c.read(routerProvider).go('/perlengkapan');
       await tester.pumpAndSettle();
@@ -524,7 +529,8 @@ void main() {
         await tester.drag(find.byType(Scrollable).first, const Offset(0, -600));
         await tester.pumpAndSettle();
       }
-      expect(section('Tahukah Kamu?'), findsNothing);
+      expect(section('Tahukah Kamu?'), findsOneWidget);
+      expect(find.byType(FactCard), findsOneWidget);
     });
 
     Future<Article> saveFact(ProviderContainer c) => c
@@ -589,15 +595,18 @@ void main() {
         // Semua kartu satu bentuk: foto atau ikon topik, tanpa maskot.
         expect(find.byType(Mascot), findsNothing);
         expect(find.byType(FactCard), findsNWidgets(all.length));
-        expect(find.text('Lihat jawaban'), findsNWidgets(all.length));
+        expect(find.text('Lihat jawabannya'), findsNWidgets(all.length));
         for (final a in all) {
           final card = find.ancestor(
             of: find.text(a.title),
             matching: find.byType(FactCard),
           );
           expect(card, findsOneWidget, reason: a.title);
+          // Topiknya cukup dibacakan pembaca layar; di layar sudah ada tabnya.
           expect(
-            find.descendant(of: card, matching: find.text(a.topic.label)),
+            find.bySemanticsLabel(
+              'Tahukah kamu: ${a.title}. Topik ${a.topic.label}',
+            ),
             findsOneWidget,
             reason: a.title,
           );

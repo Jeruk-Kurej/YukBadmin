@@ -78,7 +78,7 @@ void main() {
       },
     );
 
-    testWidgets('tombol masuk dekat tengah layar, syarat di paling bawah', (
+    testWidgets('tombol masuk dekat tengah layar, syarat di bawahnya', (
       tester,
     ) async {
       await openLogin(tester);
@@ -91,10 +91,11 @@ void main() {
       // Pilihan tanpa akun ada di bawah tombol Google.
       final guest = tester.getRect(find.text('Masuk tanpa akun'));
       expect(guest.top, greaterThan(google.bottom));
-      // Rapat ke tombol Google, sementara catatan syarat ada di bawah layar.
-      expect(guest.top - google.bottom, lessThan(30));
+      // Rapat ke tombol Google, sementara catatan syarat agak terpisah.
+      expect(guest.top - google.bottom, lessThan(36));
       final terms = tester.getRect(find.textContaining('Syarat dan Ketentuan'));
-      expect(terms.bottom, greaterThan(844 - 40));
+      expect(terms.top - guest.bottom, greaterThan(guest.top - google.bottom));
+      expect(terms.bottom, lessThan(844 - 24));
     });
 
     testWidgets('tamu melihat daftar PB, tapi menekan PB meminta masuk', (
@@ -131,7 +132,7 @@ void main() {
       );
       await tester.tap(pin.first);
       await tester.pumpAndSettle();
-      await tester.tap(find.byType(PbListCard));
+      await tester.tap(find.byType(PbRowCard));
       await tester.pumpAndSettle();
       expect(find.text('Masuk untuk melihat detail PB'), findsOneWidget);
       expect(find.byType(PbDetailPage), findsNothing);
@@ -155,7 +156,7 @@ void main() {
         // Setelah masuk, produk yang tadi ditekan langsung terbuka.
         await tester.tap(find.byType(ProductCard).first);
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Masuk atau buat akun'));
+        await tester.tap(find.text('Masuk dengan email'));
         await tester.pumpAndSettle();
         c.read(sessionProvider.notifier).signInDemo();
         await tester.pumpAndSettle();
@@ -200,16 +201,47 @@ void main() {
       }
     });
 
-    testWidgets('lembar masuk dulu membuka layar Masuk', (tester) async {
+    testWidgets('bintang PB: tamu masuk dulu, lalu PB-nya langsung tersimpan', (
+      tester,
+    ) async {
+      final c = await asGuest(tester);
+      // Halaman PB belum bisa dibuka tamu, jadi bintangnya dipasang di layar
+      // yang terbuka.
+      final pb = c.read(pbListProvider).value!.first;
+      final overlay = Overlay.of(tester.element(find.byType(Scaffold).first));
+      final entry = OverlayEntry(
+        builder: (_) => Align(
+          alignment: Alignment.topLeft,
+          child: Material(child: SaveStar(pb: pb)),
+        ),
+      );
+      overlay.insert(entry);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(SaveStar));
+      await tester.pumpAndSettle();
+      expect(find.text('Simpan ${pb.name}?'), findsOneWidget);
+      expect(find.text('Masuk dulu, nanti langsung tersimpan.'), findsOne);
+      await tester.tap(find.text('Masuk dengan email'));
+      await tester.pumpAndSettle();
+      c.read(sessionProvider.notifier).signInDemo();
+      await tester.pumpAndSettle();
+      expect(c.read(savedProvider), {pb.id});
+      expect(where(c), '/pb/${pb.id}');
+      entry.remove();
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('lembar masuk dulu membuka layar email', (tester) async {
       final c = await asGuest(tester);
       await tester.tap(cariPbTab);
       await tester.pumpAndSettle();
       await tester.tap(find.byType(PbPhotoCard).first);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Masuk atau buat akun'));
+      expect(find.text('Masuk dengan Google'), findsOneWidget);
+      await tester.tap(find.text('Masuk dengan email'));
       await tester.pumpAndSettle();
-      expect(where(c), '/masuk');
-      expect(find.text('Masuk dengan email'), findsOneWidget);
+      expect(where(c), '/masuk/email');
+      expect(find.text('Belum punya akun?'), findsOneWidget);
     });
 
     testWidgets('tab Akun tamu hanya memuat ajakan masuk, bantuan, tur', (

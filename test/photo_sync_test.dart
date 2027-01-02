@@ -351,7 +351,7 @@ void main() {
       return shop.saveProduct(_grip);
     }
 
-    testWidgets('kartu Perlengkapan menandai 1/2, detail bisa digeser', (
+    testWidgets('foto produk bisa digeser dan ditandai urutannya', (
       tester,
     ) async {
       final c = await start(tester);
@@ -360,15 +360,16 @@ void main() {
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).first, 'uji lembut');
       await tester.pumpAndSettle();
-      expect(find.text('1/2'), findsOneWidget);
+      // Fotonya ditandai di halaman produknya, bukan di kartunya.
+      expect(find.text('1 dari 2'), findsNothing);
 
       c.read(routerProvider).push('/produk/${p.id}');
       await tester.pumpAndSettle();
       expect(find.byType(PhotoCarousel), findsOneWidget);
-      expect(find.text('1/2'), findsOneWidget);
+      expect(find.text('1 dari 2'), findsOneWidget);
       await tester.drag(find.byType(PageView), const Offset(-380, 0));
       await tester.pumpAndSettle();
-      expect(find.text('2/2'), findsOneWidget);
+      expect(find.text('2 dari 2'), findsOneWidget);
 
       await tester.tap(find.byType(PageView));
       await tester.pumpAndSettle();
@@ -396,18 +397,17 @@ void main() {
       await tester.pumpAndSettle();
 
       for (var i = 0; i < 2; i++) {
-        await tester.tap(find.byTooltip('Tambah foto'));
+        await tester.tap(find.bySemanticsLabel(RegExp(r'^Tambah foto')).first);
         await tester.pumpAndSettle();
         await tester.tap(find.text('Pilih dari galeri'));
         await tester.pumpAndSettle();
       }
-      expect(find.text('Utama'), findsOneWidget);
-      await tester.tap(
-        find.bySemanticsLabel(RegExp('^Foto 2. Tekan untuk menjadikan')),
-      );
+      expect(find.bySemanticsLabel('Foto 1, utama'), findsOneWidget);
+      await tester.ensureVisible(find.bySemanticsLabel('Foto 2'));
       await tester.pumpAndSettle();
-      expect(find.text('Jadikan utama?'), findsOneWidget);
-      await tester.tap(find.text('Jadikan utama'));
+      await tester.tap(find.bySemanticsLabel('Foto 2'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Jadikan foto utama'));
       await tester.pumpAndSettle();
 
       Finder field(String hint) => find.widgetWithText(TextFormField, hint);

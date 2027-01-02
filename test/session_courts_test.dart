@@ -193,6 +193,18 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    /// Ubah sesi dibuka dari halaman sesinya.
+    Future<void> openEdit(WidgetTester tester) async {
+      final buka = find.text('Buka sesi');
+      await tap(tester, buka.first);
+      await tap(tester, find.byTooltip('Ubah sesi'));
+    }
+
+    /// Angka lapangan di pengatur; dibacakan "N lapangan".
+    Finder courtsShown(int n) => find.byWidgetPredicate(
+      (w) => w is Text && w.semanticsLabel == '$n lapangan',
+    );
+
     /// Isi kolom kuota di formulir sesi.
     TextEditingController quota(WidgetTester tester) => tester
         .widget<TextFormField>(find.byKey(const Key('kuota')))
@@ -203,10 +215,10 @@ void main() {
     ) async {
       await start(tester);
       await go(tester, '/kelola/profil');
-      expect(find.text('Jumlah lapangan per sesi'), findsOneWidget);
-      expect(find.text('2 lapangan'), findsOneWidget);
+      expect(find.text('Lapangan per sesi'), findsOneWidget);
+      expect(courtsShown(2), findsOneWidget);
       await tap(tester, find.byTooltip('Tambah lapangan'));
-      expect(find.text('3 lapangan'), findsOneWidget);
+      expect(courtsShown(3), findsOneWidget);
       await tap(tester, find.text('Simpan perubahan'));
       expect(c.read(manageProvider).pb!.courts, 3);
     });
@@ -218,7 +230,7 @@ void main() {
       await tap(tester, find.text('Buat sesi'));
       await tester.ensureVisible(find.text('Jumlah lapangan'));
       await tester.pumpAndSettle();
-      expect(find.text('2 lapangan'), findsWidgets);
+      expect(courtsShown(2), findsOneWidget);
       expect(quota(tester).text, '16');
       expect(
         find.textContaining('Idealnya maksimal 8 orang per lapangan.'),
@@ -239,11 +251,12 @@ void main() {
 
       await tap(tester, find.byTooltip('Kurangi lapangan'));
       expect(quota(tester).text, '24');
-      await tap(tester, find.text('Simpan sesi'));
+      await tap(tester, find.widgetWithText(FilledButton, 'Buat sesi').last);
       final e = c.read(manageProvider).events.last;
       expect(e.courts, 3);
       expect(e.quota, 24);
-      expect(find.text('3\u00A0lapangan · Kuota\u00A024'), findsOneWidget);
+      expect(find.textContaining('3\u00A0lapangan'), findsOneWidget);
+      expect(find.textContaining('dari 24 pemain'), findsOneWidget);
     });
 
     testWidgets('Ubah sesi: yang tanpa batas tidak diam-diam diberi kuota', (
@@ -251,7 +264,7 @@ void main() {
     ) async {
       await start(tester);
       await go(tester, '/kelola/jadwal');
-      await tap(tester, find.text('Ubah sesi'));
+      await openEdit(tester);
       expect(quota(tester).text, '');
       await tap(tester, find.byTooltip('Tambah lapangan'));
       expect(quota(tester).text, '');
@@ -267,9 +280,9 @@ void main() {
       final handle = tester.ensureSemantics();
       await start(tester, courts: 2);
       await go(tester, '/kelola/jadwal');
-      expect(find.text('RAB'), findsOneWidget);
+      expect(find.text('Rabu'), findsOneWidget);
       expect(find.text('18'), findsOneWidget);
-      expect(find.text('NOV 2026'), findsOneWidget);
+      expect(find.text('Nov 2026'), findsOneWidget);
       expect(
         find.bySemanticsLabel(RegExp('Rabu, 18 November 2026')),
         findsOneWidget,
@@ -283,11 +296,11 @@ void main() {
       await start(tester, courts: 3);
       await go(tester, '/pb/pb-milikku');
       await tester.scrollUntilVisible(
-        find.text('Biasanya 3\u00A0lapangan per sesi'),
+        find.text('Biasanya 3\u00A0lapangan per sesi.'),
         200,
         scrollable: find.byType(Scrollable).first,
       );
-      expect(find.text('Biasanya 3\u00A0lapangan per sesi'), findsOneWidget);
+      expect(find.text('Biasanya 3\u00A0lapangan per sesi.'), findsOneWidget);
     });
 
     testWidgets('Daftarkan PB: lapangan diisi bersama jadwal, sesinya '
@@ -307,11 +320,11 @@ void main() {
       await tester.pumpAndSettle();
       await tester.enterText(field('Misal: 150.000'), '30000');
       await tester.pumpAndSettle();
-      expect(find.text('Jumlah lapangan per sesi'), findsOneWidget);
+      expect(find.text('Lapangan per sesi'), findsOneWidget);
       await tap(tester, find.byTooltip('Tambah lapangan'));
-      expect(find.text('3 lapangan'), findsOneWidget);
+      expect(courtsShown(3), findsOneWidget);
       expect(
-        find.textContaining('Kuota tiap sesi jadi 24 orang'),
+        find.textContaining('Cukup untuk 24 orang per sesi.'),
         findsOneWidget,
       );
       await tap(tester, find.text('Lanjut'));
@@ -329,7 +342,7 @@ void main() {
       await start(tester, size: const Size(320, 640), courts: 2);
       await go(tester, '/kelola/jadwal');
       expect(tester.takeException(), isNull);
-      await tap(tester, find.text('Ubah sesi'));
+      await openEdit(tester);
       await tester.enterText(find.byKey(const Key('kuota')), '10');
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.textContaining('Pakai 16 orang'));

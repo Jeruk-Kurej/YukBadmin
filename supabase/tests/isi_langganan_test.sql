@@ -121,10 +121,10 @@ reset role;
 select public._paket(:'toko', 'plus');
 set role authenticated;
 select public.shop_stats(:'toko') as st \gset
-select public._ok('Plus: lengkap, tanpa nama peminat',
+select public._ok('Plus: lengkap dengan nama peminat',
   :'st'::jsonb->>'level' = 'plus' and jsonb_array_length(:'st'::jsonb->'top_products') = 1
   and jsonb_array_length(:'st'::jsonb->'sources') = 1
-  and (select count(*) from public.shop_interested(:'toko')) = 0);
+  and (select count(*) from public.shop_interested(:'toko')) = 1);
 reset role;
 select public._paket(:'toko', 'pro');
 set role authenticated;

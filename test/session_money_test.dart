@@ -285,17 +285,17 @@ void main() {
     test('kalimatnya mengikuti yang dipilih', () {
       expect(_pb().feeNotes, isEmpty);
       expect(_pb(feeCovers: {FeeItem.lapangan}).feeNotes, [
-        'Sudah termasuk sewa lapangan.',
+        'Termasuk sewa lapangan.',
       ]);
       expect(
         _pb(
           feeCovers: {FeeItem.shuttlecock, FeeItem.lapangan},
           coachFee: 0,
         ).feeNotes,
-        ['Sudah termasuk sewa lapangan, shuttlecock, dan pelatih.'],
+        ['Termasuk sewa lapangan, shuttlecock, dan pelatih.'],
       );
       expect(_pb(feeCovers: {FeeItem.lapangan}, coachFee: 15000).feeNotes, [
-        'Sudah termasuk sewa lapangan.',
+        'Termasuk sewa lapangan.',
         'Ada pelatih, tambah Rp15.000 per orang.',
       ]);
     });

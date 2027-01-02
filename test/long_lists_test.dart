@@ -275,15 +275,16 @@ void main() {
             .setUsage(id, m.id, const Usage(matches: 1));
       }
       await open(tester, c, '/sesi/$id/tagihan');
-      expect(find.text('Kirim tagihan ke 12 pemain'), findsOneWidget);
+      expect(find.text('Kirim tagihan'), findsOneWidget);
       await scrollToPager(tester);
       expect(name(11), findsNothing);
       await goTo(tester, 2);
       expect(name(11), findsOneWidget);
       expect(name(12), findsOneWidget);
       expect(tester.takeException(), isNull);
-      await tester.tap(find.text('Kirim tagihan ke 12 pemain'));
+      await tester.tap(find.text('Kirim tagihan'));
       await tester.pumpAndSettle();
+      expect(find.textContaining('ke 12 pemain'), findsOneWidget);
       expect(c.read(manageProvider).eventById(id)!.dues, hasLength(12));
     });
 
@@ -346,8 +347,7 @@ void main() {
           ..setRefundStatus(id, m.id, RefundStatus.perlu);
       }
       await open(tester, c, '/kelola/pembatalan');
-      Finder row(int i) =>
-          find.textContaining('${_name(i)} · ', skipOffstage: false);
+      Finder row(int i) => name(i);
       await scrollToPager(tester);
       expect(row(11), findsNothing);
       await goTo(tester, 2);
@@ -414,19 +414,18 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Permintaan gabung: 10 per halaman ($size)', (tester) async {
+    testWidgets('Permintaan gabung: tiga dulu, sisanya dibuka ($size)', (tester) async {
       final c = await start(tester, small: small, members: 1, requests: 12);
       c.read(routerProvider).go('/kelola/member');
       await tester.pumpAndSettle();
-      final section = find.byType(JoinRequestsSection, skipOffstage: false);
-      Finder row(int i) =>
-          find.text('Calon ${'$i'.padLeft(2, '0')}', skipOffstage: false);
-      expect(find.text('Permintaan gabung (12)'), findsOneWidget);
-      expect(row(10), findsOneWidget);
-      expect(row(11), findsNothing);
-      await goTo(tester, 2, section);
+      Finder row(int i) => find.text(
+        'Calon ${'$i'.padLeft(2, '0')} mau gabung',
+        skipOffstage: false,
+      );
+      expect(row(3), findsOneWidget);
+      expect(row(4), findsNothing);
+      await tap(tester, find.text('Lihat 9 permintaan lagi'));
       expect(row(12), findsOneWidget);
-      expect(row(1), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
@@ -466,7 +465,8 @@ void main() {
     testWidgets('Produk toko di admin: 10 per halaman ($size)', (tester) async {
       final c = await start(tester, small: small, admin: true);
       await open(tester, c, '/admin/toko/${_shop.id}');
-      await scrollToPager(tester);
+      await tester.ensureVisible(pager());
+      await tester.pumpAndSettle();
       expect(name(10), findsOneWidget);
       expect(name(11), findsNothing);
       await goTo(tester, 3);

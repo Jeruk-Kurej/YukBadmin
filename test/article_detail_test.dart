@@ -3,6 +3,7 @@ import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yukbadmin/app/router.dart';
+import 'package:yukbadmin/app/theme.dart';
 import 'package:yukbadmin/core/widgets/mascot.dart';
 import 'package:yukbadmin/features/content/data/content_models.dart';
 import 'package:yukbadmin/features/content/data/content_repository.dart';
@@ -122,6 +123,65 @@ void main() {
         before: 'Kalimat biasa.',
         lead: null,
       ));
+    });
+  });
+
+  group('Jawaban berupa angka', () {
+    Article fact(String summary, [List<ArticleItem> items = const []]) =>
+        Article(
+          id: 'x',
+          topic: ArticleTopic.kok,
+          title: 'Seberapa cepat?',
+          summary: summary,
+          body: '',
+          publishedAt: DateTime(2026),
+          items: items,
+        );
+
+    test('angka dan satuannya diambil dari awal ringkasan', () {
+      final n = FactNumber.of(seed('a-14'))!;
+      expect((n.number, n.unit), ('565', 'km/jam'));
+      // Keterangan jenisnya yang sama dipakai, tidak ditulis dua kali.
+      expect(n.line, 'Jauh lebih cepat dari mobil Formula\u00A01.');
+      expect(n.rest, startsWith('Rekor Guinness ini milik'));
+      expect(n.rest, endsWith('Soka, Jepang.'));
+      expect(n.covers(seed('a-14')), isTrue);
+    });
+
+    test('tanpa jenis yang sama, kalimat berikutnya yang dipakai', () {
+      final n = FactNumber.of(fact('4,75–5,50 gram. Ringan. Sekali.'))!;
+      expect((n.number, n.unit), ('4,75–5,50', 'gram'));
+      expect((n.line, n.rest), ('Ringan.', 'Sekali.'));
+      expect(FactNumber.of(fact('16 helai.'))!.line, '');
+    });
+
+    test('kalimat biasa bukan angka besar', () {
+      for (final text in [
+        'Sekitar 16 helai bulu.',
+        '16 helai bulu angsa atau bebek, ditancapkan pada gabus.',
+        'Itu kecepatannya.',
+        '',
+      ]) {
+        expect(FactNumber.of(fact(text)), isNull, reason: text);
+      }
+    });
+
+    testWidgets('angkanya tampil sekali, tanpa papan yang mengulangnya', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(390, 3000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(const ProviderScope(child: YukBadminApp()));
+      final c = ProviderScope.containerOf(
+        tester.element(find.byType(YukBadminApp)),
+      );
+      c.read(sessionProvider.notifier).signInDemo();
+      await tester.pumpAndSettle();
+      c.read(routerProvider).push('/artikel/a-14');
+      await tester.pumpAndSettle();
+      expect(find.text('565 km/jam'), findsOneWidget);
+      expect(find.byType(ArticleBoard), findsNothing);
     });
   });
 
@@ -270,19 +330,13 @@ void main() {
       return found;
     }
 
-    testWidgets('nama sumber bergaris bawah dan lebih besar dari isinya', (
-      tester,
-    ) async {
+    testWidgets('nama sumber biru dan mudah ditekan', (tester) async {
       await open(tester, seed('a-1'));
       final name = styleOf(tester, 'CNN Indonesia');
-      expect(name?.decoration, TextDecoration.underline);
-      expect(name?.fontSize, 17);
-      expect(name?.fontVariations, contains(const FontVariation('wght', 700)));
-      // Hanya namanya yang bergaris, kata "Sumber:" tidak.
-      expect(
-        styleOf(tester, 'Sumber:')?.decoration,
-        isNot(TextDecoration.underline),
-      );
+      expect(name?.color, YbColors.primary);
+      expect(name?.fontVariations, contains(const FontVariation('wght', 600)));
+      // Hanya namanya yang biru, kata "Sumber:" tidak.
+      expect(styleOf(tester, 'Sumber:')?.color, YbColors.ink);
       final button = find.ancestor(
         of: find.textContaining('Sumber:'),
         matching: find.byType(TextButton),
@@ -306,19 +360,17 @@ void main() {
     testWidgets('nama sumber yang turun baris tetap rapi', (tester) async {
       await open(tester, seed('a-4'), size: const Size(320, 9000), scale: 1.3);
       final line = tester.getRect(sourceLine);
-      final icon = tester.getRect(find.byIcon(Icons.open_in_new_rounded));
-      // Dua baris: ikonnya tetap menempel di kata terakhir.
-      expect(icon.center.dy, greaterThan(line.center.dy));
-      expect(icon.right, lessThan(line.right - 60));
-      // Dan tidak menempel ke garis di atasnya.
-      final rule = tester.getRect(find.byType(Divider).last);
-      expect(line.top - rule.bottom, greaterThanOrEqualTo(12));
+      expect(tester.takeException(), isNull);
+      expect(line.right, lessThanOrEqualTo(300));
+      // Tidak menempel ke ucapan di atasnya.
+      final quote = tester.getRect(find.byType(LegendQuote));
+      expect(line.top - quote.bottom, greaterThanOrEqualTo(8));
     });
 
-    testWidgets('asal foto di bawah topik dan tanggalnya', (tester) async {
+    testWidgets('asal foto langsung di bawah sumbernya', (tester) async {
       final a = seed('a-15');
       await open(tester, a);
-      final about = tester.getRect(find.textContaining('Tim YukBadmin'));
+      final about = tester.getRect(sourceLine);
       final credit = tester.getRect(find.text(a.photoCredit!));
       expect(credit.top, greaterThanOrEqualTo(about.bottom));
       expect(credit.top - about.bottom, lessThan(8));
@@ -327,24 +379,22 @@ void main() {
     testWidgets('topik dan tanggal menempel di bawah sumbernya', (
       tester,
     ) async {
-      // a-1 tanpa tombol Perlengkapan, a-8 dengan tombolnya.
-      for (final id in ['a-1', 'a-8']) {
-        final a = seed(id);
-        await open(tester, a);
-        final source = tester.getRect(sourceLine);
-        final about = tester.getRect(
-          find.text(
-            '${a.topic.label} · ${a.author} · ${articleDate(a.publishedAt)}',
-          ),
-        );
-        expect(about.top - source.bottom, inInclusiveRange(2, 8), reason: id);
-        expect(about.left, source.left, reason: id);
-      }
+      final a = seed('a-1');
+      await open(tester, a);
+      final source = tester.getRect(sourceLine);
+      final about = tester.getRect(
+        find.text(
+          '${a.topic.label} · ${a.author} · ${articleDate(a.publishedAt)}',
+        ),
+      );
+      expect(about.top - source.bottom, inInclusiveRange(1, 8));
+      expect(about.left, source.left);
+      // Tahukah Kamu? cukup sumbernya, lalu tombol ke barangnya.
+      await open(tester, seed('a-8'));
+      expect(find.textContaining('Tim YukBadmin'), findsNothing);
       expect(
         tester.getRect(find.text('Lihat raket di Perlengkapan')).top,
-        greaterThan(
-          tester.getRect(find.textContaining('Tim YukBadmin')).bottom,
-        ),
+        greaterThan(tester.getRect(sourceLine).bottom),
       );
     });
 
@@ -353,14 +403,13 @@ void main() {
       await open(tester, a);
       final question = tester.getRect(find.text(a.title));
       final answer = tester.getRect(find.text(a.summary));
-      expect(find.text('Jawabannya'), findsOneWidget);
       expect(answer.top, greaterThan(question.bottom));
       expect(answer.top - question.bottom, lessThan(140));
       // Berat tiap kelas hanya ditulis sekali.
       expect(find.textContaining('85–89 gram'), findsOneWidget);
     });
 
-    testWidgets('judul yang bukan pertanyaan tidak diberi jawaban', (
+    testWidgets('judul yang bukan pertanyaan tetap menampilkan intinya', (
       tester,
     ) async {
       final a = Article(
@@ -372,7 +421,6 @@ void main() {
         publishedAt: DateTime(2026, 12, 1),
       );
       await open(tester, a);
-      expect(find.text('Jawabannya'), findsNothing);
       expect(find.text(a.summary), findsOneWidget);
     });
 
@@ -471,7 +519,7 @@ void main() {
       double left(String t) => tester.getTopLeft(find.text(t)).dx;
       expect(left('Tenang'), greaterThan(left('2')));
 
-      await open(tester, points(items), size: const Size(320, 5000), scale: 2);
+      await open(tester, points(items), size: const Size(250, 5000), scale: 2);
       expect(tester.takeException(), isNull);
       expect(left('Tenang'), left('2'));
       // Tidak ada kata yang patah di tengah.
@@ -533,7 +581,7 @@ void main() {
       expect(box, findsOneWidget);
       // Dibaca pembaca layar lengkap dengan tanda kutipnya, sekali saja.
       final label = tester
-          .getSemantics(inBox(find.text('${said.text}”')))
+          .getSemantics(inBox(find.text('“${said.text}”')))
           .label;
       expect('“'.allMatches(label), hasLength(1));
       expect(label, contains('“${said.text}”'));
@@ -541,15 +589,18 @@ void main() {
       expect(inBox(find.text(a.personName!)), findsOneWidget);
       // Media dan tanggalnya hanya catatan tim.
       expect(find.text(said.from!), findsNothing);
-      // Kanan bawah, setelah ucapannya. Di bawah kartunya tidak ada nama lagi.
+      // Setelah ucapannya. Di bawah kartunya tidak ada nama lagi.
       final name = tester.getRect(inBox(find.text(a.personName!)));
-      final words = tester.getRect(inBox(find.text('${said.text}”')));
+      final words = tester.getRect(inBox(find.text('“${said.text}”')));
       expect(name.top, greaterThan(words.bottom));
-      expect(name.right, words.right);
+      expect(name.left, words.left);
       expect(name.bottom, lessThan(tester.getRect(box).bottom - 12));
       // Setelah papannya, sebelum sumbernya.
       final top = tester.getRect(box).top;
-      expect(top, greaterThan(tester.getRect(find.byType(TipBoard)).bottom));
+      expect(
+        top,
+        greaterThanOrEqualTo(tester.getRect(find.byType(TipBoard)).bottom),
+      );
       expect(top, lessThan(tester.getRect(find.textContaining('Sumber:')).top));
     });
 

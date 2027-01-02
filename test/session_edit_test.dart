@@ -163,6 +163,13 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    /// Ubah sesi dibuka dari halaman sesinya.
+    Future<void> openEdit(WidgetTester tester) async {
+      final buka = find.text('Buka sesi');
+      await tap(tester, buka.first);
+      await tap(tester, find.byTooltip('Ubah sesi'));
+    }
+
     testWidgets('terisi data sesinya, lalu tersimpan', (tester) async {
       await start(tester);
       final e = n.addEvent(
@@ -174,9 +181,15 @@ void main() {
       );
       c.read(routerProvider).go('/kelola/jadwal');
       await tester.pumpAndSettle();
-      expect(find.textContaining('Kuota\u00A016'), findsOneWidget);
-      await tap(tester, find.text('Ubah sesi'));
-      expect(find.text('Rabu, 18 November 2026'), findsOneWidget);
+      expect(find.textContaining('dari 16 pemain'), findsOneWidget);
+      await openEdit(tester);
+      expect(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.text('Rabu, 18 November 2026'),
+        ),
+        findsOneWidget,
+      );
       expect(find.text('Ulangi'), findsNothing);
       await tester.enterText(
         find.widgetWithText(TextFormField, 'GOR Lama'),
@@ -198,7 +211,7 @@ void main() {
       );
       c.read(routerProvider).go('/kelola/jadwal');
       await tester.pumpAndSettle();
-      await tap(tester, find.text('Ubah sesi').first);
+      await openEdit(tester);
       await tester.enterText(
         find.widgetWithText(TextFormField, 'GOR Lama'),
         'GOR Baru',
@@ -224,10 +237,10 @@ void main() {
       n.saveAttendance(e.id, {andi.id});
       c.read(routerProvider).go('/kelola/jadwal');
       await tester.pumpAndSettle();
-      if (find.text('Ubah sesi').evaluate().isEmpty) {
-        await tap(tester, find.text('Riwayat'));
-      }
-      await tap(tester, find.text('Ubah sesi'));
+      // Sesi yang sudah dicatat ada di Riwayat.
+      await tap(tester, find.text('Riwayat'));
+      await tap(tester, find.text('Latihan rutin'));
+      await tap(tester, find.byTooltip('Ubah sesi'));
       expect(
         find.text(
           'Tanggal dan jam terkunci karena kehadirannya sudah dicatat.',

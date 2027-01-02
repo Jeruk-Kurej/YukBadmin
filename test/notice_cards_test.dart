@@ -70,77 +70,48 @@ List<PlayerNotice> _of(
 );
 
 void main() {
-  group('kartu Notifikasi', () {
-    List<List<String>> ids(List<NoticeCard> cards) => [
-      for (final c in cards) [c.pbId, for (final n in c.notices) n.title],
+  group('urutan Notifikasi', () {
+    List<String> ids(List<PlayerNotice> list) => [
+      for (final n in list) '${n.pbId} ${n.title}',
     ];
 
-    test('kabar berurutan dari PB yang sama jadi satu kartu', () {
-      final cards = noticeCards([
+    test('yang paling baru di atas, tiap kabar berdiri sendiri', () {
+      final order = noticeOrder([
         _notice('east', const Duration(days: 2), title: 'c'),
         _notice('freak', const Duration(days: 1), title: 'b'),
         _notice('freak', const Duration(minutes: 5), title: 'a'),
       ], _now);
-      expect(ids(cards.recent), [
-        ['freak', 'a', 'b'],
-        ['east', 'c'],
-      ]);
-      expect(cards.older, isEmpty);
+      expect(ids(order.recent), ['freak a', 'freak b', 'east c']);
+      expect(order.older, isEmpty);
     });
 
-    test('PB lain di tengahnya memisahkan kartu', () {
-      final cards = noticeCards([
-        _notice('freak', const Duration(days: 1), title: 'kehadiran'),
-        _notice('freak', const Duration(days: 3), title: 'iuran'),
-        _notice('east', const Duration(days: 2), title: 'iuran'),
-      ], _now);
-      expect(ids(cards.recent), [
-        ['freak', 'kehadiran'],
-        ['east', 'iuran'],
-        ['freak', 'iuran'],
-      ]);
-    });
-
-    test('lewat seminggu pindah ke bawah garis dan tidak digabung', () {
-      final cards = noticeCards([
+    test('lewat seminggu pindah ke bawah garis', () {
+      final order = noticeOrder([
         _notice('freak', const Duration(days: 1), title: 'baru'),
         _notice('freak', const Duration(days: 7), title: 'pas seminggu'),
+        _notice('freak', const Duration(days: 30), title: 'lama sekali'),
         _notice('freak', const Duration(days: 8), title: 'lama'),
       ], _now);
-      expect(ids(cards.recent), [
-        ['freak', 'baru', 'pas seminggu'],
-      ]);
-      expect(ids(cards.older), [
-        ['freak', 'lama'],
-      ]);
-    });
-
-    test('kabar lama digabung per minggu, jeda lebih jauh dipisah', () {
-      final cards = noticeCards([
-        _notice('freak', const Duration(days: 8), title: 'a'),
-        _notice('freak', const Duration(days: 15), title: 'b'),
-        _notice('freak', const Duration(days: 30), title: 'c'),
-      ], _now);
-      expect(ids(cards.older), [
-        ['freak', 'a', 'b'],
-        ['freak', 'c'],
-      ]);
+      expect(ids(order.recent), ['freak baru', 'freak pas seminggu']);
+      expect(ids(order.older), ['freak lama', 'freak lama sekali']);
     });
 
     test('waktu yang sama: PB yang sama tetap berdampingan', () {
       const ago = Duration(hours: 1);
-      final cards = noticeCards([
+      final order = noticeOrder([
         _notice('freak', ago, title: 'a'),
         _notice('east', ago, title: 'b'),
         _notice('freak', ago, title: 'c'),
       ], _now);
-      expect(cards.recent, hasLength(2));
-      expect(cards.recent.map((c) => c.notices.length), containsAll([1, 2]));
+      expect(
+        [for (final n in order.recent) n.pbId],
+        ['east', 'freak', 'freak'],
+      );
     });
 
     test('dua pengingat sekaligus: sesi yang lebih baru di atas', () {
       final reminded = _now.subtract(const Duration(minutes: 3));
-      final cards = noticeCards(
+      final order = noticeOrder(
         _of([
           for (final day in [8, 15])
             _session(
@@ -150,9 +121,44 @@ void main() {
         ]),
         _now,
       );
+      expect([for (final n in order.recent) n.event!.start.day], [15, 8]);
+    });
+  });
+
+  group('judul kartu', () {
+    PlayerNotice one(SessionEvent e) => _of([e]).single;
+
+    test('ajakan main menyebut hari, sesi, dan jamnya', () {
+      final e = _session(DateTime(2026, 12, 24, 19));
+      expect(inviteTitle(e, _now).when, 'Besok latihan rutin jam\u00A019.00.');
+      expect(inviteTitle(e, _now).ask, 'Bisa ikut?');
+      final full = _session(
+        DateTime(2026, 12, 24, 19),
+        quota: 1,
+        rsvps: {'lain': Rsvp.ikut},
+      );
       expect(
-        [for (final n in cards.recent.single.notices) n.event!.start.day],
-        [15, 8],
+        inviteTitle(full, _now).ask,
+        'Kuotanya penuh, mau masuk daftar tunggu?',
+      );
+    });
+
+    test('iuran menyebut telatnya atau batas bayarnya', () {
+      final late = one(
+        _session(DateTime(2026, 12, 8, 19), due: const Due(amount: 30000)),
+      );
+      expect(dueTitle(late, _now), 'Telat\u00A015\u00A0hari');
+      expect(dueNote(late), 'Latihan rutin Selasa, 8 Desember 2026');
+      final soon = one(
+        _session(
+          DateTime(2026, 12, 25, 19),
+          due: const Due(amount: 30000),
+          rsvps: {'m1': Rsvp.ikut},
+        ),
+      );
+      expect(
+        dueTitle(soon, _now),
+        'Bayar sebelum Jumat, 25 Desember 2026, 19.00',
       );
     });
   });
@@ -387,30 +393,6 @@ void main() {
         'kirim lagi.',
       );
       expect(no.route, '/pb/freak');
-      expect(
-        noticeContents([yes, no]),
-        '1\u00A0permintaan diterima, 1\u00A0permintaan ditolak',
-      );
-    });
-
-    test('isi yang dilipat disebut, iuran lebih dulu', () {
-      expect(
-        noticeContents(
-          _of([
-            _session(DateTime(2026, 12, 24, 19)),
-            _session(DateTime(2026, 12, 8, 19), due: const Due(amount: 30000)),
-            _session(
-              DateTime(2026, 12, 15, 19),
-              due: Due(amount: 30000, remindedAt: _now),
-            ),
-            _session(
-              DateTime(2026, 12, 19, 8),
-              due: Due(amount: 30000, paid: true, paidAt: _now),
-            ),
-          ]),
-        ),
-        '2\u00A0iuran belum dibayar, 1\u00A0ajakan main, 1\u00A0iuran lunas',
-      );
     });
   });
 
@@ -449,17 +431,18 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('dua kabar dari satu PB langsung terlihat semua', (
+    testWidgets('tiap kabar satu kartu dengan nama PB dan waktunya', (
       tester,
     ) async {
       await open(tester, [
         _session(DateTime(2026, 12, 8, 19), due: reminded(1)),
         _session(DateTime(2026, 12, 15, 19), due: reminded(2)),
+        _session(DateTime(2026, 12, 24, 19)),
       ]);
-      expect(find.text('PB Kok Kuning'), findsOneWidget);
+      expect(find.text('PB Kok Kuning'), findsNWidgets(3));
       expect(find.text('Bayar'), findsNWidgets(2));
-      expect(find.textContaining('kabar lagi'), findsNothing);
-      expect(find.text('Tutup'), findsNothing);
+      expect(find.text('Ikut main'), findsOneWidget);
+      expect(find.text('Sudah semua.'), findsOneWidget);
     });
 
     testWidgets('layar sempit: waktunya di bawah nama PB, bukan di samping', (
@@ -483,57 +466,44 @@ void main() {
       );
     });
 
-    testWidgets('tiga kabar dilipat, bisa dibuka dan ditutup lagi', (
+    testWidgets('yang sudah ikut terlihat dan bisa dibuka daftarnya', (
       tester,
     ) async {
       await open(tester, [
-        _session(DateTime(2026, 12, 8, 19), due: reminded(1)),
-        _session(DateTime(2026, 12, 15, 19), due: reminded(2)),
-        _session(DateTime(2026, 12, 24, 19)),
+        _session(
+          DateTime(2026, 12, 24, 19),
+          quota: 4,
+          rsvps: {'a': Rsvp.ikut, 'b': Rsvp.ikut},
+        ),
       ]);
-      // Terlipat: hanya kabar terbaru, tetapi isinya yang lain disebut.
-      expect(find.text('Bayar'), findsOneWidget);
-      expect(find.text('Ikut'), findsNothing);
-      expect(find.text('Lihat 2 kabar lagi'), findsOneWidget);
-      expect(
-        find.text('1\u00A0iuran belum dibayar, 1\u00A0ajakan main'),
-        findsOneWidget,
-      );
-
-      await tester.tap(find.text('Lihat 2 kabar lagi'));
+      expect(find.text('2 orang ikut'), findsOneWidget);
+      await tester.tap(find.text('sisa 2 tempat'));
       await tester.pumpAndSettle();
-      expect(find.text('Bayar'), findsNWidgets(2));
-      expect(find.text('Ikut'), findsOneWidget);
-      expect(find.text('Tidak bisa'), findsOneWidget);
-
-      await tester.tap(find.text('Tutup'));
-      await tester.pumpAndSettle();
-      expect(find.text('Bayar'), findsOneWidget);
-      expect(find.text('Lihat 2 kabar lagi'), findsOneWidget);
+      expect(find.byType(BottomSheet), findsOneWidget);
     });
 
-    testWidgets('menjawab ajakan menutup kabarnya, kartu tetap terbuka', (
-      tester,
-    ) async {
+    testWidgets('menjawab ajakan menghilangkan kartunya', (tester) async {
       await open(tester, [
         _session(DateTime(2026, 12, 8, 19), due: reminded(1)),
-        _session(DateTime(2026, 12, 15, 19), due: reminded(2)),
-        _session(DateTime(2026, 12, 17, 19), due: reminded(3)),
         _session(DateTime(2026, 12, 24, 19)),
       ]);
-      await tester.tap(find.text('Lihat 3 kabar lagi'));
-      await tester.pumpAndSettle();
       await tester.tap(find.text('Tidak bisa'));
       await tester.pumpAndSettle();
       expect(find.text('Kamu tidak ikut Latihan rutin.'), findsOneWidget);
-      expect(find.text('Ikut'), findsNothing);
-      expect(find.text('Bayar'), findsNWidgets(3));
-      expect(find.text('Tutup'), findsOneWidget);
+      expect(find.text('Ikut main'), findsNothing);
+      expect(find.text('Bayar'), findsOneWidget);
 
       // Pesannya hilang sendiri, tidak terus menutupi tombol di bawahnya.
       await tester.pump(const Duration(seconds: 5));
       await tester.pumpAndSettle();
       expect(find.text('Kamu tidak ikut Latihan rutin.'), findsNothing);
+    });
+
+    testWidgets('kosong: menyebut apa saja yang akan muncul', (tester) async {
+      await open(tester, const []);
+      expect(find.text('Belum ada notifikasi'), findsOneWidget);
+      expect(find.text('Ajakan main'), findsOneWidget);
+      expect(find.text('Tagihan dan batas bayarnya'), findsOneWidget);
     });
   });
 }

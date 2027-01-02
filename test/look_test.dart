@@ -82,14 +82,14 @@ void main() {
       c.read(routerProvider).state.matchedLocation;
 
   testWidgets(
-    'pilih iOS, Android, lalu Sistem: tampilan ikut berganti',
+    'pilih iOS, Android, lalu Ikut HP: tampilan ikut berganti',
     (tester) async {
       final c = await start(tester);
       final phoneIsIos = ybIos;
       for (final (label, ios) in [
         ('iOS', true),
         ('Android', false),
-        ('Sistem', phoneIsIos),
+        ('Ikut HP', phoneIsIos),
       ]) {
         await openAccount(tester, c);
         await choose(tester, label);

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:yukbadmin/core/widgets/money.dart' show YbBigMoney;
 import 'package:yukbadmin/app/router.dart';
 import 'package:yukbadmin/features/account/data/push_target.dart';
 import 'package:yukbadmin/features/account/state/phone_alerts.dart';
@@ -336,12 +337,9 @@ void main() {
       await tester.tap(find.byTooltip('Notifikasi'));
       await tester.pumpAndSettle();
       expect(find.text('Belum ada notifikasi'), findsOneWidget);
-      expect(
-        find.text(
-          'Permintaan gabung, bukti transfer, dan pembatalan muncul di sini.',
-        ),
-        findsOneWidget,
-      );
+      for (final kind in ['Minta gabung', 'Bukti transfer', 'Pembatalan']) {
+        expect(find.text(kind), findsOneWidget);
+      }
     });
 
     testWidgets('angkanya semua yang menunggu', (tester) async {
@@ -354,7 +352,7 @@ void main() {
       await open(tester, joins: [_join('a', 'Sari')]);
       await tester.tap(find.byTooltip('Notifikasi, 1 perlu tindakan'));
       await tester.pumpAndSettle();
-      expect(find.text('Sari'), findsOneWidget);
+      expect(find.text('Sari mau masuk PB-mu'), findsOneWidget);
       expect(find.text('1\u00A0jam lalu'), findsOneWidget);
       await tester.tap(find.text('Terima'));
       await tester.pumpAndSettle();
@@ -383,7 +381,8 @@ void main() {
       await withProof(tester, 'Rina Pratiwi');
       await tester.tap(find.byTooltip('Notifikasi, 1 perlu tindakan'));
       await tester.pumpAndSettle();
-      expect(find.text('Rp50.000'), findsOneWidget);
+      expect(find.byType(YbBigMoney), findsOneWidget);
+      expect(find.textContaining('50.000'), findsOneWidget);
       await tester.tap(find.text('Cek bukti'));
       await tester.pumpAndSettle();
       expect(find.byType(BottomSheet), findsOneWidget);

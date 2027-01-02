@@ -154,8 +154,8 @@ void main() {
       .last
       .matchedLocation;
 
-  /// Tautan "Terdekat dari …" di atas daftar PB.
-  Finder nearLink(String place) => find.widgetWithText(YbTextLink, place);
+  /// Tempat asal urutannya, di samping "7 PB terdekat".
+  Finder nearLink(String place) => find.widgetWithText(TextButton, place);
 
   Finder rowIcon(IconData icon) =>
       find.descendant(of: find.byType(YbListRow), matching: find.byIcon(icon));
@@ -164,7 +164,7 @@ void main() {
     testWidgets('belum ada lokasi: diajak mengisi, lalu urut dari yang '
         'terdekat', (tester) async {
       final c = await open(tester);
-      expect(find.text('Terdekat dari'), findsNothing);
+      expect(find.textContaining('PB terdekat'), findsNothing);
       await tester.tap(find.text('Cari yang terdekat'));
       await tester.pumpAndSettle();
       expect(find.text('Pilih lokasi'), findsOneWidget);
@@ -173,14 +173,14 @@ void main() {
       await tester.pumpAndSettle();
       expect(at(c), '/cari');
       expect(find.text('Cari yang terdekat'), findsNothing);
-      expect(find.text('Terdekat dari'), findsOneWidget);
+      expect(find.textContaining('PB terdekat'), findsOneWidget);
       expect(nearLink('Gubeng, Surabaya'), findsOneWidget);
       // PB Smash Surabaya bermain di Gubeng.
       expect(
         tester.widget<PbPhotoCard>(find.byType(PbPhotoCard).first).pb.district,
         'Gubeng',
       );
-      expect(find.text('Gubeng, Surabaya · < 1 km'), findsOneWidget);
+      expect(find.text('GOR Kertajaya, Gubeng · < 1 km'), findsOneWidget);
     });
 
     testWidgets('lokasinya bisa diganti dari sana', (tester) async {
@@ -212,8 +212,8 @@ void main() {
         size: const Size(320, 640),
         textScale: 1.3,
       );
-      // Pembukanya sebaris, lalu nama tempatnya.
-      final line = tester.getSize(find.text('Terdekat dari')).height;
+      // Sama tinggi dengan dua baris huruf 13.
+      final line = tester.getSize(find.text('Pemula ke atlet')).height;
       expect(
         tester.getSize(find.text(long.name)).height,
         moreOrLessEquals(line * 2, epsilon: 2),
@@ -331,7 +331,7 @@ void main() {
       await type(tester, 'qwerty');
       expect(find.text('Tempatnya belum ketemu'), findsOneWidget);
       expect(find.textContaining('link tempatnya dari Google Maps'), findsOne);
-      await tester.tap(find.widgetWithText(OutlinedButton, 'Pilih di peta'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Pilih di peta'));
       await tester.pumpAndSettle();
       expect(at(c), '/lokasi/peta');
     });
@@ -396,7 +396,7 @@ void main() {
       await tester.pumpAndSettle();
       final here = c.read(playerLocationProvider)!;
       expect((here.latitude, here.longitude), (-7.28, 112.764));
-      expect(nearLink('lokasimu'), findsOneWidget);
+      expect(nearLink('Lokasimu'), findsOneWidget);
       // Selalu ada di atas, jadi tidak perlu masuk daftar terakhir.
       expect(c.read(recentLocationsProvider), isEmpty);
     });
@@ -579,7 +579,7 @@ void main() {
 
   group('filter jarak', () {
     Future<void> openFilter(WidgetTester tester) async {
-      await tester.tap(find.text('Filter'));
+      await tester.tap(find.byTooltip('Filter'));
       await tester.pumpAndSettle();
     }
 
@@ -595,7 +595,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(c.read(filterProvider).maxKm, 5);
       expect(c.read(filteredPbProvider).value, hasLength(count));
-      expect(find.text('Filter · 1'), findsOneWidget);
+      expect(find.byTooltip('Filter, 1 dipakai'), findsOneWidget);
     });
 
     testWidgets('belum ada lokasi: bisa diisi dari sana', (tester) async {

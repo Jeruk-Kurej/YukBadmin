@@ -11,6 +11,8 @@ import 'package:yukbadmin/features/pb/data/pb_repository.dart';
 import 'package:yukbadmin/features/pb/state/providers.dart';
 import 'package:yukbadmin/main.dart';
 
+import 'test_helpers.dart';
+
 void main() {
   // Rabu, 16 Desember 2026.
   final start = DateTime(2026, 12, 16);
@@ -141,21 +143,23 @@ void main() {
       showCreateSessionSheet(tester.element(find.byType(SchedulePage))),
     );
     await tester.pumpAndSettle();
+    Future<void> until(DateTime date) async {
+      await tap(find.byKey(const Key('sampai')));
+      await enterDate(tester, date);
+    }
+
+    // Dinyalakan langsung mingguan, sampai delapan minggu ke depan.
     await tap(find.byKey(const Key('ulangi')));
     expect(tester.takeException(), isNull);
-    await tap(find.textContaining('Setiap minggu pada hari').last);
     // Rabu pertama sudah punya Latihan rutin dari jadwal PB, jadi dilewati.
     expect(
-      find.textContaining(
-        'Akan dibuat 4 sesi, Rabu, 30 Desember 2026 '
-        'sampai Rabu, 20 Januari 2027.',
-      ),
+      find.textContaining('Jadi 8 sesi, sampai 17 Februari 2027.'),
       findsOneWidget,
     );
     expect(find.textContaining('1 tanggal dilewati'), findsOneWidget);
 
     // Khusus tiap hari selama setahun: kebanyakan, tidak bisa disimpan.
-    await tap(find.byKey(const Key('ulangi')));
+    await tap(find.byKey(const Key('pola')));
     // Menu di layar kecil perlu digulir sampai pilihan terakhir.
     await tester.scrollUntilVisible(
       find.text('Khusus…'),
@@ -165,17 +169,16 @@ void main() {
     await tap(find.text('Khusus…').last);
     await tap(find.byKey(const Key('satuan')));
     await tap(find.text('hari').last);
-    await tap(find.byKey(const Key('sampai')));
-    await tap(find.text('1 tahun').last);
+    await until(DateTime(2027, 12, 22));
     expect(find.textContaining('Lebih dari 100 sesi'), findsOneWidget);
-    await tap(find.text('Simpan sesi'));
+    final save = find.widgetWithText(FilledButton, 'Buat sesi').last;
+    await tap(save);
     expect(c.read(manageProvider).events, hasLength(before));
 
-    await tap(find.byKey(const Key('ulangi')));
-    await tap(find.textContaining('Setiap minggu pada hari').last);
-    await tap(find.byKey(const Key('sampai')));
-    await tap(find.text('1 bulan').last);
-    await tap(find.text('Simpan sesi'));
+    await tap(find.byKey(const Key('pola')));
+    await tap(find.text('Setiap 1 minggu, pada hari Rabu').last);
+    await until(DateTime(2027, 1, 23));
+    await tap(save);
     final events = c.read(manageProvider).events;
     expect(events, hasLength(before + 4));
     final series = events.sublist(before);
@@ -194,16 +197,18 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(
-      find.descendant(of: card, matching: find.textContaining('Berulang')),
-      findsOneWidget,
+    // Dihapus dari halaman sesinya.
+    await tap(card);
+    await tester.scrollUntilVisible(
+      find.text('Hapus sesi'),
+      100,
+      scrollable: find.byType(Scrollable).last,
     );
-    await tap(
-      find.descendant(of: card, matching: find.byTooltip('Hapus sesi')),
-    );
+    await tap(find.text('Hapus sesi'));
     expect(find.text('Hapus sesi ini saja'), findsOneWidget);
     await tap(find.textContaining('sesi berikutnya'));
     expect(tester.takeException(), isNull);
     expect(c.read(manageProvider).events, hasLength(before + 1));
+    expect(find.byKey(ValueKey(series.first.id)), findsOneWidget);
   });
 }

@@ -9,7 +9,6 @@ import 'package:yukbadmin/core/widgets/comic.dart';
 import 'package:yukbadmin/core/widgets/mascot.dart';
 import 'package:yukbadmin/core/widgets/photo.dart';
 import 'package:yukbadmin/core/widgets/tab_back.dart';
-import 'package:yukbadmin/core/widgets/ticket.dart';
 import 'package:yukbadmin/features/club/data/club_models.dart';
 import 'package:yukbadmin/features/club/data/club_repository.dart';
 import 'package:yukbadmin/features/club/pages/club_pages.dart';
@@ -116,13 +115,16 @@ void main() {
   group('PB-ku', () {
     test('tanpa urusan, tidak ada ajakan', () {
       expect(clubActions(_member('x'), _now), isEmpty);
-      expect(
-        clubActions(_member('x', [_past(paid: false)]), _now).single.label,
-        'Bayar Rp150rb, telat\u00A05\u00A0hari',
-      );
+      final action = clubActions(
+        _member('x', [_past(paid: false)]),
+        _now,
+      ).single;
+      expect(action.label, 'Rp150.000 belum dibayar');
+      expect(action.note, contains('5\u00A0hari'));
+      expect(action.late, isTrue);
     });
 
-    testWidgets('jadwal belum keluar: tiket kosong, maskot hanya satu', (
+    testWidgets('jadwal belum keluar: barisnya tetap ada di tiap PB', (
       tester,
     ) async {
       final c = await start(
@@ -130,9 +132,8 @@ void main() {
         memberships: [_member('pb-smash-surabaya'), _member('pb-kok-kuning')],
       );
       await open(tester, c, '/pb-ku');
-      expect(find.byType(YbTicket), findsNWidgets(2));
       expect(find.text('Jadwal belum keluar'), findsNWidgets(2));
-      expect(find.byType(Mascot), findsOneWidget);
+      expect(find.byType(Mascot), findsNothing);
       expect(find.textContaining('beres'), findsNothing);
     });
 
@@ -149,16 +150,30 @@ void main() {
       expect(find.byType(Mascot), findsNothing);
     });
 
-    testWidgets('ada sesi: jam, tempat, dan ajakan', (tester) async {
-      final c = await start(tester);
+    testWidgets('ada sesi: hari, jam, dan ajakan menjawab', (tester) async {
+      final c = await start(
+        tester,
+        memberships: [
+          _member('pb-smash-surabaya', [
+            SessionEvent(
+              id: 'nanti',
+              title: 'Latihan rutin',
+              start: DateTime(2026, 11, 18, 19),
+              durationMinutes: 180,
+              venue: 'GOR Kertajaya',
+            ),
+          ]),
+          _member('pb-kok-kuning'),
+        ],
+      );
       await open(tester, c, '/pb-ku');
-      expect(find.text('Main jam 19.00'), findsOneWidget);
-      expect(find.text('di GOR Kertajaya'), findsOneWidget);
-      expect(find.text('Jawab 3 sesi'), findsOneWidget);
+      expect(find.text('Main lagi Rabu, 19.00'), findsOneWidget);
+      expect(find.text('1 sesi belum dijawab'), findsOneWidget);
+      expect(find.text('Jadwal belum keluar'), findsOneWidget);
       expect(find.byType(Mascot), findsNothing);
     });
 
-    testWidgets('tagihan: cap lunas, atau belum ada tagihan', (tester) async {
+    testWidgets('tagihan: yang lunas ada di Riwayat', (tester) async {
       final c = await start(
         tester,
         memberships: [
@@ -167,13 +182,11 @@ void main() {
         ],
       );
       await open(tester, c, '/pb-ku/pb-smash-surabaya');
-      expect(find.byType(YbStamp), findsOneWidget);
-      expect(find.text('LUNAS'), findsOneWidget);
-      // Yang bercap tidak diulang di Riwayat.
-      expect(find.text('Riwayat'), findsNothing);
+      expect(find.text('Riwayat'), findsOneWidget);
+      expect(find.text('Lunas'), findsOneWidget);
       await open(tester, c, '/pb-ku/pb-kok-kuning');
-      expect(find.byType(YbStamp), findsNothing);
-      expect(find.text('Belum ada tagihan'), findsOneWidget);
+      expect(find.text('Lunas'), findsNothing);
+      expect(find.text('Jadwal belum keluar'), findsOneWidget);
     });
 
     testWidgets('bukti terkirim memberi tahu langkah berikutnya', (
@@ -191,14 +204,9 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(send);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Pilih dari galeri'));
+      await tester.tap(find.text('Galeri'));
       await tester.pumpAndSettle();
-      expect(find.text('Bukti terkirim'), findsOneWidget);
-      expect(
-        find.textContaining('Pengurus PB Smash Surabaya akan mengeceknya'),
-        findsOneWidget,
-      );
-      await tester.tap(find.text('Oke'));
+      await tester.tap(find.text('Kirim bukti'));
       await tester.pumpAndSettle();
       expect(find.text('Menunggu dicek'), findsOneWidget);
     });
@@ -285,14 +293,15 @@ void main() {
 
       await pickLocation(tester);
       expect(name.text, 'GOR Kertajaya');
-      expect(find.text('Gubeng, Surabaya'), findsOneWidget);
+      expect(find.textContaining('Gubeng, Surabaya'), findsOneWidget);
       expect(find.byTooltip('Cari lokasi'), findsNothing);
       expect(form.currentState!.validate(), isTrue);
 
       await renameVenue(tester, 'GOR Baru');
       expect(name.text, 'GOR Baru');
 
-      await tester.tap(find.text('Ganti lokasi'));
+      // Selagi namanya diubah, kotak alamatnya yang membuka pencarian.
+      await tester.tap(find.textContaining('Gubeng, Surabaya'));
       await tester.pumpAndSettle();
       expect(find.byTooltip('Cari lokasi'), findsOneWidget);
       await tester.tap(find.text('Batal ganti lokasi'));
@@ -353,7 +362,7 @@ void main() {
     for (final e in find.byType(FactCard).evaluate()) {
       final card = find.byWidget(e.widget);
       expect(
-        find.descendant(of: card, matching: find.text('Lihat jawaban')),
+        find.descendant(of: card, matching: find.text('Lihat jawabannya')),
         findsOneWidget,
       );
       expect(
@@ -367,29 +376,27 @@ void main() {
     await tester.pumpAndSettle();
     await tester.drag(first, const Offset(-200, 0));
     await tester.pumpAndSettle();
-    expect(tester.getTopLeft(find.byType(FactCard).at(1)).dx, closeTo(16, 0.5));
+    expect(tester.getTopLeft(find.byType(FactCard).at(1)).dx, closeTo(20, 0.5));
     await tester.tap(find.byType(FactCard).at(1));
     await tester.pumpAndSettle();
     expect(find.byType(FactCard), findsNothing);
     expect(find.text(cards[1].article.title), findsOneWidget);
   });
 
-  testWidgets('iuran PB: kartu gantung dan tiket insidental', (tester) async {
+  testWidgets('iuran PB: nominal per bulan dan per sesi', (tester) async {
     final c = await start(tester);
     await open(tester, c, '/pb/pb-smash-surabaya');
     await tester.scrollUntilVisible(
-      find.byType(FeeCards),
+      find.byType(PbFees),
       300,
       scrollable: find.byType(Scrollable).first,
     );
     await tester.pumpAndSettle();
-    expect(find.text('per bulan'), findsOneWidget);
-    expect(find.text('per sesi'), findsOneWidget);
+    expect(find.text('per bulan, member tetap'), findsOneWidget);
+    expect(find.text('per sesi, insidental'), findsOneWidget);
   });
 
-  testWidgets('PB dengan satu jenis iuran: satu kartu, catatan di sampingnya', (
-    tester,
-  ) async {
+  testWidgets('PB dengan satu jenis iuran: satu nominal', (tester) async {
     Pb pb(Set<MemberType> types) => Pb(
       id: 'satu',
       name: 'PB Satu',
@@ -417,7 +424,7 @@ void main() {
         MaterialApp(
           theme: buildYbTheme(),
           home: Scaffold(
-            body: ListView(children: [FeeCards(pb: pb(types))]),
+            body: ListView(children: [PbFees(pb: pb(types))]),
           ),
         ),
       );

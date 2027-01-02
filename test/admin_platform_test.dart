@@ -120,6 +120,12 @@ class _Picker implements PhotoPicker {
   Future<String?> pick(PhotoSource source) async => '/tmp/foto-uji.jpg';
 }
 
+/// Isian di formulir artikel, yang tampil seperti hasilnya.
+Finder draft(String label) => find.descendant(
+  of: find.byKey(ValueKey(label)),
+  matching: find.byType(TextField),
+);
+
 void main() {
   Future<ProviderContainer> start(
     WidgetTester tester, {
@@ -249,16 +255,17 @@ void main() {
       expect(find.text('Simpan'), findsNothing);
 
       for (final change in <Future<void> Function()>[
-        () => tapVisible(tester, find.text('Tambah jenis')),
+        () => tester.enterText(draft('Ringkasan'), 'Ringkasan lain'),
         () async {
           await tapVisible(tester, find.text('Tambah sampul'));
           await tester.tap(find.text('Pilih dari galeri'));
           await tester.pumpAndSettle();
         },
-        () => type(tester, 'Judul', 'Artikel Uji 2'),
+        () => tester.enterText(draft('Judul'), 'Artikel Uji 2'),
       ]) {
         await open(tester, c, route);
         await change();
+        await tester.pumpAndSettle();
         await systemBack(tester);
         expect(find.text(question), findsOneWidget);
         await tester.tap(find.text('Buang'));
@@ -266,8 +273,21 @@ void main() {
         expect(find.text('Simpan'), findsNothing);
       }
 
+      // Lembar jenis bertanya sendiri, lalu formulirnya masih utuh.
       await open(tester, c, route);
-      await type(tester, 'Judul', 'Artikel Uji 2');
+      await tapVisible(tester, find.text('Tambah jenis'));
+      await tester.enterText(find.byType(TextFormField).first, 'Even');
+      await tester.pumpAndSettle();
+      await systemBack(tester);
+      expect(find.text(question), findsOneWidget);
+      await tester.tap(find.text('Buang'));
+      await tester.pumpAndSettle();
+      expect(find.text('Selesai'), findsNothing);
+      expect(find.text('Even'), findsNothing);
+      expect(find.text('Simpan'), findsOneWidget);
+
+      await tester.enterText(draft('Judul'), 'Artikel Uji 2');
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Simpan'));
       await tester.pumpAndSettle();
       expect(find.text(question), findsNothing);
@@ -304,24 +324,40 @@ void main() {
     tester,
   ) async {
     final c = await start(tester);
-    Future<void> takeDownThenSave(String route, String label) async {
+    Future<void> takeDownThenSave(
+      String route,
+      Finder button,
+      Finder name,
+    ) async {
       await open(tester, c, route);
-      await tester.tap(find.widgetWithText(OutlinedButton, 'Turunkan'));
-      await tester.pumpAndSettle();
+      await tapVisible(tester, button);
       await tester.tap(find.text('Turunkan').last);
       await tester.pumpAndSettle();
-      await type(tester, label, 'Judul baru');
+      await tester.ensureVisible(name);
+      await tester.enterText(name, 'Judul baru');
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Simpan'));
       await tester.pumpAndSettle();
       expect(find.text('Simpan'), findsNothing);
     }
 
-    await takeDownThenSave('/admin/lomba/lomba-uji', 'Nama lomba');
+    await takeDownThenSave(
+      '/admin/lomba/lomba-uji',
+      find.widgetWithText(OutlinedButton, 'Turunkan'),
+      find.descendant(
+        of: find.widgetWithText(LabeledField, 'Nama lomba'),
+        matching: find.byType(TextFormField),
+      ),
+    );
     final lomba = c.read(competitionByIdProvider('lomba-uji')).value!;
     expect(lomba.title, 'Judul baru');
     expect(lomba.status, CompetitionStatus.diturunkan);
 
-    await takeDownThenSave('/admin/konten/artikel-uji', 'Judul');
+    await takeDownThenSave(
+      '/admin/konten/artikel-uji',
+      find.text('Turunkan dari app'),
+      draft('Judul'),
+    );
     final artikel = c.read(articleByIdProvider('artikel-uji')).value!;
     expect(artikel.title, 'Judul baru');
     expect(artikel.hidden, isTrue);
@@ -391,12 +427,12 @@ void main() {
       final repo = _Lomba([_lomba])..error = StateError('putus');
       final c = await start(tester, lomba: repo);
       await open(tester, c, '/admin/lomba/lomba-uji');
-      expect(find.text('Lomba gagal dimuat'), findsOneWidget);
+      expect(find.text('Internet terputus'), findsOneWidget);
       expect(find.text('Lomba tidak ditemukan'), findsNothing);
       repo.error = null;
       await tester.tap(find.text('Coba lagi'));
       await tester.pumpAndSettle();
-      expect(find.text('Uji Open'), findsOneWidget);
+      expect(find.text('Uji Open'), findsNWidgets(2));
       expect(find.text('Simpan'), findsOneWidget);
     }, variant: _both);
 
@@ -448,7 +484,7 @@ void main() {
       final shop = (await c.read(allShopsProvider.future)).first;
       await open(tester, c, '/admin/toko/${shop.id}');
       expect(find.text('Belum ada produk'), findsNothing);
-      expect(find.text('Produk gagal dimuat'), findsOneWidget);
+      expect(find.text('Internet terputus'), findsOneWidget);
     });
   });
 
@@ -463,7 +499,7 @@ void main() {
     expect(canTap('Perbesar poster'), isTrue);
     await systemBack(tester);
     await open(tester, c, '/admin/lomba/lomba-uji');
-    await tester.ensureVisible(find.text('Tanggal mulai'));
+    await tester.ensureVisible(find.text('Mulai'));
     await tester.pumpAndSettle();
     expect(canTap(RegExp('^Tanggal mulai, ')), isTrue);
     handle.dispose();

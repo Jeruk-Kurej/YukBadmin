@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yukbadmin/app/router.dart';
-import 'package:yukbadmin/core/widgets/yb_brand.dart' show YbNightHeader;
 import 'package:yukbadmin/features/gear/data/advisor.dart';
 import 'package:yukbadmin/features/gear/data/gear_codec.dart';
 import 'package:yukbadmin/features/gear/data/gear_models.dart';
@@ -209,14 +208,17 @@ void main() {
       await signIn(tester);
       await tester.tap(find.text('Perlengkapan'));
       await tester.pumpAndSettle();
-      expect(find.text('Raket Falcon 80'), findsOneWidget);
+      // Halaman awal meringkas per kelompok: sepatu dulu, lalu raket.
+      expect(find.text('Sepatu Langkah Lite'), findsOneWidget);
+      expect(find.text('Raket apa yang\ncocok buatmu?'), findsOneWidget);
 
-      // Chip kategori bisa digeser; Senar mungkin di luar layar.
+      // Kategori bisa digeser; yang dipilih menyisakan daftarnya saja.
       await tester.ensureVisible(find.text('Senar'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Senar'));
       await tester.pumpAndSettle();
-      expect(find.text('Raket Falcon 80'), findsNothing);
+      expect(find.text('Sepatu Langkah Lite'), findsNothing);
+      expect(find.text('Raket apa yang\ncocok buatmu?'), findsNothing);
       expect(find.text('Senar Lincah 66'), findsOneWidget);
 
       // Kepala halaman V5 lebih tinggi, jadi produk digulir dulu ke layar.
@@ -229,10 +231,16 @@ void main() {
       expect(find.text('Tanya kapan ada lagi'), findsOneWidget);
 
       await tapVisible(tester, find.text('Toko Gesit Sport'));
-      expect(find.text('Buka di Google Maps'), findsOneWidget);
-      // Papan pintu: BUKA atau TUTUP, jam berikutnya, lalu jam seminggu.
-      expect(find.textContaining(RegExp(r'^(BUKA|TUTUP)$')), findsOneWidget);
-      expect(find.text('Sen–Sab 09.00–20.00'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(RegExp('Buka di Google Maps')),
+        findsOneWidget,
+      );
+      // Buka atau tutup, jam berikutnya, lalu jam seminggu.
+      expect(
+        find.textContaining(RegExp('^(Buka sampai|Tutup buka)')),
+        findsOneWidget,
+      );
+      expect(find.text('Sen–Sab 09.00–20.00\nMin tutup'), findsOneWidget);
       // Keterangan tokonya terbaca utuh.
       expect(find.textContaining('tunggu sekitar 30 menit'), findsOneWidget);
       expect(find.textContaining('Jl. Raya Nginden No. 12'), findsOneWidget);
@@ -244,7 +252,7 @@ void main() {
       await signIn(tester);
       await tester.tap(find.text('Perlengkapan'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Bingung pilih raket atau sepatu?'));
+      await tester.tap(find.text('Cari tahu'));
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
         find.text('Bagaimana saran dipilih?'),
@@ -263,19 +271,15 @@ void main() {
 
       await tester.tap(find.text('Lihat saran'));
       await tester.pumpAndSettle();
-      final header = find.byType(YbNightHeader);
-      expect(
-        find.descendant(of: header, matching: find.text('Hasil saran')),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(of: header, matching: find.text('Raket · Baru mulai')),
-        findsOneWidget,
-      );
       expect(find.text('Paling cocok'), findsOneWidget);
-      expect(find.text('Alasannya'), findsWidgets);
+      expect(find.text('Raket Falcon 80'), findsOneWidget);
+      // Tiap kriteria punya alasan, dan yang tidak cocok sama sekali tidak
+      // ikut ditawarkan.
+      expect(find.text('Kenapa cocok buatmu'), findsOneWidget);
+      expect(find.text('Ringan, enak untuk yang baru mulai.'), findsOneWidget);
+      expect(find.text('Raket Titan Pro'), findsNothing);
       await tester.scrollUntilVisible(
-        find.text('Senar dan tarikan untuk raketmu'),
+        find.text('Senar untuk raketmu'),
         300,
         scrollable: find.byType(Scrollable).first,
       );
@@ -286,11 +290,11 @@ void main() {
       await signIn(tester);
       await tester.tap(find.text('Perlengkapan'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Bingung pilih raket atau sepatu?'));
+      await tester.tap(find.text('Cari tahu'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Sepatu'));
       await tester.pumpAndSettle();
-      expect(find.text('Ukuran sepatumu (EU)'), findsOneWidget);
+      expect(find.text('Ukuran sepatumu'), findsOneWidget);
 
       await tester.tap(find.text('Lihat saran'));
       await tester.pumpAndSettle();
@@ -356,7 +360,6 @@ void main() {
       await tapVisible(tester, find.text('Ajukan kerja sama'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Paket toko'), findsOneWidget);
       expect(find.text('Pengajuan sedang ditinjau'), findsOneWidget);
       final applied = ProviderScope.containerOf(
         tester.element(find.byType(YukBadminApp)),
@@ -367,7 +370,7 @@ void main() {
       );
       expect(applied.hours, 'Sen–Sab 09.00–20.00, Min 09.00–21.00');
       expect(find.text('Belum ada produk'), findsOneWidget);
-      await tester.tap(find.text('Tambah'));
+      await tapVisible(tester, find.text('Tambah produk'));
       await tester.pumpAndSettle();
       await type('Misal: Raket Falcon 80', 'Raket Uji Ringan');
       await type('Misal: 1.250.000', '500000');
@@ -380,21 +383,23 @@ void main() {
         findsOneWidget,
       );
 
-      await tapVisible(tester, find.text('5U · 75–79 gram'));
+      await tapVisible(tester, find.bySemanticsLabel('5U, 75–79 gram'));
       await tapVisible(tester, find.text('Seimbang'));
       await tapVisible(tester, find.text('Lentur'));
       await tester.tap(find.text('Simpan produk'));
       await tester.pumpAndSettle();
       expect(find.text('Raket Uji Ringan'), findsOneWidget);
 
-      // Tombol titik tiga memperlihatkan bahwa produk bisa diubah atau dihapus.
-      await tester.tap(find.byTooltip('Ubah atau hapus Raket Uji Ringan'));
+      // Produk ditekan untuk diubah; tombol hapusnya ada di halaman itu.
+      await tester.tap(find.text('Raket Uji Ringan'));
       await tester.pumpAndSettle();
       expect(find.text('Ubah produk'), findsOneWidget);
-      await tester.tap(find.text('Hapus produk'));
+      await tester.tap(find.byTooltip('Hapus produk'));
       await tester.pumpAndSettle();
       expect(find.text('Hapus Raket Uji Ringan?'), findsOneWidget);
       await tester.tap(find.text('Batal'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Kembali'));
       await tester.pumpAndSettle();
       expect(find.text('Raket Uji Ringan'), findsOneWidget);
 
@@ -404,8 +409,7 @@ void main() {
       expect(find.text('Habis'), findsOneWidget);
 
       // Jasa (misalnya pasang senar) tanpa spesifikasi.
-      await tester.tap(find.text('Tambah'));
-      await tester.pumpAndSettle();
+      await tapVisible(tester, find.text('Tambah'));
       await type('Misal: Raket Falcon 80', 'Pasang Senar Uji');
       await type('Misal: 1.250.000', '35000');
       await tapVisible(tester, find.text('Jasa'));
@@ -416,8 +420,7 @@ void main() {
       expect(find.text('Pasang Senar Uji'), findsOneWidget);
 
       // Barang jarang masuk Lainnya; jenisnya ditulis di nama produk.
-      await tester.tap(find.text('Tambah'));
-      await tester.pumpAndSettle();
+      await tapVisible(tester, find.text('Tambah'));
       await type('Misal: Raket Falcon 80', 'Grommet Uji isi 10');
       await type('Misal: 1.250.000', '15000');
       await tapVisible(tester, find.text('Lainnya'));
@@ -454,7 +457,7 @@ void main() {
           );
       await tester.pumpAndSettle();
       expect(find.text('Penawaran menunggu dibayar'), findsOneWidget);
-      await tapVisible(tester, find.text('Paket toko'));
+      await tapVisible(tester, find.text('Lihat paket'));
       await tester.pumpAndSettle();
       expect(find.text('Penawaran kerja sama'), findsOneWidget);
       await tapVisible(tester, find.text('Bayar Rp49.000'));
@@ -536,14 +539,14 @@ void main() {
       await tester.tap(find.byTooltip('Kembali'));
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
-        find.text('Bingung pilih raket atau sepatu?'),
+        find.text('Cari tahu'),
         -150,
         scrollable: find.byType(Scrollable).first,
       );
-      await tapVisible(tester, find.text('Bingung pilih raket atau sepatu?'));
+      await tapVisible(tester, find.text('Cari tahu'));
       await tester.tap(find.text('Lihat saran'));
       await tester.pumpAndSettle();
-      expect(find.text('Hasil saran'), findsOneWidget);
+      expect(find.text('Paling cocok'), findsOneWidget);
     });
   });
 }

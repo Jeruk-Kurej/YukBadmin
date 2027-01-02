@@ -153,7 +153,8 @@ void main() {
   testWidgets('kepala biru malam menutup saat kolom teks ditekan, '
       'tapi tidak saat layar dibuka', (tester) async {
     final c = await start(tester);
-    c.read(routerProvider).push('/kelola/profil');
+    // Profil PB kini berkepala sampul foto, jadi dipakai Tambah member.
+    c.read(routerProvider).push('/member/baru');
     await tester.pumpAndSettle();
     expect(compactShown(tester), isFalse);
     await tester.tap(find.byType(TextFormField).first);

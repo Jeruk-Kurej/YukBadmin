@@ -88,8 +88,8 @@ void main() {
     final c = await start(tester, pb: _Putus());
     for (final (route, title) in [
       ('/pb/pb-smash', 'PB gagal dimuat'),
-      ('/cari', 'Daftar PB gagal dimuat'),
-      ('/pb-ku', 'PB-ku gagal dimuat'),
+      ('/cari', 'Internet terputus'),
+      ('/pb-ku', 'Internet terputus'),
       ('/tersimpan', 'Daftar PB gagal dimuat'),
     ]) {
       c.read(routerProvider).go(route);
@@ -133,16 +133,14 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byType(PbPhotoCard).first);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Masuk atau buat akun'));
+      await tester.tap(find.text('Masuk dengan email'));
       await tester.pumpAndSettle();
-      expect(where(c), '/masuk');
+      expect(where(c), '/masuk/email');
       return c;
     }
 
     testWidgets('langsung sampai di PB itu', (tester) async {
       final c = await tapPb(tester);
-      await tester.tap(find.text('Masuk dengan email'));
-      await tester.pumpAndSettle();
       await tester.enterText(
         find.byType(TextFormField).first,
         'bryan@contoh.id',

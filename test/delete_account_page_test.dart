@@ -203,10 +203,14 @@ void main() {
     expect(inCard('PB Sepi', 'Ganti'), findsNothing);
 
     // Akun contoh juga member PB lain, dengan satu iuran belum dibayar.
-    expect(find.text('PB yang kamu ikuti'), findsOneWidget);
+    // PB itu cukup disebut sekali, di kartu uang paling atas.
+    expect(find.text('Bereskan dulu uangnya'), findsOneWidget);
     expect(find.text('Iuran Rp150.000 belum dibayar'), findsOneWidget);
-    expect(find.text('Sebaiknya bereskan uangnya dulu.'), findsOneWidget);
-    expect(find.text('Tetap ada, tanpa namamu'), findsOneWidget);
+    expect(find.text('PB yang kamu ikuti'), findsNothing);
+    expect(
+      find.text('Iuran yang sudah kamu bayar, tanpa namamu'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('kartu tiap PB sama tinggi, kalimatnya pendek', (tester) async {
@@ -392,7 +396,7 @@ void main() {
     );
     // Digulir pelan supaya semua bagiannya sempat digambar.
     await tester.scrollUntilVisible(
-      button('Hapus akun'),
+      find.text('Sekali dihapus, tidak bisa dikembalikan.'),
       200,
       scrollable: find.byType(Scrollable).last,
     );
@@ -410,7 +414,11 @@ void main() {
       -200,
       scrollable: find.byType(Scrollable).last,
     );
-    await tap(tester, find.text('Ganti'));
+    // Turun dari balik kepala halaman.
+    await tester.drag(find.byType(Scrollable).last, const Offset(0, 180));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ganti'));
+    await tester.pumpAndSettle();
     expect(find.text('Pemilik baru PB Rajawali'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -498,7 +506,14 @@ void main() {
       '',
     );
     await tester.pumpAndSettle();
-    await tester.drag(find.byType(Scrollable).last, const Offset(0, 4000));
+    await tester.drag(
+      find
+          .byWidgetPredicate(
+            (w) => w is Scrollable && w.axis == Axis.vertical,
+          )
+          .last,
+      const Offset(0, 4000),
+    );
     await tester.pumpAndSettle();
     expect(onScreen(find.text('Identitas PB')), isTrue);
     await tester.tap(find.text('Simpan perubahan'));

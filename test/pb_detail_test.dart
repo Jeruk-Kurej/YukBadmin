@@ -148,77 +148,49 @@ void main() {
         _pb(),
         prefs: const PlayerPreferences(level: Level.d, weekdays: {2, 4}),
       );
-      expect(find.text('Cocok buat kamu'), findsOneWidget);
-      expect(
-        find.text('Levelmu D, PB ini menerima F sampai C.'),
-        findsOneWidget,
-      );
-      expect(
-        find.text('Main hari Selasa, sama dengan harimu.'),
-        findsOneWidget,
-      );
+      expect(find.text('Levelmu D, cocok di sini.'), findsOneWidget);
+      expect(find.text('Hari Selasa cocok dengan harimu.'), findsOneWidget);
     });
 
-    testWidgets('sebagian cocok disebut apa adanya', (tester) async {
+    testWidgets('yang tidak cocok disebut apa adanya', (tester) async {
       await open(
         tester,
-        _pb(days: [3, 6]),
-        prefs: const PlayerPreferences(level: Level.d, weekdays: {2}),
-      );
-      expect(find.text('Sebagian cocok buat kamu'), findsOneWidget);
-      expect(find.text('Level cocok'), findsOneWidget);
-      expect(find.text('Hari berbeda'), findsOneWidget);
-      expect(
-        find.text('Main hari Rabu dan Sabtu, harimu Selasa.'),
-        findsOneWidget,
-      );
-    });
-
-    testWidgets('tidak cocok disebut alasannya', (tester) async {
-      await open(
-        tester,
-        _pb(min: Level.b, max: Level.b, days: [3]),
+        _pb(min: Level.b, max: Level.b, days: [3, 6]),
         prefs: const PlayerPreferences(level: Level.f, weekdays: {2}),
       );
-      expect(find.text('Kurang cocok buat kamu'), findsOneWidget);
-      expect(find.text('Level PB ini di atasmu'), findsOneWidget);
-      expect(find.text('Levelmu F, PB ini hanya menerima B.'), findsOneWidget);
+      expect(find.text('Levelmu F, PB ini di atasmu.'), findsOneWidget);
+      expect(find.text('Harimu Selasa, beda dengan PB ini.'), findsOneWidget);
     });
 
     testWidgets('level pemain di atas batas PB', (tester) async {
       await open(tester, _pb(), prefs: const PlayerPreferences(level: Level.a));
-      expect(find.text('Level PB ini di bawahmu'), findsOneWidget);
+      expect(find.text('Levelmu A, PB ini di bawahmu.'), findsOneWidget);
     });
 
     testWidgets('tanpa preferensi tidak tampil', (tester) async {
       await open(tester, _pb());
-      expect(find.textContaining('buat kamu'), findsNothing);
+      expect(find.textContaining('Levelmu'), findsNothing);
+      expect(find.textContaining('arimu'), findsNothing);
     });
   });
 
-  group('Siapa yang diterima', () {
-    testWidgets('terpisah dari kecocokan, tanpa pil dan tanpa panduan level', (
-      tester,
-    ) async {
-      await open(
-        tester,
-        _pb(levelTest: true),
-        prefs: const PlayerPreferences(level: Level.d, weekdays: {2}),
+  group('Level yang diterima', () {
+    testWidgets('batang level, jenis member, dan tes level', (tester) async {
+      await open(tester, _pb(levelTest: true));
+      expect(find.text('Level yang diterima'), findsOneWidget);
+      expect(find.text('F sampai C'), findsOneWidget);
+      expect(
+        find.text('Menerima member tetap dan insidental.'),
+        findsOneWidget,
       );
-      expect(find.text('Siapa yang diterima'), findsOneWidget);
-      expect(find.text('Member tetap'), findsWidgets);
-      expect(find.text('Insidental'), findsOneWidget);
-      expect(find.text('Ada tes level'), findsOneWidget);
-      expect(find.textContaining('Panduan level'), findsNothing);
-      expect(find.byType(YbTag), findsNothing);
-      expect(find.byIcon(Icons.check_rounded), findsNothing);
+      expect(find.textContaining('Ada tes level'), findsOneWidget);
     });
 
     testWidgets('satu jenis saja disebut khusus', (tester) async {
       await open(tester, _pb(types: {MemberType.tetap}));
-      expect(find.text('Khusus member tetap'), findsOneWidget);
-      expect(find.text('Insidental'), findsNothing);
-      expect(find.text('Ada tes level'), findsNothing);
+      expect(find.textContaining('Khusus member tetap'), findsOneWidget);
+      expect(find.textContaining('insidental'), findsNothing);
+      expect(find.textContaining('Ada tes level'), findsNothing);
     });
   });
 
@@ -235,57 +207,51 @@ void main() {
       expect(find.byIcon(Icons.check_circle_rounded), findsNothing);
     });
 
-    testWidgets('kosong tetap dalam wadah', (tester) async {
+    testWidgets('tidak tampil kalau belum diisi', (tester) async {
       await open(tester, _pb(rules: const []));
-      expect(
-        find.ancestor(
-          of: find.text('Belum ada aturan tertulis'),
-          matching: find.byType(YbCard),
-        ),
-        findsOneWidget,
-      );
+      expect(find.text('Aturan main'), findsNothing);
     });
   });
 
-  testWidgets('Jadwal: tujuh hari, tempatnya tidak diulang dari Lokasi', (
+  testWidgets('Jadwal: hari dan jamnya, tempatnya tidak diulang dari Lokasi', (
     tester,
   ) async {
     await open(tester, _pb(days: [2, 6]));
-    for (final day in ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min']) {
-      expect(find.text(day), findsOneWidget);
-    }
+    expect(find.text('2 kali seminggu'), findsOneWidget);
+    expect(find.text('Selasa'), findsOneWidget);
+    expect(find.text('Sabtu'), findsOneWidget);
     expect(find.text('19.00–22.00'), findsNWidgets(2));
     expect(find.text('GOR Uji'), findsNothing);
-    expect(find.text('GOR Uji, Gubeng, Surabaya'), findsOneWidget);
+    // Di foto dan di bagian Lokasi.
+    expect(find.text('GOR Uji, Gubeng, Surabaya'), findsNWidgets(2));
+  });
+
+  testWidgets('Jadwal kosong bilang harus tanya siapa', (tester) async {
+    await open(tester, _pb(days: const []));
+    expect(find.textContaining('Tanya pengurus kapan'), findsOneWidget);
+    expect(find.textContaining('kali seminggu'), findsNothing);
   });
 
   group('Iuran', () {
-    Finder inCards(String text) =>
-        find.descendant(of: find.byType(FeeCards), matching: find.text(text));
+    Finder inFees(String text) =>
+        find.descendant(of: find.byType(PbFees), matching: find.text(text));
 
-    testWidgets('khusus member tetap: dua harga di satu kartu', (tester) async {
-      await open(tester, _pb(types: {MemberType.tetap}, monthly: 120000));
-      expect(inCards('Member tetap'), findsOneWidget);
-      expect(inCards('Rp120.000'), findsOneWidget);
-      expect(inCards('Rp35.000'), findsOneWidget);
-      expect(inCards('Sekali main'), findsNothing);
-    });
-
-    testWidgets('tetap dan insidental: kartu gantung dan tiket', (
-      tester,
-    ) async {
+    testWidgets('tetap dan insidental: dua nominal', (tester) async {
       await open(tester, _pb(monthly: 120000));
-      expect(inCards('Member tetap'), findsOneWidget);
-      expect(inCards('Member insidental'), findsOneWidget);
-      expect(inCards('Sekali main'), findsOneWidget);
+      expect(inFees('Rp120.000'), findsOneWidget);
+      expect(inFees('per bulan, member tetap'), findsOneWidget);
+      expect(inFees('Rp35.000'), findsOneWidget);
+      expect(inFees('per sesi, insidental'), findsOneWidget);
+      expect(find.text('Member tetap Rp120.000 per bulan'), findsOneWidget);
     });
 
     testWidgets('tanpa iuran bulanan: harga per sesi untuk semua member', (
       tester,
     ) async {
       await open(tester, _pb());
-      expect(inCards('Semua member'), findsOneWidget);
-      expect(inCards('Member insidental'), findsNothing);
+      expect(inFees('per sesi'), findsOneWidget);
+      expect(find.textContaining('per bulan'), findsNothing);
+      expect(inFees('Bayarnya di luar app.'), findsOneWidget);
     });
   });
 

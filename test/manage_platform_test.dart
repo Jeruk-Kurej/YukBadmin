@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:ui' show SemanticsAction;
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,6 +12,7 @@ import 'package:yukbadmin/app/platform.dart';
 import 'package:yukbadmin/app/router.dart';
 import 'package:yukbadmin/app/theme.dart';
 import 'package:yukbadmin/app/theme_mode.dart';
+import 'package:yukbadmin/core/widgets/date_picker.dart' show datePickerChannel;
 import 'package:yukbadmin/core/widgets/pull_down.dart';
 import 'package:yukbadmin/core/widgets/yb_widgets.dart';
 import 'package:yukbadmin/features/manage/data/geocoding.dart';
@@ -18,6 +20,7 @@ import 'package:yukbadmin/features/manage/data/manage_models.dart';
 import 'package:yukbadmin/features/manage/pages/join_requests_section.dart';
 import 'package:yukbadmin/features/manage/pages/location_field.dart';
 import 'package:yukbadmin/features/manage/pages/members_page.dart';
+import 'package:yukbadmin/features/manage/pages/pb_picker.dart';
 import 'package:yukbadmin/features/manage/pages/sessions_page.dart';
 import 'package:yukbadmin/features/manage/state/manage_providers.dart';
 import 'package:yukbadmin/features/pb/data/join_request.dart';
@@ -144,23 +147,39 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.bySubtype<DropdownButton<Object?>>(), findsNothing);
       await tap(tester, find.byKey(const Key('ulangi')));
+      await tap(tester, find.byKey(const Key('pola')));
       expect(tester.takeException(), isNull);
       // Pilihan yang panjang turun baris, tidak keluar layar.
-      final long = find.textContaining('Setiap minggu pada hari');
+      final long = find.text('Setiap 1 minggu, pada hari Rabu').last;
       expect(tester.getRect(long).right, lessThanOrEqualTo(320));
       expect(tester.getSize(long).height, greaterThan(40));
       await tap(tester, find.text('Khusus…').last);
-      for (final (key, option) in [
-        ('satuan', 'bulan'),
-        ('sampai', '3 bulan'),
-      ]) {
-        await tap(tester, find.byKey(Key(key)));
-        expect(tester.takeException(), isNull, reason: key);
-        await tap(tester, find.text(option).last);
-        expect(find.text(option), findsOneWidget);
+      await tap(tester, find.byKey(const Key('satuan')));
+      expect(tester.takeException(), isNull);
+      await tap(tester, find.text('bulan').last);
+      expect(find.text('bulan'), findsOneWidget);
+      // Tanggal akhirnya dipilih di pemilih tanggal: kalender asli di iPhone,
+      // pemilih Material di Android.
+      var native = 0;
+      const picker = MethodChannel(datePickerChannel);
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(picker, (call) async {
+        native++;
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(picker, null));
+      await tap(tester, find.byKey(const Key('sampai')));
+      expect(tester.takeException(), isNull);
+      if (defaultTargetPlatform == TargetPlatform.iOS) {
+        expect(native, 1);
+      } else {
+        expect(find.byType(DatePickerDialog), findsOneWidget);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
       }
-      expect(find.bySubtype<YbPullDown<Object?>>(), findsNWidgets(3));
-      expect(find.bySemanticsLabel(RegExp('^Ulangi, ')), findsOneWidget);
+      // Satuan memakai menu bersama; sakelarnya tetap bernama.
+      expect(find.bySubtype<YbPullDown<Object?>>(), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('^Ulangi')), findsWidgets);
       expect(tester.takeException(), isNull);
     }, variant: _both);
   });
@@ -186,7 +205,13 @@ void main() {
           .id;
       unawaited(c.read(routerProvider).push('/sesi/$id/kehadiran'));
       await tester.pumpAndSettle();
-      expect(find.text('Belum'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('baris-Andi')),
+          matching: find.text('Tidak hadir'),
+        ),
+        findsOneWidget,
+      );
       final row = find.bySemanticsLabel(RegExp('^Andi, '));
       final node = tester.getSemantics(row);
       expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
@@ -212,8 +237,13 @@ void main() {
     ) async {
       final semantics = tester.ensureSemantics();
       await start(tester);
+      // Tombol ubahnya ada di halaman sesi.
+      await tap(tester, find.text('Buka sesi'));
       final node = tester.getSemantics(
-        find.bySemanticsLabel(RegExp('Ubah sesi')).first,
+        find.ancestor(
+          of: find.byTooltip('Ubah sesi'),
+          matching: find.byType(IconButton),
+        ),
       );
       expect(node.rect.height, greaterThanOrEqualTo(ybMinTap));
       expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
@@ -221,29 +251,24 @@ void main() {
     }, variant: _both);
   });
 
-  testWidgets('kolom cari member bergaris tepi', (tester) async {
+  testWidgets('kolom cari member putih polos di kepala malam', (tester) async {
     final c = await start(tester, at: '/kelola/member');
     c
         .read(manageProvider.notifier)
         .addMember(name: 'Andi', type: MemberType.tetap);
     await tester.pumpAndSettle();
-    final id = c.read(manageProvider).events.first.id;
-    Color side() => tester
+    BorderSide side() => tester
         .widget<TextField>(find.byType(TextField))
         .decoration!
         .enabledBorder!
-        .borderSide
-        .color;
-    expect(side(), YbColors.control);
-    unawaited(c.read(routerProvider).push('/sesi/$id/kehadiran'));
-    await tester.pumpAndSettle();
-    expect(side(), YbColors.control);
+        .borderSide;
+    expect(side(), BorderSide.none);
   });
 
-  testWidgets('baris mode pengurus cukup tinggi untuk ditekan', (tester) async {
+  testWidgets('tombol ganti PB cukup tinggi untuk ditekan', (tester) async {
     await start(tester, at: '/kelola/beranda');
-    final line = find.ancestor(
-      of: find.textContaining('Mode Pengurus'),
+    final line = find.descendant(
+      of: find.byType(PbSwitcher),
       matching: find.byType(InkWell),
     );
     expect(tester.getSize(line.first).height, greaterThanOrEqualTo(ybMinTap));
@@ -500,7 +525,7 @@ void main() {
       c.read(manageLoadErrorProvider.notifier).set(raw);
       await tester.pumpAndSettle();
       expect(find.text('Belum ada member'), findsNothing);
-      expect(find.text('Data PB belum termuat'), findsOneWidget);
+      expect(find.text('Internet terputus'), findsOneWidget);
       expect(find.text('Coba lagi'), findsOneWidget);
     });
   });

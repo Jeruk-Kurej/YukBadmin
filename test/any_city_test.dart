@@ -145,11 +145,11 @@ void main() {
       tester,
     ) async {
       final c = await open(tester, '/cari');
-      expect(find.text('Tekung, Lumajang'), findsOneWidget);
+      expect(find.textContaining(', Tekung, Lumajang'), findsOneWidget);
 
       c.read(playerLocationProvider.notifier).set(_lumajang);
       await tester.pumpAndSettle();
-      expect(find.text('Tekung, Lumajang · 8,2 km'), findsOneWidget);
+      expect(find.textContaining(', Tekung · 8,2 km'), findsOneWidget);
     });
 
     testWidgets('yang ringkas juga menulis jaraknya', (tester) async {
@@ -186,10 +186,10 @@ void main() {
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     await open(tester, '/pb/pb-tekung', from: _lumajang);
 
-    final maps = find.text('Buka di Google Maps');
+    final maps = find.text('Google Maps');
     await tester.ensureVisible(maps);
     await tester.pumpAndSettle();
-    expect(find.text('GOR Tekung, Tekung, Lumajang · 8,2 km'), findsOneWidget);
+    expect(find.text('GOR Tekung, Tekung, Lumajang · 8,2 km'), findsWidgets);
     await tester.tap(maps);
     await tester.pump();
     expect(

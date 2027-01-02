@@ -438,7 +438,7 @@ void main() {
         tester,
       ) async {
         final c = await start(tester, small: small);
-        await tap(tester, find.text('Ingatkan').first);
+        await tap(tester, find.byTooltip('Ingatkan Andi Pratama'));
         expect(find.text('Ingatkan Andi'), findsOneWidget);
         expect(find.text('Berhenti sendiri begitu lunas.'), findsOneWidget);
         expect(find.text('Tanggal'), findsNothing);
@@ -453,7 +453,7 @@ void main() {
         );
 
         // Selama jeda barisnya tetap bisa ditekan.
-        await tap(tester, find.text('Atur pengingat'));
+        await tap(tester, find.byTooltip('Atur pengingat Andi Pratama'));
         final locked = find.widgetWithText(
           FilledButton,
           'Bisa dikirim lagi besok 15.42',
@@ -479,7 +479,7 @@ void main() {
         expect(find.text('Otomatis besok 15.45, tiap 3 hari'), findsOneWidget);
 
         // Sakelar dimatikan lalu disimpan: jadwalnya dihapus.
-        await tap(tester, find.text('Atur pengingat'));
+        await tap(tester, find.byTooltip('Atur pengingat Andi Pratama'));
         await tap(tester, auto);
         await tap(tester, save);
         expect(find.text('Pengingat otomatis dimatikan'), findsOneWidget);
@@ -491,7 +491,7 @@ void main() {
 
     testWidgets('pesan singkat muncul di atas bilah tombol', (tester) async {
       await start(tester);
-      await tap(tester, find.text('Ingatkan').first);
+      await tap(tester, find.byTooltip('Ingatkan Andi Pratama'));
       await tap(tester, find.text('Kirim sekarang'));
       final message = find.descendant(
         of: find.byType(SnackBar),
@@ -510,7 +510,7 @@ void main() {
 
     testWidgets('waktu yang sudah lewat ditolak', (tester) async {
       await start(tester);
-      await tap(tester, find.text('Ingatkan').first);
+      await tap(tester, find.byTooltip('Ingatkan Andi Pratama'));
       await tap(tester, auto);
       now = DateTime(2026, 12, 24, 16);
       await tap(tester, save);
@@ -525,7 +525,7 @@ void main() {
     testWidgets('gagal terkirim: tidak dibilang tersimpan', (tester) async {
       await start(tester);
       server.putus = true;
-      await tap(tester, find.text('Ingatkan').first);
+      await tap(tester, find.byTooltip('Ingatkan Andi Pratama'));
       await tap(tester, auto);
       await tap(tester, save);
       expect(
@@ -549,7 +549,7 @@ void main() {
     ) async {
       await start(tester);
       server.tolak = 'PGRST204';
-      await tap(tester, find.text('Ingatkan').first);
+      await tap(tester, find.byTooltip('Ingatkan Andi Pratama'));
       await tap(tester, auto);
       await tap(tester, save);
       expect(
@@ -609,7 +609,7 @@ void main() {
       final n = c.read(manageProvider.notifier);
       n.setReminder('e', ['a'], at: DateTime(2026, 12, 23, 18), everyDays: 1);
       await tester.pumpAndSettle();
-      await tap(tester, find.text('Atur pengingat'));
+      await tap(tester, find.byTooltip('Atur pengingat Andi Pratama'));
       expect(find.text('Hari ini'), findsOneWidget);
       n.setReminder('e', ['a'], at: DateTime(2026, 12, 24, 18), everyDays: 1);
       await tester.pumpAndSettle();
@@ -622,7 +622,7 @@ void main() {
 
     testWidgets('tanpa server tidak ada pengingat otomatis', (tester) async {
       await start(tester, withServer: false);
-      await tap(tester, find.text('Ingatkan').first);
+      await tap(tester, find.byTooltip('Ingatkan Andi Pratama'));
       expect(find.text('Kirim sekarang'), findsOneWidget);
       expect(find.byType(YbSwitchTile), findsNothing);
     });

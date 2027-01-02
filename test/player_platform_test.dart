@@ -217,7 +217,7 @@ void main() {
         );
         expect(find.text('Belum jadi member PB mana pun'), findsNothing);
         expect(find.text('Kamu tidak tercatat di PB ini'), findsNothing);
-        expect(find.text('Belum ada PB tersimpan'), findsNothing);
+        expect(find.text('Simpan PB yang kamu suka'), findsNothing);
         repo.fail = false;
         await tap(tester, find.text('Coba lagi'));
         expect(find.text('Coba lagi'), findsNothing);
@@ -522,7 +522,7 @@ void main() {
       final handle = tester.ensureSemantics();
       await start(tester);
       // Dari pohon semantik yang benar-benar dibaca, bukan dari widget.
-      final page = find.semantics.byLabel(RegExp('Jadwalmu'));
+      final page = find.semantics.byLabel(RegExp('jadwal dan iuranku'));
       expect(page, findsWidgets);
       await tap(tester, find.text('Mulai tur'));
       expect(page, findsNothing);
@@ -566,54 +566,33 @@ void main() {
     }, variant: android);
   });
 
-  group('Kurangi Gerakan', () {
-    Widget paywall({required bool reduce}) => ProviderScope(
-      overrides: [mascotLoopProvider.overrideWithValue(true)],
-      child: MaterialApp(
-        theme: buildYbTheme(),
-        home: Builder(
-          builder: (context) => MediaQuery(
-            data: MediaQuery.of(context).copyWith(disableAnimations: reduce),
-            child: YbPaywall(
-              badge: 'PB Plus',
-              freeLabel: 'Tanpa Plus',
-              paidLabel: 'Dengan Plus',
-              scenes: [
-                for (final n in ['satu', 'dua'])
-                  PaywallScene(
-                    headline: 'Adegan $n',
-                    caption: 'Penjelasan $n',
-                    demo: (_, _) => const SizedBox(height: 40),
-                  ),
-              ],
-              ctaLabel: 'Lanjut',
-              onCta: () {},
-              onClose: () {},
+  testWidgets('Kurangi Gerakan: tawaran paket langsung diam', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [mascotLoopProvider.overrideWithValue(true)],
+        child: MaterialApp(
+          theme: buildYbTheme(),
+          home: Builder(
+            builder: (context) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(disableAnimations: true),
+              child: YbPaywall(
+                badge: 'PB Plus',
+                headline: 'Judul',
+                caption: 'Penjelasan',
+                demo: const SizedBox(height: 40),
+                ctaLabel: 'Lanjut',
+                onCta: () {},
+                onClose: () {},
+              ),
             ),
           ),
         ),
       ),
     );
-
-    testWidgets('paywall tidak berganti adegan sendiri', (tester) async {
-      await tester.pumpWidget(paywall(reduce: true));
-      await tester.pump(const Duration(seconds: 7));
-      await tester.pump(const Duration(seconds: 1));
-      expect(find.text('Penjelasan satu'), findsOneWidget);
-      await tester.pumpWidget(const SizedBox());
-    });
-
-    testWidgets('dinyalakan di tengah jalan menghentikan paywall', (
-      tester,
-    ) async {
-      await tester.pumpWidget(paywall(reduce: false));
-      await tester.pump(const Duration(seconds: 1));
-      await tester.pumpWidget(paywall(reduce: true));
-      await tester.pump(const Duration(seconds: 7));
-      await tester.pump(const Duration(seconds: 1));
-      expect(find.text('Penjelasan satu'), findsOneWidget);
-      await tester.pumpWidget(const SizedBox());
-    });
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(tester.binding.hasScheduledFrame, isFalse);
+    expect(find.text('Penjelasan'), findsOneWidget);
   });
 
   group('isian tidak hilang diam-diam', () {
@@ -781,7 +760,12 @@ void main() {
 
     testWidgets('pesan ke pengurus', (tester) async {
       await openAsNewcomer(tester);
-      await tap(tester, find.byTooltip('Tanya pengurus'));
+      await tester.scrollUntilVisible(
+        find.text('Tanya jadwal atau coba main'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tap(tester, find.text('Tanya jadwal atau coba main'));
       final form = find.text('Pesan pembuka');
       await tester.enterText(find.byType(TextField), 'Halo, boleh coba main?');
       await tester.pumpAndSettle();
@@ -882,23 +866,21 @@ void main() {
       expect(find.text('Hubungi tim YukBadmin'), findsNothing);
     });
 
-    testWidgets('ikon mode Sistem sesuai jenis HP', (tester) async {
+    testWidgets('pilihan tampilan mengikuti HP, tanpa ikon jenis HP', (
+      tester,
+    ) async {
       final c = await start(tester);
       c.read(routerProvider).go('/akun');
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
-        find.text('Sistem'),
+        find.text('Ikut HP'),
         200,
         scrollable: find.byType(Scrollable).first,
       );
-      expect(
-        find.byIcon(Icons.phone_iphone_rounded),
-        ybIos ? findsWidgets : findsNothing,
-      );
-      expect(
-        find.byIcon(Icons.smartphone_rounded),
-        ybIos ? findsNothing : findsWidgets,
-      );
+      expect(find.text('Terang'), findsOneWidget);
+      expect(find.text('Gelap'), findsOneWidget);
+      expect(find.byIcon(Icons.phone_iphone_rounded), findsNothing);
+      expect(find.byIcon(Icons.smartphone_rounded), findsNothing);
     }, variant: both);
   });
 
@@ -909,7 +891,7 @@ void main() {
       final handle = tester.ensureSemantics();
       final c = await start(tester);
       expectTappable(tester, RegExp('^Hari ini 16'));
-      expectTappable(tester, RegExp('belum lunas'));
+      expectTappable(tester, RegExp('Bayar'));
 
       c.read(routerProvider).go('/cari');
       await tester.pumpAndSettle();
@@ -940,7 +922,7 @@ void main() {
         height(
           find
               .ancestor(
-                of: find.text('Panduan level ›'),
+                of: find.text('Arti level'),
                 matching: find.byType(InkWell),
               )
               .first,
@@ -964,25 +946,11 @@ void main() {
 
       c.read(routerProvider).go('/cari');
       await tester.pumpAndSettle();
-      expect(
-        height(
-          find
-              .ancestor(of: find.text('Filter'), matching: find.byType(InkWell))
-              .first,
-        ),
-        greaterThanOrEqualTo(ybMinTap),
-      );
+      expect(height(find.byTooltip('Filter')), greaterThanOrEqualTo(ybMinTap));
 
       c.read(routerProvider).go('/cari/peta');
       await tester.pumpAndSettle();
-      final pin = tester.getSize(
-        find
-            .ancestor(
-              of: find.byIcon(Icons.sports_tennis_rounded).first,
-              matching: find.byType(GestureDetector),
-            )
-            .first,
-      );
+      final pin = tester.getSize(find.bySemanticsLabel('PB Rajawali'));
       expect(pin.width, greaterThanOrEqualTo(ybMinTap));
       expect(pin.height, greaterThanOrEqualTo(ybMinTap));
     }, variant: both);
@@ -995,7 +963,7 @@ void main() {
       await tester.pumpAndSettle();
       final level = find.text('C').first;
       final box = find
-          .ancestor(of: level, matching: find.byType(InkWell))
+          .ancestor(of: level, matching: find.byType(GestureDetector))
           .first;
       expect(
         tester.getSize(box).height,
@@ -1004,7 +972,7 @@ void main() {
 
       c.read(routerProvider).go('/cari/peta');
       await tester.pumpAndSettle();
-      await tester.tap(find.byIcon(Icons.sports_tennis_rounded).first);
+      await tester.tap(find.bySemanticsLabel(RegExp('^PB ')).first);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     });

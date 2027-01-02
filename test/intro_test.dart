@@ -86,11 +86,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Selamat datang di YukBadmin'), findsOneWidget);
     await tester.scrollUntilVisible(
-      find.textContaining('tidak menyediakan pemesanan lapangan'),
+      find.textContaining('diatur tiap PB, bukan YukBadmin'),
       200,
     );
     expect(
-      find.textContaining('tidak menyediakan pemesanan lapangan'),
+      find.textContaining('diatur tiap PB, bukan YukBadmin'),
       findsOneWidget,
     );
 
@@ -254,5 +254,113 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Masuk dengan Google'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  group('bergeser sendiri', () {
+    /// Menunggu satu giliran, lalu geserannya selesai.
+    Future<void> turn(WidgetTester tester) async {
+      await tester.pump(introTurn);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('tiap beberapa detik, dan berhenti di slide terakhir', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+      expect(first, findsOneWidget, reason: 'jangan terlalu cepat');
+      await turn(tester);
+      expect(second, findsOneWidget);
+      await turn(tester);
+      expect(third, findsOneWidget);
+      await turn(tester);
+      await turn(tester);
+      expect(third, findsOneWidget);
+      expect(find.text('Selamat datang di YukBadmin'), findsNothing);
+    });
+
+    testWidgets('tombol Kembali mundur, lalu tidak bergeser sendiri lagi', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      expect(find.byTooltip('Kembali'), findsNothing);
+      await turn(tester);
+      await tester.tap(find.byTooltip('Kembali'));
+      await tester.pumpAndSettle();
+      expect(first, findsOneWidget);
+      expect(find.byTooltip('Kembali'), findsNothing);
+      await turn(tester);
+      await turn(tester);
+      expect(first, findsOneWidget);
+    });
+
+    testWidgets('digeser mundur juga menghentikannya', (tester) async {
+      await pumpApp(tester);
+      await turn(tester);
+      expect(second, findsOneWidget);
+      await tester.drag(find.byType(PageView), const Offset(300, 0));
+      await tester.pumpAndSettle();
+      expect(first, findsOneWidget);
+      await turn(tester);
+      await turn(tester);
+      expect(first, findsOneWidget);
+    });
+
+    testWidgets('menunggu selama layar disentuh', (tester) async {
+      await pumpApp(tester);
+      final finger = await tester.startGesture(
+        tester.getCenter(find.byType(PageView)),
+      );
+      await turn(tester);
+      await turn(tester);
+      expect(first, findsOneWidget);
+      await finger.up();
+      await turn(tester);
+      expect(second, findsOneWidget);
+    });
+
+    testWidgets('menunggu selama app di latar belakang', (tester) async {
+      await pumpApp(tester);
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      await tester.pump(introTurn * 2);
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      await tester.pumpAndSettle();
+      expect(first, findsOneWidget);
+      await turn(tester);
+      expect(second, findsOneWidget);
+    });
+
+    for (final (name, features) in [
+      (
+        'gerakan dikurangi',
+        const FakeAccessibilityFeatures(disableAnimations: true),
+      ),
+      (
+        'pembaca layar',
+        const FakeAccessibilityFeatures(accessibleNavigation: true),
+      ),
+    ]) {
+      testWidgets('tidak untuk $name', (tester) async {
+        tester.platformDispatcher.accessibilityFeaturesTestValue = features;
+        addTearDown(
+          tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+        );
+        await pumpApp(tester);
+        await turn(tester);
+        await turn(tester);
+        expect(first, findsOneWidget);
+      });
+    }
   });
 }

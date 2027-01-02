@@ -245,7 +245,7 @@ select public._okt('ditekan lagi memakai penawaran yang sama, ganti lama membuat
   and (select count(*) = 1 from public.shop_offers where shop_id = 'tt-satu' and status = 'dikirim'));
 select public.activate_offer((select id from public.shop_offers where shop_id = 'tt-satu' and status = 'dikirim'));
 select public._okt('setelah dibayar, sisa hari yang lama tidak hangus',
-  (select subscribed_until > now() + interval '33 days' and max_products = 10 from public.shops where id = 'tt-satu'));
+  (select subscribed_until > now() + interval '33 days' and max_products = 25 from public.shops where id = 'tt-satu'));
 select public._okt('orang lain tidak bisa memperpanjang',
   public._sebagai(5, $$select public.renew_shop_plan(1)$$) like 'galat: Akun ini belum punya toko.');
 

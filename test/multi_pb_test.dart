@@ -108,16 +108,18 @@ void main() {
     c.read(routerProvider).go('/kelola/member');
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Mode Pengurus · PB Dua'));
+    await tester.tap(find.byTooltip('Ganti PB'));
     await tester.pumpAndSettle();
     expect(find.text('PB yang kamu urus'), findsOneWidget);
-    expect(find.text('Pemilik'), findsNWidgets(2));
+    // Perannya baru ditulis kalau berbeda-beda.
+    expect(find.text('Pemilik'), findsNothing);
     await tester.tap(find.text('PB Satu'));
     await tester.pumpAndSettle();
-    expect(find.text('Mode Pengurus · PB Satu'), findsOneWidget);
+    expect(c.read(manageProvider).pb!.name, 'PB Satu');
+    expect(find.text('PB Satu'), findsOneWidget);
 
     // "Daftarkan PB baru" membuka formulir walau sudah punya PB.
-    await tester.tap(find.text('Mode Pengurus · PB Satu'));
+    await tester.tap(find.byTooltip('Ganti PB'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Daftarkan PB baru'));
     await tester.pumpAndSettle();

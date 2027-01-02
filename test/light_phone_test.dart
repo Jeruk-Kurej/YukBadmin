@@ -13,9 +13,8 @@ import 'package:yukbadmin/app/theme.dart';
 import 'package:yukbadmin/core/widgets/batch_paint.dart';
 import 'package:yukbadmin/core/widgets/comic.dart';
 import 'package:yukbadmin/core/widgets/idle_motion.dart';
-import 'package:yukbadmin/core/widgets/paywall.dart';
 import 'package:yukbadmin/core/widgets/photo.dart';
-import 'package:yukbadmin/core/widgets/yb_widgets.dart';
+import 'package:yukbadmin/core/widgets/date_chip.dart';
 import 'package:yukbadmin/features/account/activity_pages.dart';
 import 'package:yukbadmin/features/club/data/club_models.dart';
 import 'package:yukbadmin/features/club/state/club_providers.dart';
@@ -276,96 +275,24 @@ void main() {
   });
 
   group('halaman promosi', () {
-    const names = ['satu', 'dua', 'tiga'];
-
-    Future<void> pump(WidgetTester tester, [Widget? page]) async {
-      phone(tester);
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [mascotLoopProvider.overrideWithValue(true)],
-          child: MaterialApp(
-            theme: buildYbTheme(),
-            home:
-                page ??
-                YbPaywall(
-                  badge: 'PB Plus',
-                  freeLabel: 'Tanpa Plus',
-                  paidLabel: 'Dengan Plus',
-                  scenes: [
-                    for (final n in names)
-                      PaywallScene(
-                        headline: 'Adegan $n',
-                        caption: 'Penjelasan $n',
-                        demo: (_, _) => const SizedBox(height: 40),
-                      ),
-                  ],
-                  ctaLabel: 'Lanjut',
-                  onCta: () {},
-                  onClose: () {},
-                ),
-          ),
-        ),
-      );
-    }
-
-    /// Adegan yang tampil selama [seconds] detik, urut.
-    Future<List<String>> watch(WidgetTester tester, int seconds) async {
-      final seen = <String>[];
-      for (var i = 0; i < seconds * 10; i++) {
-        await tester.pump(const Duration(milliseconds: 100));
-        final now = [
-          for (final n in names)
-            if (find.text('Penjelasan $n').evaluate().isNotEmpty) n,
-        ];
-        if (now.length == 1 && seen.lastOrNull != now.single) {
-          seen.add(now.single);
-        }
-      }
-      return seen;
-    }
-
-    testWidgets('berputar sekali, lalu HP benar-benar istirahat', (
-      tester,
-    ) async {
-      await pump(tester);
-      expect(await watch(tester, 40), ['satu', 'dua', 'tiga', 'satu']);
-      expect(tester.binding.hasScheduledFrame, isFalse);
-      // Digeser sendiri sesudah itu tetap bisa, dan tidak berputar lagi.
-      await tester.fling(find.text('Adegan satu'), const Offset(-300, 0), 900);
-      expect((await watch(tester, 20)).last, 'dua');
-      expect(tester.binding.hasScheduledFrame, isFalse);
-    });
-
-    for (final (name, first, page) in const [
-      ('PB Plus', 3, PlusPaywall(scene: PlusScene.member, status: null)),
-      ('Paket toko', 0, ShopPaywallPage()),
+    for (final (name, page) in const [
+      ('Laporan kas', PlusPaywall(scene: PlusScene.kas, status: null)),
+      ('Pengingat', PlusPaywall(scene: PlusScene.pengingat, status: null)),
+      ('Kehadiran', PlusPaywall(scene: PlusScene.kehadiran, status: null)),
+      ('Paket toko', ShopPaywallPage()),
     ]) {
-      testWidgets('$name berhenti di adegan awalnya', (tester) async {
-        await pump(tester, page);
+      testWidgets('$name: HP benar-benar istirahat', (tester) async {
+        phone(tester);
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [mascotLoopProvider.overrideWithValue(true)],
+            child: MaterialApp(theme: buildYbTheme(), home: page),
+          ),
+        );
         await pass(tester, const Duration(seconds: 40));
         expect(tester.binding.hasScheduledFrame, isFalse);
-        final pages = tester.widget<PageView>(find.byType(PageView)).controller;
-        expect(pages!.page, first);
       });
     }
-
-    testWidgets('tertutup layar lain: adegannya menunggu', (tester) async {
-      await pump(tester);
-      await tester.pump(const Duration(seconds: 1));
-      final navigator = Navigator.of(tester.element(find.byType(YbPaywall)));
-      unawaited(
-        navigator.push(
-          MaterialPageRoute<void>(
-            builder: (_) => const Scaffold(body: Text('Bayar')),
-          ),
-        ),
-      );
-      await pass(tester, const Duration(seconds: 12));
-      navigator.pop();
-      expect(await watch(tester, 3), ['satu']);
-      // Sesudah kembali, putarannya lanjut.
-      expect((await watch(tester, 6)).last, 'dua');
-    });
   });
 
   testWidgets('Riwayat hanya membangun bulan yang terlihat', (tester) async {
@@ -380,12 +307,12 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    final rows = find.byType(YbStatusText, skipOffstage: false);
+    final rows = find.byType(YbDateChip, skipOffstage: false);
     expect(rows, findsWidgets);
     expect(rows.evaluate().length, lessThan(20));
     // Yang di bawah tetap bisa dicapai.
     await tester.scrollUntilVisible(
-      find.textContaining('toko partner'),
+      find.textContaining('Belanja di toko'),
       600,
       scrollable: find.byType(Scrollable).first,
     );

@@ -98,13 +98,19 @@ void main() {
 
   group('Hapus PB', () {
     testWidgets('namanya diketik dulu, lalu bisa dibatalkan', (tester) async {
-      final c = await open(tester, '/kelola/pengurus');
+      final c = await open(tester, '/kelola/akun');
+      await reach(tester, find.text('Hapus PB'));
       await tap(tester, find.text('Hapus PB'));
       await reach(tester, button('Hapus PB'));
       expect(enabled(tester, 'Hapus PB'), isFalse);
+      await reach(tester, find.byType(TextField));
       await tester.enterText(find.byType(TextField), ' pb  uji ');
       await tester.pumpAndSettle();
       expect(enabled(tester, 'Hapus PB'), isTrue);
+      // Menu tempel dari isian namanya menutupi tombol di bawahnya.
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      await reach(tester, button('Hapus PB'));
       await tap(tester, button('Hapus PB'));
 
       expect(c.read(manageProvider).pb!.deleteAt, _now.add(closingGrace));
@@ -300,7 +306,7 @@ void main() {
       final desk = c.read(moderationDeskProvider);
       await desk.reportPb('pb-smash-surabaya', SuspendReason.fiktif, 'Kosong.');
       await tester.pumpAndSettle();
-      expect(find.text('1 laporan'), findsOneWidget);
+      expect(find.text('1 laporan baru'), findsOneWidget);
       await tap(tester, find.text('PB Smash Surabaya'));
       expect(find.text('Dilaporkan tidak benar-benar ada'), findsOneWidget);
       await tap(tester, find.text('Nonaktifkan PB'));

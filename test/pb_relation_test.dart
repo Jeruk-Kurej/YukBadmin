@@ -5,7 +5,6 @@ import 'package:yukbadmin/app/router.dart';
 import 'package:yukbadmin/core/widgets/photo.dart';
 import 'package:yukbadmin/features/manage/state/manage_providers.dart';
 import 'package:yukbadmin/features/pb/data/pb_models.dart';
-import 'package:yukbadmin/features/pb/pages/pb_card.dart';
 import 'package:yukbadmin/features/pb/state/join_request_providers.dart';
 import 'package:yukbadmin/features/pb/state/pb_relation.dart';
 import 'package:yukbadmin/features/pb/state/providers.dart';
@@ -112,13 +111,11 @@ void main() {
       c.read(routerProvider).go('/cari');
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
-        find.byWidgetPredicate(
-          (w) => w is PbRelationTag && w.relation == PbRelation.member,
-        ),
+        find.textContaining('PB-mu'),
         300,
         scrollable: find.byType(Scrollable).first,
       );
-      expect(find.byType(PbRelationTag), findsWidgets);
+      expect(find.textContaining('PB-mu'), findsWidgets);
     });
 
     testWidgets('permintaan yang menunggu punya bagian sendiri', (

@@ -4,10 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yukbadmin/app/router.dart';
+import 'package:yukbadmin/core/widgets/half_sheet.dart' show YbSheetTitle;
+import 'package:yukbadmin/core/widgets/level_bar.dart';
 import 'package:yukbadmin/core/widgets/motion.dart';
 import 'package:yukbadmin/core/widgets/yb_widgets.dart';
 import 'package:yukbadmin/features/manage/data/manage_models.dart';
 import 'package:yukbadmin/features/manage/pages/location_field.dart';
+import 'package:yukbadmin/features/manage/pages/manage_widgets.dart'
+    show YbFormHeader;
 import 'package:yukbadmin/features/manage/pages/sessions_page.dart';
 import 'package:yukbadmin/features/manage/state/manage_providers.dart';
 import 'package:yukbadmin/features/pb/data/pb_models.dart';
@@ -153,16 +157,16 @@ void main() {
       expect(c.read(manageProvider).pb!.manager.photoPath, 'foto-pengurus.jpg');
     });
 
-    testWidgets('"Kembali ke mode pemain" juga bertanya', (tester) async {
+    testWidgets('tombol kembali di kepala sampul juga bertanya', (tester) async {
       final c = await start(tester, open: '/kelola/profil');
       await tap(tester, find.text('Pakai tes level'));
-      await tap(tester, find.text('Kembali ke mode pemain'));
+      await tap(tester, find.byTooltip('Kembali').last);
       expect(question, findsOneWidget);
       await tap(tester, find.text('Lanjut mengedit'));
       expect(where(c), '/kelola/profil');
-      await tap(tester, find.text('Kembali ke mode pemain'));
+      await tap(tester, find.byTooltip('Kembali').last);
       await tap(tester, find.text('Buang'));
-      expect(where(c), '/akun');
+      expect(where(c), isNot('/kelola/profil'));
     });
   });
 
@@ -176,7 +180,10 @@ void main() {
 
     testWidgets('pilihan level saja sudah dihitung isian', (tester) async {
       final c = await start(tester, open: '/member/baru');
-      await tap(tester, find.widgetWithText(YbChoiceChip, 'D'));
+      await tap(
+        tester,
+        find.descendant(of: find.byType(YbLevelBar), matching: find.text('D')),
+      );
       await expectAsks(tester, closed: () => where(c) != '/member/baru');
     }, variant: _both);
 
@@ -184,7 +191,13 @@ void main() {
       tester,
     ) async {
       final c = await start(tester, open: '/member/baru');
-      await tap(tester, find.text('Tetap'));
+      await tap(
+        tester,
+        find.descendant(
+          of: find.byType(YbSegmented<MemberType>),
+          matching: find.text('Tetap'),
+        ),
+      );
       await back(tester);
       expect(question, findsNothing);
       expect(where(c), '/kelola/jadwal');
@@ -258,7 +271,7 @@ void main() {
       return c;
     }
 
-    bool closed() => find.text('Simpan sesi').evaluate().isEmpty;
+    bool closed() => find.text('Jenis sesi').evaluate().isEmpty;
 
     testWidgets('belum diubah: tombol Tutup langsung menutup', (tester) async {
       await openSheet(tester);
@@ -286,7 +299,10 @@ void main() {
       expect(question, findsOneWidget);
       await tap(tester, find.text('Lanjut mengedit'));
       await tester.fling(
-        find.text('Buat sesi').last,
+        find.descendant(
+          of: find.byType(YbSheetTitle),
+          matching: find.text('Buat sesi'),
+        ),
         const Offset(0, 500),
         2000,
       );
@@ -298,7 +314,7 @@ void main() {
       final c = await openSheet(tester);
       final before = c.read(manageProvider).events.length;
       await tap(tester, find.widgetWithText(YbChoiceChip, 'Sparing'));
-      await tap(tester, find.text('Simpan sesi'));
+      await tap(tester, find.widgetWithText(FilledButton, 'Buat sesi').last);
       expect(question, findsNothing);
       expect(closed(), isTrue);
       expect(c.read(manageProvider).events, hasLength(before + 1));
@@ -306,6 +322,9 @@ void main() {
   });
 
   group('Kehadiran', () {
+    // Nama di daftarnya satu tulisan dengan jenis membernya.
+    final andi = find.byKey(const ValueKey('baris-Andi Pratama'));
+
     Future<(ProviderContainer, String)> open(WidgetTester tester) async {
       final c = await start(tester);
       c
@@ -337,13 +356,13 @@ void main() {
       tester,
     ) async {
       final (c, _) = await open(tester);
-      await tap(tester, find.text('Andi Pratama'));
+      await tap(tester, andi);
       await expectAsks(tester, closed: () => where(c) == '/kelola/jadwal');
     }, variant: _both);
 
     testWidgets('menyimpan tidak bertanya', (tester) async {
       final (c, id) = await open(tester);
-      await tap(tester, find.text('Andi Pratama'));
+      await tap(tester, andi);
       await tap(tester, find.byType(YbSubmitButton));
       await tester.pumpAndSettle(const Duration(seconds: 1));
       expect(question, findsNothing);
@@ -370,7 +389,8 @@ void main() {
       await tap(tester, find.byTooltip('Kembali'));
       expect(question, findsOneWidget);
       await tap(tester, find.text('Lanjut mengedit'));
-      expect(find.text('PB Uji'), findsOneWidget);
+      // Isiannya utuh. Namanya juga tampil di kepala halaman.
+      expect(find.widgetWithText(TextFormField, 'PB Uji'), findsOneWidget);
       await expectAsks(tester, closed: () => where(c) != '/daftar-pb');
     }, variant: _both);
 
@@ -384,10 +404,14 @@ void main() {
       await tester.enterText(field('Misal: 0812 3456 7890'), '081234567890');
       await tester.pumpAndSettle();
       await tap(tester, find.text('Lanjut'));
-      expect(find.text('Jadwal dan biaya'), findsOneWidget);
+      Finder inHeader(String title) => find.descendant(
+        of: find.byType(YbFormHeader),
+        matching: find.text(title),
+      );
+      expect(inHeader('Jadwal dan biaya'), findsOneWidget);
       await back(tester);
       expect(question, findsNothing);
-      expect(find.text('Daftarkan PB'), findsOneWidget);
+      expect(inHeader('Daftarkan PB'), findsOneWidget);
       await expectAsks(tester, closed: () => where(c) != '/daftar-pb');
     });
   });

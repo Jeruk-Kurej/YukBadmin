@@ -9,6 +9,12 @@ import 'package:yukbadmin/features/pb/state/providers.dart';
 import 'package:yukbadmin/main.dart';
 
 /// Daftar panjang dibagi per halaman, dengan navigasi nomor halaman.
+/// PB di daftar: yang pertama kartu besar, sisanya baris.
+Finder _pbCards() => find.byWidgetPredicate(
+  (w) => w is PbPhotoCard || w is PbRowCard,
+  skipOffstage: false,
+);
+
 void main() {
   group('ybPageSlice', () {
     final items = List.generate(12, (i) => i);
@@ -270,10 +276,7 @@ void main() {
     await tester.pumpAndSettle();
     // Daftar dibangun malas, jadi cukup pastikan halaman pertama tidak
     // memuat lebih dari lima kartu.
-    expect(
-      find.byType(PbPhotoCard, skipOffstage: false).evaluate().length,
-      lessThanOrEqualTo(5),
-    );
+    expect(_pbCards().evaluate().length, lessThanOrEqualTo(5));
     await tester.tap(next);
     await tester.pumpAndSettle();
     // Tujuh PB demo: halaman kedua berisi sisa dua PB.
@@ -282,10 +285,7 @@ void main() {
     );
     expect(pager.page, 1);
     expect(pager.pageCount, 2);
-    expect(
-      find.byType(PbPhotoCard, skipOffstage: false).evaluate().length,
-      inInclusiveRange(1, 2),
-    );
+    expect(_pbCards().evaluate().length, inInclusiveRange(1, 2));
   });
 
   testWidgets('layar kecil dan teks besar: pager tidak meluber', (

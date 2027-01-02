@@ -9,6 +9,8 @@ import 'package:yukbadmin/features/pb/data/pb_models.dart';
 import 'package:yukbadmin/features/pb/data/pb_repository.dart';
 import 'package:yukbadmin/features/pb/state/providers.dart';
 import 'package:yukbadmin/features/manage/pages/location_field.dart';
+import 'package:yukbadmin/features/manage/pages/manage_shell.dart'
+    show sessionHeadline;
 import 'package:yukbadmin/main.dart';
 
 import 'test_helpers.dart';
@@ -43,6 +45,29 @@ const _pb = Pb(
 );
 
 void main() {
+  test('kepala sesi: jam boleh turun baris hanya kalau tahunnya tampil', () {
+    String headline(DateTime now) => sessionHeadline(
+      SessionEvent(
+        id: 's',
+        title: 'Latihan rutin',
+        start: DateTime(2026, 12, 28, 8),
+        durationMinutes: 180,
+        venue: 'GOR Uji',
+      ),
+      now,
+    );
+    const nb = '\u00A0';
+    expect(
+      headline(DateTime(2026, 12, 20)),
+      'Latihan rutin · Senin,${nb}28${nb}Des$nb·${nb}08.00',
+    );
+    // Dengan tahun, sebaris terlalu lebar untuk huruf dua kali lebih besar.
+    expect(
+      headline(DateTime(2027)),
+      'Latihan rutin · Senin,${nb}28${nb}Des${nb}2026$nb· 08.00',
+    );
+  });
+
   group('nomor WhatsApp', () {
     test('dinormalisasi ke format 62', () {
       expect(normalizeWhatsapp('0812 3456 7890'), '6281234567890');
@@ -343,13 +368,14 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Periksa data PB'), findsOneWidget);
-      expect(find.textContaining('Level D–B'), findsOneWidget);
+      expect(find.textContaining('Level D–B · kuota'), findsOneWidget);
       await tapVisible(tester, find.text('Daftarkan PB'));
 
       // Dashboard.
       expect(find.text('Mode Pengurus · Pemilik'), findsOneWidget);
       expect(find.text('PB Uji Coba'), findsOneWidget);
-      expect(find.text('Punya catatan member lama?'), findsOneWidget);
+      // Jadwal rutinnya sudah jadi sesi pertama, jadi itu yang tampil.
+      expect(find.text('Latihan berikutnya'), findsOneWidget);
 
       // Tambah member lewat tab Member.
       await tester.tap(find.text('Member').last);
@@ -367,7 +393,13 @@ void main() {
       await tester.tap(find.text('Jadwal'));
       await tester.pumpAndSettle();
       // Sesi pertama belum harinya, jadi dibuat satu untuk hari ini.
-      expect(find.text('Atur yang ikut'), findsOneWidget);
+      await tapVisible(tester, find.text('Buka sesi'));
+      expect(
+        find.widgetWithText(FilledButton, 'Atur yang ikut'),
+        findsOneWidget,
+      );
+      await tester.tap(find.byTooltip('Kembali'));
+      await tester.pumpAndSettle();
       ProviderScope.containerOf(tester.element(find.byType(YukBadminApp)))
           .read(manageProvider.notifier)
           .addEvent(
@@ -377,9 +409,11 @@ void main() {
             venue: 'GOR Uji',
           );
       await tester.pumpAndSettle();
+      // Sesi hari ini paling atas.
+      await tapVisible(tester, find.text('Buka sesi'));
       await tapVisible(tester, find.text('Catat kehadiran'));
       expect(find.text('Simpan 0 hadir'), findsOneWidget);
-      await tester.tap(find.text('Andi Pratama'));
+      await tester.tap(find.byKey(const ValueKey('baris-Andi Pratama')));
       await tester.pumpAndSettle();
       expect(find.text('Simpan 1 hadir'), findsOneWidget);
       await tester.tap(find.text('Simpan 1 hadir'));
@@ -428,7 +462,7 @@ void main() {
 
       container.read(routerProvider).go('/kelola/member');
       await tester.pumpAndSettle();
-      await tapVisible(tester, find.text('Impor dari catatan').first);
+      await tapVisible(tester, find.text('Impor catatan').first);
       await tester.tap(find.text('Baca catatan'));
       await tester.pumpAndSettle();
       expect(

@@ -42,12 +42,12 @@ void main() {
     c.read(sessionProvider.notifier).signInDemo();
     c.read(pendingPreferencesProvider.notifier).set(true);
     await tester.pumpAndSettle();
-    expect(find.text('Atur preferensi mainmu'), findsOneWidget);
+    expect(find.text('Atur preferensi main'), findsOneWidget);
 
     await tester.tap(find.text('Lewati'));
     await tester.pumpAndSettle();
     expect(c.read(pendingPreferencesProvider), isFalse);
-    expect(find.text('Atur preferensi mainmu'), findsNothing);
+    expect(find.text('Atur preferensi main'), findsNothing);
   });
 
   testWidgets('tombol Google di mode lokal menampilkan pesan', (tester) async {

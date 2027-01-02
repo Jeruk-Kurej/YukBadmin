@@ -251,18 +251,17 @@ void main() {
       );
     });
 
-    test('isi yang dilipat disebut', () {
-      expect(
-        noticeContents(
-          notices(
-            ManagerNews(
-              invites: [_invite],
-              answers: [_answer('Dimas', accepted: false)],
-            ),
-          ),
+    test('ajakan dan jawabannya masing-masing satu kabar', () {
+      final list = notices(
+        ManagerNews(
+          invites: [_invite],
+          answers: [_answer('Dimas', accepted: false)],
         ),
-        '1\u00A0ajakan jadi pengurus, 1\u00A0jawaban ajakan',
       );
+      expect(list.map((n) => n.kind), [
+        NoticeKind.managerInvite,
+        NoticeKind.managerAnswer,
+      ]);
     });
   });
 
@@ -449,31 +448,31 @@ void main() {
       final c = await start(tester, service: fake);
       await ownPb(c);
       await go(tester, c, '/kelola/pengurus');
-      expect(find.text('Kamu · Pemilik'), findsOneWidget);
+      expect(find.text('Pemilik'), findsWidgets);
       expect(find.textContaining('menekan Terima'), findsNothing);
 
       await tap(tester, find.text('Undang pengurus'));
-      expect(find.text('Hanya member yang sudah punya akun.'), findsOneWidget);
+      expect(
+        find.text('Undangannya muncul di Beranda mereka.'),
+        findsOneWidget,
+      );
       expect(find.text('Andi'), findsNothing);
       await tap(tester, inRow('Sari Dewi', 'Undang'));
       expect(fake.invited, [member(c, 'Sari Dewi').id]);
       // Tetap terbuka, jadi yang lain bisa sekalian diundang.
-      expect(inRow('Sari Dewi', 'Diundang'), findsOneWidget);
+      expect(
+        inRow('Sari Dewi', 'Menunggu jawaban').hitTestable(),
+        findsOneWidget,
+      );
       expect(inRow('Dimas', 'Undang'), findsOneWidget);
       expect(opened, isEmpty);
 
       c.read(routerProvider).pop();
       await tester.pumpAndSettle();
-      expect(find.text('Menunggu jawaban'), findsOneWidget);
-      // Pemilik tahu temannya harus ke mana.
-      expect(
-        find.text('Mereka tinggal menekan Terima di Beranda.'),
-        findsOneWidget,
-      );
-
-      // Yang sudah diundang tidak ditawarkan lagi.
+      expect(find.text('Menunggu jawaban').hitTestable(), findsOneWidget);
+      // Yang sudah diundang tidak bisa diundang lagi.
       await tap(tester, find.text('Undang pengurus'));
-      expect(row('Sari Dewi'), findsNothing);
+      expect(inRow('Sari Dewi', 'Undang').hitTestable(), findsNothing);
       expect(row('Dimas'), findsOneWidget);
     });
 
@@ -487,7 +486,7 @@ void main() {
       ];
       final before = rows();
       await tap(tester, inRow('Dimas', 'Undang'));
-      expect(inRow('Dimas', 'Diundang'), findsOneWidget);
+      expect(inRow('Dimas', 'Menunggu jawaban').hitTestable(), findsOneWidget);
       expect(rows(), before);
     });
 
@@ -574,10 +573,7 @@ void main() {
         ..extendPlusLocal(1, _now)
         ..addMember(name: 'Andi', type: MemberType.tetap);
       await go(tester, c, '/kelola/pengurus');
-      expect(
-        find.text('Baru kamu sendiri. Ajak rekan supaya lebih ringan.'),
-        findsOneWidget,
-      );
+      expect(find.text('Baru kamu sendiri.'), findsOneWidget);
       await tap(tester, find.text('Undang pengurus'));
       expect(find.text('Belum ada member yang punya akun'), findsOneWidget);
     });
@@ -718,8 +714,8 @@ void main() {
 
       await go(tester, c, '/kelola/pengurus');
       expect(find.text('Pak Hendra'), findsOneWidget);
-      expect(find.text('Kamu · Pengurus'), findsOneWidget);
-      expect(find.text('Menunggu jawaban'), findsOneWidget);
+      expect(find.text('Pengurus'), findsWidgets);
+      expect(find.text('Menunggu jawaban').hitTestable(), findsOneWidget);
       expect(find.text('Undang pengurus'), findsNothing);
       expect(find.text('Serahkan PB'), findsNothing);
       expect(find.byType(YbDeleteButton), findsNothing);
@@ -782,7 +778,10 @@ void main() {
         );
         await tap(tester, inRow('Sari Dewi', 'Undang'));
         expect(tester.takeException(), isNull);
-        expect(inRow('Sari Dewi', 'Diundang'), findsOneWidget);
+        expect(
+          inRow('Sari Dewi', 'Menunggu jawaban').hitTestable(),
+          findsOneWidget,
+        );
       });
     }
   });

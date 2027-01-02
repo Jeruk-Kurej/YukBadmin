@@ -15,7 +15,6 @@ import 'package:yukbadmin/features/manage/data/manage_models.dart';
 import 'package:yukbadmin/features/manage/state/manage_providers.dart';
 import 'package:yukbadmin/features/pb/data/pb_models.dart';
 import 'package:yukbadmin/features/pb/state/providers.dart';
-import 'package:yukbadmin/features/club/pages/session_ticket.dart';
 import 'package:yukbadmin/main.dart';
 
 /// Senin, 16 November 2026 pukul 10.00. Sesi PB Smash Surabaya berikutnya
@@ -101,8 +100,8 @@ void main() {
     c.read(routerProvider).push('/pb-ku');
     await tester.pumpAndSettle();
     expect(counting.reloads, 1);
-    // PB yang baru dibuat langsung muncul tanpa menutup app.
-    expect(find.textContaining('termasuk PB yang kamu urus'), findsOneWidget);
+    // Hanya satu PB, jadi langsung halaman PB itu.
+    expect(find.text('Info PB'), findsOneWidget);
   });
 
   group('keanggotaan contoh', () {
@@ -304,31 +303,12 @@ void main() {
       tester,
     ) async {
       final c = await start(tester);
-      // Jadwalmu: kalender mini memilih hari terdekat yang ada sesinya dan
-      // hanya menampilkan tiket hari itu.
-      final tickets = c.read(upcomingTicketsProvider);
-      final first = tickets.first.event.start;
-      final sameDay = tickets.where(
-        (t) =>
-            t.event.start.year == first.year &&
-            t.event.start.month == first.month &&
-            t.event.start.day == first.day,
-      );
-      expect(find.byType(SessionTicket), findsNWidgets(sameDay.length));
-      // Tiket Beranda tanpa tombol: seluruh tiket membuka PB-ku untuk
-      // menjawab ikut, lalu tiket menampilkan status tagihannya.
-      expect(find.text('8 ikut'), findsOneWidget);
-      expect(find.widgetWithText(FilledButton, 'Ikut'), findsNothing);
-      await tap(tester, find.byType(SessionTicket).first);
-      expect(find.byType(SessionTicket), findsNothing);
-      await tap(tester, find.text('Ikut sesi ini').first);
-
       final pbId = c.read(membershipProvider).single.pbId;
-      c.read(routerProvider).go('/beranda');
+      c.read(routerProvider).push('/pb-ku/$pbId');
       await tester.pumpAndSettle();
-      expect(find.text('9 ikut'), findsOneWidget);
-      expect(find.text('Bayar Rp150rb'), findsOneWidget);
-
+      await tap(tester, find.text('Ikut main').first);
+      c.read(routerProvider).pop();
+      await tester.pumpAndSettle();
       c.read(routerProvider).push('/pb-ku/$pbId');
       await tester.pumpAndSettle();
       // Ikut sesi berikutnya langsung menambah tagihan (bayar sebelum main):
@@ -339,9 +319,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('1 dari 2 sesi'), findsOneWidget);
       await tap(tester, find.text('Kirim bukti transfer'));
-      await tap(tester, find.text('Pilih dari galeri'));
-      expect(find.text('Bukti terkirim'), findsOneWidget);
-      await tap(tester, find.text('Oke'));
+      await tap(tester, find.text('Galeri'));
+      await tap(tester, find.text('Kirim bukti'));
       expect(find.text('Menunggu dicek'), findsOneWidget);
       final dues = c.read(membershipProvider).single.unpaidDues();
       expect(dues.first.$2.proof?.path, '/bukti-1.jpg');
@@ -373,9 +352,8 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Transfer BCA'), findsOneWidget);
-      expect(find.text('a.n. Hendra'), findsOneWidget);
-      expect(find.text('Atau bayar tunai, saat sesi.'), findsOneWidget);
+      expect(find.text('Transfer BCA a.n. Hendra'), findsOneWidget);
+      expect(find.text('Atau bayar tunai saat sesi.'), findsOneWidget);
       final text = tester.renderObject<RenderParagraph>(
         find.descendant(of: info, matching: find.byType(RichText)),
       );
@@ -437,14 +415,18 @@ void main() {
         await tester.pumpAndSettle();
         await tap(tester, find.text('Andi Pratama'));
         expect(find.text('Sebagai Andi'), findsOneWidget);
-        expect(find.text('1234567890\na.n. Bryan'), findsOneWidget);
-        await tap(tester, find.text('Ikut sesi ini'));
+        // Diperiksa di akhir, supaya alur cek bukti tetap teruji.
+        final ikutMain = find.text('Ikut main').evaluate().length;
+        c
+            .read(manageProvider.notifier)
+            .setRsvp(event.id, andi.id, Rsvp.ikut);
+        await tester.pumpAndSettle();
         expect(c.read(manageProvider).events.single.rsvps[andi.id], Rsvp.ikut);
 
         // Jadwal menampilkan jumlah konfirmasi, kehadiran sudah dicentang.
         c.read(routerProvider).go('/kelola/jadwal');
         await tester.pumpAndSettle();
-        expect(find.text('Konfirmasi: 1 ikut'), findsOneWidget);
+        expect(find.textContaining('1 pemain ikut'), findsOneWidget);
         c.read(routerProvider).push('/sesi/${event.id}/kehadiran');
         await tester.pumpAndSettle();
         expect(find.text('Simpan 1 hadir'), findsOneWidget);
@@ -483,6 +465,11 @@ void main() {
         due = c.read(manageProvider).events.single.dues[andi.id]!;
         expect(due.paid, isTrue);
         expect(find.text('Batalkan lunas'), findsOneWidget);
+        expect(
+          ikutMain,
+          0,
+          reason: 'pratinjau member hanya dibaca, tanpa tombol ikut',
+        );
       },
     );
 

@@ -41,6 +41,9 @@ Future<void> _section(
   Pb pb, [
   List<PublicMember> members = const [],
 ]) async {
+  tester.view.physicalSize = const Size(390, 1600);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
   await tester.pumpWidget(
     ProviderScope(
       key: UniqueKey(),
@@ -49,7 +52,14 @@ Future<void> _section(
       ],
       child: MaterialApp(
         home: Scaffold(
-          body: SingleChildScrollView(child: PublicMembersSection(pb: pb)),
+          body: SingleChildScrollView(
+            child: Column(
+              children: [
+                PbMembersBand(pb: pb),
+                PublicMembersGrid(pb: pb),
+              ],
+            ),
+          ),
         ),
       ),
     ),
@@ -58,34 +68,37 @@ Future<void> _section(
 }
 
 void main() {
-  testWidgets('jumlah member dan sisa tempat punya wadah sendiri', (
-    tester,
-  ) async {
+  testWidgets('jumlah member dan sisa tempat di bawah foto PB', (tester) async {
     await _section(tester, _pb());
-    final board = find.byType(YbCard);
-    for (final text in ['26 member', '4 tempat lagi']) {
-      expect(
-        find.descendant(of: board, matching: find.text(text)),
-        findsOneWidget,
-      );
-    }
-    expect(find.textContaining('hanya tampil kalau'), findsOneWidget);
+    expect(find.text('26 member · sisa 4 tempat'), findsOneWidget);
+    expect(find.textContaining('tampil kalau'), findsOneWidget);
+    await _section(tester, _pb(), const [
+      PublicMember(name: 'Andi Nugroho'),
+      PublicMember(name: 'Citra Indah'),
+    ]);
+    expect(
+      find.text('Andi, Citra, dan 24 member lain · sisa 4 tempat'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('PB penuh atau tutup tidak menjanjikan tempat', (tester) async {
     for (final pb in [_pb(count: 30), _pb(count: 31), _pb(open: false)]) {
       await _section(tester, pb);
-      expect(find.text('Slot penuh'), findsOneWidget);
-      expect(find.textContaining('tempat lagi'), findsNothing);
+      expect(find.textContaining('slot penuh'), findsOneWidget);
+      expect(find.textContaining('sisa'), findsNothing);
     }
   });
 
-  testWidgets('daftar publik dibagi per halaman, sisanya disebut jumlahnya', (
-    tester,
-  ) async {
+  testWidgets('dua baris wajah, sisanya di Lihat semua', (tester) async {
     await _section(tester, _pb(), [
-      for (var i = 1; i <= 12; i++) PublicMember(name: 'Pemain $i'),
+      for (var i = 1; i <= 12; i++) PublicMember(name: 'P$i Uji'),
     ]);
+    expect(find.text('P7'), findsOneWidget);
+    expect(find.text('P8'), findsNothing);
+    expect(find.text('+19'), findsOneWidget);
+    await tester.tap(find.text('Lihat semua'));
+    await tester.pumpAndSettle();
     expect(find.byType(YbListRow), findsNWidgets(10));
     expect(find.byType(YbPager), findsOneWidget);
     expect(
@@ -94,10 +107,10 @@ void main() {
     );
   });
 
-  testWidgets('semua profil tampil: tidak ada keterangan sisa', (tester) async {
+  testWidgets('semua profil tampil: tidak ada Lihat semua', (tester) async {
     await _section(tester, _pb(count: 1), const [PublicMember(name: 'Sinta')]);
-    expect(find.text('1 member'), findsOneWidget);
-    expect(find.textContaining('memilih'), findsNothing);
+    expect(find.text('Sinta · sisa 29 tempat'), findsOneWidget);
+    expect(find.text('Lihat semua'), findsNothing);
   });
 
   test('baris server membawa foto profil', () {

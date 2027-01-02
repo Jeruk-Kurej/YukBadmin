@@ -24,6 +24,10 @@ const _homeLine = 34.0;
 const _headless = {
   '/pb/:id': 'foto PB memenuhi bagian atas',
   '/produk/:id': 'foto produk memenuhi bagian atas',
+  '/toko/:id': 'foto toko memenuhi bagian atas',
+  '/admin/pb/:id': 'gambar sampul PB memenuhi bagian atas',
+  '/kelola/profil': 'foto sampul PB memenuhi bagian atas',
+  '/toko-saya/cari-pelanggan': 'kolom carinya sendiri yang jadi kepala',
 };
 
 /// Formulir memang polos supaya isiannya yang menonjol. Kartu dan daftar di
@@ -78,7 +82,7 @@ extension on PageWalk {
   }
 
   /// Halaman memakai salah satu kepala yang setema: kepala biru malam, hero,
-  /// perkenalan paket, atau kepala formulir.
+  /// judul besar halaman tab, perkenalan paket, atau kepala formulir.
   bool themed() => find
       .byWidgetPredicate(
         (w) =>
@@ -86,6 +90,7 @@ extension on PageWalk {
             w is YbNightBar ||
             w is YbArcHero ||
             w is YbFormHeader ||
+            w is YbPageTitle ||
             w is YbPaywall,
       )
       .evaluate()

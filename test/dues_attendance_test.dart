@@ -2,13 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yukbadmin/app/router.dart';
-import 'package:yukbadmin/core/widgets/yb_widgets.dart';
+import 'package:yukbadmin/core/widgets/court_scene.dart' show YbCourtEmpty;
 import 'package:yukbadmin/features/manage/data/manage_models.dart';
 import 'package:yukbadmin/features/manage/state/manage_providers.dart';
 import 'package:yukbadmin/features/pb/data/pb_models.dart' show MemberType;
 import 'package:yukbadmin/features/pb/data/pb_repository.dart';
 import 'package:yukbadmin/features/pb/state/providers.dart';
 import 'package:yukbadmin/main.dart';
+
+import 'test_helpers.dart';
 
 /// Iuran sesi sebelum kehadiran dicatat, dan daftar panjang per halaman.
 void main() {
@@ -73,11 +75,13 @@ void main() {
   }
 
   Future<void> tap(WidgetTester tester, Finder f) async {
-    await tester.ensureVisible(f);
-    await tester.pumpAndSettle();
+    await reveal(tester, f);
     await tester.tap(f);
     await tester.pumpAndSettle();
   }
+
+  // Nama di daftar kehadiran satu tulisan dengan jenis membernya.
+  Finder attendee(String name) => find.byKey(ValueKey('baris-$name'));
 
   group('sebelum kehadiran dicatat', () {
     for (final timing in DuesTiming.values) {
@@ -87,8 +91,9 @@ void main() {
         await start(tester, timing: timing);
         n.setRsvp(e, ids.first, Rsvp.tidak);
         await open(tester, 'iuran');
-        expect(find.byType(YbEmptyState), findsOneWidget);
-        expect(find.textContaining('Kehadiran belum dicatat'), findsOneWidget);
+        expect(find.byType(YbCourtEmpty), findsOneWidget);
+        expect(find.text('Belum ada yang ditagih'), findsOneWidget);
+        expect(find.textContaining('kehadirannya dicatat'), findsOneWidget);
         expect(find.textContaining('Belum bayar'), findsNothing);
         expect(find.textContaining('Tekan nominal'), findsNothing);
         expect(find.textContaining('Orang'), findsNothing);
@@ -105,9 +110,9 @@ void main() {
       n.setRsvp(e, ids[1], Rsvp.tidak);
       n.submitProof(e, ids[2], '/bukti.jpg');
       await open(tester, 'iuran');
-      expect(find.byType(YbEmptyState), findsNothing);
+      expect(find.byType(YbCourtEmpty), findsNothing);
       expect(find.text('Kehadiran belum dicatat'), findsOneWidget);
-      expect(find.text('Belum bayar (2)'), findsOneWidget);
+      expect(find.textContaining('2 belum bayar'), findsOneWidget);
       expect(find.text('Orang 01'), findsOneWidget);
       expect(find.text('Orang 02'), findsNothing);
       expect(find.text('Orang 03'), findsOneWidget);
@@ -121,11 +126,11 @@ void main() {
       n.setRsvp(e, ids[0], Rsvp.ikut);
       expect(event().dues, isEmpty);
       await open(tester, 'iuran');
-      expect(find.byType(YbEmptyState), findsOneWidget);
+      expect(find.byType(YbCourtEmpty), findsOneWidget);
 
       n.setDuesSystem(const DuesSystem());
       await tester.pumpAndSettle();
-      expect(find.text('Belum bayar (1)'), findsOneWidget);
+      expect(find.textContaining('1 belum bayar'), findsOneWidget);
       await tap(tester, find.text('Tandai lunas'));
       await tap(tester, find.text('Tunai'));
       expect(event().dues[ids[0]]!.paid, isTrue);
@@ -154,10 +159,10 @@ void main() {
     ) async {
       await start(tester);
       await open(tester, 'kehadiran');
-      await tap(tester, find.text('Orang 05'));
+      await tap(tester, attendee('Orang 05'));
       await tap(tester, find.text('Simpan 1 hadir'));
       expect(event().dues.keys, [ids[4]]);
-      expect(find.text('Belum bayar (1)'), findsOneWidget);
+      expect(find.textContaining('1 belum bayar'), findsOneWidget);
       expect(find.text('Orang 05'), findsOneWidget);
       expect(find.textContaining('Kehadiran belum dicatat'), findsNothing);
     });
@@ -200,7 +205,7 @@ void main() {
         await open(tester, 'iuran');
         final heights = {
           for (final b
-              in find.widgetWithText(OutlinedButton, 'Tandai lunas').evaluate())
+              in find.widgetWithText(FilledButton, 'Tandai lunas').evaluate())
             b.size!.height,
         };
         expect(heights, hasLength(1));
@@ -211,17 +216,20 @@ void main() {
   });
 
   group('kehadiran per halaman', () {
-    final marks = find.byType(YbAvatar);
+    final marks = find.byWidgetPredicate((w) {
+      final key = w.key;
+      return key is ValueKey<String> && key.value.startsWith('baris-');
+    });
 
     testWidgets('centang tetap ada saat pindah halaman', (tester) async {
       await start(tester);
       await open(tester, 'kehadiran');
       expect(marks, findsNWidgets(10));
-      await tap(tester, find.text('Orang 02'));
+      await tap(tester, attendee('Orang 02'));
       await tap(tester, find.byTooltip('Halaman berikutnya'));
-      expect(find.text('Orang 02'), findsNothing);
-      expect(find.text('Orang 11'), findsOneWidget);
-      await tap(tester, find.text('Orang 11'));
+      expect(attendee('Orang 02'), findsNothing);
+      expect(attendee('Orang 11'), findsOneWidget);
+      await tap(tester, attendee('Orang 11'));
       expect(find.text('Simpan 2 hadir'), findsOneWidget);
       await tap(tester, find.text('Simpan 2 hadir'));
       expect(event().attendees, {ids[1], ids[10]});
@@ -241,14 +249,14 @@ void main() {
       await open(tester, 'kehadiran');
       await tap(tester, find.byTooltip('Halaman berikutnya'));
       await tap(tester, find.byTooltip('Halaman berikutnya'));
-      expect(find.text('Orang 26'), findsOneWidget);
+      expect(attendee('Orang 26'), findsOneWidget);
       final search = find.byType(TextField).first;
       await tester.ensureVisible(search);
       await tester.pumpAndSettle();
       await tester.enterText(search, 'orang');
       await tester.pumpAndSettle();
-      expect(find.text('Orang 01'), findsOneWidget);
-      expect(find.text('Orang 26'), findsNothing);
+      expect(attendee('Orang 01'), findsOneWidget);
+      expect(attendee('Orang 26'), findsNothing);
     });
 
     testWidgets('pindah halaman memperlihatkan daftar dari awal, juga di '
@@ -259,12 +267,12 @@ void main() {
       await tap(tester, find.byTooltip('Halaman berikutnya'));
       // Judul daftarnya utuh di bawah bilah judul yang menempel di atas.
       expect(tester.getTopLeft(find.text('Pilih semua')).dy, greaterThan(56));
-      expect(find.text('Orang 11').hitTestable(), findsOneWidget);
+      expect(attendee('Orang 11').hitTestable(), findsOneWidget);
       // Yang sudah menjawab tidak lebih tinggi dari yang belum.
       final rows = {
         for (var i = 11; i < 20; i++)
-          tester.getTopLeft(find.text('Orang ${i + 1}')).dy -
-              tester.getTopLeft(find.text('Orang $i')).dy,
+          tester.getTopLeft(attendee('Orang ${i + 1}')).dy -
+              tester.getTopLeft(attendee('Orang $i')).dy,
       };
       expect({for (final h in rows) h.round()}, hasLength(1));
       expect(tester.takeException(), isNull);
@@ -276,12 +284,18 @@ void main() {
     n.saveAttendance(e, ids.take(12).toSet());
     await open(tester, 'pengingat');
     expect(find.text('12 penerima'), findsOneWidget);
-    final copy = find.byTooltip(RegExp('^Salin pesan untuk '));
-    expect(copy, findsNWidgets(10));
+    final rows = find.byWidgetPredicate((w) {
+      final key = w.key;
+      return key is ValueKey<String> && key.value.startsWith('penerima-');
+    });
+    expect(rows, findsNWidgets(10));
     await tap(tester, find.byTooltip('Halaman berikutnya'));
-    expect(copy, findsNWidgets(2));
+    expect(rows, findsNWidgets(2));
     expect(tester.getTopLeft(find.text('12 penerima')).dy, greaterThan(56));
-    expect(find.text('Orang 11').hitTestable(), findsOneWidget);
+    expect(
+      find.descendant(of: rows, matching: find.text('Orang 11')).hitTestable(),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
   });
 }

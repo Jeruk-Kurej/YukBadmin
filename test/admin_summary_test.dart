@@ -164,7 +164,7 @@ void main() {
       final c = await start(tester);
       c.read(routerProvider).go('/admin/akun');
       await tester.pumpAndSettle();
-      expect(find.text('Ringkasan Desember 2026'), findsOneWidget);
+      expect(find.text('Pemasukan Desember 2026'), findsOneWidget);
       expect(find.text('Belum ada pemasukan bulan ini.'), findsOneWidget);
       expect(find.textContaining('Mode demo'), findsOneWidget);
 
@@ -177,15 +177,23 @@ void main() {
           .start(PaymentKind.promosiLomba, lomba.id);
       await c.read(competitionsProvider.notifier).confirmPaid(lomba.id);
       await tester.pumpAndSettle();
-      expect(find.text('Rp25.000'), findsOneWidget);
+      expect(find.bySemanticsLabel('Rp25.000'), findsOneWidget);
+      expect(find.text('1 pembayaran baru hari ini.'), findsOneWidget);
 
       await tester.ensureVisible(find.text('Riwayat pembayaran'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Riwayat pembayaran'));
       await tester.pumpAndSettle();
       expect(find.text('Lomba Bayar'), findsOneWidget);
-      expect(find.text('Lunas'), findsOneWidget);
-      expect(find.textContaining('demo'), findsOneWidget);
+      expect(find.text('Hari ini'), findsOneWidget);
+      expect(find.text('25rb'), findsOneWidget);
+      // Yang lunas tidak diberi label lagi.
+      expect(find.text('Lunas'), findsNothing);
+      expect(find.text('Promosi lomba · demo'), findsOneWidget);
+      // Barisnya membuka lombanya.
+      await tester.tap(find.text('Lomba Bayar'));
+      await tester.pumpAndSettle();
+      expect(find.text('Ubah lomba'), findsOneWidget);
     });
 
     testWidgets('Riwayat pembayaran kosong', (tester) async {
