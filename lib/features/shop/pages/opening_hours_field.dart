@@ -123,7 +123,7 @@ class _OpeningHoursFieldState extends State<OpeningHoursField> {
                 Expanded(
                   child: _SharedTime(
                     key: const ValueKey('buka-semua'),
-                    label: 'Jam buka',
+                    label: 'Buka',
                     minutes: _shared.open,
                     onTap: () => _pickShared(open: true),
                   ),
@@ -132,7 +132,7 @@ class _OpeningHoursFieldState extends State<OpeningHoursField> {
                 Expanded(
                   child: _SharedTime(
                     key: const ValueKey('tutup-semua'),
-                    label: 'Jam tutup',
+                    label: 'Tutup',
                     minutes: _shared.close,
                     onTap: () => _pickShared(open: false),
                   ),
@@ -180,17 +180,13 @@ class _SharedTime extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return YbCard(
-      look: YbCardLook.soft,
       onTap: onTap,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(label, style: YbText.body(size: 13, color: YbColors.muted)),
-          Text(
-            formatClock(minutes),
-            style: YbText.body(size: 20, weight: FontWeight.w700),
-          ),
+          Text(formatClock(minutes), style: YbText.score(size: 30)),
         ],
       ),
     );

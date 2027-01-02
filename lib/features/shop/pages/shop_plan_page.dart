@@ -4,8 +4,10 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
 import '../../../core/data/local_store.dart';
-import '../../../core/widgets/covers.dart';
+import '../../../core/widgets/court_scene.dart' show YbNetStrip;
 import '../../../core/widgets/discard_guard.dart';
+import '../../../core/widgets/money.dart';
+import '../../../core/widgets/plan_table.dart';
 import '../../../core/widgets/select_mark.dart';
 import '../../../core/widgets/yb_brand.dart' show YbNightHeader, YbNightLayout;
 import '../../../core/widgets/yb_widgets.dart';
@@ -20,6 +22,7 @@ import '../../moderation/pages/close_shop_page.dart' show ShopStanding;
 import '../../pb/state/providers.dart' show accountCacheKey;
 import '../../payment/payment.dart' show PaymentKind;
 import '../../payment/purchase_channel.dart';
+import '../data/customer_models.dart' show freeServicesPerMonth;
 import '../data/shop_offer.dart';
 import 'subscription_card.dart';
 
@@ -71,6 +74,17 @@ bool showShopPaywall(OwnShopState own, DateTime now) {
   return !shop.isSubscribed(now);
 }
 
+/// Membuka halaman yang cocok dengan keadaan tokonya: pengajuan yang ditolak,
+/// perkenalan paket, atau Paket toko.
+void openShopPlan(BuildContext context, OwnShopState own, DateTime now) =>
+    context.push(
+      own.shop?.status == ShopStatus.ditolak
+          ? '/toko-saya/pengajuan'
+          : showShopPaywall(own, now)
+          ? '/toko-saya/kenalan'
+          : '/toko-saya/paket',
+    );
+
 /// Baris "Paket toko" yang membuka halaman Paket toko.
 class ShopPlanRow extends ConsumerWidget {
   const ShopPlanRow({super.key});
@@ -102,8 +116,7 @@ class ShopPlanRow extends ConsumerWidget {
               ],
             )
           : null,
-      onTap: () =>
-          context.push(intro ? '/toko-saya/kenalan' : '/toko-saya/paket'),
+      onTap: () => openShopPlan(context, own, now),
     );
   }
 }
@@ -135,30 +148,27 @@ class ShopPlanPage extends ConsumerWidget {
         ),
         body: Builder(
           builder: (context) => ListView(
-            padding: EdgeInsets.fromLTRB(16, 0, 16, ybScrollBottom(context)),
+            padding: EdgeInsets.only(bottom: ybScrollBottom(context)),
             children: [
-              if (shop == null)
-                const ShopUnavailable()
-              else ...[
-                const ShopStanding(),
-                if (shop.status == ShopStatus.menungguTinjauan &&
-                    own.offers.isEmpty) ...[
-                  const YbEmptyState(
-                    look: YbCardLook.edged,
-                    icon: Icons.local_offer_outlined,
-                    title: 'Pengajuan sedang ditinjau',
-                    message:
-                        'Belum ada penawaran. Tim YukBadmin akan menghubungimu '
-                        'lewat WhatsApp.',
-                  ),
-                  const SizedBox(height: 28),
-                ] else
-                  const ShopSubscriptionCard(),
-                if (shop.status != ShopStatus.ditolak &&
-                    !hidden &&
-                    shop.deleteAt == null)
-                  const _PlanRequest(),
-              ],
+              if (running) const YbNetStrip(),
+              Padding(
+                padding: EdgeInsets.fromLTRB(20, running ? 14 : 20, 20, 0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (shop == null)
+                      const ShopUnavailable()
+                    else ...[
+                      const ShopStanding(),
+                      const ShopSubscriptionCard(),
+                      if (shop.status != ShopStatus.ditolak &&
+                          !hidden &&
+                          shop.deleteAt == null)
+                        const _PlanRequest(),
+                    ],
+                  ],
+                ),
+              ),
             ],
           ),
         ),
@@ -167,8 +177,8 @@ class ShopPlanPage extends ConsumerWidget {
   }
 }
 
-/// Paket yang sedang berlaku, di kepala halaman: namanya, sampai kapan, dan
-/// raknya.
+/// Paket yang sedang berlaku, di kepala halaman: sisa harinya dan berapa
+/// tempat produk yang sudah terisi.
 class _RunningPlan extends StatelessWidget {
   const _RunningPlan({required this.own, required this.now});
 
@@ -184,50 +194,37 @@ class _RunningPlan extends StatelessWidget {
     final left = until == null
         ? 0
         : (until.difference(now).inHours / 24).ceil();
-    final shown = own.products.take(shop.maxProducts).toList();
-    final stored = own.products.length - shown.length;
-    final soft = YbColors.onNight.withValues(alpha: 0.82);
+    final shown = own.products.length.clamp(0, shop.maxProducts);
+    final stored = own.products.length - shown;
+    final small = YbText.body(size: 14, color: YbBrand.nightMuted);
+    final name = paid == null ? 'Paket aktif' : 'Paket ${paid.plan.label}';
+    final trial = paid != null && isTrialOffer(paid);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SizedBox(height: 6),
-        Wrap(
-          spacing: 10,
-          runSpacing: 6,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            Text(
-              paid == null ? 'Paket aktif' : 'Paket ${paid.plan.label}',
-              style: YbText.hero(size: 32, color: YbColors.onNight),
-            ),
-            if (paid != null && isTrialOffer(paid))
-              const YbTag('Masa coba', tone: YbTagTone.accent),
-          ],
-        ),
-        if (until != null) ...[
-          const SizedBox(height: 4),
-          Text(
-            'Berlaku sampai ${formatLongDate(until)}'
-            '${left > 0 ? ' · $left\u00A0hari\u00A0lagi' : ''}',
-            textAlign: TextAlign.start,
-            style: YbText.body(color: soft),
-          ),
-        ],
-        const SizedBox(height: 18),
-        _Shelf(products: shown, limit: shop.maxProducts),
-        const SizedBox(height: 12),
         Text(
-          '${shown.length} dari ${shop.maxProducts} produk tampil di '
-          'Perlengkapan',
+          until == null
+              ? name
+              : '$name${trial ? ', masa coba' : ''} sampai '
+                    '${formatLongDate(until)}',
           textAlign: TextAlign.start,
-          style: YbText.body(weight: FontWeight.w600, color: YbColors.onNight),
+          style: small,
+        ),
+        if (left > 0) YbBigCount(left, 'hari lagi', color: YbColors.accent),
+        const SizedBox(height: 12),
+        _Slots(filled: shown, total: shop.maxProducts),
+        const SizedBox(height: 10),
+        Text(
+          '$shown dari ${shop.maxProducts} produk tampil di Perlengkapan',
+          textAlign: TextAlign.start,
+          style: small.copyWith(fontSize: 13),
         ),
         if (stored > 0) ...[
           const SizedBox(height: 2),
           Text(
             '$stored produk lainnya tersimpan, tetapi belum tampil.',
             textAlign: TextAlign.start,
-            style: YbText.body(size: 14, color: YbPalette.dark.warning),
+            style: YbText.body(size: 13, color: YbBrand.dueLate),
           ),
         ],
       ],
@@ -235,84 +232,44 @@ class _RunningPlan extends StatelessWidget {
   }
 }
 
-/// Rak toko: satu tempat untuk tiap produk yang boleh tampil. Tempat yang
-/// terisi memakai gambar produknya, sisanya masih kosong.
-class _Shelf extends StatelessWidget {
-  const _Shelf({required this.products, required this.limit});
+/// Satu kotak tegak untuk tiap produk yang boleh tampil; yang terisi limau.
+class _Slots extends StatelessWidget {
+  const _Slots({required this.filled, required this.total});
 
-  final List<Product> products;
-  final int limit;
+  final int filled;
+  final int total;
 
-  /// Paling banyak tiga papan. Kesepakatan khusus yang lebih besar diringkas
-  /// jadi "+N" di tempat terakhir.
-  static const _boards = 3;
+  /// Lebih dari ini kotaknya terlalu tipis, jadi dibagi dua baris.
+  static const _perRow = 25;
 
   @override
   Widget build(BuildContext context) {
-    final perBoard = limit <= 10 ? 5 : 9;
-    final places = limit.clamp(0, perBoard * _boards);
-    final rest = limit - places;
-    Widget place(int i) {
-      if (rest > 0 && i == places - 1) {
-        return Center(
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              '+${rest + 1}',
-              style: YbText.body(
-                size: 13,
-                weight: FontWeight.w700,
-                color: YbColors.onNight,
-              ),
-            ),
-          ),
-        );
-      }
-      final radius = BorderRadius.circular(perBoard == 5 ? YbRadius.sm : 5);
-      if (i < products.length) {
-        return ClipRRect(
-          borderRadius: radius,
-          child: ProductImage(product: products[i], thumb: true),
-        );
-      }
-      return DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: radius,
-          border: Border.all(color: YbColors.onNight.withValues(alpha: 0.32)),
-        ),
-      );
-    }
-
+    final rows = (total / _perRow).ceil().clamp(1, 4);
+    final columns = total < _perRow ? total : _perRow;
     return ExcludeSemantics(
       child: Column(
+        spacing: 4,
         children: [
-          for (var start = 0; start < places; start += perBoard) ...[
-            if (start > 0) const SizedBox(height: 12),
+          for (var r = 0; r < rows; r++)
             Row(
+              spacing: 3,
               children: [
-                for (var i = start; i < start + perBoard; i++)
+                for (var i = r * columns; i < (r + 1) * columns; i++)
                   Expanded(
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: perBoard == 5 ? 5 : 3,
-                      ),
-                      child: AspectRatio(
-                        aspectRatio: perBoard == 5 ? 1.2 : 1,
-                        child: i < places ? place(i) : null,
+                    child: Container(
+                      height: rows > 1 ? 14 : 24,
+                      decoration: BoxDecoration(
+                        color: i < filled
+                            ? YbColors.accent
+                            : i < total
+                            ? YbBrand.nightPending
+                            : null,
+                        borderRadius: BorderRadius.circular(3),
                       ),
                     ),
                   ),
               ],
             ),
-            const SizedBox(height: 4),
-            Container(
-              height: 4,
-              decoration: BoxDecoration(
-                color: YbColors.onNight.withValues(alpha: 0.5),
-                borderRadius: BorderRadius.circular(YbRadius.pill),
-              ),
-            ),
-          ],
         ],
       ),
     );
@@ -378,7 +335,6 @@ class ShopUnavailable extends ConsumerWidget {
       );
     }
     return YbEmptyState(
-      look: YbCardLook.edged,
       icon: Icons.cloud_off_outlined,
       title: 'Data toko belum termuat',
       message: 'Periksa koneksi internetmu, lalu coba lagi.',
@@ -632,39 +588,48 @@ class _PlanRequestState extends ConsumerState<_PlanRequest> {
     final paid = active ? latestPaidOffer(own.offers) : null;
     // Masa coba belum dibayar, jadi paket yang sama masih bisa diminta.
     final current = paid == null || isTrialOffer(paid) ? null : paid.plan;
+    // Paket di atas yang sekarang, yang paling sering dituju.
+    final next = switch (paid?.plan) {
+      ShopPlan.basic => ShopPlan.plus,
+      ShopPlan.plus => ShopPlan.pro,
+      _ => null,
+    };
+    final pro = own.offers.any(
+      (o) => o.status == OfferStatus.lunas && o.plan == ShopPlan.pro,
+    );
+    final small = YbText.body(size: 13, color: YbColors.muted);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Selagi ada penawaran yang menunggu dibayar, daftar paket tidak
+        // Selagi ada penawaran yang menunggu dibayar, tabelnya tidak
         // ditampilkan supaya tidak berebut perhatian.
         if (own.teamOffer(now) == null) ...[
-          YbSectionTitle(active ? 'Butuh tempat lebih?' : 'Pilihan paket'),
-          const SizedBox(height: 10),
-          YbGroup(
-            look: YbCardLook.edged,
+          Row(
             children: [
-              for (final plan in _plans)
-                _PlanRow(
-                  plan: plan,
-                  current: plan == current,
-                  onTap: _busy || plan == current
-                      ? null
-                      : () => _ask(current, plan),
-                ),
+              const Expanded(child: YbSectionTitle('Beda tiap paket')),
+              Text('per bulan', style: small),
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 10),
+          const _PlanTable(),
+          const SizedBox(height: 18),
         ],
-        OutlinedButton.icon(
-          onPressed: _busy ? null : () => _ask(current),
-          icon: const Icon(Icons.swap_horiz_rounded, size: 20),
-          label: Text(active ? 'Minta ganti paket' : 'Minta paket'),
+        OutlinedButton(
+          onPressed: _busy ? null : () => _ask(current, next),
+          child: Text(
+            next != null
+                ? 'Minta ganti ke ${next.label}'
+                : active
+                ? 'Minta ganti paket'
+                : 'Minta paket',
+          ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 10),
         Text(
-          'Tim YukBadmin membalas dengan penawaran. Harga akhir mengikuti '
-          'penawaran itu.',
-          style: YbText.body(size: 13, color: YbColors.muted),
+          pro || paid?.plan == ShopPlan.plus
+              ? 'Turun dari Pro? Catatan lama tetap bisa dilihat.'
+              : 'Tim YukBadmin membalas dengan penawaran.',
+          style: small,
         ),
       ],
     );
@@ -674,72 +639,41 @@ class _PlanRequestState extends ConsumerState<_PlanRequest> {
 /// Paket yang bisa diminta sendiri, dari yang paling kecil.
 const _plans = [ShopPlan.basic, ShopPlan.plus, ShopPlan.pro];
 
-/// Satu paket di daftar: berapa produk yang boleh tampil dan harganya.
-class _PlanRow extends StatelessWidget {
-  const _PlanRow({
-    required this.plan,
-    required this.current,
-    required this.onTap,
-  });
+/// Isi tiap paket toko.
+class _PlanTable extends StatelessWidget {
+  const _PlanTable();
 
-  final ShopPlan plan;
-  final bool current;
-  final VoidCallback? onTap;
+  static const _quota = '$freeServicesPerMonth';
 
   @override
-  Widget build(BuildContext context) => InkWell(
-    onTap: onTap,
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 4,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Text(plan.label, style: YbText.display(size: 18)),
-                    if (current) const YbTag('Paketmu'),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                _Places(
-                  plan.maxProducts,
-                  color: current ? YbColors.primary : YbColors.control,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  '${plan.maxProducts} produk · '
-                  '${formatRupiahShort(plan.monthlyPrice)} per bulan',
-                  style: YbText.body(size: 14, color: YbColors.muted),
-                ),
-                Text(
-                  plan.stats,
-                  style: YbText.body(size: 14, color: YbColors.muted),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          // Tempat panahnya tetap ada di paket yang sedang dipakai, supaya
-          // deret kotaknya bisa dibandingkan lurus.
-          SizedBox(
-            width: 22,
-            child: onTap == null
-                ? null
-                : Icon(
-                    Icons.chevron_right_rounded,
-                    color: YbColors.muted,
-                    size: 22,
-                  ),
-          ),
-        ],
+  Widget build(BuildContext context) => PlanTable(
+    columns: [
+      for (final p in _plans)
+        (name: p.label, price: '${p.monthlyPrice ~/ 1000}rb'),
+    ],
+    rows: [
+      (
+        label: 'Produk tampil',
+        values: [for (final p in _plans) '${p.maxProducts}'],
       ),
-    ),
+      (label: 'Jumlah pengunjung', values: const [planYes, planYes, planYes]),
+      for (final label in const [
+        'Grafik, terlaris, dan asal pengunjung',
+        'Nama peminat',
+        'Saran dari statistik',
+      ])
+        (label: label, values: const [null, planYes, planYes]),
+      (
+        label: 'Catat servis per bulan',
+        values: const [_quota, _quota, 'Bebas'],
+      ),
+      for (final label in const [
+        'Riwayat pelanggan',
+        'Waktunya ganti',
+        'Tunggu stok',
+      ])
+        (label: label, values: const [null, null, planYes]),
+    ],
   );
 }
 
@@ -791,7 +725,7 @@ class _PlanRequestSheetState extends State<_PlanRequestSheet> {
       child: SafeArea(
         top: false,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

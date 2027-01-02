@@ -11,6 +11,9 @@ abstract interface class StatsRepository {
   /// Tayangan berkelompok; server menolak lebih dari 50 baris per panggilan.
   Future<void> impressions(List<({String productId, StatSource source})> rows);
 
+  /// Halaman toko dibuka pemain.
+  Future<void> visit(String shopId);
+
   Future<ShopStats> stats(String shopId);
 
   Future<List<Interested>> interested(String shopId);
@@ -44,6 +47,10 @@ class SupabaseStatsRepository implements StatsRepository {
       ],
     },
   );
+
+  @override
+  Future<void> visit(String shopId) =>
+      client.rpc('record_shop_visit', params: {'p_shop': shopId});
 
   @override
   Future<ShopStats> stats(String shopId) async {

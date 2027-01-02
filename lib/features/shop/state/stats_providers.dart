@@ -52,6 +52,13 @@ class StatsRecorder {
   void contact(String productId, StatSource source) =>
       _send(productId, StatKind.kontak, source);
 
+  /// Halaman toko dibuka.
+  void visit(String shopId) {
+    final repo = _repo;
+    if (repo == null) return;
+    unawaited(_quiet(() => repo.visit(shopId)));
+  }
+
   void _send(String productId, StatKind kind, StatSource source) {
     final repo = _repo;
     if (repo == null) return;

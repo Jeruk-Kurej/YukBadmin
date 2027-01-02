@@ -1,18 +1,22 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/data/load_state.dart';
 import '../../../app/theme.dart';
+import '../../../core/data/load_state.dart';
 import '../../../core/widgets/bar_chart.dart';
+import '../../../core/widgets/court_scene.dart';
 import '../../../core/widgets/fit_text.dart';
+import '../../../core/widgets/money.dart';
+import '../../../core/widgets/offline.dart';
 import '../../../core/widgets/yb_brand.dart' show YbNightHeader, YbNightLayout;
 import '../../../core/widgets/yb_widgets.dart';
 import '../../competition/data/competition_models.dart' show shortDate;
 import '../../gear/state/gear_providers.dart';
+import '../../manage/data/manage_models.dart' show initialsOf;
 import '../../manage/state/manage_providers.dart' show nowProvider;
+import '../data/shop_advice.dart';
+import '../data/shop_offer.dart' show ShopPlan;
 import '../data/stats_models.dart';
 import '../state/stats_providers.dart';
 import 'shop_plan_page.dart' show ShopUnavailable;
@@ -32,8 +36,8 @@ class ShopStatsRow extends StatelessWidget {
   }
 }
 
-/// Statistik Pengunjung toko: berapa kali produk terlihat, dibuka, dan
-/// berapa kali tombol WhatsApp ditekan dalam 30 hari terakhir.
+/// Statistik Pengunjung toko: berapa kali produk terlihat, halaman toko dan
+/// produknya dibuka, dan tombol WhatsApp ditekan dalam 30 hari terakhir.
 class ShopStatsPage extends ConsumerWidget {
   const ShopStatsPage({super.key});
 
@@ -41,73 +45,85 @@ class ShopStatsPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final shop = ref.watch(ownShopProvider.select((s) => s.shop));
     final repo = ref.watch(statsRepositoryProvider);
-    final stats = shop == null || repo == null
+    final async = shop == null || repo == null
         ? null
-        : ref.watch(shopStatsProvider(shop.id)).value;
+        : ref.watch(shopStatsProvider(shop.id)).orFailed;
+    final stats = async?.value;
     return Scaffold(
       body: YbNightLayout(
         header: YbNightHeader(
           title: 'Statistik pengunjung',
-          bottom: stats == null || stats.isEmpty
-              ? const Text('30 hari terakhir')
-              : _Funnel(stats: stats),
+          bottom: stats == null || stats.isEmpty ? null : _Visits(stats),
         ),
-        body: Builder(
-          builder: (context) => ListView(
-            padding: EdgeInsets.fromLTRB(16, 0, 16, ybScrollBottom(context)),
-            children: [
-              if (shop == null)
-                const ShopUnavailable()
-              else if (repo == null)
-                const YbEmptyState(
-                  look: YbCardLook.edged,
-                  icon: Icons.cloud_off_outlined,
-                  title: 'Statistik butuh server',
-                  message:
-                      'Statistik butuh koneksi ke server dan tidak tersedia '
-                      'di mode lokal.',
-                )
-              else
-                _StatsBody(shopId: shop.id),
-            ],
-          ),
-        ),
+        body: shop == null
+            ? ListView(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                children: const [ShopUnavailable()],
+              )
+            : async == null
+            ? const YbCourtEmpty(
+                title: 'Statistik butuh server',
+                message:
+                    'Statistik butuh koneksi ke server dan tidak tersedia di '
+                    'mode lokal.',
+              )
+            : async.when(
+                loading: () => const Center(child: YbLoading()),
+                error: (_, _) => YbOffline(
+                  title: 'Statistik belum termuat',
+                  onRetry: () => ref.invalidate(shopStatsProvider(shop.id)),
+                ),
+                data: (s) => s.isEmpty
+                    ? const YbCourtEmpty(
+                        title: 'Belum ada kunjungan',
+                        message:
+                            'Angka muncul setelah pemain melihat atau membuka '
+                            'produkmu di YukBadmin.',
+                      )
+                    : Builder(
+                        builder: (context) => ListView(
+                          padding: EdgeInsets.fromLTRB(
+                            20,
+                            20,
+                            20,
+                            ybScrollBottom(context),
+                          ),
+                          children: [_StatsContent(shopId: shop.id, stats: s)],
+                        ),
+                      ),
+              ),
       ),
     );
   }
 }
 
-class _StatsBody extends ConsumerWidget {
-  const _StatsBody({required this.shopId});
+/// Angka besar di kepala: berapa kali halaman toko dibuka. Server lama belum
+/// mencatatnya, jadi dipakai kali produk dibuka.
+class _Visits extends StatelessWidget {
+  const _Visits(this.stats);
 
-  final String shopId;
+  final ShopStats stats;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final stats = ref.watch(shopStatsProvider(shopId));
-    return stats.orFailed.when(
-      loading: () => const Padding(
-        padding: EdgeInsets.symmetric(vertical: 48),
-        child: Center(child: YbLoading()),
-      ),
-      error: (_, _) => YbEmptyState(
-        look: YbCardLook.edged,
-        icon: Icons.cloud_off_outlined,
-        title: 'Statistik belum termuat',
-        message: 'Periksa koneksi internetmu, lalu coba lagi.',
-        actionLabel: 'Coba lagi',
-        onAction: () => ref.invalidate(shopStatsProvider(shopId)),
-      ),
-      data: (s) => s.isEmpty
-          ? const YbEmptyState(
-              look: YbCardLook.edged,
-              icon: Icons.insights_outlined,
-              title: 'Belum ada kunjungan',
-              message:
-                  'Angka muncul setelah pemain melihat atau membuka produkmu '
-                  'di YukBadmin.',
-            )
-          : _StatsContent(shopId: shopId, stats: s),
+  Widget build(BuildContext context) {
+    final small = YbText.body(size: 14, color: YbBrand.nightMuted);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          '${stats.visits == null ? 'Produk' : 'Halaman toko'} dibuka, 30 hari '
+          'terakhir',
+          textAlign: TextAlign.start,
+          style: small,
+        ),
+        YbBigCount(stats.visits ?? stats.taps, 'kali', color: YbColors.accent),
+        const SizedBox(height: 4),
+        Text(
+          'Kunjunganmu sendiri tidak dihitung.',
+          textAlign: TextAlign.start,
+          style: small.copyWith(fontSize: 13),
+        ),
+      ],
     );
   }
 }
@@ -120,103 +136,310 @@ class _StatsContent extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final products = ref.watch(ownShopProvider.select((s) => s.products));
+    final basic = stats.level == StatsLevel.basic;
+    final advice = basic ? const <ShopAdvice>[] : shopAdvice(stats, products);
+    const gap = SizedBox(height: 28);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (stats.weekly.isNotEmpty) ...[
-          _Weeks(weekly: stats.weekly, now: ref.watch(nowProvider)()),
-          const SizedBox(height: 28),
-        ],
-        if (stats.topProducts.isNotEmpty) ...[
-          const YbSectionTitle('Produk paling sering dibuka'),
+        const YbSectionTitle('Dari dilihat sampai ditanya'),
+        const SizedBox(height: 8),
+        _Funnel(stats: stats),
+        const SizedBox(height: 24),
+        if (basic)
+          const _PlusCard()
+        else ...[
+          YbSectionTitle(
+            'Saran',
+            action: advice.length > 1 ? 'Lihat ${advice.length} saran' : null,
+            onAction: () => context.push('/toko-saya/saran'),
+          ),
           const SizedBox(height: 10),
-          _CountTable(
-            head: 'Produk',
-            rows: [
-              for (final p in stats.topProducts)
-                (name: p.name, taps: p.taps, contacts: p.contacts),
-            ],
-          ),
-          const SizedBox(height: 28),
+          if (advice.isEmpty)
+            Text(
+              stats.taps < minTapsForAdvice
+                  ? 'Saran muncul setelah produk dibuka $minTapsForAdvice kali.'
+                  : 'Belum ada yang perlu diubah.',
+              style: YbText.body(size: 14, color: YbColors.muted),
+            )
+          else
+            AdviceCard(advice.first, first: true),
+          if (stats.weekly.isNotEmpty) ...[
+            gap,
+            _Weeks(weekly: stats.weekly, now: ref.watch(nowProvider)()),
+          ],
+          if (stats.topProducts.isNotEmpty) ...[
+            gap,
+            const YbSectionTitle('Produk paling sering dibuka'),
+            const SizedBox(height: 4),
+            YbFlatList(
+              children: [
+                for (final p in stats.topProducts)
+                  _CountRow(
+                    title: p.name,
+                    subtitle: 'WhatsApp ${_count(p.contacts)} kali',
+                    count: p.taps,
+                  ),
+              ],
+            ),
+          ],
+          if (stats.sources.isNotEmpty) ...[
+            gap,
+            const YbSectionTitle('Produk dibuka dari'),
+            const SizedBox(height: 4),
+            YbFlatList(
+              children: [
+                for (final MapEntry(key: source, value: count)
+                    in stats.sources.entries)
+                  _CountRow(title: source.label, count: count),
+              ],
+            ),
+          ],
+          gap,
+          _Interested(shopId: shopId),
         ],
-        if (stats.sources.isNotEmpty) ...[
-          const YbSectionTitle('Produk dibuka dari'),
-          const SizedBox(height: 10),
-          _Sources(stats.sources),
-          const SizedBox(height: 28),
-        ],
-        switch (stats.level) {
-          StatsLevel.basic => _MoreStats(
-            title: 'Statistik lengkap ada di Plus',
-            points: const [
-              'Produk yang paling sering dibuka',
-              'Grafik per minggu dan perkiraannya',
-              'Pengunjung datang dari mana',
-            ],
-          ),
-          StatsLevel.plus => _MoreStats(
-            title: 'Nama peminat ada di Pro',
-            points: const ['Pemain yang mengizinkan namanya dilihat toko'],
-          ),
-          StatsLevel.pro => Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const YbSectionTitle('Peminat'),
-              const SizedBox(height: 4),
-              _Interested(shopId: shopId),
-            ],
-          ),
-        },
       ],
     );
   }
 }
 
-/// Statistik yang ada di paket berikutnya, dengan jalan ke halaman Paket toko.
-class _MoreStats extends StatelessWidget {
-  const _MoreStats({required this.title, required this.points});
+/// Satu baris angka tanpa kotak: nama di kiri, berapa kali di kanan.
+class _CountRow extends StatelessWidget {
+  const _CountRow({required this.title, this.subtitle, required this.count});
 
   final String title;
-  final List<String> points;
+  final String? subtitle;
+  final int count;
 
   @override
-  Widget build(BuildContext context) => YbCard(
-    look: YbCardLook.edged,
+  Widget build(BuildContext context) => Semantics(
+    label: '$title, dibuka $count kali${subtitle == null ? '' : ', $subtitle'}',
+    excludeSemantics: true,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: YbText.body(size: 15, weight: FontWeight.w600),
+                ),
+                if (subtitle case final subtitle?)
+                  Text(
+                    subtitle,
+                    style: YbText.body(size: 13, color: YbColors.muted),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Text(_count(count), style: YbText.score(size: 24)),
+        ],
+      ),
+    ),
+  );
+}
+
+/// Ajakan ke Plus di statistik paket Basic.
+class _PlusCard extends StatelessWidget {
+  const _PlusCard();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(18),
+    decoration: BoxDecoration(
+      color: YbBrand.chipNight,
+      borderRadius: BorderRadius.circular(YbRadius.lg),
+    ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(title, style: YbText.display(size: 18)),
-        for (final p in points)
+        Text(
+          'Mau tahu produk mana yang paling dicari?',
+          style: YbText.display(size: 19, color: YbColors.onNight),
+        ),
+        const SizedBox(height: 6),
+        for (final point in const [
+          'Grafik per minggu dan perkiraannya',
+          'Produk terlaris dan asal pengunjung',
+          'Saran dan nama peminat',
+        ])
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(
-                  Icons.lock_outline_rounded,
-                  size: 18,
-                  color: YbColors.muted,
+                Icon(Icons.check_rounded, size: 19, color: YbColors.accent),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    point,
+                    style: YbText.body(size: 14, color: YbColors.onNight),
+                  ),
                 ),
-                const SizedBox(width: 8),
-                Expanded(child: Text(p, style: YbText.body(size: 14))),
               ],
             ),
           ),
-        const SizedBox(height: 14),
-        OutlinedButton(
+        const SizedBox(height: 18),
+        FilledButton(
           onPressed: () => context.push('/toko-saya/paket'),
-          child: const Text('Lihat paket toko'),
+          child: const Text('Lihat paket Plus'),
+        ),
+        const SizedBox(height: 10),
+        Text(
+          '${formatRupiah(ShopPlan.plus.monthlyPrice)} per bulan',
+          textAlign: TextAlign.center,
+          style: YbText.body(size: 13, color: YbBrand.nightMuted),
         ),
       ],
     ),
   );
 }
 
+/// Satu saran: angkanya, sebabnya, dan tombol ke produknya.
+class AdviceCard extends StatelessWidget {
+  const AdviceCard(this.advice, {super.key, this.first = false});
+
+  final ShopAdvice advice;
+
+  /// Yang paling perlu ditindak: tepinya gelap dan tombolnya biru.
+  final bool first;
+
+  @override
+  Widget build(BuildContext context) {
+    final a = advice;
+    final open = a.kind == AdviceKind.laris
+        ? '/produk/${a.product.id}'
+        : '/toko-saya/produk/${a.product.id}';
+    return YbCard(
+      highlight: first,
+      look: YbCardLook.edged,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: 58,
+                child: Column(
+                  children: [
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        _count(a.count),
+                        style: YbText.score(size: 34, color: YbColors.primary),
+                      ),
+                    ),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        a.unit,
+                        style: YbText.body(size: 13, color: YbColors.muted),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(a.title, style: YbText.display(size: 16)),
+                    const SizedBox(height: 4),
+                    Text(
+                      a.detail,
+                      style: YbText.body(size: 13, color: YbColors.muted),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          if (first)
+            FilledButton(
+              style: YbButtons.blue.merge(YbButtons.small),
+              onPressed: () => context.push(open),
+              child: Text(a.action),
+            )
+          else
+            OutlinedButton(
+              style: YbButtons.small,
+              onPressed: () => context.push(open),
+              child: Text(a.action),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Semua saran dari statistik.
+class ShopAdvicePage extends ConsumerWidget {
+  const ShopAdvicePage({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final own = ref.watch(ownShopProvider);
+    final shop = own.shop;
+    final repo = ref.watch(statsRepositoryProvider);
+    final stats = shop == null || repo == null
+        ? null
+        : ref.watch(shopStatsProvider(shop.id)).value;
+    final advice = stats == null || stats.level == StatsLevel.basic
+        ? const <ShopAdvice>[]
+        : shopAdvice(stats, own.products);
+    return Scaffold(
+      body: YbNightLayout(
+        header: const YbNightHeader(
+          title: 'Saran',
+          bottom: Text('Dari pengunjung 30 hari terakhir'),
+        ),
+        body: advice.isEmpty
+            ? const YbCourtEmpty(
+                title: 'Belum ada saran',
+                message:
+                    'Saran muncul setelah produk dibuka $minTapsForAdvice kali.',
+              )
+            : Builder(
+                builder: (context) => ListView(
+                  padding: EdgeInsets.fromLTRB(
+                    20,
+                    18,
+                    20,
+                    ybScrollBottom(context),
+                  ),
+                  children: [
+                    for (final (i, a) in advice.indexed)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: AdviceCard(a, first: i == 0),
+                      ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Saran muncul setelah produk dibuka $minTapsForAdvice '
+                      'kali.',
+                      style: YbText.body(size: 13, color: YbColors.muted),
+                    ),
+                  ],
+                ),
+              ),
+      ),
+    );
+  }
+}
+
 /// "1.280"
 String _count(int n) => formatRupiah(n).substring(2);
 
-/// Tiga angka utama sebagai corong: dari sekian kali tampil, sekian dibuka,
-/// lalu sekian yang menghubungi. Panjang batangnya sebanding dengan angkanya.
+/// Angka utama sebagai corong: dari sekian kali tampil, sekian dibuka, lalu
+/// sekian yang menghubungi. Panjang batangnya sebanding dengan angkanya.
 class _Funnel extends StatelessWidget {
   const _Funnel({required this.stats});
 
@@ -225,57 +448,52 @@ class _Funnel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final steps = [
-      (stats.impressions, 'kali produkmu tampil di layar'),
-      (stats.taps, 'kali halaman produk dibuka'),
-      (stats.contacts, 'kali tombol WhatsApp ditekan'),
+      (stats.impressions, 'Produk tampil'),
+      (stats.taps, 'Produk dibuka'),
+      (stats.contacts, 'WhatsApp ditekan'),
     ];
     final top = steps.fold(1, (m, s) => s.$1 > m ? s.$1 : m);
-    final number = ybWithText(context, 76).clamp(76.0, 104.0);
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text('30 hari terakhir', textAlign: TextAlign.center),
-        const SizedBox(height: 14),
         for (final (value, label) in steps)
-          MergeSemantics(
+          Semantics(
+            label: '$label ${_count(value)} kali',
+            excludeSemantics: true,
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
+              padding: const EdgeInsets.symmetric(vertical: 7),
               child: Row(
                 children: [
                   SizedBox(
-                    width: number,
+                    width: ybWithText(context, 60).clamp(60.0, 84.0),
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
+                      alignment: Alignment.centerRight,
                       child: Text(
                         _count(value),
-                        style: YbText.score(size: 36, color: YbColors.onNight),
+                        style: YbText.score(size: 32),
                         softWrap: false,
                       ),
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 14),
                   Expanded(
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          label,
-                          textAlign: TextAlign.start,
-                          style: YbText.body(
-                            size: 14,
-                            color: YbColors.onNight.withValues(alpha: 0.85),
+                        Text(label, style: YbText.body(size: 14)),
+                        const SizedBox(height: 5),
+                        FractionallySizedBox(
+                          // Yang kecil tetap terlihat sebagai titik.
+                          widthFactor: value == 0
+                              ? 0
+                              : (value / top).clamp(0.035, 1),
+                          child: Container(
+                            height: 6,
+                            decoration: BoxDecoration(
+                              color: YbColors.primary,
+                              borderRadius: BorderRadius.circular(3),
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 6),
-                        LinearProgressIndicator(
-                          value: value / top,
-                          minHeight: 8,
-                          color: YbColors.accent,
-                          backgroundColor: YbColors.onNight.withValues(
-                            alpha: 0.14,
-                          ),
-                          borderRadius: BorderRadius.circular(YbRadius.pill),
                         ),
                       ],
                     ),
@@ -287,92 +505,6 @@ class _Funnel extends StatelessWidget {
       ],
     );
   }
-}
-
-/// Tabel kecil: nama, berapa kali dibuka, dan berapa kali berlanjut ke
-/// WhatsApp. Untuk produk teratas dan untuk tiap minggu.
-class _CountTable extends StatelessWidget {
-  const _CountTable({required this.head, required this.rows});
-
-  /// Kepala kolom nama.
-  final String head;
-  final List<({String name, int taps, int contacts})> rows;
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, box) {
-      final column = math.max(66.0, box.maxWidth * 0.21);
-      final headStyle = YbText.body(size: 13, color: YbColors.muted);
-      // Kepala kolom sama besar, walau "WhatsApp" lebih panjang.
-      final headSize = ybFitSize(
-        context,
-        const ['Dibuka', 'WhatsApp'],
-        headStyle,
-        column - 8,
-        min: 10,
-      );
-      Widget cell(Widget child) => Container(
-        width: column,
-        padding: const EdgeInsets.only(left: 8),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerRight,
-          child: child,
-        ),
-      );
-      Widget row(Widget name, Widget taps, Widget contacts, double pad) =>
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: 16, vertical: pad),
-            child: Row(
-              children: [
-                Expanded(child: name),
-                cell(taps),
-                cell(contacts),
-              ],
-            ),
-          );
-      Text title(String text) => Text(
-        text,
-        style: headStyle.copyWith(fontSize: headSize),
-        textScaler: TextScaler.noScaling,
-        softWrap: false,
-      );
-      return YbCard(
-        look: YbCardLook.edged,
-        padding: EdgeInsets.zero,
-        child: Column(
-          children: [
-            ExcludeSemantics(
-              child: row(title(head), title('Dibuka'), title('WhatsApp'), 10),
-            ),
-            for (final p in rows) ...[
-              Divider(height: 1, color: YbColors.line),
-              Semantics(
-                label:
-                    '${p.name}, dibuka ${p.taps} kali, '
-                    'WhatsApp ${p.contacts} kali',
-                excludeSemantics: true,
-                child: row(
-                  Text(p.name, style: YbText.body(weight: FontWeight.w600)),
-                  Text(
-                    _count(p.taps),
-                    style: YbText.score(size: 20),
-                    softWrap: false,
-                  ),
-                  Text(
-                    _count(p.contacts),
-                    style: YbText.score(size: 20),
-                    softWrap: false,
-                  ),
-                  12,
-                ),
-              ),
-            ],
-          ],
-        ),
-      );
-    },
-  );
 }
 
 /// Grafik per minggu dengan perkiraan minggu depan. Angka minggu yang dipilih
@@ -391,43 +523,28 @@ class _WeeksState extends State<_Weeks> {
   /// Kolom yang dipilih. Null: minggu ini.
   int? _picked;
 
-  static String _short(DateTime start) {
-    final end = DateTime(start.year, start.month, start.day + 6);
-    return start.month == end.month
-        ? '${start.day}–${shortDate(end)}'
-        : '${shortDate(start)}–${shortDate(end)}';
-  }
-
   static String _spoken(WeekStat w) =>
       'dibuka ${w.taps} kali, WhatsApp ${w.contacts} kali';
 
   List<ChartColumn> _columns(List<WeekStat> weeks, WeekForecast? forecast) {
     final all = [...weeks, ?forecast?.next];
-    // Bulannya ditulis di kolom pertama dan saat berganti.
-    String? month(int i) =>
-        i == 0 || all[i].weekStart.month != all[i - 1].weekStart.month
-        ? shortDate(all[i].weekStart).split(' ').last
-        : null;
     return [
       for (final (i, w) in all.indexed)
         if (i == weeks.length)
           ChartColumn(
-            label: '${w.weekStart.day}',
-            note: month(i),
-            values: const [0, 0],
-            expected: [w.taps, w.contacts],
+            label: shortDate(w.weekStart),
+            values: const [0],
+            expected: [w.taps],
             spoken: '${weekRange(w.weekStart)}, perkiraan ${_spoken(w)}',
           )
         else
           ChartColumn(
-            label: '${w.weekStart.day}',
-            note: month(i),
-            values: [w.taps, w.contacts],
+            label: shortDate(w.weekStart),
+            values: [w.taps],
             expected: [
               if (forecast?.rest case final rest?
                   when i == weeks.length - 1) ...[
                 rest.taps,
-                rest.contacts,
               ],
             ],
             spoken: '${weekRange(w.weekStart)}, ${_spoken(w)}',
@@ -446,119 +563,39 @@ class _WeeksState extends State<_Weeks> {
       children: [
         const YbSectionTitle('Per minggu'),
         const SizedBox(height: 10),
-        YbCard(
-          look: YbCardLook.edged,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              YbBarChart(
-                label: 'Grafik pengunjung per minggu',
-                series: [
-                  (name: 'Dibuka', color: YbChart.first),
-                  (name: 'WhatsApp', color: YbChart.second),
-                ],
-                columns: columns,
-                selected: selected,
-                onSelect: (i) => setState(() => _picked = i),
-                tickText: _count,
-              ),
-              const SizedBox(height: 16),
-              ..._details(weeks, forecast, selected),
-            ],
-          ),
+        YbBarChart(
+          label: 'Grafik pengunjung per minggu',
+          series: [(name: 'Produk dibuka', color: YbChart.first)],
+          columns: columns,
+          selected: selected,
+          onSelect: (i) => setState(() => _picked = i),
         ),
-        if (weeks.length > 1) ...[
-          const SizedBox(height: 28),
-          const YbSectionTitle('Semua minggu'),
-          const SizedBox(height: 10),
-          _CountTable(
-            head: 'Minggu',
-            rows: [
-              for (final w in weeks.reversed)
-                (name: _short(w.weekStart), taps: w.taps, contacts: w.contacts),
-            ],
-          ),
-        ],
+        const SizedBox(height: 10),
+        Text(
+          _caption(weeks, forecast, selected),
+          style: YbText.body(size: 13, color: YbColors.muted),
+        ),
       ],
     );
   }
 
-  /// Angka minggu yang dipilih, lalu satu kalimat artinya.
-  List<Widget> _details(
-    List<WeekStat> weeks,
-    WeekForecast? forecast,
-    int selected,
-  ) {
-    final guess = selected == weeks.length;
-    final week = guess ? forecast!.next : weeks[selected];
-    final range = weekRange(week.weekStart);
-    final change = guess || selected == 0
-        ? 0
-        : week.taps - weeks[selected - 1].taps;
-    final current = selected == weeks.length - 1;
-    return [
-      Text(
-        guess
-            ? 'Perkiraan $range'
-            : current
-            ? 'Minggu ini, $range'
-            : range,
-        style: YbText.body(weight: FontWeight.w600),
-      ),
-      const SizedBox(height: 10),
-      YbStatRow([
-        for (final (value, label) in [
-          (week.impressions, 'Tampil'),
-          (week.taps, 'Dibuka'),
-          (week.contacts, 'WhatsApp'),
-        ])
-          (Text(_count(value), style: YbText.score(size: 26)), label),
-      ], line: YbColors.line),
-      const SizedBox(height: 10),
-      Text(
-        guess
-            ? 'Dari rata-rata ${forecast!.sample} minggu terakhir.'
-            : current && forecast == null
-            ? 'Perkiraan muncul setelah $minForecastWeeks minggu penuh.'
-            : current
-            ? 'Perkiraan akhir minggu: dibuka '
-                  '${_count(week.taps + forecast!.rest.taps)} kali.'
-            : change == 0
-            ? selected == 0
-                  ? 'Minggu paling awal di grafik ini.'
-                  : 'Sama dengan minggu sebelumnya.'
-            : 'Dibuka ${_count(change.abs())} kali lebih '
-                  '${change > 0 ? 'banyak' : 'sedikit'} dari minggu '
-                  'sebelumnya.',
-        style: YbText.body(size: 13, color: YbColors.muted),
-      ),
-    ];
+  /// Angka minggu yang dipilih dalam satu kalimat.
+  String _caption(List<WeekStat> weeks, WeekForecast? forecast, int selected) {
+    if (selected == weeks.length) {
+      final next = forecast!.next;
+      return 'Perkiraan ${weekRange(next.weekStart)}: dibuka '
+          '${_count(next.taps)} kali, dari rata-rata ${forecast.sample} minggu '
+          'terakhir.';
+    }
+    final w = weeks[selected];
+    return '${weekRange(w.weekStart)}: dibuka ${_count(w.taps)} kali, WhatsApp '
+        '${_count(w.contacts)} kali.'
+        '${forecast == null ? ' Perkiraan muncul setelah $minForecastWeeks '
+                  'minggu penuh.' : ''}';
   }
 }
 
-/// Dari layar mana pemain membuka produk, dengan bagiannya dari semuanya.
-class _Sources extends StatelessWidget {
-  const _Sources(this.sources);
-
-  final Map<StatSource, int> sources;
-
-  @override
-  Widget build(BuildContext context) {
-    final all = sources.values.fold(0, (sum, v) => sum + v);
-    return YbGroup(
-      children: [
-        for (final MapEntry(key: source, value: count) in sources.entries)
-          YbMeterRow(
-            title: source.label,
-            subtitle: '${_count(count)} kali',
-            value: '${(count * 100 / all).round()}%',
-            ratio: count / all,
-          ),
-      ],
-    );
-  }
-}
-
+/// Pemain yang mengizinkan namanya dilihat toko.
 class _Interested extends ConsumerWidget {
   const _Interested({required this.shopId});
 
@@ -566,47 +603,61 @@ class _Interested extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final interested = ref.watch(shopInterestedProvider(shopId));
-    return interested.orFailed.when(
-      loading: () => const Padding(
-        padding: EdgeInsets.symmetric(vertical: 16),
-        child: Center(child: YbLoading()),
-      ),
-      error: (_, _) => YbEmptyState(
-        look: YbCardLook.edged,
-        icon: Icons.cloud_off_outlined,
-        title: 'Daftar peminat belum termuat',
-        message: 'Periksa koneksi internetmu, lalu coba lagi.',
-        actionLabel: 'Coba lagi',
-        onAction: () => ref.invalidate(shopInterestedProvider(shopId)),
-      ),
-      data: (list) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            'Hanya pemain yang mengizinkan yang tampil di sini, jadi '
-            'jumlahnya bisa lebih sedikit dari angka di atas.',
-            style: YbText.body(size: 13, color: YbColors.muted),
-          ),
-          const SizedBox(height: 10),
-          if (list.isEmpty)
-            const YbEmptyState(
-              look: YbCardLook.edged,
-              icon: Icons.people_outline_rounded,
-              title: 'Belum ada peminat yang terlihat',
-              message:
-                  'Belum ada pemain yang mengizinkan namanya dilihat toko.',
-            )
-          else
-            YbPagedGroup<Interested>(
-              items: list,
-              itemBuilder: (i) => YbListRow(
-                title: i.name,
-                subtitle: 'Membuka produkmu ${_count(i.taps)} kali',
+    final muted = YbText.body(size: 13, color: YbColors.muted);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 12,
+          children: [
+            const YbSectionTitle('Peminat'),
+            Text('Yang mengizinkan namanya dilihat', style: muted),
+          ],
+        ),
+        const SizedBox(height: 4),
+        ref
+            .watch(shopInterestedProvider(shopId))
+            .orFailed
+            .when(
+              loading: () => const Padding(
+                padding: EdgeInsets.symmetric(vertical: 16),
+                child: Center(child: YbLoading()),
               ),
+              error: (_, _) => Row(
+                children: [
+                  Expanded(
+                    child: Text('Daftar peminat belum termuat.', style: muted),
+                  ),
+                  TextButton(
+                    onPressed: () =>
+                        ref.invalidate(shopInterestedProvider(shopId)),
+                    child: const Text('Coba lagi'),
+                  ),
+                ],
+              ),
+              data: (list) => list.isEmpty
+                  ? Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text(
+                        'Belum ada pemain yang mengizinkan namanya dilihat '
+                        'toko.',
+                        style: muted,
+                      ),
+                    )
+                  : YbPagedGroup<Interested>(
+                      flat: true,
+                      items: list,
+                      itemBuilder: (i) => YbListRow(
+                        flat: true,
+                        leading: YbAvatar(initialsOf(i.name), size: 40),
+                        title: i.name,
+                        subtitle: 'Membuka produkmu ${_count(i.taps)} kali',
+                      ),
+                    ),
             ),
-        ],
-      ),
+      ],
     );
   }
 }
