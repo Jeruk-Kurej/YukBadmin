@@ -39,6 +39,9 @@ enum RacketWeight {
   const RacketWeight(this.label, this.grams);
   final String label;
   final String grams;
+
+  /// Semua pilihan sejajar, untuk kotak spesifikasi.
+  static List<String> get scale => [for (final w in values) w.label];
 }
 
 /// Letak titik berat raket.
@@ -49,6 +52,8 @@ enum RacketBalance {
 
   const RacketBalance(this.label);
   final String label;
+
+  static List<String> get scale => [for (final b in values) b.label];
 }
 
 /// Kelenturan batang raket.
@@ -59,6 +64,8 @@ enum RacketFlex {
 
   const RacketFlex(this.label);
   final String label;
+
+  static List<String> get scale => [for (final f in values) f.label];
 }
 
 /// Jenis senar, untuk mencocokkan senar dengan gaya main.
@@ -68,6 +75,8 @@ enum StringType {
 
   const StringType(this.label);
   final String label;
+
+  static List<String> get scale => [for (final t in values) t.label];
 }
 
 /// Spesifikasi khusus raket. Diisi toko saat menambah produk raket.
@@ -211,12 +220,17 @@ class Shop {
     this.hidden = false,
     this.status = ShopStatus.aktif,
     this.reviewNote,
+    this.reviewedAt,
     this.maxProducts = 25,
     this.planRequest,
     this.planRequestNote,
     this.planRequestedAt,
     this.deleteAt,
+    this.createdAt,
   });
+
+  /// Kapan tokonya didaftarkan. Null di mode lokal.
+  final DateTime? createdAt;
 
   /// Dihapus pemiliknya: kapan terhapus permanen. Sebelum itu masih bisa
   /// dibatalkan.
@@ -236,6 +250,9 @@ class Shop {
 
   /// Alasan admin menolak pengajuan.
   final String? reviewNote;
+
+  /// Kapan pengajuannya ditolak. Null untuk yang ditolak sebelum dicatat.
+  final DateTime? reviewedAt;
 
   /// Jumlah produk yang tampil ke pemain, sesuai paket.
   final int maxProducts;
@@ -322,6 +339,7 @@ class Shop {
     bool? hidden,
     ShopStatus? status,
     String? reviewNote,
+    DateTime? reviewedAt,
     bool clearReviewNote = false,
     int? maxProducts,
     ShopPlan? planRequest,
@@ -348,6 +366,7 @@ class Shop {
     hidden: hidden ?? this.hidden,
     status: status ?? this.status,
     reviewNote: clearReviewNote ? null : (reviewNote ?? this.reviewNote),
+    reviewedAt: clearReviewNote ? null : reviewedAt ?? this.reviewedAt,
     maxProducts: maxProducts ?? this.maxProducts,
     planRequest: clearPlanRequest ? null : (planRequest ?? this.planRequest),
     planRequestNote: clearPlanRequest
@@ -357,5 +376,6 @@ class Shop {
         ? null
         : (planRequestedAt ?? this.planRequestedAt),
     deleteAt: clearDeleteAt ? null : (deleteAt ?? this.deleteAt),
+    createdAt: createdAt,
   );
 }

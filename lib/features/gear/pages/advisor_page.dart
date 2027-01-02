@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
+import '../../../core/widgets/court_scene.dart' show YbCourtEmpty;
+import '../../../core/widgets/covers.dart';
 import '../../../core/widgets/discard_guard.dart';
-import '../../../core/widgets/select_mark.dart';
+import '../../../core/widgets/fit_text.dart'
+    show YbFitLabel, ybFitSize, ybNarrow, ybStacked;
+import '../../../core/widgets/mascot.dart' show MascotPose;
+import '../../../core/widgets/racket_paint.dart';
 import '../../../core/widgets/shared.dart';
 import '../../../core/widgets/tab_back.dart' show YbTabFade;
 import '../../../core/widgets/yb_brand.dart';
@@ -13,14 +17,17 @@ import '../../location/state/location_providers.dart';
 import '../../manage/pages/manage_widgets.dart';
 import '../../pb/data/pb_models.dart';
 import '../../pb/state/providers.dart';
+import '../../shop/data/stats_models.dart';
+import '../../shop/pages/seen_once.dart';
 import '../data/advisor.dart';
 import '../data/gear_models.dart';
 import '../state/gear_providers.dart';
-import '../../shop/data/stats_models.dart';
-import '../../shop/pages/seen_once.dart';
-import 'gear_feed_page.dart' show openProduct, shopPlace, stockTag;
+import 'advisor_art.dart';
+import 'gear_feed_page.dart'
+    show gearPhotoShade, openProduct, shopDistance, stockWord;
+import 'product_art.dart';
 import 'product_detail_page.dart' show gearLoadState;
-import '../../../core/widgets/covers.dart';
+import 'spec_scale.dart';
 
 enum _Need { raket, sepatu }
 
@@ -104,102 +111,98 @@ class _AdvisorPageState extends ConsumerState<AdvisorPage> {
       // Builder: jarak bawah dibaca di bawah YbGlassBottomLayout.
       body: Builder(
         builder: (context) => ListView(
-          padding: EdgeInsets.fromLTRB(16, 8, 16, ybScrollBottom(context, 20)),
+          padding: EdgeInsets.fromLTRB(20, 8, 20, ybScrollBottom(context)),
           children: [
             const YbFormHeader(
               title: 'Saran perlengkapan',
-              subtitle: 'Dicocokkan dengan level dan gaya mainmu, dari barang di toko partner.',
+              subtitle: 'Dicocokkan dengan level dan gaya mainmu.',
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
             _Question(
               number: 1,
               title: 'Kamu cari apa?',
-              child: Row(
-                children: [
-                  Expanded(
-                    child: YbChoiceChip(
-                      icon: Icons.sports_tennis_rounded,
-                      label: 'Raket',
-                      selected: _need == _Need.raket,
-                      onTap: () => _answer(() => _need = _Need.raket),
+              child: _Pair([
+                _PhotoChoice(
+                  art: const ExcludeSemantics(
+                    child: CustomPaint(
+                      painter: YbRacketPainter(color: Color(0xFF2F6DB5)),
+                      child: SizedBox.expand(),
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: YbChoiceChip(
-                      icon: Icons.directions_run_rounded,
-                      label: 'Sepatu',
-                      selected: _need == _Need.sepatu,
-                      onTap: () => _answer(() => _need = _Need.sepatu),
-                    ),
-                  ),
-                ],
-              ),
+                  artHeight: 118,
+                  title: 'Raket',
+                  selected: _need == _Need.raket,
+                  onTap: () => _answer(() => _need = _Need.raket),
+                ),
+                _PhotoChoice(
+                  art: switch (_shoePhoto()) {
+                    final p? => ProductImage(product: p),
+                    null => const ProductArt(category: GearCategory.sepatu),
+                  },
+                  artHeight: 118,
+                  title: 'Sepatu',
+                  selected: _need == _Need.sepatu,
+                  onTap: () => _answer(() => _need = _Need.sepatu),
+                ),
+              ]),
             ),
             if (_need == _Need.raket) ...[
               _Question(
                 number: 2,
                 title: 'Levelmu sekarang',
-                child: Column(
-                  children: [
-                    for (final s in SkillGroup.values)
-                      _OptionTile(
-                        title: s.label,
-                        subtitle: s.tiers,
-                        selected: _skill == s,
-                        onTap: () => _answer(() => _skill = s),
-                      ),
-                  ],
+                child: _Levels(
+                  selected: _skill,
+                  onTap: (s) => _answer(() => _skill = s),
                 ),
               ),
               _Question(
                 number: 3,
                 title: 'Gaya mainmu',
-                child: Column(
-                  children: [
-                    for (final s in PlayStyle.values)
-                      _OptionTile(
-                        title: s.label,
-                        subtitle: s.hint,
-                        selected: _style == s,
-                        onTap: () => _answer(() => _style = s),
-                      ),
-                  ],
-                ),
+                child: _Pair([
+                  for (final s in PlayStyle.values)
+                    _PhotoChoice(
+                      art: AdvisorArt.style(s),
+                      title: s.label,
+                      subtitle: s.hint,
+                      selected: _style == s,
+                      onTap: () => _answer(() => _style = s),
+                    ),
+                ]),
               ),
               _Question(
                 number: 4,
-                title: 'Posisi yang paling sering',
+                title: 'Posisi paling sering',
                 optional: true,
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final p in CourtPosition.values)
-                      YbChoiceChip(
-                        label: p.label,
-                        selected: _position == p,
-                        onTap: () => _answer(() => _position = p),
-                      ),
-                  ],
-                ),
+                child: _Pair([
+                  for (final p in CourtPosition.values)
+                    _PhotoChoice(
+                      art: AdvisorArt.position(p),
+                      title: p.label,
+                      subtitle: p.hint,
+                      selected: _position == p,
+                      onTap: () => _answer(() => _position = p),
+                    ),
+                ]),
               ),
             ] else
               _Question(
                 number: 2,
-                title: 'Ukuran sepatumu (EU)',
-                subtitle: 'Lihat label di dalam sepatu yang biasa kamu pakai.',
+                title: 'Ukuran sepatumu',
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    Text(
+                      'Ukuran EU, tertulis di label dalam sepatumu.',
+                      style: YbText.label(),
+                    ),
+                    const SizedBox(height: 10),
                     Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
+                      spacing: 10,
+                      runSpacing: 10,
                       children: [
                         for (var size = 36; size <= 46; size++)
-                          YbChoiceChip(
-                            round: true,
-                            label: '$size',
+                          _SizeChoice(
+                            size: size,
                             selected: _shoeSize == size,
                             onTap: () => _answer(() {
                               _shoeSize = size;
@@ -212,8 +215,21 @@ class _AdvisorPageState extends ConsumerState<AdvisorPage> {
                   ],
                 ),
               ),
-            _MethodLink(
-              rules: _need == _Need.raket ? racketMethod : shoeMethod,
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                onPressed: () => _showMethod(
+                  context,
+                  _need == _Need.raket ? racketMethod : shoeMethod,
+                ),
+                style: TextButton.styleFrom(
+                  foregroundColor: YbColors.primary,
+                  padding: EdgeInsets.zero,
+                  minimumSize: const Size(48, 48),
+                  textStyle: YbText.body(size: 15, weight: FontWeight.w600),
+                ),
+                child: const Text('Bagaimana saran dipilih?'),
+              ),
             ),
           ],
         ),
@@ -221,10 +237,9 @@ class _AdvisorPageState extends ConsumerState<AdvisorPage> {
       bar: BottomActionBar(
         children: [
           Expanded(
-            child: FilledButton.icon(
+            child: FilledButton(
               onPressed: _submit,
-              icon: const Icon(Icons.tips_and_updates_outlined, size: 20),
-              label: const Text('Lihat saran'),
+              child: const Text('Lihat saran'),
             ),
           ),
         ],
@@ -232,13 +247,21 @@ class _AdvisorPageState extends ConsumerState<AdvisorPage> {
     );
   }
 
+  /// Sepatu dari toko yang punya foto, untuk gambar pilihannya.
+  Product? _shoePhoto() => ref
+      .watch(productsProvider)
+      .value
+      ?.where(
+        (p) => p.category == GearCategory.sepatu && p.photoPaths.isNotEmpty,
+      )
+      .firstOrNull;
+
+  void _backToForm() => setState(() => _showResult = false);
+
   Widget _result() {
     final products = ref.watch(productsProvider).value ?? const <Product>[];
-    final shops = ref.watch(shopsProvider).value ?? const <Shop>[];
-    final from = ref.watch(playerLocationProvider);
-    final shopLabels = {
-      for (final s in shops)
-        s.id: '${s.name}\n${shopPlace(s, from, short: true)}',
+    final shops = {
+      for (final s in ref.watch(shopsProvider).value ?? const <Shop>[]) s.id: s,
     };
     const advisor = GearAdvisor();
     final suggestions = _need == _Need.raket
@@ -249,245 +272,509 @@ class _AdvisorPageState extends ConsumerState<AdvisorPage> {
             position: _position,
           )
         : advisor.shoes(products, size: _shoeSize!);
-    final tip = suggestions.firstOrNull?.stringTip;
     final loadState = gearLoadState(
       ref,
-      title: 'Produk',
       sources: [ref.watch(allShopsProvider), ref.watch(allProductsProvider)],
     );
-
-    final summary = _need == _Need.raket
-        ? [
-            'Raket',
-            _skill.label,
-            if (_style != PlayStyle.belumTahu) _style.label,
-            if (_position != CourtPosition.belumTahu) _position.label,
-          ]
-        : ['Sepatu', 'Ukuran $_shoeSize'];
-
-    void backToForm() => setState(() => _showResult = false);
-    final body = ListView(
-      padding: EdgeInsets.fromLTRB(16, 0, 16, ybScrollBottom(context)),
-      children: [
-        _MethodLink(rules: _need == _Need.raket ? racketMethod : shoeMethod),
-        const SizedBox(height: 14),
-        if (loadState != null)
-          loadState
-        else if (suggestions.isEmpty)
-          YbEmptyState(
-            icon: Icons.search_off_rounded,
-            title: _need == _Need.sepatu
-                ? 'Belum ada sepatu ukuran $_shoeSize'
-                : 'Belum ada raket di toko partner',
-            message: _need == _Need.sepatu
-                ? 'Coba ukuran yang berdekatan, atau tanya toko partner apakah bisa pesan.'
-                : 'Coba lagi nanti setelah toko menambahkan produk.',
-            actionLabel: 'Lihat semua perlengkapan',
-            onAction: () => context.go('/perlengkapan'),
-          ),
-        for (final (i, s) in suggestions.indexed) ...[
-          if (i == 1) ...[
-            const SizedBox(height: 14),
-            YbSectionTitle('Pilihan lain'),
-            const SizedBox(height: 10),
-          ],
-          SeenOnce(
-            productId: s.product.id,
-            source: StatSource.saran,
-            child: _SuggestionCard(
-              suggestion: s,
-              best: i == 0 && s.matched == s.total,
-              shop: shopLabels[s.product.shopId],
+    if (loadState != null || suggestions.isEmpty) {
+      return SafeArea(
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+              child: YbFormHeader(title: 'Hasil saran', onBack: _backToForm),
             ),
+            Expanded(
+              child:
+                  loadState ??
+                  YbCourtEmpty(
+                    title: _need == _Need.sepatu
+                        ? 'Belum ada sepatu ukuran $_shoeSize'
+                        : 'Belum ada raket di toko',
+                    message: _need == _Need.sepatu
+                        ? 'Coba ukuran yang berdekatan, atau tanya toko apakah bisa pesan.'
+                        : 'Coba lagi setelah toko menambahkan raket.',
+                    pose: MascotPose.jelasin,
+                    actionLabel: 'Ubah jawaban',
+                    onAction: _backToForm,
+                  ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final from = ref.watch(playerLocationProvider);
+    // "Toko Gesit Sport · 4 km".
+    String? sellerOf(Product p) {
+      final shop = shops[p.shopId];
+      if (shop == null) return null;
+      return [shop.name, ?shopDistance(shop, from)].join(' · ');
+    }
+
+    final first = suggestions.first;
+    final product = first.product;
+    // Yang tidak cocok sama sekali tidak ditawarkan.
+    final others = suggestions
+        .skip(1)
+        .where((s) => s.matched > 0)
+        .take(5)
+        .toList();
+    final top = MediaQuery.viewPaddingOf(context).top;
+    return YbSharedSource(
+      builder: (context, tag) {
+        void open() => openProduct(
+          context,
+          product.id,
+          source: StatSource.saran,
+          heroTag: tag,
+        );
+        final back = Positioned(
+          left: 16,
+          top: top + 8,
+          child: YbBackButton(onPhoto: true, onPressed: _backToForm),
+        );
+        return YbCollapsingTitle(
+          title: 'Hasil saran',
+          back: true,
+          onBack: _backToForm,
+          threshold: 220,
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: YbGlassBottomLayout(
+                  body: Builder(
+                    builder: (context) => ListView(
+                      padding: EdgeInsets.only(bottom: ybScrollBottom(context)),
+                      children: [
+                        SeenOnce(
+                          productId: product.id,
+                          source: StatSource.saran,
+                          child: _Best(
+                            suggestion: first,
+                            seller: sellerOf(product),
+                            top: top,
+                            tag: tag,
+                            onTap: open,
+                          ),
+                        ),
+                        _ResultSection(
+                          first.matched == first.total
+                              ? 'Kenapa cocok buatmu'
+                              : 'Cocok tidaknya buatmu',
+                          SpecCard([
+                            for (final r in first.reasons)
+                              SpecLine(
+                                label: r.label,
+                                options: r.options,
+                                chosen: r.chosen,
+                                fits: r.matched,
+                                note: r.text,
+                              ),
+                          ]),
+                        ),
+                        if (first.stringTip case final tip?)
+                          _ResultSection(
+                            'Senar untuk raketmu',
+                            _StringTipCard(
+                              tip: tip,
+                              seller: switch (tip.product) {
+                                final p? => sellerOf(p),
+                                null => null,
+                              },
+                            ),
+                          ),
+                        if (others.isNotEmpty)
+                          _ResultSection(
+                            'Pilihan lain',
+                            YbGroup(
+                              children: [
+                                for (final s in others)
+                                  _ProductRow(
+                                    product: s.product,
+                                    line: '${s.matched} dari ${s.total} cocok',
+                                  ),
+                              ],
+                            ),
+                          ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+                          child: Text(
+                            'Coba pegang dulu di toko sebelum membeli.',
+                            style: YbText.label(),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  bar: BottomActionBar(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: _backToForm,
+                          child: const YbFitLabel('Ubah jawaban'),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: FilledButton(
+                          onPressed: open,
+                          child: const YbFitLabel('Lihat produk'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              back,
+            ],
           ),
-          const SizedBox(height: 10),
-        ],
-        if (tip != null) ...[
-          const SizedBox(height: 4),
-          if (tip.product case final product?)
-            SeenOnce(
-              productId: product.id,
-              source: StatSource.saran,
-              child: _StringTipCard(tip: tip, shop: shopLabels[product.shopId]),
-            )
-          else
-            _StringTipCard(tip: tip),
-        ],
-      ],
-    );
-    return YbNightLayout(
-      header: YbNightHeader(
-        title: 'Hasil saran',
-        onBack: backToForm,
-        trailing: YbNightTextButton(label: 'Ubah', onPressed: backToForm),
-        bottom: Text(summary.join(' · ')),
-      ),
-      body: body,
+        );
+      },
     );
   }
 }
 
+/// Pertanyaan bernomor.
 class _Question extends StatelessWidget {
   const _Question({
     required this.number,
     required this.title,
     required this.child,
-    this.subtitle,
     this.optional = false,
   });
 
   final int number;
   final String title;
-  final String? subtitle;
-
-  /// Menulis "(opsional)" di samping judul, sama dengan kolom formulir.
   final bool optional;
   final Widget child;
 
   @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              YbStepNumber(number),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Semantics(
-                  header: true,
-                  child: Text.rich(
-                    TextSpan(
-                      text: title,
-                      children: [
-                        if (optional)
-                          TextSpan(text: ' (opsional)', style: YbText.label()),
-                      ],
-                    ),
-                    style: YbText.body(size: 17, weight: FontWeight.w600),
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 26),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            YbStepNumber(number),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Semantics(
+                header: true,
+                child: Text.rich(
+                  TextSpan(
+                    text: title,
+                    children: [
+                      if (optional)
+                        TextSpan(text: '  opsional', style: YbText.label()),
+                    ],
                   ),
+                  style: YbText.display(size: 20),
                 ),
               ),
-            ],
-          ),
-          if (subtitle != null) ...[
-            const SizedBox(height: 4),
-            Text(
-              subtitle!,
-              style: YbText.body(size: 13, color: YbColors.muted),
             ),
           ],
-          const SizedBox(height: 10),
-          child,
-        ],
-      ),
-    );
-  }
+        ),
+        const SizedBox(height: 10),
+        child,
+      ],
+    ),
+  );
 }
 
-class _OptionTile extends StatelessWidget {
-  const _OptionTile({
-    required this.title,
-    required this.subtitle,
+/// Pilihan berjajar dua.
+class _Pair extends StatelessWidget {
+  const _Pair(this.children);
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    spacing: 12,
+    children: [
+      for (var i = 0; i < children.length; i += 2)
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 12,
+            children: [
+              for (final child in children.skip(i).take(2))
+                Expanded(child: child),
+            ],
+          ),
+        ),
+    ],
+  );
+}
+
+/// Kotak pilihan: tepi biru tebal kalau dipilih, seperti di formulir lain.
+class _ChoiceBox extends StatelessWidget {
+  const _ChoiceBox({
+    required this.label,
     required this.selected,
     required this.onTap,
+    required this.child,
+    this.tint = false,
   });
 
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final Widget child;
+
+  /// Yang dipilih juga berlatar biru muda.
+  final bool tint;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    container: true,
+    selected: selected,
+    inMutuallyExclusiveGroup: true,
+    label: label,
+    excludeSemantics: true,
+    onTap: onTap,
+    child: Container(
+      foregroundDecoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
+        border: selected
+            ? Border.all(
+                color: YbColors.primary,
+                width: 3,
+                strokeAlign: BorderSide.strokeAlignOutside,
+              )
+            : Border.fromBorderSide(YbDepth.hairline),
+      ),
+      child: Material(
+        color: selected && tint ? YbColors.primarySoft : YbColors.surface,
+        borderRadius: BorderRadius.circular(14),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(onTap: onTap, child: child),
+      ),
+    ),
+  );
+}
+
+class _PhotoChoice extends StatelessWidget {
+  const _PhotoChoice({
+    required this.art,
+    required this.title,
+    required this.selected,
+    required this.onTap,
+    this.subtitle = '',
+    this.artHeight = 92,
+  });
+
+  final Widget art;
+  final double artHeight;
   final String title;
   final String subtitle;
   final bool selected;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Semantics(
-        button: true,
-        selected: selected,
-        label: '$title, $subtitle',
-        excludeSemantics: true,
-        onTap: onTap,
-        child: Material(
-          // Warna pilihan sama dengan chip di halaman ini (limau), tetapi
-          // lembut karena petaknya besar.
-          color: selected ? YbColors.accentSoft : YbColors.surface,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(YbRadius.md),
-            side: BorderSide(
-              color: selected ? YbDepth.popEdge : YbDepth.choiceEdge,
-              width: 1.5,
-            ),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              child: Row(
-                children: [
-                  SelectMark(selected: selected, single: true, size: 22),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          title,
-                          style: YbText.body(weight: FontWeight.w700),
-                        ),
-                        Text(subtitle, style: YbText.label()),
-                      ],
+  Widget build(BuildContext context) => _ChoiceBox(
+    label: [title, if (subtitle.isNotEmpty) subtitle].join(', '),
+    selected: selected,
+    onTap: onTap,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          height: artHeight,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              RepaintBoundary(child: art),
+              if (selected)
+                Positioned(
+                  right: 8,
+                  top: 8,
+                  child: Container(
+                    width: 26,
+                    height: 26,
+                    decoration: BoxDecoration(
+                      color: YbColors.accent,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.check_rounded,
+                      size: 18,
+                      color: YbColors.onAccent,
                     ),
                   ),
-                ],
-              ),
-            ),
+                ),
+            ],
           ),
         ),
-      ),
-    );
-  }
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 9, 12, 11),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _words(context, title, YbText.display(size: 15.5, height: 1.2)),
+              if (subtitle.isNotEmpty) ...[
+                const SizedBox(height: 3),
+                _words(
+                  context,
+                  subtitle,
+                  YbText.body(size: 12.5, height: 1.3, color: YbColors.muted),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
-/// Penjelasan cara saran dibuat, diringkas jadi satu baris. Isinya dibuka
-/// di sheet supaya halaman hasil tidak penuh teks. Sengaja tidak menyebut
-/// AI: saran dihitung dari aturan yang bisa dibaca pemain.
-class _MethodLink extends StatelessWidget {
-  const _MethodLink({required this.rules});
+/// Tulisan di kotak pilihan dua kolom. Kata sepanjang "Mengembalikan" mengecil
+/// di HP sempit, tidak patah di tengah.
+Widget _words(BuildContext context, String text, TextStyle style) => Text(
+  text,
+  textScaler: TextScaler.noScaling,
+  style: style.copyWith(
+    fontSize: ybFitSize(
+      context,
+      text.split(' '),
+      style,
+      (MediaQuery.sizeOf(context).width - 52) / 2 - 24,
+      min: 11,
+    ),
+  ),
+);
 
-  final List<({String title, String body})> rules;
+/// Tiga kelompok level dengan batang yang makin penuh.
+class _Levels extends StatelessWidget {
+  const _Levels({required this.selected, required this.onTap});
+
+  final SkillGroup selected;
+  final ValueChanged<SkillGroup> onTap;
 
   @override
   Widget build(BuildContext context) {
-    return YbCard(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      onTap: () => showModalBottomSheet<void>(
-        context: context,
-        useRootNavigator: true,
-        showDragHandle: true,
-        isScrollControlled: true,
-        useSafeArea: true,
-        builder: (_) => _MethodSheet(rules: rules),
-      ),
-      child: Row(
+    // Tulisan besar: satu per baris, supaya "Menengah" tidak patah.
+    final stacked = ybStacked(context) || _tight(context);
+    Widget box(SkillGroup s) {
+      final text = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.info_outline_rounded, size: 20, color: YbColors.primary),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              'Bagaimana saran dipilih?',
-              style: YbText.body(weight: FontWeight.w700),
-            ),
-          ),
-          Icon(Icons.chevron_right_rounded, color: YbColors.muted),
+          Text(s.label, style: YbText.display(size: 15.5, height: 1.2)),
+          const SizedBox(height: 2),
+          Text(s.tiers, style: YbText.body(size: 12.5, color: YbColors.muted)),
         ],
+      );
+      return _ChoiceBox(
+        label: '${s.label}, ${s.tiers}',
+        selected: selected == s,
+        tint: true,
+        onTap: () => onTap(s),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: stacked
+              ? Row(
+                  children: [
+                    _bars(s.index + 1),
+                    const SizedBox(width: 14),
+                    Expanded(child: text),
+                  ],
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _bars(s.index + 1),
+                    const SizedBox(height: 9),
+                    text,
+                  ],
+                ),
+        ),
+      );
+    }
+
+    final boxes = [for (final s in SkillGroup.values) box(s)];
+    if (stacked) return Column(spacing: 10, children: boxes);
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 10,
+        children: [for (final b in boxes) Expanded(child: b)],
       ),
     );
   }
+
+  /// Ruang satu kotak (sepertiga layar) tidak cukup untuk "Baru mulai".
+  static bool _tight(BuildContext context) =>
+      (MediaQuery.sizeOf(context).width - 60) / 3 - 24 <
+      MediaQuery.textScalerOf(context).scale(82);
+
+  static Widget _bars(int filled) => Row(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.end,
+    spacing: 4,
+    children: [
+      for (final (i, height) in const [12.0, 20.0, 28.0].indexed)
+        Container(
+          width: 8,
+          height: height,
+          decoration: BoxDecoration(
+            color: i < filled ? YbBrand.step : YbColors.edge,
+            borderRadius: BorderRadius.circular(2),
+          ),
+        ),
+    ],
+  );
 }
+
+class _SizeChoice extends StatelessWidget {
+  const _SizeChoice({
+    required this.size,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final int size;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 58,
+    height: 50,
+    child: _ChoiceBox(
+      label: 'Ukuran $size',
+      selected: selected,
+      tint: true,
+      onTap: onTap,
+      child: Center(
+        child: Text(
+          '$size',
+          textScaler: TextScaler.noScaling,
+          style: YbText.score(size: 24),
+        ),
+      ),
+    ),
+  );
+}
+
+/// Penjelasan cara saran dibuat. Sengaja tidak menyebut AI: saran dihitung dari
+/// aturan yang bisa dibaca pemain.
+Future<void> _showMethod(
+  BuildContext context,
+  List<({String title, String body})> rules,
+) => showModalBottomSheet<void>(
+  context: context,
+  useRootNavigator: true,
+  showDragHandle: true,
+  isScrollControlled: true,
+  useSafeArea: true,
+  builder: (_) => _MethodSheet(rules: rules),
+);
 
 class _MethodSheet extends StatelessWidget {
   const _MethodSheet({required this.rules});
@@ -498,7 +785,7 @@ class _MethodSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     return SafeArea(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
@@ -566,272 +853,239 @@ class _MethodSheet extends StatelessWidget {
   }
 }
 
-class _SuggestionCard extends StatelessWidget {
-  const _SuggestionCard({
+/// Saran teratas: fotonya dengan nama, harga, dan tokonya.
+class _Best extends StatelessWidget {
+  const _Best({
     required this.suggestion,
-    required this.best,
-    this.shop,
+    required this.seller,
+    required this.top,
+    required this.tag,
+    required this.onTap,
   });
 
   final Suggestion suggestion;
-  final bool best;
-
-  /// Nama toko di baris pertama, lalu kota dan jaraknya.
-  final String? shop;
+  final String? seller;
+  final double top;
+  final String tag;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final p = suggestion.product;
-    final score = Semantics(
-      label: 'Cocok ${suggestion.matched} dari ${suggestion.total}',
-      excludeSemantics: true,
+    final exact = suggestion.matched == suggestion.total;
+    final word = exact ? 'Paling cocok' : 'Paling mendekati';
+    final line = [?seller, if (!p.inStock) stockWord(p)].join(' · ');
+    final name = Text(
+      p.name,
+      style: YbText.display(size: 25, color: YbColors.onNight),
+    );
+    final price = FittedBox(
+      fit: BoxFit.scaleDown,
       child: Text(
-        '${suggestion.matched}/${suggestion.total}',
-        style: YbText.score(size: best ? 30 : 22),
+        formatRupiah(p.price),
+        style: YbText.score(size: 28, color: YbColors.onNight),
       ),
     );
-    final reasons = [
-      Text('Alasannya', style: YbText.body(size: 13, color: YbColors.muted)),
-      for (final r in suggestion.reasons)
-        Padding(
-          padding: const EdgeInsets.only(top: 6),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(
-                r.matched ? Icons.check_rounded : Icons.info_outline_rounded,
-                size: 18,
-                color: r.matched ? YbColors.success : YbColors.warning,
-              ),
-              const SizedBox(width: 8),
-              Expanded(child: Text(r.text, style: YbText.body(size: 14))),
-            ],
-          ),
-        ),
-    ];
-    final title = Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                p.name,
-                style: YbText.body(size: 16, weight: FontWeight.w600),
-              ),
-              Text(
-                [?shop, if (!p.inStock) 'Stok habis'].join('\n'),
-                style: YbText.body(size: 13, color: YbColors.muted),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(width: 8),
-        Text(formatRupiahShort(p.price), style: YbText.display(size: 17)),
-      ],
-    );
-
-    return YbSharedSource(
-      builder: (context, tag) => YbCard(
-        padding: EdgeInsets.zero,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (best)
-              SizedBox(
-                height: 150,
-                child: YbShared(
-                  tag: tag,
-                  radius: const BorderRadius.vertical(
-                    top: Radius.circular(YbRadius.lg),
+    return Semantics(
+      button: true,
+      container: true,
+      label: [
+        word,
+        p.name,
+        formatRupiah(p.price),
+        if (line.isNotEmpty) line,
+      ].join(', '),
+      excludeSemantics: true,
+      onTap: onTap,
+      child: GestureDetector(
+        onTap: onTap,
+        child: YbShared(
+          tag: tag,
+          picture: ProductImage(product: p),
+          shades: [gearPhotoShade(ybNarrow(context) ? 0.2 : 0.45)],
+          over: Container(
+            constraints: BoxConstraints(minHeight: 264 + top),
+            alignment: Alignment.bottomLeft,
+            padding: EdgeInsets.fromLTRB(20, 96 + top, 20, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  word,
+                  style: YbText.body(
+                    size: 14,
+                    weight: FontWeight.w600,
+                    color: YbColors.accent,
                   ),
-                  back: ColoredBox(color: YbColors.accentSoft),
-                  picture: ProductImage(product: p),
-                  over: Stack(
+                ),
+                const SizedBox(height: 2),
+                if (ybNarrow(context)) ...[
+                  name,
+                  Align(alignment: Alignment.centerLeft, child: price),
+                ] else
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      Positioned(
-                        left: 14,
-                        top: 14,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: YbColors.accent,
-                            borderRadius: BorderRadius.circular(YbRadius.sm),
-                          ),
-                          child: Text(
-                            'Paling cocok',
-                            style: YbText.body(
-                              size: 13,
-                              weight: FontWeight.w600,
-                              color: YbColors.onAccent,
-                            ),
-                          ),
+                      Expanded(child: name),
+                      const SizedBox(width: 12),
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: MediaQuery.sizeOf(context).width * 0.42,
                         ),
-                      ),
-                      // Alas sendiri supaya terbaca di atas foto apa pun.
-                      Positioned(
-                        right: 14,
-                        top: 14,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: YbColors.surface,
-                            borderRadius: BorderRadius.circular(YbRadius.sm),
-                          ),
-                          child: score,
-                        ),
+                        child: price,
                       ),
                     ],
                   ),
-                ),
-              ),
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (best)
-                    title
-                  else
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(YbRadius.md),
-                          child: SizedBox(
-                            width: 56,
-                            height: 56,
-                            child: YbShared(
-                              tag: tag,
-                              radius: BorderRadius.circular(YbRadius.md),
-                              picture: ProductImage(product: p, thumb: true),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(child: title),
-                        const SizedBox(width: 8),
-                        score,
-                      ],
+                if (line.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    line,
+                    style: YbText.body(
+                      size: 13,
+                      color: const Color(0xFFB9C8D6),
                     ),
-                  const SizedBox(height: 12),
-                  ...reasons,
-                  const SizedBox(height: 14),
-                  if (best)
-                    FilledButton(
-                      onPressed: () => openProduct(
-                        context,
-                        p.id,
-                        source: StatSource.saran,
-                        heroTag: tag,
-                      ),
-                      child: const Text('Lihat produk dan toko'),
-                    )
-                  else
-                    OutlinedButton(
-                      onPressed: () => openProduct(
-                        context,
-                        p.id,
-                        source: StatSource.saran,
-                        heroTag: tag,
-                      ),
-                      child: const Text('Lihat produk dan toko'),
-                    ),
+                  ),
                 ],
-              ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
   }
 }
 
-class _StringTipCard extends StatelessWidget {
-  const _StringTipCard({required this.tip, this.shop});
+class _ResultSection extends StatelessWidget {
+  const _ResultSection(this.title, this.child);
 
-  final StringTip tip;
+  final String title;
+  final Widget child;
 
-  /// Nama toko di baris pertama, lalu kota dan jaraknya.
-  final String? shop;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(20, 22, 20, 0),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        YbSectionTitle(title, size: 20),
+        const SizedBox(height: 12),
+        child,
+      ],
+    ),
+  );
+}
+
+/// Baris produk: foto, nama, satu keterangan, lalu harganya.
+class _ProductRow extends StatelessWidget {
+  const _ProductRow({required this.product, required this.line});
+
+  final Product product;
+  final String? line;
 
   @override
   Widget build(BuildContext context) {
-    final product = tip.product;
-    return YbCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            'Senar dan tarikan untuk raketmu',
-            style: YbText.display(size: 16),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Senar ${tip.type.label.toLowerCase()}, tarikan ${tip.tension}.',
-            style: YbText.body(weight: FontWeight.w700),
-          ),
-          const SizedBox(height: 4),
-          Text(tip.why, style: YbText.body(size: 13, color: YbColors.muted)),
-          if (product != null) ...[
-            const SizedBox(height: 10),
-            YbSharedSource(
-              builder: (context, tag) => YbCard(
-                padding: const EdgeInsets.all(10),
-                onTap: () => openProduct(
-                  context,
-                  product.id,
-                  source: StatSource.saran,
-                  heroTag: tag,
-                ),
+    final p = product;
+    final info = [?line, if (!p.inStock) stockWord(p)].join(' · ');
+    return SeenOnce(
+      productId: p.id,
+      source: StatSource.saran,
+      child: YbSharedSource(
+        builder: (context, tag) {
+          void open() => openProduct(
+            context,
+            p.id,
+            source: StatSource.saran,
+            heroTag: tag,
+          );
+          return Semantics(
+            button: true,
+            container: true,
+            label: [
+              p.name,
+              if (info.isNotEmpty) info,
+              formatRupiah(p.price),
+            ].join(', '),
+            excludeSemantics: true,
+            onTap: open,
+            child: InkWell(
+              onTap: open,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
                 child: Row(
                   children: [
                     ClipRRect(
-                      borderRadius: BorderRadius.circular(YbRadius.sm),
-                      child: SizedBox(
-                        width: 44,
-                        height: 44,
+                      borderRadius: BorderRadius.circular(11),
+                      child: SizedBox.square(
+                        dimension: 70,
                         child: YbShared(
                           tag: tag,
-                          radius: BorderRadius.circular(YbRadius.sm),
-                          picture: ProductImage(product: product, thumb: true),
+                          radius: BorderRadius.circular(11),
+                          picture: ProductImage(product: p, thumb: true),
                         ),
                       ),
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 14),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          Text(p.name, style: YbText.display(size: 16)),
+                          if (info.isNotEmpty)
+                            Text(info, style: YbText.label()),
                           Text(
-                            product.name,
-                            style: YbText.body(weight: FontWeight.w700),
-                          ),
-                          Text(
-                            [formatRupiah(product.price), ?shop].join('\n'),
-                            style: YbText.label(),
+                            formatRupiah(p.price),
+                            style: YbText.score(size: 21),
                           ),
                         ],
                       ),
                     ),
-                    stockTag(
-                      product.inStock,
-                      service: product.category.isService,
-                    ),
+                    const SizedBox(width: 8),
+                    Icon(Icons.chevron_right_rounded, color: YbColors.muted),
                   ],
                 ),
               ),
             ),
-          ],
-        ],
+          );
+        },
       ),
     );
   }
+}
+
+/// Jenis senar dan tarikan yang pas, dengan senar yang ada di toko.
+class _StringTipCard extends StatelessWidget {
+  const _StringTipCard({required this.tip, this.seller});
+
+  final StringTip tip;
+  final String? seller;
+
+  @override
+  Widget build(BuildContext context) => YbCard(
+    padding: EdgeInsets.zero,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Senar ${tip.type.label.split(',').first.toLowerCase()}, '
+                'tarikan ${tip.tension}',
+                style: YbText.body(size: 15, weight: FontWeight.w600),
+              ),
+              const SizedBox(height: 2),
+              Text(tip.why, style: YbText.body(size: 14)),
+            ],
+          ),
+        ),
+        if (tip.product case final product?) ...[
+          Divider(height: 1, color: YbColors.line),
+          _ProductRow(product: product, line: seller),
+        ],
+      ],
+    ),
+  );
 }

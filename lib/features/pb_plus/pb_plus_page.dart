@@ -6,8 +6,10 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
 import '../../core/data/supabase_config.dart';
-import '../../core/widgets/fit_text.dart' show YbFitLabel, YbFitText;
-import '../../core/widgets/select_mark.dart';
+import '../../core/widgets/court_scene.dart' show YbNetStrip;
+import '../../core/widgets/money.dart';
+import '../../core/widgets/offline.dart';
+import '../../core/widgets/plan_table.dart';
 import '../../core/widgets/yb_brand.dart'
     show YbCollapsingTitle, YbNightBar, YbSheetHeader;
 import '../../core/widgets/yb_widgets.dart';
@@ -155,7 +157,6 @@ class _PbPlusPageState extends ConsumerState<PbPlusPage> {
     final Widget body;
     if (pb == null) {
       body = const YbEmptyState(
-        look: YbCardLook.edged,
         icon: Icons.groups_outlined,
         title: 'PB belum terdaftar',
         message: 'Paket PB muncul setelah PB-mu terdaftar.',
@@ -163,21 +164,14 @@ class _PbPlusPageState extends ConsumerState<PbPlusPage> {
     } else if (async.isLoading && !async.hasValue) {
       body = const YbLoading();
     } else if (async.hasError && !async.hasValue) {
-      body = YbEmptyState(
-        look: YbCardLook.edged,
-        icon: Icons.cloud_off_outlined,
-        title: 'Paket belum bisa dimuat',
-        message: 'Periksa koneksimu, lalu coba lagi.',
-        actionLabel: 'Coba lagi',
-        onAction: () => ref.invalidate(pbPlusStatusProvider),
-      );
+      body = YbOffline(onRetry: () => ref.invalidate(pbPlusStatusProvider));
     } else {
       body = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (status!.plus) ...[
             const _PlusShortcuts(),
-            const SizedBox(height: 28),
+            const SizedBox(height: 22),
           ],
           if (canBuy) ...[
             YbSectionTitle(status.plus ? 'Perpanjang' : 'Naik ke PB Plus'),
@@ -204,13 +198,18 @@ class _PbPlusPageState extends ConsumerState<PbPlusPage> {
                 style: YbText.body(size: 13, color: YbColors.muted),
               ),
             ],
-            const SizedBox(height: 28),
+            const SizedBox(height: 24),
           ],
-          const YbSectionTitle('Beda Gratis dan Plus'),
-          const SizedBox(height: 10),
-          _PlanTable(status),
-          const SizedBox(height: 14),
-          _PlanNotes(status),
+          if (!status.plus) ...[
+            const YbSectionTitle('Beda Gratis dan Plus'),
+            const SizedBox(height: 10),
+            _planTable(status.config),
+            const SizedBox(height: 14),
+            Text(
+              'Kehadiran, iuran, dan tampil di Cari PB ada di keduanya.',
+              style: YbText.label(),
+            ),
+          ],
         ],
       );
     }
@@ -249,8 +248,9 @@ class _PbPlusPageState extends ConsumerState<PbPlusPage> {
               padding: EdgeInsets.only(bottom: ybScrollBottom(context)),
               children: [
                 _PlanHeader(status: status, now: now),
+                const YbNetStrip(),
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
                   child: body,
                 ),
               ],
@@ -281,26 +281,30 @@ class _PlanHeader extends StatelessWidget {
         children: [
           const YbNightBar(title: 'Paket PB'),
           if (s != null) ...[
-            const SizedBox(height: 14),
-            Text(
-              s.plus ? 'PB Plus' : 'PB Gratis',
-              style: YbText.hero(size: 32, color: YbColors.onNight),
-            ),
-            const SizedBox(height: 4),
             Text(
               s.plus
                   ? s.planUntil == null
-                        ? 'Aktif'
-                        : 'Berlaku sampai ${formatLongDate(s.planUntil!)}'
-                              '${left == null ? '' : ' · $left hari lagi'}'
-                  : 'Member aktif ${s.activeMembers} dari ${s.memberLimit}',
-              style: YbText.body(
-                size: 15,
-                color: YbColors.onNight.withValues(alpha: 0.82),
-              ),
+                        ? 'PB Plus'
+                        : 'PB Plus, berlaku sampai '
+                              '${formatLongDate(s.planUntil!)}'
+                  : 'PB Gratis, member aktif',
+              style: YbText.body(color: YbBrand.nightMuted),
             ),
-            if (!s.plus) ...[
-              const SizedBox(height: 12),
+            const SizedBox(height: 4),
+            if (s.plus)
+              left == null
+                  ? Text(
+                      'Aktif',
+                      style: YbText.score(size: 64, color: YbColors.accent),
+                    )
+                  : YbBigCount(left, 'hari lagi', color: YbColors.accent)
+            else ...[
+              YbBigCount(
+                s.activeMembers,
+                'dari ${s.memberLimit}',
+                unitColor: YbBrand.nightMuted,
+              ),
+              const SizedBox(height: 10),
               CustomPaint(
                 size: const Size(double.infinity, 14),
                 painter: _SlotPainter(
@@ -355,12 +359,12 @@ class _SlotPainter extends CustomPainter {
     const gap = 3.0;
     final width = (size.width - gap * (n - 1)) / n;
     final color = full ? YbPalette.dark.warning : YbColors.accent;
-    final empty = YbColors.onNight.withValues(alpha: 0.2);
+    const empty = YbBrand.nightRaised;
     for (var i = 0; i < n; i++) {
       canvas.drawRRect(
         RRect.fromRectAndRadius(
           Rect.fromLTWH(i * (width + gap), 0, width, size.height),
-          const Radius.circular(2),
+          const Radius.circular(1),
         ),
         Paint()..color = i < on ? color : empty,
       );
@@ -372,243 +376,30 @@ class _SlotPainter extends CustomPainter {
       old.filled != filled || old.total != total || old.full != full;
 }
 
-/// Isi satu baris tabel: null berarti tidak termasuk, [_yes] berarti
-/// termasuk, sisanya ditulis apa adanya.
-typedef _PlanRow = ({String label, String? free, String? plus});
-
-const _yes = 'ada';
-
-/// Tabel beda Gratis dan Plus, hanya yang memang berbeda. Lajur Plus satu
-/// warna dari atas ke bawah supaya isinya mudah diikuti.
-class _PlanTable extends StatelessWidget {
-  const _PlanTable(this.status);
-
-  final PbPlusStatus status;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = status.config;
-    final rows = <_PlanRow>[
-      (label: 'Member aktif', free: '${c.memberLimit}', plus: 'Tanpa batas'),
-      (label: 'Pengurus', free: '${c.managersFree}', plus: '${c.managersPlus}'),
-      (
-        label: 'Foto catatan dibaca AI',
-        free: '${c.notesFree} foto',
-        plus: 'Bebas',
-      ),
-      (label: 'Laporan kas dan grafik', free: null, plus: _yes),
-      (label: 'Rekap kehadiran 90 hari', free: null, plus: _yes),
-      (label: 'Ekspor laporan ke Excel', free: null, plus: _yes),
-      (
-        label: 'Pengingat iuran ke member',
-        free: 'WhatsApp',
-        plus: 'Otomatis di app',
-      ),
-      (label: 'Ikon app ikut berubah', free: null, plus: _yes),
-      (label: 'Kabar iuran ke pengurus', free: null, plus: _yes),
-      (label: 'Label PB Plus di samping nama', free: null, plus: _yes),
-    ];
-    final onLane = YbColors.onNight.withValues(alpha: 0.18);
-    return YbCard(
-      look: YbCardLook.edged,
-      padding: EdgeInsets.zero,
-      child: LayoutBuilder(
-        builder: (context, box) {
-          final free = box.maxWidth * 0.23;
-          final plus = box.maxWidth * 0.29;
-          return Stack(
-            children: [
-              Positioned(
-                right: 0,
-                top: 0,
-                bottom: 0,
-                width: plus,
-                child: ColoredBox(
-                  color: YbColors.isDark ? YbBrand.nightGlow : YbColors.night,
-                ),
-              ),
-              Column(
-                children: [
-                  Row(
-                    children: [
-                      const Spacer(),
-                      _planName('Gratis', free, current: !status.plus),
-                      _planName(
-                        'Plus',
-                        plus,
-                        current: status.plus,
-                        onNight: true,
-                      ),
-                    ],
-                  ),
-                  for (final r in rows) ...[
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Container(height: 1, color: YbColors.line),
-                        ),
-                        Container(width: plus, height: 1, color: onLane),
-                      ],
-                    ),
-                    Semantics(
-                      container: true,
-                      label:
-                          '${r.label}. Gratis: ${r.free ?? 'tidak ada'}. '
-                          'Plus: ${r.plus ?? 'tidak ada'}.',
-                      excludeSemantics: true,
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Padding(
-                              padding: const EdgeInsets.fromLTRB(14, 11, 4, 11),
-                              child: Text(
-                                r.label,
-                                style: YbText.body(size: 14),
-                              ),
-                            ),
-                          ),
-                          _planValue(r.free, free),
-                          _planValue(r.plus, plus, onNight: true),
-                        ],
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ],
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _planName(
-    String name,
-    double width, {
-    required bool current,
-    bool onNight = false,
-  }) => SizedBox(
-    width: width,
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(4, 12, 4, 10),
-      child: Column(
-        children: [
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              name,
-              softWrap: false,
-              style: YbText.display(
-                size: 18,
-                color: onNight ? YbColors.accent : YbColors.ink,
-              ),
-            ),
-          ),
-          // Baris kosong menjaga kedua nama tetap sejajar.
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              current ? 'Paketmu' : ' ',
-              style: YbText.body(
-                size: 13,
-                weight: FontWeight.w600,
-                color: onNight ? YbColors.onNight : YbColors.muted,
-              ),
-            ),
-          ),
-        ],
-      ),
+/// Tabel beda Gratis dan Plus.
+Widget _planTable(PbPlusConfig c) => PlanTable(
+  columns: const [(name: 'Gratis', price: null), (name: 'Plus', price: null)],
+  rows: [
+    (label: 'Member aktif', values: ['${c.memberLimit}', 'Tanpa batas']),
+    (label: 'Pengurus', values: ['${c.managersFree}', '${c.managersPlus}']),
+    for (final label in const [
+      'Laporan kas dan grafik',
+      'Rekap kehadiran 90 hari',
+      'Ekspor laporan ke Excel',
+    ])
+      (label: label, values: const [null, planYes]),
+    (
+      label: 'Pengingat iuran ke member',
+      values: const ['WhatsApp', 'Otomatis'],
     ),
-  );
-
-  // Kata yang tidak muat mengecil, tidak patah, saat huruf HP dibesarkan.
-  Widget _planText(String text, bool onNight) {
-    final style = YbText.body(
-      size: 14,
-      weight: FontWeight.w700,
-      color: onNight ? YbColors.onNight : YbColors.ink,
-    );
-    return text.contains(' ')
-        ? YbFitText(
-            text,
-            maxLines: 3,
-            minSize: 11,
-            textAlign: TextAlign.center,
-            style: style,
-          )
-        : YbFitLabel(text, style: style);
-  }
-
-  Widget _planValue(String? value, double width, {bool onNight = false}) =>
-      SizedBox(
-        width: width,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6),
-          child: Center(
-            child: switch (value) {
-              null => Icon(
-                Icons.remove_rounded,
-                size: 18,
-                color: onNight ? YbColors.onNight : YbColors.control,
-              ),
-              _yes => Icon(
-                Icons.check_rounded,
-                size: 22,
-                color: onNight ? YbColors.accent : YbColors.ink,
-              ),
-              final text => _planText(text, onNight),
-            },
-          ),
-        ),
-      );
-}
-
-/// Yang didapat kedua paket, dan cara member aktif dihitung.
-class _PlanNotes extends StatelessWidget {
-  const _PlanNotes(this.status);
-
-  final PbPlusStatus status;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = status.config;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          'Dua-duanya bisa mencatat kehadiran dan iuran, melihat siapa yang '
-          'belum bayar, dan tampil di Cari PB.',
-          style: YbText.body(size: 14),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          'Pengingat otomatis masuk ke HP member sampai lunas. Di Android, '
-          'ikon app-nya ikut berubah kalau telat.',
-          style: YbText.body(size: 14, color: YbColors.muted),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          status.plus
-              ? 'Foto AI dijaga sampai ${c.notesPlus} foto per bulan supaya '
-                    'tidak disalahgunakan.'
-              : '${c.notesFree} foto AI di PB Gratis untuk mencoba, sekali '
-                    'saja. Di PB Plus sampai ${c.notesPlus} foto per bulan.',
-          style: YbText.body(size: 14, color: YbColors.muted),
-        ),
-        if (!status.plus) ...[
-          const SizedBox(height: 8),
-          Text(
-            'Member aktif adalah yang hadir minimal sekali dalam 30 hari '
-            'terakhir. Kalau sudah ${c.memberLimit}, member baru masih '
-            'diterima selama ${c.graceDays} hari. Member lama selalu bisa '
-            'dicatat hadir.',
-            style: YbText.body(size: 14, color: YbColors.muted),
-          ),
-        ],
-      ],
-    );
-  }
-}
+    for (final label in const [
+      'Ikon app ikut berubah',
+      'Kabar iuran ke pengurus',
+      'Label PB Plus',
+    ])
+      (label: label, values: const [null, planYes]),
+  ],
+);
 
 /// Jalan pintas ke halaman yang hanya dimiliki PB Plus.
 class _PlusShortcuts extends StatelessWidget {
@@ -616,18 +407,17 @@ class _PlusShortcuts extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => YbGroup(
-    look: YbCardLook.edged,
     children: [
       YbListRow(
-        icon: Icons.account_balance_wallet_outlined,
+        icon: Icons.insights_rounded,
         title: 'Laporan kas',
-        subtitle: 'Masuk, keluar, dan perkiraannya per bulan',
+        subtitle: 'Masuk, keluar, dan perkiraan',
         onTap: () => context.push('/kelola/laporan-kas'),
       ),
       YbListRow(
         icon: Icons.fact_check_outlined,
         title: 'Rekap kehadiran',
-        subtitle: 'Ramainya tiap sesi dan siapa yang jarang datang',
+        subtitle: 'Siapa yang rajin dan jarang datang',
         onTap: () => context.push('/kelola/rekap-kehadiran'),
       ),
     ],
@@ -673,12 +463,12 @@ class _PeriodPicker extends StatelessWidget {
       excludeSemantics: true,
       onTap: tap,
       child: Material(
-        color: on ? YbColors.accentSoft : YbColors.surface,
+        color: YbColors.surface,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(YbRadius.lg),
+          borderRadius: BorderRadius.circular(YbRadius.md),
           side: BorderSide(
-            color: on ? YbDepth.popEdge : YbColors.line,
-            width: on ? 2 : 1,
+            color: on ? YbColors.primary : YbColors.line,
+            width: on ? 2.5 : 1,
           ),
         ),
         clipBehavior: Clip.antiAlias,
@@ -689,24 +479,16 @@ class _PeriodPicker extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        name,
-                        style: YbText.body(size: 15, weight: FontWeight.w600),
-                      ),
-                    ),
-                    SelectMark(selected: on, single: true, size: 22),
-                  ],
+                Text(
+                  name,
+                  style: YbText.body(size: 15, weight: FontWeight.w600),
                 ),
-                const SizedBox(height: 6),
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
                     price,
                     softWrap: false,
-                    style: YbText.score(size: 34),
+                    style: YbText.score(size: 33),
                   ),
                 ),
                 if (extra != null) ...[
@@ -714,7 +496,7 @@ class _PeriodPicker extends StatelessWidget {
                   Text(
                     extra,
                     style: YbText.body(
-                      size: 14,
+                      size: 13,
                       weight: FontWeight.w600,
                       color: YbColors.success,
                     ),
@@ -741,7 +523,7 @@ class _WaitingPayment extends StatelessWidget {
   @override
   Widget build(BuildContext context) => YbCard(
     look: YbCardLook.edged,
-    padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+    padding: const EdgeInsets.fromLTRB(20, 14, 20, 6),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

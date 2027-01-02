@@ -196,6 +196,7 @@ class OwnShopNotifier extends Notifier<OwnShopState> {
         hidden: from?.hidden,
         status: from?.status,
         reviewNote: from?.reviewNote,
+        reviewedAt: from?.reviewedAt,
         maxProducts: from?.maxProducts,
         planRequest: from?.planRequest,
         planRequestNote: from?.planRequestNote,
@@ -338,6 +339,7 @@ class OwnShopNotifier extends Notifier<OwnShopState> {
       shop: state.shop?.copyWith(
         status: ShopStatus.ditolak,
         reviewNote: reason,
+        reviewedAt: ref.read(nowProvider)(),
         clearPlanRequest: true,
       ),
       offers: [

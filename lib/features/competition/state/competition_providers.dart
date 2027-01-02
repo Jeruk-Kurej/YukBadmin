@@ -121,6 +121,17 @@ final publicCompetitionsProvider = Provider<AsyncValue<List<Competition>>>((
       );
 });
 
+/// Lomba yang sudah selesai, terbaru dulu. Terhapus sendiri setelah 30 hari,
+/// jadi daftarnya selalu pendek.
+final finishedCompetitionsProvider = Provider<List<Competition>>((ref) {
+  final now = ref.watch(nowProvider)();
+  final list = ref.watch(competitionsProvider).value ?? const [];
+  return [
+    for (final c in list)
+      if (c.status == CompetitionStatus.tayang && c.isFinished(now)) c,
+  ]..sort((a, b) => b.endDate.compareTo(a.endDate));
+});
+
 /// Lomba yang diajukan pengguna ini, terbaru dulu.
 final myCompetitionsProvider = Provider<AsyncValue<List<Competition>>>((ref) {
   final me = ref.watch(myUserKeyProvider);

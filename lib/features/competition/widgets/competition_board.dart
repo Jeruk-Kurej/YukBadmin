@@ -1,333 +1,454 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 
+import '../../../app/platform.dart';
 import '../../../app/theme.dart';
+import '../../../core/widgets/fit_text.dart' show ybNarrow;
 import '../../../core/widgets/photo.dart'
     show PhotoPlace, YbPhoto, showPhotoViewer;
-import '../../../core/widgets/fit_text.dart';
 import '../../../core/widgets/shared.dart';
 import '../../../core/widgets/yb_brand.dart' show YbNightBar, YbSheetHeader;
 import '../../../core/widgets/yb_widgets.dart';
-import '../../manage/data/manage_models.dart' show monthNames;
+import '../../manage/data/manage_models.dart' show formatLongDate;
+import '../../manage/pages/manage_widgets.dart' show groupRupiah;
 import '../../pb/data/pb_models.dart' show dayNames;
 import '../data/competition_models.dart';
+import 'competition_poster.dart';
 
-/// Kepala detail lomba: judul, penyelenggara, dan papan skor tanggalnya.
-/// Poster (kalau ada) tampil utuh di samping judul; ditekan untuk
-/// memperbesarnya.
+/// Kepala detail lomba. Dengan poster: posternya selebar layar setinggi
+/// aslinya, ditekan untuk memperbesar. Tanpa poster: bilah judul, lalu poster
+/// bawaannya.
 class CompetitionHeader extends StatelessWidget {
   const CompetitionHeader({
     super.key,
     required this.competition,
-    required this.now,
     required this.title,
     this.tag,
   });
 
   final Competition competition;
-  final DateTime now;
 
   /// Judul bilah teratas.
   final String title;
 
-  /// Penanda kartu yang dibuka. Yang berpindah dari kartunya: posternya, atau
-  /// lembar tanggalnya kalau tidak ada poster.
+  /// Penanda kartu yang dibuka; posternya yang berpindah dari sana.
   final String? tag;
 
   @override
   Widget build(BuildContext context) {
     final c = competition;
-    final poster = c.posterPath;
-    final name = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Semantics(
-          header: true,
-          child: Text(
-            c.title,
-            style: YbText.hero(
-              size: poster == null ? 28 : 24,
-              color: YbColors.onNight,
-            ),
-          ),
+    final screen = MediaQuery.sizeOf(context);
+    final tallest = screen.height * 0.85;
+    if (c.posterPath == null) {
+      return YbSheetHeader(
+        foot: SizedBox(
+          height: math.min(screen.width * CompetitionPoster.artRatio, tallest),
+          child: YbShared(tag: tag, picture: CompetitionPoster(c)),
         ),
-        const SizedBox(height: 6),
-        Text(
-          'oleh ${c.organizer}',
-          style: YbText.body(
-            size: 14,
-            color: YbColors.onNight.withValues(alpha: 0.78),
-          ),
-        ),
-        if (c.promoted) ...[
-          const SizedBox(height: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(6),
-              border: Border.all(
-                color: YbColors.onNight.withValues(alpha: 0.5),
-              ),
-            ),
-            child: Text(
-              'Promosi',
-              style: YbText.body(
-                size: 12,
-                weight: FontWeight.w600,
-                color: YbColors.onNight,
-              ),
-            ),
-          ),
-        ],
-      ],
+        child: YbNightBar(title: title),
+      );
+    }
+    final back = Positioned(
+      left: 16,
+      top: MediaQuery.paddingOf(context).top + 8,
+      child: const YbBackButton(onPhoto: true),
     );
-    return YbSheetHeader(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: ybOverlay(lightStatus: true, lightNav: YbColors.isDark),
+      child: Stack(
         children: [
-          YbNightBar(title: title),
-          const SizedBox(height: 16),
-          if (poster == null)
-            name
-          else
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _Poster(poster, tag: tag),
-                const SizedBox(width: 16),
-                Expanded(child: name),
-              ],
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              minWidth: screen.width,
+              minHeight: math.min(screen.width * 1.2, tallest),
+              maxHeight: math.min(screen.width * 1.8, tallest),
             ),
-          const SizedBox(height: 22),
-          CompetitionScoreboard(
-            competition: c,
-            now: now,
-            tag: poster == null ? tag : null,
+            child: YbShared(
+              tag: tag,
+              picture: CompetitionPoster(c),
+              above: Stack(children: [back]),
+              child: _ZoomPoster(c),
+            ),
           ),
+          back,
         ],
       ),
     );
   }
 }
 
-class _Poster extends StatelessWidget {
-  const _Poster(this.path, {this.tag});
+class _ZoomPoster extends StatelessWidget {
+  const _ZoomPoster(this.competition);
 
-  final String path;
-  final String? tag;
-
-  static final _radius = BorderRadius.circular(YbRadius.md);
+  final Competition competition;
 
   @override
   Widget build(BuildContext context) {
-    final edge = BorderSide(color: YbColors.onNight.withValues(alpha: 0.4));
-    final picture = YbPhoto(
-      path: path,
-      fit: BoxFit.cover,
-      alignment: Alignment.topCenter,
-      fallback: ColoredBox(color: YbBrand.nightRaised),
-    );
-    void open(BuildContext context) => showPhotoViewer(
-      context,
-      [path],
-      place: const PhotoPlace(
-        alignment: Alignment.topCenter,
-        corner: YbRadius.md,
-      ),
-    );
+    final c = competition;
+    void open() => showPhotoViewer(context, [
+      c.posterPath!,
+    ], place: const PhotoPlace(alignment: Alignment.topCenter));
     return Semantics(
       // Berdiri sendiri, supaya judul lomba tidak terbaca sebagai nama tombolnya.
       container: true,
       button: true,
       label: 'Perbesar poster',
       excludeSemantics: true,
-      onTap: () => open(context),
-      child: SizedBox(
-        width: 126,
-        height: 168,
-        child: YbShared(
-          tag: tag,
-          radius: _radius,
-          edge: edge,
-          picture: picture,
-          child: Container(
-            decoration: BoxDecoration(
-              borderRadius: _radius,
-              border: Border.fromBorderSide(edge),
+      onTap: open,
+      child: GestureDetector(
+        key: const Key('poster-lomba'),
+        behavior: HitTestBehavior.opaque,
+        onTap: open,
+        child: Stack(
+          fit: StackFit.passthrough,
+          children: [
+            ColoredBox(
+              color: YbBrand.poster,
+              child: YbPhoto(
+                path: c.posterPath,
+                alignment: Alignment.topCenter,
+                ownHeight: true,
+                fallback: CompetitionArt(
+                  title: c.title,
+                  start: c.startDate,
+                  end: c.endDate,
+                ),
+              ),
             ),
-            clipBehavior: Clip.antiAlias,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                picture,
-                Positioned(
-                  right: 6,
-                  bottom: 6,
-                  child: Container(
-                    padding: const EdgeInsets.all(6),
-                    decoration: BoxDecoration(
-                      color: YbColors.night.withValues(alpha: 0.75),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      Icons.zoom_out_map_rounded,
-                      size: 18,
-                      color: YbColors.onNight,
-                    ),
+            Positioned(
+              right: 16,
+              bottom: 16,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 13,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.67),
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: Text(
+                  'Tekan untuk perbesar',
+                  style: YbText.body(
+                    size: 13,
+                    weight: FontWeight.w600,
+                    color: Colors.white,
                   ),
                 ),
-                Material(
-                  type: MaterialType.transparency,
-                  child: Builder(
-                    builder: (context) => InkWell(
-                      key: const Key('poster-lomba'),
-                      onTap: () => open(context),
-                    ),
-                  ),
-                ),
-              ],
+              ),
             ),
-          ),
+          ],
         ),
       ),
     );
   }
 }
 
-/// Tanggal lomba di papan skor balik: satu angka untuk lomba sehari, dua
-/// angka (mulai dan selesai) untuk lomba beberapa hari.
-class CompetitionScoreboard extends StatelessWidget {
-  const CompetitionScoreboard({
+/// Pita di bawah poster lomba yang sudah lewat.
+class CompetitionFinishedBand extends StatelessWidget {
+  const CompetitionFinishedBand({super.key});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    color: YbColors.quiet,
+    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+    child: Row(
+      children: [
+        Icon(Icons.flag_outlined, size: 22, color: YbColors.muted),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            'Lomba ini sudah selesai',
+            style: YbText.body(size: 15, weight: FontWeight.w600),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Kapan mainnya, batas daftarnya, dan biayanya. Berdampingan, atau turun baris
+/// kalau tidak muat.
+class CompetitionFacts extends StatelessWidget {
+  const CompetitionFacts({
     super.key,
     required this.competition,
     required this.now,
-    this.tag,
   });
 
   final Competition competition;
   final DateTime now;
 
-  /// Penanda lembar tanggal di kartunya.
-  final String? tag;
-
   @override
   Widget build(BuildContext context) {
-    final start = competition.startDate;
-    final end = competition.endDate;
-    final oneDay = DateUtils.isSameDay(start, end);
-    final sameMonth = DateUtils.isSameMonth(start, end);
-    final finished = competition.isFinished(now);
+    final c = competition;
+    final finished = c.isFinished(now);
+    final oneDay = DateUtils.isSameDay(c.startDate, c.endDate);
     final days = oneDay
-        ? dayNames[start.weekday]!
-        : '${dayNames[start.weekday]}–${dayNames[end.weekday]}';
-    final range = competitionDateRange(start, end);
-    final countdown = competitionCountdown(competition, now);
-    final soft = YbColors.onNight.withValues(alpha: 0.78);
-    // Satu kalimat utuh untuk pembaca layar, bukan angka dan tulisan lepas.
-    return Semantics(
-      container: true,
-      label: '$days, $range. $countdown',
-      excludeSemantics: true,
-      child: Row(
-        children: [
-          YbShared.custom(
-            tag: tag,
-            flight: (flight) => _SheetFlight(
-              flight.progress,
-              front: (shade) => FlipDigits(
-                '${start.day}',
-                width: 54,
-                caption: monthAbbr(start),
-                shade: shade,
+        ? dayNames[c.startDate.weekday]!
+        : '${dayNames[c.startDate.weekday]}–${dayNames[c.endDate.weekday]}';
+    final deadline = c.registrationDeadline;
+    final open = c.registrationOpen(now);
+    final fee = c.entryFee == 0
+        ? 'Gratis'
+        : c.entryFee % 1000 == 0
+        ? formatRupiahShort(c.entryFee).replaceFirst('Rp', '')
+        : groupRupiah(c.entryFee);
+    Widget fact(String label, String value, {required String spoken}) =>
+        Semantics(
+          container: true,
+          label: '$label, $spoken',
+          excludeSemantics: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label, style: YbText.label()),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(value, style: YbText.score(size: 27)),
               ),
-              next: FlipDigits('${start.day}'),
-            ),
-            child: FlipDigits('${start.day}'),
+            ],
           ),
-          if (!oneDay) ...[
-            Container(
-              width: 10,
-              height: 3,
-              margin: const EdgeInsets.symmetric(horizontal: 6),
-              color: YbColors.onNight,
-            ),
-            FlipDigits('${end.day}'),
+        );
+    final facts = [
+      fact(
+        'Main',
+        competitionDays(c.startDate, c.endDate, year: finished),
+        spoken:
+            '$days, '
+            '${competitionDays(c.startDate, c.endDate, year: true, long: true)}'
+            '. ${competitionCountdown(c, now)}',
+      ),
+      if (!finished)
+        open
+            ? fact(
+                'Daftar terakhir',
+                competitionDays(deadline, deadline),
+                spoken:
+                    '${formatLongDate(deadline)}, '
+                    '${registrationCountdown(c, now).toLowerCase()}',
+              )
+            : fact(
+                'Pendaftaran',
+                'Ditutup',
+                spoken: 'ditutup sejak ${formatLongDate(deadline)}',
+              ),
+      fact(
+        'Biaya',
+        fee,
+        spoken: c.entryFee == 0 ? 'gratis' : formatRupiah(c.entryFee),
+      ),
+    ];
+    if (ybNarrow(context)) {
+      return Wrap(spacing: 20, runSpacing: 10, children: facts);
+    }
+    // Sebaris; mengecil sedikit kalau tanggalnya panjang.
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final (i, fact) in facts.indexed) ...[
+            if (i > 0) const SizedBox(width: 22),
+            fact,
           ],
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                YbFitText(
-                  days,
-                  minSize: 13,
-                  style: YbText.body(
-                    size: 16,
-                    weight: FontWeight.w600,
-                    color: YbColors.onNight,
-                  ),
-                ),
-                Text(
-                  sameMonth
-                      ? '${monthNames[start.month - 1]} ${start.year}'
-                      : range,
-                  style: YbText.body(size: 14, color: soft),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  countdown,
-                  style: YbText.body(
-                    size: 14,
-                    weight: FontWeight.w700,
-                    color: finished ? soft : YbColors.accent,
-                  ),
-                ),
-              ],
-            ),
-          ),
         ],
       ),
     );
   }
 }
 
-/// Lembar tanggal di kartu lomba yang berpindah ke papan skor. Di jalan,
-/// lembarnya dibalik ke atas seperti papan skor sungguhan, dan lembar
-/// berikutnya sudah ada di bawahnya.
-class _SheetFlight extends StatelessWidget {
-  const _SheetFlight(this.progress, {required this.front, required this.next});
+/// Tempat lombanya; ditekan membuka Google Maps.
+class CompetitionPlace extends StatelessWidget {
+  const CompetitionPlace({
+    super.key,
+    required this.competition,
+    required this.onMap,
+  });
 
-  final Animation<double> progress;
-
-  /// Lembar yang dibalik. Makin terangkat, makin gelap, supaya tepinya
-  /// terlihat di atas lembar berikutnya.
-  final Widget Function(double shade) front;
-  final Widget next;
+  final Competition competition;
+  final VoidCallback onMap;
 
   @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: progress,
-    child: FittedBox(fit: BoxFit.fill, child: next),
-    builder: (context, next) {
-      final lift = ((progress.value - 0.15) / 0.6).clamp(0.0, 1.0);
-      return Stack(
-        fit: StackFit.expand,
-        children: [
-          if (lift > 0) next!,
-          if (lift < 1)
-            Transform(
-              // Berputar di cincin penggantungnya.
-              alignment: const Alignment(0, -0.88),
-              transform: Matrix4.identity()
-                ..setEntry(3, 2, 0.004)
-                ..rotateX(lift * math.pi / 2),
-              child: FittedBox(fit: BoxFit.fill, child: front(lift * 0.4)),
+  Widget build(BuildContext context) {
+    final c = competition;
+    return Semantics(
+      container: true,
+      button: true,
+      label: '${c.venue}, ${c.city}. Buka di Google Maps',
+      excludeSemantics: true,
+      onTap: onMap,
+      child: YbCard(
+        onTap: onMap,
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          children: [
+            Icon(Icons.place_outlined, size: 23, color: YbColors.primary),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    c.venue,
+                    style: YbText.body(size: 15, weight: FontWeight.w600),
+                  ),
+                  Text(c.city, style: YbText.label()),
+                ],
+              ),
             ),
-        ],
-      );
-    },
+            const SizedBox(width: 12),
+            Icon(Icons.map_outlined, size: 22, color: YbColors.primary),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Kategori yang dipertandingkan. Yang tanpa batas usia dan level diringkas per
+/// jenis dengan lapangan kecilnya; selain itu ditulis satu per satu.
+class CompetitionEvents extends StatelessWidget {
+  const CompetitionEvents(this.categories, {super.key});
+
+  final String categories;
+
+  @override
+  Widget build(BuildContext context) {
+    final events = splitCompetitionCategories(categories);
+    if (events.isEmpty) return const SizedBox.shrink();
+    final groups = groupCompetitionCategories(events);
+    Widget text(String name, String detail) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(name, style: YbText.body(size: 15, weight: FontWeight.w600)),
+        if (detail.isNotEmpty)
+          Text(
+            detail[0].toUpperCase() + detail.substring(1),
+            style: YbText.label(),
+          ),
+      ],
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const YbSectionTitle('Yang dipertandingkan'),
+        const SizedBox(height: 4),
+        YbFlatList(
+          children: groups == null
+              ? [
+                  for (final event in events)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      child: text(event.name, event.limits),
+                    ),
+                ]
+              : [
+                  for (final (kind, who, players) in groups)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      child: Row(
+                        children: [
+                          _MiniCourt(players),
+                          const SizedBox(width: 16),
+                          Expanded(child: text(kind, who)),
+                        ],
+                      ),
+                    ),
+                ],
+        ),
+      ],
+    );
+  }
+}
+
+/// Lapangan kecil dilihat dari atas dengan pemainnya sebagai titik.
+class _MiniCourt extends StatelessWidget {
+  const _MiniCourt(this.players);
+
+  /// Jumlah pemain di tiap sisi.
+  final int players;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: CustomPaint(
+      size: const Size(86, 43.6),
+      painter: _MiniCourtPainter(players),
+    ),
   );
+}
+
+class _MiniCourtPainter extends CustomPainter {
+  const _MiniCourtPainter(this.players);
+
+  final int players;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // Ukuran gambar aslinya 280 × 142, lapangannya mulai di (6, 6).
+    canvas
+      ..scale(size.width / 280, size.height / 142)
+      ..translate(6, 6);
+    const floor = Rect.fromLTRB(4, 4, 264, 126);
+    canvas
+      ..drawRRect(
+        RRect.fromLTRBR(-6, -6, 274, 136, const Radius.circular(7)),
+        Paint()..color = YbBrand.courtDeep,
+      )
+      ..drawRect(
+        floor,
+        Paint()
+          ..shader = const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [YbBrand.courtBright, YbBrand.court],
+          ).createShader(floor),
+      );
+    final line = Paint()
+      ..color = Colors.white.withValues(alpha: 0.78)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.8;
+    canvas.drawRect(floor, line);
+    for (final (x1, y1, x2, y2) in const [
+      (4.0, 13.0, 264.0, 13.0),
+      (4.0, 117.0, 264.0, 117.0),
+      (19.0, 4.0, 19.0, 126.0),
+      (249.0, 4.0, 249.0, 126.0),
+      (94.0, 4.0, 94.0, 126.0),
+      (174.0, 4.0, 174.0, 126.0),
+      (4.0, 65.0, 94.0, 65.0),
+      (174.0, 65.0, 264.0, 65.0),
+    ]) {
+      canvas.drawLine(Offset(x1, y1), Offset(x2, y2), line);
+    }
+    canvas.drawLine(
+      const Offset(134, -2),
+      const Offset(134, 132),
+      Paint()
+        ..color = Colors.white
+        ..strokeWidth = 3.4,
+    );
+    for (final at in [
+      const Offset(56, 35),
+      const Offset(212, 95),
+      if (players > 1) ...const [Offset(56, 95), Offset(212, 35)],
+      if (players > 2) ...const [Offset(106, 65), Offset(162, 65)],
+    ]) {
+      canvas
+        ..drawCircle(
+          at + const Offset(2, 3),
+          11.5,
+          Paint()..color = Colors.black.withValues(alpha: 0.22),
+        )
+        ..drawCircle(at, 11.5, Paint()..color = YbPalette.light.accent);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_MiniCourtPainter old) => old.players != players;
 }
 
 /// Satu lembar angka papan skor: kartu limau dengan lipatan di tengah dan
@@ -451,241 +572,6 @@ class _FlipPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_FlipPainter old) => old.ring != ring || old.fold != fold;
-}
-
-/// Pendaftaran dan tempatnya: biaya dan batas daftar berdampingan, lalu
-/// tempat lomba yang membuka peta.
-class CompetitionEntryCard extends StatelessWidget {
-  const CompetitionEntryCard({
-    super.key,
-    required this.competition,
-    required this.now,
-    required this.onMap,
-  });
-
-  final Competition competition;
-  final DateTime now;
-  final VoidCallback onMap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = competition;
-    final deadline = shortDate(c.registrationDeadline);
-    final open = c.registrationOpen(now);
-    final free = c.entryFee == 0;
-
-    Widget cell(String label, String value, String? note) => MergeSemantics(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 12, 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(label, style: YbText.body(size: 13, color: YbColors.muted)),
-            const SizedBox(height: 4),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text(
-                value,
-                softWrap: false,
-                style: YbText.score(size: 30),
-              ),
-            ),
-            if (note != null) ...[
-              const SizedBox(height: 4),
-              Text(note, style: YbText.body(size: 13, color: YbColors.muted)),
-            ],
-          ],
-        ),
-      ),
-    );
-
-    return YbGroup(
-      look: YbCardLook.edged,
-      children: [
-        IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: cell(
-                  'Biaya daftar',
-                  free ? 'Gratis' : formatRupiah(c.entryFee),
-                  free ? null : 'Dibayar ke panitia',
-                ),
-              ),
-              VerticalDivider(
-                width: 1,
-                indent: 16,
-                endIndent: 16,
-                color: YbColors.line,
-              ),
-              Expanded(
-                child: open
-                    ? cell(
-                        'Daftar terakhir',
-                        deadline,
-                        '${dayNames[c.registrationDeadline.weekday]}, '
-                            '${registrationCountdown(c, now).toLowerCase()}',
-                      )
-                    : cell('Pendaftaran', 'Ditutup', 'Terakhir $deadline'),
-              ),
-            ],
-          ),
-        ),
-        Semantics(
-          container: true,
-          button: true,
-          label: '${c.venue}, ${c.city}. Buka di Google Maps',
-          excludeSemantics: true,
-          onTap: onMap,
-          child: InkWell(
-            onTap: onMap,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          c.venue,
-                          style: YbText.body(size: 16, weight: FontWeight.w600),
-                        ),
-                        Text(
-                          '${c.city} · Buka di Google Maps',
-                          style: YbText.body(size: 13, color: YbColors.muted),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Icon(Icons.map_outlined, size: 24, color: YbColors.primary),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// Kategori yang dipertandingkan, masing-masing dengan lapangan kecil yang
-/// menunjukkan jumlah pemainnya.
-class CompetitionEvents extends StatelessWidget {
-  const CompetitionEvents(this.categories, {super.key});
-
-  final String categories;
-
-  @override
-  Widget build(BuildContext context) {
-    final events = splitCompetitionCategories(categories);
-    if (events.isEmpty) return const SizedBox.shrink();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const YbSectionTitle('Yang dipertandingkan'),
-        const SizedBox(height: 6),
-        for (final (i, event) in events.indexed) ...[
-          if (i > 0) Divider(height: 1, indent: 72, color: YbColors.line),
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 10),
-            child: Row(
-              children: [
-                _MiniCourt(
-                  players: playersPerSide(event.name),
-                  mixed: event.name.toLowerCase().contains('campuran'),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(event.name, style: YbText.body(size: 16)),
-                      if (event.limits case final limits when limits.isNotEmpty)
-                        Text(
-                          limits[0].toUpperCase() + limits.substring(1),
-                          style: YbText.body(size: 14, color: YbColors.muted),
-                        ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-}
-
-/// Lapangan kecil dilihat dari atas dengan pemainnya sebagai titik.
-class _MiniCourt extends StatelessWidget {
-  const _MiniCourt({required this.players, required this.mixed});
-
-  final int? players;
-
-  /// Ganda campuran: dua warna di tiap sisi.
-  final bool mixed;
-
-  @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    child: SizedBox(
-      width: 56,
-      height: 34,
-      child: CustomPaint(painter: _MiniCourtPainter(players ?? 0, mixed)),
-    ),
-  );
-}
-
-class _MiniCourtPainter extends CustomPainter {
-  const _MiniCourtPainter(this.players, this.mixed);
-
-  final int players;
-  final bool mixed;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final court = RRect.fromRectAndRadius(
-      Offset.zero & size,
-      const Radius.circular(6),
-    );
-    canvas.drawRRect(court, Paint()..color = YbBrand.nightRaised);
-    final line = Paint()
-      ..color = YbColors.onNight.withValues(alpha: 0.35)
-      ..strokeWidth = 1;
-    final inner = Rect.fromLTRB(3.5, 3.5, size.width - 3.5, size.height - 3.5);
-    canvas
-      ..drawRect(inner, line..style = PaintingStyle.stroke)
-      ..drawLine(
-        Offset(size.width / 2, 0),
-        Offset(size.width / 2, size.height),
-        Paint()
-          ..color = YbColors.onNight
-          ..strokeWidth = 1.5,
-      );
-    // Letak pemain di sisi kiri; sisi kanan bayangan cerminnya.
-    final spots = switch (players) {
-      1 => const [Offset(0.27, 0.5)],
-      2 => const [Offset(0.2, 0.32), Offset(0.34, 0.68)],
-      3 => const [Offset(0.16, 0.5), Offset(0.34, 0.28), Offset(0.34, 0.72)],
-      _ => const <Offset>[],
-    };
-    for (final (i, spot) in spots.indexed) {
-      final dot = Paint()
-        ..color = mixed && i.isOdd ? YbColors.onNight : YbColors.accent;
-      final at = Offset(spot.dx * size.width, spot.dy * size.height);
-      canvas
-        ..drawCircle(at, 3.4, dot)
-        ..drawCircle(Offset(size.width - at.dx, size.height - at.dy), 3.4, dot);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_MiniCourtPainter old) =>
-      old.players != players || old.mixed != mixed;
 }
 
 /// Tahap promosi lomba sebagai empat ruas; yang sudah dilewati terisi.

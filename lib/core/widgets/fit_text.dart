@@ -49,6 +49,10 @@ bool ybCompact(BuildContext context) => _room(context) < 280;
 /// bersebelahan disusun ke bawah, supaya katanya tidak patah.
 bool ybStacked(BuildContext context) => _room(context) < 220;
 
+/// Layar yang agak sempit: HP kecil atau tulisan sedang besar. Nama dan harga
+/// atau nama dan jam tidak lagi muat bersebelahan.
+bool ybNarrow(BuildContext context) => _room(context) < 300;
+
 double _room(BuildContext context) =>
     MediaQuery.sizeOf(context).width /
     MediaQuery.textScalerOf(context).scale(1);

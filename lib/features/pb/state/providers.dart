@@ -444,6 +444,8 @@ class SavedNotifier extends Notifier<Set<String>> {
     );
   }
 
+  void add(String pbId) => state = {...state, pbId};
+
   /// Mengembalikan true kalau PB sekarang tersimpan.
   bool toggle(String pbId) {
     final next = {...state};

@@ -21,6 +21,7 @@ Map<String, Object?> shopToJson(Shop s) => {
   'hidden': s.hidden,
   'status': s.status.db,
   'reviewNote': s.reviewNote,
+  'reviewedAt': s.reviewedAt?.toIso8601String(),
   'maxProducts': s.maxProducts,
   'planRequest': s.planRequest?.name,
   'planRequestNote': s.planRequestNote,
@@ -52,6 +53,9 @@ Shop shopFromJson(Object? json) {
     hidden: (m['hidden'] as bool?) ?? false,
     status: ShopStatus.fromDb(m['status'] as String?),
     reviewNote: m['reviewNote'] as String?,
+    reviewedAt: m['reviewedAt'] == null
+        ? null
+        : DateTime.parse(m['reviewedAt']! as String),
     maxProducts: (m['maxProducts'] as int?) ?? 25,
     planRequest: shopPlanRequestFrom(m['planRequest']),
     planRequestNote: m['planRequestNote'] as String?,

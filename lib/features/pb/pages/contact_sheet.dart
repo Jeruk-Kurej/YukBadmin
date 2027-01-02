@@ -158,9 +158,9 @@ class _ContactSheetState extends ConsumerState<_ContactSheet> {
     return SafeArea(
       child: SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(
-          16,
+          20,
           24,
-          16,
+          20,
           12 + MediaQuery.viewInsetsOf(context).bottom,
         ),
         child: Column(

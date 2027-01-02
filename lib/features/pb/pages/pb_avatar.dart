@@ -5,7 +5,7 @@ import '../../../core/widgets/photo.dart' show YbPhoto;
 import '../../manage/data/manage_models.dart' show initialsOf;
 import '../data/pb_models.dart' show Pb;
 
-/// Logo atau foto PB dalam lingkaran, atau inisialnya kalau belum ada foto.
+/// Logo atau foto PB dalam kotak bersudut bulat, atau inisialnya kalau belum ada foto.
 class PbAvatar extends StatelessWidget {
   const PbAvatar({
     super.key,
@@ -26,7 +26,8 @@ class PbAvatar extends StatelessWidget {
   final Color? back;
 
   @override
-  Widget build(BuildContext context) => ClipOval(
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(size * 0.24),
     child: SizedBox.square(
       dimension: size,
       child: YbPhoto(

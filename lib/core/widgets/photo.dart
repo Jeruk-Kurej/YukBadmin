@@ -167,24 +167,36 @@ Future<PhotoChange?> changePhoto(
     return ok ? (path: null) : null;
   }
 
+  final path = await pickPhoto(
+    context,
+    ref,
+    choice == 'camera' ? PhotoSource.camera : PhotoSource.gallery,
+  );
+  return path == null ? null : (path: path);
+}
+
+/// Membuka kamera atau galeri. Null kalau pengguna batal, atau kalau izinnya
+/// belum ada (jalan keluarnya langsung disebut).
+Future<String?> pickPhoto(
+  BuildContext context,
+  WidgetRef ref,
+  PhotoSource source,
+) async {
   try {
-    final path = await ref
-        .read(photoPickerProvider)
-        .pick(choice == 'camera' ? PhotoSource.camera : PhotoSource.gallery);
-    return path == null ? null : (path: path);
+    return await ref.read(photoPickerProvider).pick(source);
   } catch (_) {
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Foto tidak bisa dibuka. Izinkan akses kamera atau galeri di Pengaturan, lalu coba lagi.',
-          ),
-        ),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text(photoDenied)));
     }
     return null;
   }
 }
+
+/// Kamera atau galeri tidak bisa dibuka, hampir selalu karena izinnya.
+const photoDenied =
+    'Foto tidak bisa dibuka. Izinkan akses kamera atau galeri di Pengaturan, '
+    'lalu coba lagi.';
 
 /// Folder dokumen app, diisi sekali di `main`.
 String? photoDocumentsDir;
@@ -243,6 +255,7 @@ class YbPhoto extends StatelessWidget {
     this.alignment = Alignment.center,
     this.expand = true,
     this.thumb = false,
+    this.ownHeight = false,
   });
 
   final String? path;
@@ -259,6 +272,10 @@ class YbPhoto extends StatelessWidget {
   /// Foto kecil, paling lebar sepertiga layar: avatar, logo, pin peta, galeri,
   /// dan gambar di baris daftar.
   final bool thumb;
+
+  /// Selebar tempatnya, tingginya mengikuti perbandingan fotonya di antara
+  /// tinggi terkecil dan terbesar yang diberikan. Untuk poster.
+  final bool ownHeight;
 
   /// Lebar foto kecil saat dibaca, dalam piksel.
   static const _small = 360;
@@ -296,7 +313,7 @@ class YbPhoto extends StatelessWidget {
       fit: fit,
       alignment: alignment,
       width: expand ? double.infinity : null,
-      height: expand ? double.infinity : null,
+      height: expand && !ownHeight ? double.infinity : null,
       frameBuilder: meanwhile == null
           ? null
           : (_, child, frame, _) => frame == null ? meanwhile : child,
@@ -631,6 +648,66 @@ class PhotoPlaceholder extends StatelessWidget {
   }
 }
 
+/// Kotak abu untuk menambah foto: ikon dan tulisannya. Dengan [path], fotonya
+/// mengisi kotak.
+class PhotoTile extends StatelessWidget {
+  const PhotoTile({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.tooltip,
+    required this.onTap,
+    this.path,
+  });
+
+  final IconData icon;
+  final String label;
+  final String tooltip;
+  final VoidCallback onTap;
+  final String? path;
+
+  @override
+  Widget build(BuildContext context) {
+    final empty = Padding(
+      padding: const EdgeInsets.all(8),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 25, color: YbColors.muted),
+            const SizedBox(height: 2),
+            Text(label, style: YbText.body(size: 13, color: YbColors.muted)),
+          ],
+        ),
+      ),
+    );
+    return Semantics(
+      button: true,
+      label: tooltip,
+      excludeSemantics: true,
+      onTap: onTap,
+      child: Tooltip(
+        message: tooltip,
+        child: Material(
+          color: YbColors.pendingSoft,
+          borderRadius: BorderRadius.circular(YbRadius.md),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: SizedBox.square(
+              dimension: PhotoStrip._side,
+              child: path == null
+                  ? empty
+                  : YbPhoto(path: path, fallback: empty, thumb: true),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Deretan foto yang bisa ditambah, dihapus, dan dipilih foto utamanya,
 /// misalnya foto PB atau foto produk. Foto pertama adalah foto utama.
 class PhotoStrip extends ConsumerWidget {
@@ -642,6 +719,8 @@ class PhotoStrip extends ConsumerWidget {
     this.addTitle = 'Tambah foto PB',
     this.removeMessage = 'Foto tidak lagi tampil di halaman PB.',
     this.coverLabel = 'Sampul',
+    this.addLabel = 'Foto PB',
+    this.leading,
   });
 
   final List<String> paths;
@@ -652,6 +731,12 @@ class PhotoStrip extends ConsumerWidget {
 
   /// Label di foto pertama, misalnya "Sampul" atau "Utama".
   final String coverLabel;
+
+  /// Tulisan di kotak tambahnya.
+  final String addLabel;
+
+  /// Kotak lain di depan foto-fotonya, misalnya logo ([LogoTile]).
+  final Widget? leading;
 
   /// Sisi kotak foto. Dua kali area sentuh tombol hapus, supaya menekan
   /// tengah foto tidak mengenai tombol itu.
@@ -685,32 +770,22 @@ class PhotoStrip extends ConsumerWidget {
       if (ok) onChanged([paths[index], ...paths]..removeAt(index + 1));
     }
 
+    final lead = leading == null ? 0 : 1;
     return SizedBox(
       height: _side,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        itemCount: paths.length + (paths.length < max ? 1 : 0),
-        separatorBuilder: (_, _) => const SizedBox(width: 8),
-        itemBuilder: (_, i) {
+        itemCount: lead + paths.length + (paths.length < max ? 1 : 0),
+        separatorBuilder: (_, _) => const SizedBox(width: 10),
+        itemBuilder: (_, slot) {
+          if (slot < lead) return leading;
+          final i = slot - lead;
           if (i == paths.length) {
-            return Tooltip(
-              message: 'Tambah foto',
-              child: InkWell(
-                borderRadius: BorderRadius.circular(YbRadius.sm),
-                onTap: add,
-                child: Container(
-                  width: _side,
-                  decoration: BoxDecoration(
-                    color: YbColors.surface,
-                    borderRadius: BorderRadius.circular(YbRadius.sm),
-                    border: Border.all(color: YbColors.line, width: 1.5),
-                  ),
-                  child: Icon(
-                    Icons.add_a_photo_outlined,
-                    color: YbColors.muted,
-                  ),
-                ),
-              ),
+            return PhotoTile(
+              icon: Icons.add_photo_alternate_outlined,
+              label: addLabel,
+              tooltip: 'Tambah foto',
+              onTap: add,
             );
           }
           return SizedBox(
@@ -864,15 +939,15 @@ class PhotoCounter extends StatelessWidget {
       label: 'Foto ${index + 1} dari $count',
       excludeSemantics: true,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
         decoration: BoxDecoration(
-          color: YbColors.night.withValues(alpha: 0.72),
-          borderRadius: BorderRadius.circular(YbRadius.pill),
+          color: Colors.black.withValues(alpha: 0.67),
+          borderRadius: BorderRadius.circular(9),
         ),
         child: Text(
-          '${index + 1}/$count',
+          '${index + 1} dari $count',
           style: YbText.body(
-            size: 12,
+            size: 13,
             weight: FontWeight.w600,
             color: YbColors.onNight,
           ),
@@ -883,7 +958,7 @@ class PhotoCounter extends StatelessWidget {
 }
 
 /// Foto yang digeser sendiri ke samping (seperti halaman produk di toko
-/// online), dengan penanda "2/5". Tekan untuk melihat layar penuh. Tanpa
+/// online), dengan penanda "2 dari 5". Tekan untuk melihat layar penuh. Tanpa
 /// foto, [fallback] yang tampil. Tidak bergeser otomatis.
 class PhotoCarousel extends StatefulWidget {
   const PhotoCarousel({
@@ -897,10 +972,10 @@ class PhotoCarousel extends StatefulWidget {
   final Widget fallback;
   final String? semanticLabel;
 
-  /// Penanda "2/5" di sudut fotonya.
+  /// Penanda "2 dari 5" di sudut fotonya.
   static Widget counter(int index, int count) => Positioned(
-    right: 12,
-    bottom: 12,
+    right: 16,
+    bottom: 14,
     child: PhotoCounter(index: index, count: count),
   );
 

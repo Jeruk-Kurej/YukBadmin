@@ -13,6 +13,7 @@ import 'package:intl/intl.dart';
 import '../../app/platform.dart';
 import '../../app/theme.dart';
 import 'batch_paint.dart';
+import 'court_scene.dart' show YbCourtScene;
 import 'fit_text.dart';
 import 'photo.dart';
 import 'yb_brand.dart' show ybTabReselected;
@@ -49,8 +50,8 @@ enum YbTagTone {
   pending,
 }
 
-/// Pasangan (latar, isi) untuk tiap [YbTagTone]; dipakai [YbTag] dan
-/// lingkaran ikon [YbListRow] supaya warna status selalu sama.
+/// Pasangan (latar, isi) untuk tiap [YbTagTone]; dipakai [YbTag] dan ikon
+/// [YbListRow] supaya warna status selalu sama.
 (Color, Color) _toneColors(YbTagTone tone) => switch (tone) {
   YbTagTone.primary => (YbColors.primary, YbColors.onPrimary),
   YbTagTone.primarySoft => (YbColors.primarySoft, YbColors.primaryDark),
@@ -90,27 +91,33 @@ class YbStatusText extends StatelessWidget {
   );
 }
 
-/// Label kecil berbentuk pil, misalnya "Member tetap", "Lunas", "Belum bayar".
+/// Label kecil bersudut, misalnya "Member tetap", "Lunas", "Belum bayar".
 class YbTag extends StatelessWidget {
   const YbTag(
     this.text, {
     super.key,
     this.tone = YbTagTone.primarySoft,
     this.icon,
+    this.pill = false,
   });
 
   final String text;
   final YbTagTone tone;
   final IconData? icon;
 
+  /// Bulat penuh, untuk status di ujung baris daftar.
+  final bool pill;
+
   @override
   Widget build(BuildContext context) {
     final (bg, fg) = _toneColors(tone);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: pill
+          ? const EdgeInsets.symmetric(horizontal: 10, vertical: 5)
+          : const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(YbRadius.pill),
+        borderRadius: BorderRadius.circular(pill ? YbRadius.pill : 6),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -148,35 +155,39 @@ class YbEqualChips extends StatelessWidget {
   /// Panjang tulisan terpanjang, untuk menghitung cukup tidaknya satu baris.
   final int letters;
 
-  static const _gap = 8.0;
-
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
       final n = children.length;
+      // Kotak paling tepi hanya mendapat celah di satu sisi. Di layar sempit
+      // celahnya dirapatkan sampai kotak itu tetap 44 dp.
+      final gap = ((box.maxWidth / n - 44) / ((n - 1) / n - 0.5)).clamp(
+        4.0,
+        8.0,
+      );
       // Tulisan terlebar, "Kam", selebar 0,72 kali ukuran hurufnya.
       final text =
           MediaQuery.textScalerOf(context).scale(YbChoiceChip._size(letters)) *
           0.72 *
           letters;
-      final fits = text + 6 <= (box.maxWidth - _gap * (n - 1)) / n;
+      final fits = text + 6 <= (box.maxWidth - gap * (n - 1)) / n;
       final perRow = fits ? n : (n / 2).ceil();
-      final cell = (box.maxWidth - _gap * (perRow - 1)) / perRow;
+      final cell = (box.maxWidth - gap * (perRow - 1)) / perRow;
       Widget at(int i) {
-        final gap = EdgeInsets.only(
-          left: i % perRow == 0 ? 0 : _gap / 2,
-          right: i % perRow == perRow - 1 ? 0 : _gap / 2,
+        final side = EdgeInsets.only(
+          left: i % perRow == 0 ? 0 : gap / 2,
+          right: i % perRow == perRow - 1 ? 0 : gap / 2,
         );
         return SizedBox(
-          width: cell + gap.horizontal,
-          child: _ChipGap(gap: gap, child: children[i]),
+          width: cell + side.horizontal,
+          child: _ChipGap(gap: side, child: children[i]),
         );
       }
 
       return Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: _gap,
+        spacing: gap,
         children: [
           for (var from = 0; from < n; from += perRow)
             Row(
@@ -238,9 +249,8 @@ class YbChipTarget extends StatelessWidget {
   }
 }
 
-/// Chip pilihan yang bisa dinyalakan dan dimatikan. Yang dipilih: latar
-/// selection, garis primary, dan tanda centang supaya tidak hanya
-/// mengandalkan warna.
+/// Chip pilihan yang bisa dinyalakan dan dimatikan. Yang dipilih terisi
+/// penuh: gelap di mode terang, terang di mode gelap.
 class YbChoiceChip extends StatelessWidget {
   const YbChoiceChip({
     super.key,
@@ -270,22 +280,20 @@ class YbChoiceChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (round) return _square();
-    final fg = selected ? YbColors.onAccent : YbColors.ink;
+    final fg = selected ? YbColors.surface : YbColors.ink;
     return Semantics(
       button: true,
       selected: selected,
       label: semanticLabel ?? label,
       excludeSemantics: true,
       onTap: onTap,
-      // Pilihan aktif: limau bertepi tegas, tanpa bayangan (bayangan padat
-      // hanya untuk sorotan utama).
       child: Material(
-        color: selected ? YbColors.accent : YbColors.surface,
-        shape: StadiumBorder(
-          side: BorderSide(
-            color: selected ? YbDepth.popEdge : YbDepth.choiceEdge,
-            width: selected ? 1.5 : 1,
-          ),
+        color: selected ? YbColors.ink : YbColors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+          side: selected
+              ? BorderSide.none
+              : BorderSide(color: YbDepth.choiceEdge),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -293,17 +301,12 @@ class YbChoiceChip extends StatelessWidget {
           child: ConstrainedBox(
             constraints: BoxConstraints(minHeight: ybMinTap),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.symmetric(horizontal: 14),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  // iOS: pilihan aktif cukup ditandai isi dan garis tepi.
-                  // Android: ditambah centang seperti chip Material.
-                  if (selected && !ybIos) ...[
-                    Icon(Icons.check_rounded, size: 18, color: fg),
-                    const SizedBox(width: 6),
-                  ] else if (icon != null) ...[
+                  if (icon != null) ...[
                     Icon(icon, size: 18, color: fg),
                     const SizedBox(width: 6),
                   ],
@@ -334,13 +337,12 @@ class YbChoiceChip extends StatelessWidget {
       selected: selected,
       onTap: onTap,
       child: Material(
-        color: selected ? YbColors.accent : YbColors.surface,
+        color: selected ? YbColors.ink : YbColors.surface,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(YbRadius.md),
-          side: BorderSide(
-            color: selected ? YbDepth.popEdge : YbDepth.choiceEdge,
-            width: selected ? 1.5 : 1,
-          ),
+          borderRadius: BorderRadius.circular(10),
+          side: selected
+              ? BorderSide.none
+              : BorderSide(color: YbDepth.choiceEdge),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -361,7 +363,7 @@ class YbChoiceChip extends StatelessWidget {
                     style: YbText.body(
                       size: _size(label.length),
                       weight: FontWeight.w600,
-                      color: selected ? YbColors.onAccent : YbColors.ink,
+                      color: selected ? YbColors.surface : YbColors.ink,
                     ),
                   ),
                 ),
@@ -374,10 +376,10 @@ class YbChoiceChip extends StatelessWidget {
   }
 }
 
-/// Gaya kartu dan daftar: [edged] tepi tegas (bawaan), [sticker] tepi tegas dan
-/// bayangan padat (hanya untuk sorotan), [board] papan skor: isi biru malam
-/// (teks di dalamnya memakai [YbColors.onNight] dan aksen limau), [soft] garis
-/// rambut (hanya di formulir, supaya isiannya yang menonjol).
+/// Gaya kartu dan daftar: [edged] putih bertepi tipis (bawaan, juga [soft] di
+/// formulir), [sticker] tepi tegas dan bayangan padat (hanya untuk satu
+/// sorotan), [board] papan skor: isi biru malam (teks di dalamnya memakai
+/// [YbColors.onNight] dan aksen limau).
 enum YbCardLook { soft, sticker, edged, board }
 
 /// Kartu putih bersudut besar, wadah dasar hampir semua isi.
@@ -390,14 +392,15 @@ class YbCard extends StatelessWidget {
     this.highlight = false,
     this.edgeColor,
     this.look = YbCardLook.edged,
-    this.shadowOffset = const Offset(3, 5),
+    this.shadowOffset = const Offset(0, 4),
   });
 
   final Widget child;
   final EdgeInsetsGeometry padding;
   final VoidCallback? onTap;
 
-  /// Garis tepi biru untuk kartu yang perlu diperhatikan, misalnya sesi hari ini.
+  /// Tepi biru malam untuk kartu yang perlu ditindak, misalnya undangan yang
+  /// belum dijawab.
   final bool highlight;
 
   /// Garis tepi tebal berwarna sebagai penanda status, misalnya PB yang
@@ -411,25 +414,20 @@ class YbCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bold = look != YbCardLook.soft;
     final side = edgeColor != null
-        ? BorderSide(color: edgeColor!, width: 3)
-        : highlight
-        ? BorderSide(color: YbColors.primary, width: 1.5)
-        : bold
+        ? BorderSide(color: edgeColor!, width: 2)
+        : highlight || look == YbCardLook.sticker
         ? BorderSide(color: YbDepth.popEdge, width: 1.5)
+        : look == YbCardLook.board
+        ? BorderSide.none
         : YbDepth.hairline;
     // Bayangan di luar Material supaya tidak ikut terpotong sudutnya.
     final box = DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(YbRadius.lg),
-        boxShadow: switch (look) {
-          YbCardLook.soft => YbDepth.card,
-          YbCardLook.sticker => [
-            BoxShadow(color: YbDepth.popEdge, offset: shadowOffset),
-          ],
-          YbCardLook.edged || YbCardLook.board => null,
-        },
+        boxShadow: look == YbCardLook.sticker
+            ? [BoxShadow(color: YbDepth.popEdge, offset: shadowOffset)]
+            : null,
       ),
       child: Material(
         color: look == YbCardLook.board ? YbColors.night : YbColors.surface,
@@ -460,12 +458,15 @@ class YbGroup extends StatelessWidget {
     super.key,
     required this.children,
     this.look = YbCardLook.edged,
-    this.dividerInset = 16,
+    this.highlight = false,
+    this.dividerInset = 14,
   });
 
   final List<Widget> children;
 
-  /// Bayangan padat [YbCardLook.sticker] di sini lebih kecil, 2×3.
+  /// Lihat [YbCard.highlight].
+  final bool highlight;
+
   final YbCardLook look;
 
   /// Jarak garis pemisah dari tepi kartu.
@@ -473,12 +474,11 @@ class YbGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bold = look != YbCardLook.soft;
     final group = Material(
       color: YbColors.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(YbRadius.lg),
-        side: bold
+        side: highlight || look == YbCardLook.sticker
             ? BorderSide(color: YbDepth.popEdge, width: 1.5)
             : YbDepth.hairline,
       ),
@@ -505,18 +505,36 @@ class YbGroup extends StatelessWidget {
     // Ruang kanan bawah untuk bayangan padat, supaya lebarnya sejajar dengan
     // kartu stiker lain di layar yang sama.
     return Padding(
-      padding: const EdgeInsets.only(right: 2, bottom: 3),
+      padding: const EdgeInsets.only(bottom: 4),
       child: DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(YbRadius.lg),
           boxShadow: [
-            BoxShadow(color: YbDepth.popEdge, offset: const Offset(2, 3)),
+            BoxShadow(color: YbDepth.popEdge, offset: const Offset(0, 4)),
           ],
         ),
         child: group,
       ),
     );
   }
+}
+
+/// Daftar tanpa kotak: barisnya dipisah garis tipis selebar isi halaman.
+class YbFlatList extends StatelessWidget {
+  const YbFlatList({super.key, required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      for (final (i, child) in children.indexed) ...[
+        if (i > 0) Divider(height: 1, color: YbColors.line),
+        child,
+      ],
+    ],
+  );
 }
 
 /// Satu baris di [YbGroup]: ikon atau avatar, judul, keterangan, dan ujung
@@ -535,6 +553,7 @@ class YbListRow extends StatelessWidget {
     this.chevron,
     this.iconTone = YbTagTone.primarySoft,
     this.subtitleMaxLines = 2,
+    this.flat = false,
   });
 
   final String title;
@@ -547,8 +566,8 @@ class YbListRow extends StatelessWidget {
   final Widget? tag;
   final IconData? icon;
 
-  /// Warna lingkaran [icon]. Bawaan biru muda dengan ikon biru; ikon yang
-  /// menyatakan status memakai warna status yang sama dengan [YbTag].
+  /// Warna [icon]. Bawaan biru; ikon yang menyatakan status memakai warna
+  /// status yang sama dengan [YbTag].
   final YbTagTone iconTone;
   final Widget? leading;
   final Widget? trailing;
@@ -562,37 +581,37 @@ class YbListRow extends StatelessWidget {
   /// nomor dan nama rekening.
   final int? subtitleMaxLines;
 
+  /// Baris tanpa kotak (lihat [YbFlatList]): isinya rata dengan tepi halaman.
+  final bool flat;
+
   @override
   Widget build(BuildContext context) {
     final compact = ybCompact(context);
-    final titleStyle = YbText.body(size: 16, weight: FontWeight.w600);
+    final titleStyle = YbText.body(size: 15, weight: FontWeight.w600);
     final showChevron =
         chevron ?? (onTap != null && trailing == null && tag == null);
-    // Ikon bawaan memakai primary (bukan primaryDark seperti tag) supaya
-    // lebih hidup di lingkaran biru muda, terang maupun gelap.
-    final (iconBg, iconFg) = iconTone == YbTagTone.primarySoft
-        ? (YbColors.primarySoft, YbColors.primary)
-        : _toneColors(iconTone);
+    final iconColor =
+        iconTone == YbTagTone.primarySoft || iconTone == YbTagTone.primary
+        ? YbColors.primary
+        : _toneColors(iconTone).$2;
     final lead =
         leading ??
         (icon == null
             ? null
-            : Container(
+            : SizedBox(
                 key: const Key('yb-row-icon'),
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: iconBg,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(icon, size: 20, color: iconFg),
+                width: 26,
+                child: Icon(icon, size: 23, color: iconColor),
               ));
     return InkWell(
       onTap: onTap,
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 60),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          padding: EdgeInsets.symmetric(
+            horizontal: flat ? 0 : 14,
+            vertical: 11,
+          ),
           child: Row(
             children: [
               if (lead != null) ...[lead, const SizedBox(width: 12)],
@@ -601,13 +620,15 @@ class YbListRow extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    // Layar kecil berhuruf besar: kata yang panjang (misalnya
-                    // nama orang) mengecil, tidak patah di tengah.
-                    if (compact)
+                    // Kata yang panjang (misalnya nama orang) mengecil, tidak
+                    // patah di tengah. Judul biasa memakai Text supaya baris
+                    // ini tetap bisa diukur di dalam layar kosong.
+                    if (compact ||
+                        title.split(' ').any((word) => word.length > 11))
                       YbFitText(
                         title,
                         style: titleStyle,
-                        minSize: 16,
+                        minSize: 11,
                         maxLines: 3,
                       )
                     else
@@ -659,13 +680,20 @@ class YbListRow extends StatelessWidget {
   }
 }
 
-/// Judul seksi 20 px, dengan tautan opsional di kanan ("Lihat semua").
+/// Judul seksi 18 px, dengan tautan opsional di kanan ("Lihat semua").
 /// Polos tanpa hiasan, seperti judul seksi HIG: ukuran dan tebal huruf
 /// sudah cukup menandai awal seksi.
 class YbSectionTitle extends StatelessWidget {
-  const YbSectionTitle(this.text, {super.key, this.action, this.onAction});
+  const YbSectionTitle(
+    this.text, {
+    super.key,
+    this.size = 18,
+    this.action,
+    this.onAction,
+  });
 
   final String text;
+  final double size;
   final String? action;
   final VoidCallback? onAction;
 
@@ -673,7 +701,7 @@ class YbSectionTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     final title = Semantics(
       header: true,
-      child: Text(text, style: YbText.display(size: 20)),
+      child: Text(text, style: YbText.display(size: size)),
     );
     if (action == null) return title;
     // Kalau tidak muat sebaris, tautannya turun ke bawah judul.
@@ -685,16 +713,11 @@ class YbSectionTitle extends StatelessWidget {
           onPressed: onAction,
           style: TextButton.styleFrom(
             foregroundColor: YbColors.primary,
-            padding: const EdgeInsets.symmetric(horizontal: 4),
+            padding: const EdgeInsets.only(left: 8),
             minimumSize: const Size(44, 44),
+            textStyle: YbText.body(size: 14, weight: FontWeight.w600),
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Flexible(child: Text(action!)),
-              const Icon(Icons.chevron_right_rounded, size: 20),
-            ],
-          ),
+          child: Text(action!),
         ),
       ],
     );
@@ -815,24 +838,22 @@ class YbSegmented<T> extends StatelessWidget {
     final roomy =
         options.length < 3 ||
         width / MediaQuery.textScalerOf(context).scale(1) >= 300;
-    final tick = !ybIos && options.length < 3;
-    final icons = tick || (roomy && options.any((o) => o.$3 != null));
-    // Semua pilihan sama besar hurufnya: jalur 9, isi 19, ikon 24.
+    final icons = roomy && options.any((o) => o.$3 != null);
+    // Semua pilihan sama besar hurufnya: jalur 6, isi 16, ikon 24.
     final size = ybFitSize(
       context,
       [for (final o in options) o.$2],
       YbText.body(size: 14, weight: FontWeight.w600),
-      (box.maxWidth - 9) / options.length - 19 - (icons ? 24 : 0),
+      (box.maxWidth - 6) / options.length - 16 - (icons ? 24 : 0),
       min: 11,
     );
-    // Jalur bertepi tegas; pilihan aktif jadi stiker limau, sama seperti
-    // chip pilihan ([YbChoiceChip]).
+    // Jalur abu-abu; pilihan aktif terisi gelap, sama seperti chip pilihan
+    // ([YbChoiceChip]).
     return Container(
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        color: YbColors.isDark ? YbColors.bg : YbColors.pendingSoft,
-        borderRadius: BorderRadius.circular(YbRadius.pill),
-        border: Border.all(color: YbDepth.popEdge, width: 1.5),
+        color: YbColors.pendingSoft,
+        borderRadius: BorderRadius.circular(YbRadius.md),
       ),
       child: Row(
         children: [
@@ -848,23 +869,16 @@ class YbSegmented<T> extends StatelessWidget {
                   duration: MediaQuery.disableAnimationsOf(context)
                       ? Duration.zero
                       : const Duration(milliseconds: 180),
-                  decoration: value == selected
-                      ? YbDepth.pop(
-                          YbColors.accent,
-                          radius: YbRadius.pill,
-                          offset: Offset.zero,
-                        )
-                      : BoxDecoration(
-                          borderRadius: BorderRadius.circular(YbRadius.pill),
-                          border: Border.all(
-                            color: Colors.transparent,
-                            width: 1.5,
-                          ),
-                        ),
+                  decoration: BoxDecoration(
+                    color: value == selected
+                        ? YbColors.ink
+                        : YbColors.ink.withValues(alpha: 0),
+                    borderRadius: BorderRadius.circular(9),
+                  ),
                   child: Material(
                     type: MaterialType.transparency,
                     child: InkWell(
-                      customBorder: const StadiumBorder(),
+                      borderRadius: BorderRadius.circular(9),
                       onTap: () => onChanged(value),
                       child: ConstrainedBox(
                         constraints: BoxConstraints(minHeight: ybMinTap),
@@ -873,21 +887,13 @@ class YbSegmented<T> extends StatelessWidget {
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              // Centang Material di Android, kalau lebarnya cukup.
-                              if (value == selected && tick) ...[
-                                const Icon(
-                                  Icons.check_rounded,
-                                  size: 18,
-                                  color: YbColors.onAccent,
-                                ),
-                                const SizedBox(width: 6),
-                              ] else if (icon != null && roomy) ...[
+                              if (icon != null && roomy) ...[
                                 Icon(
                                   icon,
                                   size: 18,
                                   color: value == selected
-                                      ? YbColors.onAccent
-                                      : YbColors.ink,
+                                      ? YbColors.surface
+                                      : YbColors.pending,
                                 ),
                                 const SizedBox(width: 6),
                               ],
@@ -900,8 +906,8 @@ class YbSegmented<T> extends StatelessWidget {
                                         ? FontWeight.w600
                                         : FontWeight.w500,
                                     color: value == selected
-                                        ? YbColors.onAccent
-                                        : YbColors.ink,
+                                        ? YbColors.surface
+                                        : YbColors.pending,
                                   ),
                                   textScaler: TextScaler.noScaling,
                                   maxLines: 1,
@@ -1288,6 +1294,69 @@ class YbTab {
   final String label;
 }
 
+/// Tanda di ikon tab: angka merah untuk yang perlu ditindak, titik biru untuk
+/// kabar baru.
+class YbTabBadge {
+  const YbTabBadge.count(this.count);
+  const YbTabBadge.news() : count = 0;
+
+  final int count;
+
+  /// Dibacakan setelah nama tabnya.
+  String get spoken => count > 0 ? '$count perlu ditindak' : 'ada yang baru';
+}
+
+/// Ikon tab dengan [YbTabBadge] di pojok kanan atasnya.
+class _Badged extends StatelessWidget {
+  const _Badged({required this.badge, required this.child});
+
+  final YbTabBadge? badge;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final badge = this.badge;
+    if (badge == null) return child;
+    final number = badge.count > 0;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        child,
+        Positioned(
+          right: number ? -13 : -4,
+          top: number ? -8 : -3,
+          child: Container(
+            constraints: BoxConstraints(
+              minWidth: number ? 24 : 14,
+              minHeight: number ? 24 : 14,
+            ),
+            padding: EdgeInsets.symmetric(horizontal: number ? 5 : 0),
+            alignment: number ? Alignment.center : null,
+            decoration: BoxDecoration(
+              color: number ? const Color(0xFFC8322B) : YbBrand.news,
+              // Pinggiran sewarna bilahnya, supaya lepas dari ikonnya.
+              border: Border.all(color: YbColors.surface, width: 2),
+              borderRadius: BorderRadius.circular(YbRadius.pill),
+            ),
+            child: number
+                ? Text(
+                    badge.count > 9 ? '9+' : '${badge.count}',
+                    textScaler: TextScaler.noScaling,
+                    style: YbText.body(
+                      size: 12,
+                      weight: FontWeight.w700,
+                      color: Colors.white,
+                      height: 1.2,
+                    ),
+                  )
+                : null,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// Tab bar pemain, pengurus, toko, dan admin. iOS: kaca mengambang. Android:
 /// `NavigationBar` Material yang menempel di bawah. Pasang di Scaffold dengan
 /// `extendBody: true` supaya isi lewat di baliknya.
@@ -1300,9 +1369,13 @@ class YbTabBar extends StatelessWidget {
     required this.currentIndex,
     required this.onTap,
     this.itemKeys = const {},
+    this.badges = const {},
   });
 
   final List<YbTab> tabs;
+
+  /// Tanda per tab (indeks → tanda).
+  final Map<int, YbTabBadge> badges;
 
   /// Penanda ikon aktif "kaca pembesar terisi": SF Symbols tidak punya versi
   /// isi untuk pencarian, jadi digambar sendiri.
@@ -1394,6 +1467,7 @@ class YbTabBar extends StatelessWidget {
                                       ? tab.cupertinoActive
                                       : tab.cupertino,
                                   label: tab.label,
+                                  badge: badges[i],
                                   selected: i == currentIndex,
                                   onTap: () => _tap(i),
                                 ),
@@ -1430,8 +1504,11 @@ extension on YbTabBar {
             for (final (i, tab) in tabs.indexed)
               NavigationDestination(
                 key: itemKeys[i],
-                icon: Icon(tab.material),
-                selectedIcon: Icon(tab.materialActive),
+                icon: _Badged(badge: badges[i], child: Icon(tab.material)),
+                selectedIcon: _Badged(
+                  badge: badges[i],
+                  child: Icon(tab.materialActive),
+                ),
                 label: tab.label,
                 tooltip: '',
               ),
@@ -1468,10 +1545,12 @@ class _TabItem extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onTap,
+    this.badge,
   });
 
   final IconData icon;
   final String label;
+  final YbTabBadge? badge;
   final bool selected;
   final VoidCallback onTap;
 
@@ -1482,7 +1561,7 @@ class _TabItem extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      label: label,
+      label: badge == null ? label : '$label, ${badge!.spoken}',
       excludeSemantics: true,
       onTap: onTap,
       child: GestureDetector(
@@ -1496,13 +1575,15 @@ class _TabItem extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                if (icon == YbTabBar.searchFill)
-                  CustomPaint(
-                    size: const Size.square(22),
-                    painter: _SearchFillPainter(color),
-                  )
-                else
-                  Icon(icon, color: color, size: 22),
+                _Badged(
+                  badge: badge,
+                  child: icon == YbTabBar.searchFill
+                      ? CustomPaint(
+                          size: const Size.square(22),
+                          painter: _SearchFillPainter(color),
+                        )
+                      : Icon(icon, color: color, size: 22),
+                ),
                 const SizedBox(height: 2),
                 AnimatedDefaultTextStyle(
                   duration: const Duration(milliseconds: 200),
@@ -1550,11 +1631,35 @@ class _SearchFillPainter extends CustomPainter {
   bool shouldRepaint(_SearchFillPainter old) => old.color != color;
 }
 
+/// Judul besar halaman tab di latar terang, dengan tombol ikon di kanannya.
+class YbPageTitle extends StatelessWidget {
+  const YbPageTitle(this.title, {super.key, this.actions = const []});
+
+  final String title;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Expanded(
+        child: Semantics(
+          header: true,
+          child: Text(title, style: YbText.hero(size: 32)),
+        ),
+      ),
+      ...actions,
+    ],
+  );
+}
+
 /// Tombol bulat untuk kembali di pojok kiri atas.
 class YbBackButton extends StatelessWidget {
-  const YbBackButton({super.key, this.onPressed});
+  const YbBackButton({super.key, this.onPressed, this.onPhoto = false});
 
   final VoidCallback? onPressed;
+
+  /// Di atas foto: lingkaran gelap dengan panah putih.
+  final bool onPhoto;
 
   @override
   Widget build(BuildContext context) {
@@ -1567,13 +1672,35 @@ class YbBackButton extends StatelessWidget {
         tooltip: 'Kembali',
         onPressed: onPressed ?? () => Navigator.of(context).maybePop(),
         style: IconButton.styleFrom(
-          backgroundColor: YbColors.surface,
+          backgroundColor: onPhoto ? YbBrand.onPhoto : YbColors.surface,
+          side: onPhoto ? BorderSide.none : YbDepth.hairline,
           fixedSize: const Size(44, 44),
         ),
-        icon: Icon(ybBackIcon, size: 22, color: YbColors.ink),
+        icon: Icon(
+          ybBackIcon,
+          size: 22,
+          color: onPhoto ? Colors.white : YbColors.ink,
+        ),
       ),
     );
   }
+}
+
+/// Warna lingkaran inisial. Tiap orang selalu dapat warna yang sama.
+Color ybAvatarColor(String initials) {
+  const colors = [
+    Color(0xFFD5E88A),
+    Color(0xFFA9C8F2),
+    Color(0xFFFFD9A0),
+    Color(0xFF8FD0B8),
+    Color(0xFFF0B7A4),
+    Color(0xFFC9BDF0),
+  ];
+  var sum = 0;
+  for (final unit in initials.codeUnits) {
+    sum = sum * 7 + unit;
+  }
+  return colors[sum % colors.length];
 }
 
 /// Avatar inisial berbentuk lingkaran.
@@ -1585,11 +1712,18 @@ class YbAvatar extends StatelessWidget {
     this.accent = false,
     this.photoPath,
     this.zoomable = false,
+    this.fill,
+    this.ink,
   });
 
   final String initials;
   final double size;
   final bool accent;
+
+  /// Warna lingkaran dan inisialnya, pengganti warna tetap orangnya. Misalnya
+  /// abu untuk yang belum menjawab.
+  final Color? fill;
+  final Color? ink;
 
   /// Kalau true dan ada foto, tekan avatar untuk melihat fotonya lebih besar.
   final bool zoomable;
@@ -1623,24 +1757,21 @@ class YbAvatar extends StatelessWidget {
       height: size,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: accent ? YbColors.accent : YbColors.primarySoft,
+        color: fill ?? (accent ? YbColors.accent : ybAvatarColor(initials)),
         shape: BoxShape.circle,
       ),
       // Lingkarannya tidak ikut membesar, jadi hurufnya juga tidak.
       child: Text(
         initials,
         textScaler: TextScaler.noScaling,
-        style: YbText.body(
-          size: size * 0.32,
-          weight: FontWeight.w700,
-          color: accent ? YbColors.onAccent : YbColors.primaryDark,
-        ),
+        style: YbText.score(size: size * 0.42, color: ink ?? YbColors.onAccent),
       ),
     );
   }
 }
 
-/// Tampilan kosong atau galat di tengah layar, dengan satu aksi lanjutan.
+/// Tampilan kosong atau galat di antara isi halaman, dengan satu aksi lanjutan.
+/// Untuk layar yang seluruhnya kosong pakai `YbCourtEmpty`.
 class YbEmptyState extends StatelessWidget {
   const YbEmptyState({
     super.key,
@@ -1649,7 +1780,6 @@ class YbEmptyState extends StatelessWidget {
     required this.message,
     this.actionLabel,
     this.onAction,
-    this.look = YbCardLook.edged,
   });
 
   final IconData icon;
@@ -1658,69 +1788,49 @@ class YbEmptyState extends StatelessWidget {
   final String? actionLabel;
   final VoidCallback? onAction;
 
-  /// Gaya kartunya. Layar pengurus, toko, dan admin memakai stiker.
-  final YbCardLook look;
-
   @override
-  Widget build(BuildContext context) {
-    return YbCard(
-      look: look,
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // Lencana stiker yang sedikit miring: ramah, bukan peringatan.
-          // Lencana di depan pita jaring net yang samar.
-          Stack(
-            alignment: Alignment.center,
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(YbRadius.pill),
-                child: SizedBox(
-                  width: 150,
-                  height: 40,
-                  child: YbNetPattern(
-                    color: YbColors.ink.withValues(alpha: 0.08),
-                    cell: 10,
-                  ),
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      // Lapangan kecil dengan lencana di tengahnya.
+      ClipRRect(
+        borderRadius: BorderRadius.circular(YbRadius.lg),
+        child: SizedBox(
+          height: 148,
+          child: YbCourtScene(
+            horizon: 0.2,
+            child: Center(
+              child: Container(
+                width: 64,
+                height: 64,
+                decoration: const BoxDecoration(
+                  color: Color(0xFFD5E88A),
+                  shape: BoxShape.circle,
                 ),
+                child: Icon(icon, size: 30, color: YbColors.onAccent),
               ),
-              Container(
-                width: 56,
-                height: 56,
-                decoration: YbDepth.pop(
-                  YbColors.accentSoft,
-                  circle: true,
-                  offset: Offset.zero,
-                ),
-                child: Icon(icon, color: YbColors.ink),
-              ),
-            ],
+            ),
           ),
-          const SizedBox(height: 16),
-          Text(
-            title,
-            style: YbText.display(size: 18),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 6),
-          Text(
-            message,
-            style: YbText.body(color: YbColors.muted),
-            textAlign: TextAlign.center,
-          ),
-          if (actionLabel != null) ...[
-            const SizedBox(height: 16),
-            OutlinedButton(onPressed: onAction, child: Text(actionLabel!)),
-          ],
-        ],
+        ),
       ),
-    );
-  }
+      const SizedBox(height: 16),
+      Semantics(
+        header: true,
+        child: Text(title, style: YbText.display(size: 20)),
+      ),
+      const SizedBox(height: 4),
+      Text(message, style: YbText.body(color: YbColors.muted)),
+      if (actionLabel != null) ...[
+        const SizedBox(height: 16),
+        FilledButton(onPressed: onAction, child: Text(actionLabel!)),
+      ],
+    ],
+  );
 }
 
-/// Keadaan kosong yang ringkas untuk satu seksi di tengah halaman: lencana
-/// miring di depan net samar, judul, dan satu keterangan.
+/// Keadaan kosong yang ringkas untuk satu seksi di tengah halaman: lencana,
+/// judul, dan satu keterangan.
 class YbEmptyCard extends StatelessWidget {
   const YbEmptyCard({
     super.key,
@@ -1745,35 +1855,19 @@ class YbEmptyCard extends StatelessWidget {
     onTap: onTap,
     child: Stack(
       children: [
-        Positioned(
-          left: 0,
-          top: 0,
-          bottom: 0,
-          width: 170,
-          // Net memudar ke kanan, jadi tidak ada tepi potong yang keras.
-          child: YbNetPattern(
-            color: YbColors.ink.withValues(alpha: 0.12),
-            cell: 10,
-            fadeOut: true,
-          ),
-        ),
         Padding(
           padding: const EdgeInsets.all(16),
           child: Row(
             children: [
-              Transform.rotate(
-                angle: -4 * math.pi / 180,
-                child: Container(
-                  width: 56,
-                  height: 56,
-                  alignment: Alignment.center,
-                  decoration: YbDepth.pop(
-                    YbColors.accentSoft,
-                    radius: YbRadius.md,
-                    offset: Offset.zero,
-                  ),
-                  child: badge,
+              Container(
+                width: 56,
+                height: 56,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: YbColors.accentSoft,
+                  borderRadius: BorderRadius.circular(YbRadius.md),
                 ),
+                child: badge,
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -2086,12 +2180,31 @@ void showListStart(GlobalKey key) {
     const gap = 8.0;
     final position = Scrollable.maybeOf(context)?.position;
     if (position == null) return;
-    final to = math.max(
-      position.minScrollExtent,
-      RenderAbstractViewport.of(target).getOffsetToReveal(target, 0).offset -
-          bar -
-          gap,
-    );
+    final offset =
+        RenderAbstractViewport.of(target).getOffsetToReveal(target, 0).offset -
+        bar -
+        gap;
+    // Di bawah kepala biru malam, awal daftar yang dekat puncak butuh
+    // kepalanya terbuka sedikit; kalau tidak, bilah judul menutupinya.
+    final outer = context
+        .findAncestorStateOfType<NestedScrollViewState>()
+        ?.outerController;
+    if (offset < 0 && outer != null && outer.hasClients) {
+      final head = outer.position;
+      final to = math.max(0.0, head.maxScrollExtent + offset);
+      if (position.pixels <= 0 && head.pixels <= to) return;
+      if (MediaQuery.disableAnimationsOf(context)) {
+        head.jumpTo(to);
+      } else {
+        head.animateTo(
+          to,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOut,
+        );
+      }
+      return;
+    }
+    final to = math.max(position.minScrollExtent, offset);
     if (position.pixels <= to) return;
     if (MediaQuery.disableAnimationsOf(context)) {
       position.jumpTo(to);
@@ -2115,11 +2228,15 @@ class YbPagedGroup<T> extends StatefulWidget {
     required this.items,
     required this.itemBuilder,
     this.pageSize = 10,
+    this.flat = false,
   });
 
   final List<T> items;
   final Widget Function(T item) itemBuilder;
   final int pageSize;
+
+  /// Tanpa kotak, lihat [YbFlatList].
+  final bool flat;
 
   @override
   State<YbPagedGroup<T>> createState() => _YbPagedGroupState<T>();
@@ -2141,17 +2258,19 @@ class _YbPagedGroupState<T> extends State<YbPagedGroup<T>> {
   Widget build(BuildContext context) {
     final items = widget.items;
     final size = widget.pageSize;
+    final rows = [
+      for (final item in ybPageSlice(items, _page, size))
+        widget.itemBuilder(item),
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        YbGroup(
+        KeyedSubtree(
           key: _start,
-          look: YbCardLook.edged,
-          children: [
-            for (final item in ybPageSlice(items, _page, size))
-              widget.itemBuilder(item),
-          ],
+          child: widget.flat
+              ? YbFlatList(children: rows)
+              : YbGroup(look: YbCardLook.edged, children: rows),
         ),
         if (items.length > size) ...[
           const SizedBox(height: 14),

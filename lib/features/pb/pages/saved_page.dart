@@ -3,8 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
+import '../../../core/widgets/court_scene.dart' show YbCourtEmpty;
+import '../../../core/widgets/mascot.dart' show MascotPose;
 import '../../../core/widgets/yb_brand.dart' show YbNightHeader, YbNightLayout;
 import '../../../core/widgets/yb_widgets.dart';
+import '../../manage/pages/manage_widgets.dart' show BottomActionBar;
 import '../../manage/state/manage_providers.dart' show nowProvider;
 import '../data/pb_models.dart' show Pb, dayNames;
 import '../state/join_status.dart';
@@ -42,19 +45,50 @@ class SavedPage extends ConsumerWidget {
     final joins = ref.watch(myJoinsProvider);
     final hasWhatsapp = joins.any((j) => j.source == JoinSource.whatsapp);
 
+    if (joins.isEmpty && (saved.value?.isEmpty ?? false)) {
+      return Scaffold(
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const YbNightHeader(title: 'PB tersimpan'),
+            Expanded(
+              child: MediaQuery.removePadding(
+                context: context,
+                removeBottom: true,
+                child: YbCourtEmpty(
+                  pose: MascotPose.tunjuk,
+                  corner: Icon(
+                    Icons.star_rounded,
+                    size: 76,
+                    color: YbPalette.light.accent,
+                  ),
+                  title: 'Simpan PB yang kamu suka',
+                  message: 'Tekan bintang di halaman PB untuk menyimpannya.',
+                ),
+              ),
+            ),
+          ],
+        ),
+        bottomNavigationBar: BottomActionBar(
+          children: [
+            Expanded(
+              child: FilledButton.icon(
+                onPressed: () => context.go('/cari'),
+                icon: const Icon(Icons.search_rounded, size: 20),
+                label: const Text('Cari PB'),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
     return Scaffold(
       body: YbNightLayout(
-        header: YbNightHeader(
-          title: 'PB tersimpan',
-          bottom: Text(
-            joins.isEmpty
-                ? 'PB yang kamu tandai bintang.'
-                : 'Status gabung dan PB yang kamu tandai bintang.',
-          ),
-        ),
+        header: YbNightHeader(title: 'PB tersimpan'),
         body: Builder(
           builder: (context) => ListView(
-            padding: EdgeInsets.fromLTRB(16, 0, 16, ybScrollBottom(context)),
+            padding: EdgeInsets.fromLTRB(20, 0, 20, ybScrollBottom(context)),
             children: [
               if (joins.isNotEmpty) ...[
                 YbSectionTitle('Status gabung'),
@@ -106,38 +140,14 @@ class SavedPage extends ConsumerWidget {
                   ),
                 ],
                 data: (list) => [
-                  if (list.isEmpty)
-                    YbEmptyState(
-                      icon: Icons.star_outline_rounded,
-                      title: 'Belum ada PB tersimpan',
-                      message: 'Buka halaman sebuah PB, lalu tekan bintang di kanan atas. PB itu tersimpan di sini supaya gampang dibandingkan.',
-                      actionLabel: 'Cari PB',
-                      onAction: () => context.go('/cari'),
-                    )
-                  else ...[
-                    if (joins.isNotEmpty) ...[
-                      YbSectionTitle('Disimpan'),
-                      const SizedBox(height: 10),
-                    ],
-                    for (final pb in list) ...[
-                      PbListCard(pb: pb),
-                      const SizedBox(height: 10),
-                    ],
-                    const SizedBox(height: 14),
-                    Text(
-                      'Mau simpan PB lain?',
-                      textAlign: TextAlign.center,
-                      style: YbText.body(size: 14, color: YbColors.muted),
+                  if (list.isNotEmpty) ...[
+                    YbSectionTitle(
+                      joins.isEmpty ? '${list.length} PB' : 'Disimpan',
                     ),
-                    const SizedBox(height: 10),
-                    OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size.fromHeight(52),
-                      ),
-                      onPressed: () => context.go('/cari'),
-                      icon: const Icon(Icons.search_rounded, size: 20),
-                      label: const Text('Cari PB'),
-                    ),
+                    for (final (i, pb) in list.indexed) ...[
+                      if (i > 0) Divider(height: 1, color: YbColors.line),
+                      PbRowCard(pb: pb),
+                    ],
                   ],
                 ],
               ),
@@ -201,7 +211,7 @@ class _JoinStatusSheet extends ConsumerWidget {
     final days = now.difference(contactedAt).inDays;
     return SafeArea(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

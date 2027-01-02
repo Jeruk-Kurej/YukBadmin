@@ -6,9 +6,8 @@ import 'package:latlong2/latlong.dart' show LatLng;
 import '../../../app/platform.dart';
 import '../../../app/theme.dart';
 import '../../../core/widgets/motion.dart' show YbMotion;
-import '../../../core/widgets/photo.dart';
+import '../../../core/widgets/offline.dart';
 import '../../../core/widgets/tab_back.dart' show YbFresh, YbFreshRow;
-import '../../../core/widgets/yb_brand.dart' show YbSheetCorners;
 import '../../../core/widgets/yb_widgets.dart';
 import '../../location/data/player_location.dart';
 import '../../location/pages/map_parts.dart';
@@ -89,7 +88,8 @@ class _PbMapViewState extends ConsumerState<PbMapView> {
       ? CameraFit.coordinates(coordinates: points, maxZoom: 15)
       : CameraFit.coordinates(
           coordinates: points,
-          padding: const EdgeInsets.fromLTRB(48, 72, 48, 48),
+          // Di bawah ada kartu yang menutupi petanya.
+          padding: const EdgeInsets.fromLTRB(48, 72, 48, 120),
           maxZoom: 15,
         );
 
@@ -99,6 +99,23 @@ class _PbMapViewState extends ConsumerState<PbMapView> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) setState(() => _tilesFailed = true);
     });
+  }
+
+  /// Kartu PB menutupi bagian bawah peta. Pin yang dipilih di sana digeser ke
+  /// atas supaya tetap terlihat.
+  void _select(Pb pb) {
+    setState(() => _selectedId = pb.id);
+    final camera = _map.camera;
+    final height = camera.nonRotatedSize.height;
+    final y = camera.latLngToScreenOffset(_pointOf(pb)).dy;
+    final hidden = y - (height - 210);
+    if (hidden <= 0) return;
+    _map.move(
+      camera.screenOffsetToLatLng(
+        Offset(camera.nonRotatedSize.width / 2, height / 2 + hidden),
+      ),
+      camera.zoom,
+    );
   }
 
   void _searchThisArea() => setState(() {
@@ -134,95 +151,93 @@ class _PbMapViewState extends ConsumerState<PbMapView> {
 
     return results.when(
       loading: () => const Center(child: YbLoading()),
-      error: (_, _) => _Message(
-        child: YbEmptyState(
-          icon: Icons.cloud_off_outlined,
-          title: 'Peta PB gagal dimuat',
-          message: 'Periksa koneksimu, lalu coba lagi.',
-          actionLabel: 'Coba lagi',
-          onAction: () => reloadPbs(ref),
-        ),
-      ),
+      error: (_, _) => YbOffline(onRetry: () => reloadPbs(ref)),
       data: (list) {
         final located = pbsWithLocation(list);
         final shown = _area == null ? located : pbsInBounds(located, _area!);
         final unlocated = list.length - located.length;
         final selected = shown.where((pb) => pb.id == _selectedId).firstOrNull;
 
-        return Column(
+        return Stack(
+          fit: StackFit.expand,
           children: [
-            Expanded(
-              child: Stack(
+            _buildMap(located, shown, selected),
+            if (located.isEmpty)
+              _Message(
+                child: YbEmptyState(
+                  icon: Icons.location_off_outlined,
+                  title: list.isEmpty
+                      ? 'Belum ada PB yang cocok'
+                      : 'Lokasi PB belum tersedia',
+                  message: list.isEmpty
+                      ? 'Coba longgarkan filter supaya lebih banyak PB muncul di peta.'
+                      : 'PB yang cocok belum punya titik lokasi. Lihat lewat daftar dulu.',
+                  actionLabel: list.isEmpty
+                      ? 'Hapus semua filter'
+                      : 'Lihat daftar',
+                  onAction: list.isEmpty
+                      ? widget.onClearFilters
+                      : widget.onShowList,
+                ),
+              ),
+            if (located.isNotEmpty && (_moved || _area != null))
+              Positioned(
+                top: 12,
+                left: 0,
+                right: 0,
+                child: Center(
+                  child: _moved
+                      ? _FloatingPill(
+                          icon: Icons.search_rounded,
+                          label: 'Cari di area ini',
+                          onTap: _searchThisArea,
+                        )
+                      : _FloatingPill(
+                          icon: Icons.close_rounded,
+                          label: '${shown.length} PB di area ini',
+                          tooltip: 'Tampilkan semua area',
+                          onTap: () => _resetArea(located),
+                        ),
+                ),
+              ),
+            Positioned(
+              left: 16,
+              right: 16,
+              bottom: 16,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _buildMap(located, shown, selected),
-                  const Positioned(
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    child: YbSheetCorners(),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      const Expanded(
+                        child: Align(
+                          alignment: Alignment.bottomLeft,
+                          child: OsmCredit(),
+                        ),
+                      ),
+                      if (located.length > 1)
+                        MapButton(
+                          icon: Icons.zoom_out_map_rounded,
+                          tooltip: 'Tampilkan semua PB',
+                          onPressed: () => _resetArea(located),
+                        ),
+                    ],
                   ),
-                  if (located.isEmpty)
-                    _Message(
-                      child: YbEmptyState(
-                        icon: Icons.location_off_outlined,
-                        title: list.isEmpty
-                            ? 'Belum ada PB yang cocok'
-                            : 'Lokasi PB belum tersedia',
-                        message: list.isEmpty
-                            ? 'Coba longgarkan filter supaya lebih banyak PB muncul di peta.'
-                            : 'PB yang cocok belum punya titik lokasi. Lihat lewat daftar dulu.',
-                        actionLabel: list.isEmpty
-                            ? 'Hapus semua filter'
-                            : 'Lihat daftar',
-                        onAction: list.isEmpty
-                            ? widget.onClearFilters
-                            : widget.onShowList,
-                      ),
-                    ),
-                  if (located.isNotEmpty && (_moved || _area != null))
-                    Positioned(
-                      top: 12,
-                      left: 0,
-                      right: 0,
-                      child: Center(
-                        child: _moved
-                            ? _FloatingPill(
-                                icon: Icons.search_rounded,
-                                label: 'Cari di area ini',
-                                onTap: _searchThisArea,
-                              )
-                            : _FloatingPill(
-                                icon: Icons.close_rounded,
-                                label: '${shown.length} PB di area ini',
-                                tooltip: 'Tampilkan semua area',
-                                onTap: () => _resetArea(located),
-                              ),
-                      ),
-                    ),
-                  if (located.length > 1)
-                    Positioned(
-                      right: 12,
-                      bottom: 28,
-                      child: MapButton(
-                        icon: Icons.zoom_out_map_rounded,
-                        tooltip: 'Tampilkan semua PB',
-                        onPressed: () => _resetArea(located),
-                      ),
-                    ),
-                  const Positioned(left: 8, bottom: 6, child: OsmCredit()),
+                  _BottomPanel(
+                    selected: selected,
+                    hint: located.isEmpty
+                        ? null
+                        : _area != null && shown.isEmpty
+                        ? 'Tidak ada PB di area ini. Geser peta atau tampilkan semua area.'
+                        : unlocated > 0
+                        ? 'Tekan pin untuk melihat PB. $unlocated PB lain belum punya titik lokasi, cek di daftar.'
+                        : 'Tekan pin untuk melihat PB.',
+                    tilesFailed: _tilesFailed,
+                  ),
                 ],
               ),
-            ),
-            _BottomPanel(
-              selected: selected,
-              hint: located.isEmpty
-                  ? null
-                  : _area != null && shown.isEmpty
-                  ? 'Tidak ada PB di area ini. Geser peta atau tampilkan semua area.'
-                  : unlocated > 0
-                  ? 'Tekan pin untuk melihat PB. $unlocated PB lain belum punya titik lokasi, cek di daftar.'
-                  : 'Tekan pin untuk melihat PB.',
-              tilesFailed: _tilesFailed,
             ),
           ],
         );
@@ -263,31 +278,19 @@ class _PbMapViewState extends ConsumerState<PbMapView> {
               ...shown.where((p) => p.id != selected?.id),
               ?selected,
             ])
-              pb.id == selected?.id
-                  ? Marker(
-                      key: ValueKey(pb.id),
-                      point: _pointOf(pb),
-                      width: 200,
-                      // Nama PB di atas pin ikut meninggi bersama skala teks.
-                      height: 75 + MediaQuery.textScalerOf(context).scale(17),
-                      alignment: Alignment.topCenter,
-                      child: _PbPin(
-                        pb: pb,
-                        selected: true,
-                        onTap: () => setState(() => _selectedId = pb.id),
-                      ),
-                    )
-                  : Marker(
-                      key: ValueKey(pb.id),
-                      point: _pointOf(pb),
-                      width: ybMinTap,
-                      height: ybMinTap,
-                      child: _PbPin(
-                        pb: pb,
-                        selected: false,
-                        onTap: () => setState(() => _selectedId = pb.id),
-                      ),
-                    ),
+              Marker(
+                key: ValueKey(pb.id),
+                point: _pointOf(pb),
+                width: _PbPin.width,
+                height: _PbPin.height,
+                // Ujung balonnya tepat di titik PB.
+                alignment: Alignment.topCenter,
+                child: _PbPin(
+                  pb: pb,
+                  selected: pb.id == selected?.id,
+                  onTap: () => _select(pb),
+                ),
+              ),
           ],
         ),
       ],
@@ -298,11 +301,12 @@ class _PbMapViewState extends ConsumerState<PbMapView> {
   }
 }
 
-/// Pin PB berbentuk lingkaran berisi logo PB (atau foto PB kalau belum ada
-/// logo, atau ikon raket kalau keduanya kosong). Pin terpilih lebih besar,
-/// bertepi biru, dan menampilkan nama PB di atasnya.
+/// Pin PB berbentuk balon berisi rentang levelnya. Yang dipilih limau.
 class _PbPin extends StatelessWidget {
   const _PbPin({required this.pb, required this.selected, required this.onTap});
+
+  static const width = 68.0;
+  static const height = 50.0;
 
   final Pb pb;
   final bool selected;
@@ -310,38 +314,31 @@ class _PbPin extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final size = selected ? 52.0 : 44.0;
-    final dot = Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: selected ? YbColors.primary : YbColors.night,
-        shape: BoxShape.circle,
-        border: Border.all(
-          color: selected ? YbColors.primary : YbColors.surface,
-          width: 3,
-        ),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x33000000),
-            blurRadius: 6,
-            offset: Offset(0, 2),
-          ),
-        ],
-      ),
-      child: ClipOval(
-        child: YbPhoto(
-          path: pb.logoPath ?? pb.photoPaths.firstOrNull,
-          thumb: true,
-          fallback: Icon(
-            Icons.sports_tennis_rounded,
-            size: selected ? 24 : 18,
-            color: selected ? YbColors.onPrimary : YbColors.accent,
+    // Petanya selalu terang, jadi warnanya sama di mode gelap.
+    final fill = selected ? YbPalette.light.accent : YbPalette.light.ink;
+    final balloon = CustomPaint(
+      painter: _BalloonPainter(fill),
+      child: SizedBox(
+        width: width,
+        height: height,
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: SizedBox(
+            height: _BalloonPainter.body,
+            child: Center(
+              child: Text(
+                pb.levelRange,
+                textScaler: TextScaler.noScaling,
+                style: YbText.score(
+                  size: 21,
+                  color: selected ? YbPalette.light.ink : Colors.white,
+                ),
+              ),
+            ),
           ),
         ),
       ),
     );
-
     return Semantics(
       button: true,
       selected: selected,
@@ -351,41 +348,42 @@ class _PbPin extends StatelessWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: selected
-            ? _Grow(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      constraints: const BoxConstraints(maxWidth: 200),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: YbColors.night,
-                        borderRadius: BorderRadius.circular(YbRadius.sm),
-                      ),
-                      child: Text(
-                        pb.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: YbText.body(
-                          size: 12,
-                          color: Colors.white,
-                          weight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    dot,
-                  ],
-                ),
-              )
-            : Center(child: dot),
+        child: selected ? _Grow(child: balloon) : balloon,
       ),
     );
   }
+}
+
+class _BalloonPainter extends CustomPainter {
+  const _BalloonPainter(this.color);
+
+  /// Tinggi kotaknya, di atas ujung yang runcing.
+  static const body = 37.0;
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final x = size.width / 2;
+    canvas.drawPath(
+      Path()
+        ..addRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTWH(1, 0, size.width - 2, body),
+            const Radius.circular(YbRadius.sm),
+          ),
+        )
+        ..addPolygon([
+          Offset(x - 9, body - 1),
+          Offset(x, size.height),
+          Offset(x + 9, body - 1),
+        ], true),
+      Paint()..color = color,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_BalloonPainter old) => old.color != color;
 }
 
 /// Pin yang baru dipilih membesar dari ukuran pin biasa.
@@ -463,7 +461,8 @@ class _FloatingPill extends StatelessWidget {
   }
 }
 
-/// Panel di bawah peta: kartu PB terpilih, atau petunjuk cara memakai peta.
+/// Kartu yang mengambang di bawah peta: PB terpilih, atau petunjuk cara
+/// memakai petanya.
 class _BottomPanel extends StatelessWidget {
   const _BottomPanel({
     required this.selected,
@@ -476,60 +475,58 @@ class _BottomPanel extends StatelessWidget {
   final bool tilesFailed;
 
   @override
-  Widget build(BuildContext context) {
-    return YbFresh(
-      on: selected?.id,
-      child: selected == null && hint == null && !tilesFailed
-          ? const SizedBox.shrink()
-          : YbFreshRow(child: _content()),
-    );
-  }
+  Widget build(BuildContext context) => YbFresh(
+    on: selected?.id,
+    child: selected == null && hint == null && !tilesFailed
+        ? const SizedBox.shrink()
+        : YbFreshRow(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: YbCard(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (tilesFailed)
+                      const _Note(
+                        Icons.wifi_off_rounded,
+                        'Gambar peta tidak termuat. Periksa koneksimu; pin PB tetap bisa ditekan.',
+                      ),
+                    if (selected case final pb?)
+                      PbRowCard(pb: pb, ring: YbColors.surface)
+                    else if (hint case final hint?)
+                      _Note(Icons.touch_app_outlined, hint),
+                  ],
+                ),
+              ),
+            ),
+          ),
+  );
+}
 
-  Widget _content() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (tilesFailed) ...[
-            Row(
-              children: [
-                Icon(
-                  Icons.wifi_off_rounded,
-                  size: 16,
-                  color: YbColors.primaryDark,
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    'Gambar peta tidak termuat. Periksa koneksimu; pin PB tetap bisa ditekan.',
-                    style: YbText.body(size: 12, color: YbColors.primaryDark),
-                  ),
-                ),
-              ],
-            ),
-            if (selected != null || hint != null) const SizedBox(height: 10),
-          ],
-          if (selected != null)
-            PbListCard(pb: selected!)
-          else if (hint != null)
-            Row(
-              children: [
-                Icon(Icons.touch_app_outlined, size: 18, color: YbColors.muted),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    hint!,
-                    style: YbText.body(size: 13, color: YbColors.muted),
-                  ),
-                ),
-              ],
-            ),
-        ],
-      ),
-    );
-  }
+class _Note extends StatelessWidget {
+  const _Note(this.icon, this.text);
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 12),
+    child: Row(
+      children: [
+        Icon(icon, size: 18, color: YbColors.muted),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            text,
+            style: YbText.body(size: 13, color: YbColors.muted),
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 /// Membungkus keadaan kosong atau galat supaya berada di tengah area peta.

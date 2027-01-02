@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 import '../../app/theme.dart';
 import 'yb_widgets.dart' show YbLoading;
 
-/// Kolom cari putih berbentuk pil di kepala biru malam.
+/// Kolom cari setinggi 48. Di kepala biru malam ([onNight]) selalu putih; di
+/// halaman biasa mengikuti warna kartunya.
 class YbNightSearch extends StatelessWidget {
   const YbNightSearch({
     super.key,
@@ -12,6 +13,8 @@ class YbNightSearch extends StatelessWidget {
     required this.onChanged,
     this.onSubmitted,
     this.busy = false,
+    this.onNight = true,
+    this.autofocus = false,
   });
 
   final TextEditingController controller;
@@ -23,30 +26,44 @@ class YbNightSearch extends StatelessWidget {
 
   /// Hasilnya masih dicari.
   final bool busy;
+  final bool onNight;
+  final bool autofocus;
 
   @override
   Widget build(BuildContext context) {
+    final ink = onNight ? YbColors.onAccent : YbColors.ink;
+    final muted = onNight ? YbPalette.light.muted : YbColors.muted;
     OutlineInputBorder border([BorderSide side = BorderSide.none]) =>
         OutlineInputBorder(
-          borderRadius: BorderRadius.circular(YbRadius.pill),
+          borderRadius: BorderRadius.circular(YbRadius.md),
           borderSide: side,
         );
     return ValueListenableBuilder(
       valueListenable: controller,
       builder: (context, value, _) => TextField(
         controller: controller,
+        autofocus: autofocus,
         textInputAction: TextInputAction.search,
         onChanged: onChanged,
         onSubmitted: onSubmitted,
-        style: YbText.body(size: 16, color: YbColors.onAccent),
+        style: YbText.body(size: 16, color: ink),
         decoration: InputDecoration(
-          hintText: hint,
-          hintStyle: YbText.body(color: YbPalette.light.muted),
+          // Mengecil di HP sempit, jadi contohnya tetap terbaca utuh.
+          hint: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              hint,
+              style: YbText.body(size: 15, color: muted),
+              softWrap: false,
+            ),
+          ),
           filled: true,
-          fillColor: Colors.white,
-          prefixIcon: Icon(Icons.search_rounded, color: YbColors.onAccent),
+          fillColor: onNight ? Colors.white : YbColors.surface,
+          prefixIcon: Icon(Icons.search_rounded, size: 21, color: muted),
+          contentPadding: const EdgeInsets.symmetric(vertical: 12),
           border: border(),
-          enabledBorder: border(),
+          enabledBorder: border(onNight ? BorderSide.none : YbDepth.hairline),
           focusedBorder: border(
             BorderSide(color: YbColors.primary, width: 1.5),
           ),
@@ -55,8 +72,7 @@ class YbNightSearch extends StatelessWidget {
               : Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (busy)
-                      YbLoading(radius: 9, color: YbPalette.light.muted),
+                    if (busy) YbLoading(radius: 9, color: muted),
                     IconButton(
                       tooltip: 'Hapus pencarian',
                       icon: const Icon(Icons.close_rounded, size: 20),

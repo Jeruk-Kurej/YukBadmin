@@ -5,19 +5,20 @@ import 'package:go_router/go_router.dart';
 import '../../../app/platform.dart';
 import '../../../app/theme.dart';
 import '../../../app/tours.dart';
+import '../../../core/widgets/level_bar.dart';
 import '../../../core/widgets/motion.dart';
 import '../../../core/widgets/night_search.dart';
+import '../../../core/widgets/offline.dart';
 import '../../../core/widgets/tab_back.dart' show YbFresh, YbFreshRow;
 import '../../../core/widgets/yb_brand.dart';
 import '../../../core/widgets/yb_widgets.dart';
-import '../../location/pages/nearest_link.dart';
+import '../../location/data/player_location.dart';
 import '../../location/state/location_providers.dart';
 import '../data/pb_models.dart';
 import '../data/join_request.dart';
 import '../state/join_request_providers.dart';
 import '../state/providers.dart';
 import 'filter_sheet.dart';
-import 'level_guide.dart';
 import 'map_page.dart';
 import 'pb_card.dart';
 
@@ -34,9 +35,7 @@ class SearchPage extends ConsumerStatefulWidget {
 }
 
 class _SearchPageState extends ConsumerState<SearchPage> {
-  late final _query = TextEditingController(
-    text: ref.read(filterProvider).query,
-  );
+  late final TextEditingController _query;
   bool get _mapView => widget.mapView;
 
   /// PB per halaman di daftar. Kartu PB tinggi, jadi lima sudah satu layar
@@ -44,6 +43,14 @@ class _SearchPageState extends ConsumerState<SearchPage> {
   static const _pageSize = 5;
   int _page = 0;
   final _listTop = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    // Di sini, bukan saat pertama dipakai: kalau PB gagal dimuat, kolomnya
+    // tidak pernah tampil dan baru dibuat saat halamannya ditutup.
+    _query = TextEditingController(text: ref.read(filterProvider).query);
+  }
 
   void _goToPage(int page) {
     setState(() => _page = page);
@@ -64,101 +71,66 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     ref.read(filterProvider.notifier).set(const PbFilter());
   }
 
-  /// Kolom pencarian, pilihan level, dan chip filter, dipakai di tampilan
-  /// daftar dan peta.
-  List<Widget> _controls(
-    PbFilter filter,
-    bool nightOnly, {
-    bool levels = true,
-  }) {
-    final myLevel = ref.watch(preferencesProvider).level;
-    return [
-      YbNightSearch(
-        controller: _query,
-        hint: 'Cari nama PB, GOR, atau kota',
-        onChanged: ref.read(filterProvider.notifier).setQuery,
-      ),
-      if (levels) ...[
-        const SizedBox(height: 16),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: LevelHeading(
-            color: YbColors.onNight.withValues(alpha: 0.75),
-            iconColor: YbColors.accent,
-          ),
+  /// Kolom pencarian dan tombol filternya, dipakai di daftar dan peta.
+  Widget _searchRow(PbFilter filter, {required bool onNight}) => Row(
+    children: [
+      Expanded(
+        child: YbNightSearch(
+          controller: _query,
+          hint: 'Nama PB, GOR, atau kota',
+          onNight: onNight,
+          onChanged: ref.read(filterProvider.notifier).setQuery,
         ),
-        YbEqualChips(
-          letters: 1,
-          children: [
-            for (final l in Level.values)
-              _LevelSquare(
-                level: l,
-                selected: filter.levels.contains(l),
-                mine: l == myLevel,
-                onTap: () {
-                  final next = {...filter.levels};
-                  if (!next.remove(l)) next.add(l);
-                  ref
-                      .read(filterProvider.notifier)
-                      .set(filter.copyWith(levels: next));
-                },
-              ),
-          ],
+      ),
+      const SizedBox(width: 10),
+      _FilterButton(
+        key: _mapView ? null : TourKeys.searchFilter,
+        // Level sudah terlihat di batangnya.
+        count:
+            filter.activeCount -
+            (!_mapView && filter.levels.isNotEmpty ? 1 : 0),
+        onNight: onNight,
+        onTap: () => showFilterSheet(context),
+      ),
+    ],
+  );
+
+  /// Batang level yang sekaligus menyaring daftarnya.
+  List<Widget> _levels(PbFilter filter) => [
+    Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      spacing: 12,
+      children: [
+        Text('Levelmu', style: YbText.body(size: 13, weight: FontWeight.w600)),
+        Text(
+          'Pemula ke atlet',
+          style: YbText.body(size: 13, color: YbColors.muted),
         ),
       ],
-      const SizedBox(height: 14),
-      SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        clipBehavior: Clip.none,
-        child: Row(
-          children: [
-            _FilterButton(
-              key: _mapView ? null : TourKeys.searchFilter,
-              count: filter.activeCount,
-              onTap: () => showFilterSheet(context),
-            ),
-            if (filter.weekday case final day?) ...[
-              const SizedBox(width: 8),
-              YbChoiceChip(
-                label: 'Hari ${dayNames[day]}',
-                icon: Icons.close_rounded,
-                selected: true,
-                onTap: () => ref
-                    .read(filterProvider.notifier)
-                    .set(filter.copyWith(clearWeekday: true)),
-              ),
-            ],
-            const SizedBox(width: 8),
-            YbChoiceChip(
-              label: 'Main malam',
-              selected: nightOnly,
-              onTap: () => ref
-                  .read(filterProvider.notifier)
-                  .set(
-                    filter.copyWith(
-                      dayParts: nightOnly ? const {} : const {DayPart.malam},
-                    ),
-                  ),
-            ),
-            const SizedBox(width: 8),
-            YbChoiceChip(
-              label: 'Akhir pekan',
-              selected: filter.weekendOnly,
-              onTap: () => ref
-                  .read(filterProvider.notifier)
-                  .set(
-                    filter.copyWith(
-                      weekendOnly: !filter.weekendOnly,
-                      weekdaysOnly: false,
-                      clearWeekday: true,
-                    ),
-                  ),
-            ),
-          ],
+    ),
+    YbLevelBar(
+      selected: filter.levels,
+      onTap: (level) {
+        final next = {...filter.levels};
+        if (!next.remove(level)) next.add(level);
+        ref.read(filterProvider.notifier).set(filter.copyWith(levels: next));
+      },
+    ),
+    if (filter.weekday case final day?) ...[
+      const SizedBox(height: 4),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: YbChoiceChip(
+          label: 'Hari ${dayNames[day]}',
+          icon: Icons.close_rounded,
+          selected: true,
+          onTap: () => ref
+              .read(filterProvider.notifier)
+              .set(filter.copyWith(clearWeekday: true)),
         ),
       ),
-    ];
-  }
+    ],
+  ];
 
   @override
   void dispose() {
@@ -178,8 +150,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     final results = ref.watch(filteredPbProvider);
     final count = results.value?.length;
     final filtering = filter.activeCount > 0 || filter.query.trim().isNotEmpty;
-    final nightOnly =
-        filter.dayParts.length == 1 && filter.dayParts.contains(DayPart.malam);
+    final from = ref.watch(playerLocationProvider);
 
     if (_mapView) {
       // Peta tidak lewat di balik tab bar, supaya panel bawahnya tidak tertutup.
@@ -197,8 +168,8 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                   // Subhalaman dari Cari PB: kembali lewat tombol di kiri atas
                   // atau dengan mengetuk tab Cari PB.
                   const YbNightBar(title: 'Peta PB'),
-                  const SizedBox(height: 14),
-                  ..._controls(filter, nightOnly, levels: false),
+                  const SizedBox(height: 10),
+                  _searchRow(filter, onNight: true),
                 ],
               ),
             ),
@@ -217,6 +188,19 @@ class _SearchPageState extends ConsumerState<SearchPage> {
       );
     }
 
+    if (results.hasError && count == null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const YbSheetHeader(
+            foot: SizedBox.shrink(),
+            child: YbNightBar(title: 'Cari PB', back: false),
+          ),
+          Expanded(child: YbOffline(onRetry: () => reloadPbs(ref))),
+        ],
+      );
+    }
+
     // Dibaca sebelum padding bawah dibuang untuk CustomScrollView.
     final bottomInset = ybScrollBottom(context, 0);
     return YbFresh(
@@ -232,7 +216,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
         filter.weekendOnly,
         filter.weekday,
         filter.maxKm,
-        ref.watch(playerLocationProvider),
+        from,
       ),
       child: YbCollapsingTitle(
         title: 'Cari PB',
@@ -241,82 +225,74 @@ class _SearchPageState extends ConsumerState<SearchPage> {
           removeBottom: true,
           child: CustomScrollView(
             slivers: [
-              SliverToBoxAdapter(
-                child: YbSheetHeader(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Semantics(
-                              header: true,
-                              child: Text(
-                                'Cari PB',
-                                style: YbText.hero(
-                                  size: 32,
-                                  color: YbColors.onNight,
-                                ),
-                              ),
-                            ),
-                          ),
-                          YbNightIconButton(
-                            icon: Icons.star_outline_rounded,
-                            tooltip: 'PB tersimpan',
-                            onPressed: () => context.push('/tersimpan'),
-                          ),
-                          const SizedBox(width: 8),
-                          YbNightIconButton(
-                            icon: Icons.map_outlined,
-                            tooltip: 'Tampilkan peta',
-                            onPressed: () => context.push('/cari/peta'),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 14),
-                      ..._controls(filter, nightOnly),
-                    ],
-                  ),
-                ),
-              ),
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  MediaQuery.paddingOf(context).top + 6,
+                  20,
+                  0,
+                ),
                 sliver: SliverList.list(
                   children: [
-                    const _PendingJoins(),
-                    Text(
-                      key: _listTop,
-                      results.hasError && count == null
-                          ? 'Daftar PB'
-                          : count == null
-                          ? 'Memuat PB…'
-                          : filtering
-                          ? '$count PB cocok'
-                          : '$count PB terdaftar',
-                      style: YbText.display(size: 20),
+                    YbPageTitle(
+                      'Cari PB',
+                      actions: [
+                        for (final (icon, label, path) in const [
+                          (
+                            Icons.star_outline_rounded,
+                            'PB tersimpan',
+                            '/tersimpan',
+                          ),
+                          (Icons.map_outlined, 'Tampilkan peta', '/cari/peta'),
+                        ])
+                          IconButton(
+                            tooltip: label,
+                            onPressed: () => context.push(path),
+                            icon: Icon(icon, size: 25, color: YbColors.primary),
+                          ),
+                      ],
                     ),
-                    if (count != null && count > 0) const _NearestFrom(),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 8),
+                    _searchRow(filter, onNight: false),
+                    const SizedBox(height: 16),
+                    ..._levels(filter),
+                    const SizedBox(height: 10),
+                    const _PendingJoins(),
+                    Wrap(
+                      key: _listTop,
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 12,
+                      children: [
+                        Semantics(
+                          header: true,
+                          child: Text(
+                            count == null
+                                ? 'Memuat PB…'
+                                : filtering
+                                ? '$count PB cocok'
+                                : from != null
+                                ? '$count PB terdekat'
+                                : '$count PB terdaftar',
+                            style: YbText.display(size: 18),
+                          ),
+                        ),
+                        if (from != null) _PlaceLink(from),
+                      ],
+                    ),
+                    if (from == null && count != null && count > 0)
+                      const _AskLocation(),
+                    const SizedBox(height: 6),
                   ],
                 ),
               ),
               results.when(
                 loading: () => const SliverPadding(
-                  padding: EdgeInsets.symmetric(horizontal: 16),
+                  padding: EdgeInsets.symmetric(horizontal: 20),
                   sliver: SliverToBoxAdapter(child: YbListSkeleton()),
                 ),
-                error: (_, _) => SliverPadding(
-                  padding: const EdgeInsets.all(16),
-                  sliver: SliverToBoxAdapter(
-                    child: YbEmptyState(
-                      icon: Icons.cloud_off_outlined,
-                      title: 'Daftar PB gagal dimuat',
-                      message: 'Periksa koneksimu, lalu coba lagi.',
-                      actionLabel: 'Coba lagi',
-                      onAction: () => reloadPbs(ref),
-                    ),
-                  ),
-                ),
+                // Galatnya sudah ditangani di atas sebagai satu halaman penuh.
+                error: (_, _) => const SliverToBoxAdapter(),
                 data: (list) => list.isEmpty
                     ? SliverPadding(
                         padding: const EdgeInsets.all(16),
@@ -331,7 +307,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                         ),
                       )
                     : SliverPadding(
-                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
                         sliver: SliverList.list(
                           children: [
                             for (final (i, pb) in ybPageSlice(
@@ -339,8 +315,14 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                               _page,
                               _pageSize,
                             ).indexed) ...[
-                              if (i > 0) const SizedBox(height: 14),
-                              YbFreshRow(child: PbPhotoCard(pb: pb)),
+                              if (i == 1) const SizedBox(height: 6),
+                              if (i > 1)
+                                Divider(height: 1, color: YbColors.line),
+                              YbFreshRow(
+                                child: i == 0
+                                    ? PbPhotoCard(pb: pb)
+                                    : PbRowCard(pb: pb),
+                              ),
                             ],
                             if (list.length > _pageSize) ...[
                               const SizedBox(height: 18),
@@ -369,153 +351,129 @@ class _SearchPageState extends ConsumerState<SearchPage> {
   }
 }
 
-/// Tempat asal urutan daftarnya, atau ajakan mengisinya kalau belum ada.
-class _NearestFrom extends ConsumerWidget {
-  const _NearestFrom();
+/// Tempat asal urutan daftarnya. Ditekan untuk menggantinya.
+class _PlaceLink extends StatelessWidget {
+  const _PlaceLink(this.from);
+
+  final PlayerLocation from;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final from = ref.watch(playerLocationProvider);
-    if (from != null) return NearestLink(from);
-    return Padding(
-      padding: const EdgeInsets.only(top: 12),
-      child: YbGroup(
-        children: [
-          YbListRow(
-            icon: Icons.near_me_outlined,
-            title: 'Cari yang terdekat',
-            subtitle: 'Isi lokasimu untuk melihat jaraknya.',
-            onTap: () => context.push('/lokasi'),
-          ),
-        ],
+  Widget build(BuildContext context) {
+    // Titik tanpa alamat tidak punya nama yang enak dibaca.
+    final name = from.area.isEmpty ? 'Lokasimu' : from.name;
+    return Semantics(
+      button: true,
+      label: 'Terdekat dari $name. Ganti lokasi',
+      excludeSemantics: true,
+      onTap: () => context.push('/lokasi'),
+      child: TextButton(
+        onPressed: () => context.push('/lokasi'),
+        style: TextButton.styleFrom(
+          foregroundColor: YbColors.primary,
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          minimumSize: Size(ybMinTap, ybMinTap),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.place_outlined, size: 17),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                name,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: YbText.body(
+                  size: 13,
+                  weight: FontWeight.w600,
+                  color: YbColors.primary,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
-/// Kotak level F–S. Yang dipilih biru tua; level pemain ditandai titik.
-class _LevelSquare extends StatelessWidget {
-  const _LevelSquare({
-    required this.level,
-    required this.selected,
-    required this.mine,
+/// Ajakan mengisi lokasi, supaya daftarnya urut dari yang terdekat.
+class _AskLocation extends StatelessWidget {
+  const _AskLocation();
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 10, bottom: 8),
+    child: YbGroup(
+      children: [
+        YbListRow(
+          icon: Icons.near_me_outlined,
+          title: 'Cari yang terdekat',
+          subtitle: 'Isi lokasimu untuk melihat jaraknya.',
+          onTap: () => context.push('/lokasi'),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Tombol filter di samping kolom cari. Angkanya banyaknya saringan yang
+/// sedang dipakai.
+class _FilterButton extends StatelessWidget {
+  const _FilterButton({
+    super.key,
+    required this.count,
+    required this.onNight,
     required this.onTap,
   });
 
-  final Level level;
-  final bool selected;
-  final bool mine;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return YbChipTarget(
-      label: 'Level ${level.label}${mine ? ', levelmu' : ''}',
-      selected: selected,
-      onTap: onTap,
-      child: Material(
-        color: selected
-            ? YbColors.accent
-            : Colors.white.withValues(alpha: 0.12),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(YbRadius.md),
-          side: BorderSide(
-            color: mine
-                ? YbColors.accent
-                : Colors.white.withValues(alpha: 0.16),
-          ),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          // Ikut meninggi saat teks HP diperbesar.
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48),
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 11),
-                  child: Text(
-                    level.label,
-                    style: YbText.body(
-                      size: 18,
-                      weight: FontWeight.w700,
-                      color: selected ? YbColors.onAccent : YbColors.onNight,
-                    ),
-                  ),
-                ),
-                // Titik kecil menandai level pemain sendiri.
-                if (mine)
-                  Positioned(
-                    bottom: 6,
-                    child: Container(
-                      width: 5,
-                      height: 5,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: selected ? YbColors.onAccent : YbColors.accent,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Tombol "Filter · n". Saat aktif warnanya lime bertepi, sama dengan chip
-/// terpilih, supaya terlihat di kepala biru malam maupun di halaman peta.
-class _FilterButton extends StatelessWidget {
-  const _FilterButton({super.key, required this.count, required this.onTap});
-
   final int count;
+  final bool onNight;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    final active = count > 0;
-    return Material(
-      color: active ? YbColors.accent : YbColors.surface,
-      shape: StadiumBorder(
-        side: active
-            ? BorderSide(color: YbDepth.popEdge, width: 1.5)
-            : BorderSide(color: YbColors.line),
+  Widget build(BuildContext context) => Stack(
+    clipBehavior: Clip.none,
+    children: [
+      IconButton(
+        tooltip: count > 0 ? 'Filter, $count dipakai' : 'Filter',
+        onPressed: onTap,
+        style: IconButton.styleFrom(
+          fixedSize: const Size.square(48),
+          backgroundColor: onNight || YbColors.isDark
+              ? YbBrand.nightRaised
+              : YbColors.ink,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(YbRadius.md),
+          ),
+        ),
+        icon: const Icon(Icons.tune_rounded, size: 21, color: Colors.white),
       ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: ybMinTap),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.tune_rounded,
-                  size: 18,
-                  color: active ? YbColors.onAccent : YbColors.ink,
+      if (count > 0)
+        Positioned(
+          right: -4,
+          top: -4,
+          child: IgnorePointer(
+            child: ExcludeSemantics(
+              child: Container(
+                width: 20,
+                height: 20,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: YbColors.accent,
+                  shape: BoxShape.circle,
                 ),
-                const SizedBox(width: 6),
-                Text(
-                  active ? 'Filter · $count' : 'Filter',
-                  style: YbText.body(
-                    size: 14,
-                    weight: FontWeight.w600,
-                    color: active ? YbColors.onAccent : YbColors.ink,
-                  ),
+                child: Text(
+                  '$count',
+                  textScaler: TextScaler.noScaling,
+                  style: YbText.score(size: 13, color: YbColors.onAccent),
                 ),
-              ],
+              ),
             ),
           ),
         ),
-      ),
-    );
-  }
+    ],
+  );
 }
 
 /// PB yang sudah dimintai gabung dan belum dijawab pengurus, supaya pemain
