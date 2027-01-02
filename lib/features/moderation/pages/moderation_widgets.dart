@@ -16,70 +16,31 @@ String formatMoment(DateTime t) =>
 
 typedef DataRowText = (IconData, String);
 
-/// Yang ikut terhapus di atas, yang tetap ada di bawah, dengan net di
-/// antaranya. Dipakai Hapus akun, Hapus PB, dan Hapus toko.
+/// Yang ikut terhapus, lalu yang tetap ada. Dipakai Hapus akun, Hapus PB, dan
+/// Hapus toko.
 class GoneAndKept extends StatelessWidget {
-  const GoneAndKept({
-    super.key,
-    required this.gone,
-    required this.kept,
-    this.keptTitle = 'Tetap ada',
-  });
+  const GoneAndKept({super.key, required this.gone, required this.kept});
 
   final List<DataRowText> gone;
   final List<DataRowText> kept;
-  final String keptTitle;
 
   @override
-  Widget build(BuildContext context) => YbCard(
-    look: YbCardLook.edged,
-    padding: EdgeInsets.zero,
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _part('Ikut terhapus', gone),
-        DecoratedBox(
-          decoration: BoxDecoration(
-            border: Border.symmetric(
-              horizontal: BorderSide(color: YbDepth.popEdge, width: 1.5),
-            ),
-          ),
-          child: SizedBox(
-            height: 14,
-            child: YbNetPattern(
-              color: YbDepth.popEdge.withValues(alpha: 0.35),
-              cell: 7,
-            ),
-          ),
-        ),
-        _part(keptTitle, kept),
-      ],
-    ),
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const YbSectionTitle('Ikut terhapus'),
+      _rows(gone),
+      const SizedBox(height: 24),
+      const YbSectionTitle('Tetap ada'),
+      _rows(kept),
+    ],
   );
 
-  Widget _part(String title, List<DataRowText> rows) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Semantics(
-          header: true,
-          child: Text(title, style: YbText.display(size: 17)),
-        ),
-        for (final (icon, text) in rows)
-          Padding(
-            padding: const EdgeInsets.only(top: 10),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(icon, size: 21, color: YbColors.primary),
-                const SizedBox(width: 12),
-                Expanded(child: Text(text, style: YbText.body())),
-              ],
-            ),
-          ),
-      ],
-    ),
+  Widget _rows(List<DataRowText> rows) => YbFlatList(
+    children: [
+      for (final (icon, text) in rows)
+        YbListRow(flat: true, icon: icon, title: text),
+    ],
   );
 }
 

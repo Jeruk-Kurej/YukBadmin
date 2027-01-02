@@ -4,20 +4,24 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/load_state.dart';
 import '../../../app/theme.dart';
+import '../../../core/widgets/court_scene.dart';
 import '../../../core/widgets/covers.dart';
 import '../../../core/widgets/discard_guard.dart';
 import '../../../core/widgets/fit_text.dart';
+import '../../../core/widgets/offline.dart';
 import '../../../core/widgets/yb_brand.dart';
 import '../../../core/widgets/yb_widgets.dart';
-import '../../competition/data/competition_models.dart' show shortDate;
 import '../../competition/pages/competition_review.dart' show askReason;
 import '../../gear/data/gear_models.dart';
 import '../../gear/pages/product_detail_page.dart' show gearLoadState;
 import '../../gear/state/gear_providers.dart';
-import '../../manage/data/manage_models.dart' show displayWhatsapp;
+import '../../manage/data/manage_models.dart'
+    show displayWhatsapp, formatLongDate;
 import '../../manage/pages/manage_widgets.dart'
     show
+        BottomActionBar,
         FieldLabel,
+        YbGlassBottomLayout,
         LabeledField,
         RupiahInputFormatter,
         groupRupiah,
@@ -29,7 +33,9 @@ import '../../moderation/data/moderation.dart' show ModerationTarget;
 import '../../moderation/pages/admin_moderation.dart';
 import '../../shop/data/shop_backend.dart';
 import '../../shop/data/shop_offer.dart';
-import '../../shop/pages/subscription_card.dart' show OfferDetails;
+import '../state/admin_seen.dart';
+import '../state/admin_shops.dart';
+import '../widgets/admin_widgets.dart';
 
 /// Riwayat penawaran satu toko, terbaru dulu. Mode lokal hanya mengenal
 /// penawaran untuk toko di HP ini.
@@ -68,9 +74,6 @@ class AdminShopDetailPage extends ConsumerStatefulWidget {
 class _AdminShopDetailPageState extends ConsumerState<AdminShopDetailPage> {
   var _busy = false;
 
-  static const _pageSize = 10;
-  int _productPage = 0;
-
   void _say(String message) =>
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(message)));
@@ -99,7 +102,10 @@ class _AdminShopDetailPageState extends ConsumerState<AdminShopDetailPage> {
       'Halo ${shop.name}, kami dari tim YukBadmin. Terima kasih sudah '
       'mengajukan kerja sama. Boleh kita bicarakan paket yang cocok?',
     );
-    if (!ok && mounted) _say('WhatsApp tidak bisa dibuka di perangkat ini.');
+    if (!mounted) return;
+    if (!ok) return _say('WhatsApp tidak bisa dibuka di perangkat ini.');
+    // Di daftar toko tidak lagi tertulis "Belum dihubungi".
+    ref.read(adminSeenProvider.notifier).mark(AdminSeen.chatted(shop.id));
   }
 
   Future<void> _reject(Shop shop) async {
@@ -200,277 +206,414 @@ class _AdminShopDetailPageState extends ConsumerState<AdminShopDetailPage> {
   Widget build(BuildContext context) {
     final shops = ref.watch(allShopsProvider);
     final shop = shops.value?.where((s) => s.id == widget.shopId).firstOrNull;
-    final allProducts = ref.watch(allProductsProvider);
-    final productState = gearLoadState(
-      ref,
-      title: 'Produk',
-      sources: [allProducts],
+    final now = ref.watch(nowProvider)();
+    if (shop == null) {
+      return Scaffold(
+        body: YbNightLayout(
+          header: const YbNightHeader(title: 'Toko'),
+          body: loadFailed(shops) && !shops.hasValue
+              ? YbOffline(
+                  title: 'Toko gagal dimuat',
+                  onRetry: () => ref.invalidate(allShopsProvider),
+                )
+              : shops.hasValue
+              ? const YbCourtEmpty(
+                  art: AdminEmptyArt(AdminArt.shop),
+                  title: 'Toko tidak ditemukan',
+                  message: 'Mungkin sudah dihapus pemiliknya.',
+                )
+              : const Center(child: YbLoading()),
+        ),
+      );
+    }
+    final active = shop.status == ShopStatus.aktif;
+    return Scaffold(
+      body: YbCollapsingTitle(
+        title: shop.name,
+        back: true,
+        child: YbGlassBottomLayout(
+          body: Builder(
+            // Bukan ListView: statusnya di kepala ikut berganti saat toko
+            // dinonaktifkan dari bawah halaman, dan bagian ListView yang sudah
+            // tergulir keluar layar membuat pembaca layar Flutter galat.
+            builder: (context) => SingleChildScrollView(
+              padding: EdgeInsets.only(bottom: ybScrollBottom(context)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  YbNightHeader(title: shop.name, bottom: _Standing(shop, now)),
+                  ?_band(shop, now),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 6, 20, 0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: _content(shop, now),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          // Toko nonaktif diurus dulu lewat "Aktifkan lagi".
+          bar: shop.hidden
+              ? null
+              : BottomActionBar(
+                  children: [
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: _busy ? null : () => _offer(shop),
+                        child: YbFitLabel(
+                          active
+                              ? 'Kirim penawaran perpanjangan'
+                              : 'Kirim penawaran',
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+        ),
+      ),
     );
+  }
+
+  /// Hal yang perlu ditindak sekarang.
+  Widget? _band(Shop shop, DateTime now) {
+    if (shop.hidden) return null;
+    if (shop.deleteAt case final at?) {
+      return AdminBand(
+        icon: Icons.delete_outline_rounded,
+        title: 'Akan dihapus pemiliknya',
+        subtitle: '${formatLongDate(at)} · ${inDaysText(at, now)}',
+        tone: YbTagTone.error,
+      );
+    }
+    if (shop.planRequest case final plan?) {
+      return AdminBand(
+        icon: Icons.swap_horiz_rounded,
+        title: 'Minta ganti ke ${plan.label}',
+        subtitle: [
+          if (shop.planRequestedAt case final at?)
+            'Dikirim ${formatLongDate(at)}',
+          if (shop.planRequestNote case final note?) 'Catatan toko: $note',
+        ].join('. '),
+        tone: YbTagTone.warning,
+      );
+    }
+    if (shopEnding(shop, now)) {
+      return AdminBand(
+        icon: Icons.schedule_rounded,
+        title: shopEndingText(shop, now),
+        subtitle: 'Chat dulu, lalu kirim penawaran perpanjangan',
+        tone: YbTagTone.error,
+      );
+    }
+    return switch (shop.status) {
+      ShopStatus.menungguTinjauan => const AdminBand(
+        icon: Icons.storefront_outlined,
+        title: 'Pengajuan baru',
+        subtitle: 'Chat dulu, lalu kirim penawaran',
+        tone: YbTagTone.primarySoft,
+      ),
+      ShopStatus.aktif when !shop.isSubscribed(now) => const AdminBand(
+        icon: Icons.schedule_rounded,
+        title: 'Paketnya sudah habis',
+        subtitle: 'Produknya tidak tampil ke pemain',
+        tone: YbTagTone.error,
+      ),
+      _ => null,
+    };
+  }
+
+  List<Widget> _content(Shop shop, DateTime now) {
+    final allProducts = ref.watch(allProductsProvider);
+    final productState = gearLoadState(ref, sources: [allProducts]);
     final products = [
       for (final p in allProducts.value ?? const <Product>[])
         if (p.shopId == widget.shopId) p,
     ];
-    final productPages = ybPageCount(products.length, _pageSize);
-    if (_productPage >= productPages) _productPage = productPages - 1;
     final offers = ref.watch(shopOffersProvider(widget.shopId));
-    final now = ref.watch(nowProvider)();
-
-    Widget body;
-    if (shops.isLoading && !shops.hasValue) {
-      body = const Center(child: YbLoading());
-    } else if (shops.hasError && !shops.hasValue) {
-      body = YbEmptyState(
-        look: YbCardLook.edged,
-        icon: Icons.cloud_off_outlined,
-        title: 'Toko gagal dimuat',
-        message: 'Periksa koneksi internet, lalu coba lagi.',
-        actionLabel: 'Coba lagi',
-        onAction: () => ref.invalidate(allShopsProvider),
-      );
-    } else if (shop == null) {
-      body = const YbEmptyState(
-        look: YbCardLook.edged,
-        icon: Icons.storefront_outlined,
-        title: 'Toko tidak ditemukan',
-        message: 'Mungkin sudah dihapus pemiliknya.',
-      );
-    } else {
-      final pending = shop.status != ShopStatus.aktif;
-      final limit = shop.status == ShopStatus.aktif ? shop.maxProducts : null;
-      body = ListView(
-        padding: EdgeInsets.fromLTRB(16, 0, 16, ybScrollBottom(context)),
-        children: [
-          if (shop.hidden) ...[_moderation(shop), const SizedBox(height: 20)],
-          YbCard(
-            highlight: shop.status == ShopStatus.menungguTinjauan,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Wrap: status turun ke bawah nama di layar sempit.
-                Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 8,
-                  runSpacing: 6,
-                  children: [
-                    Text(shop.name, style: YbText.display(size: 18)),
-                    YbTag(
-                      shop.status.label,
-                      tone: switch (shop.status) {
-                        ShopStatus.aktif => YbTagTone.success,
-                        ShopStatus.ditolak => YbTagTone.error,
-                        _ => YbTagTone.pending,
-                      },
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                YbFacts([
-                  (label: 'Alamat', value: shop.address, action: null),
-                  if (shop.hours.isNotEmpty)
-                    (label: 'Jam buka', value: shop.hours, action: null),
-                  (
-                    label: 'WhatsApp',
-                    value: displayWhatsapp(shop.whatsapp),
-                    action: null,
-                  ),
-                  if (shop.status == ShopStatus.aktif &&
-                      shop.subscribedUntil != null)
-                    (
-                      label: 'Paket',
-                      value: shop.isSubscribed(now)
-                          ? 'Aktif sampai ${shortDate(shop.subscribedUntil!)}, '
-                                'batas ${shop.maxProducts} produk'
-                          : 'Masa kerja sama berakhir',
-                      action: null,
-                    ),
-                  if (shop.status == ShopStatus.ditolak &&
-                      shop.reviewNote != null)
-                    (
-                      label: 'Alasan ditolak',
-                      value: shop.reviewNote!,
-                      action: null,
-                    ),
-                ]),
-                if (shop.planRequest case final plan?) ...[
-                  const SizedBox(height: 12),
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: YbColors.warningSoft,
-                      borderRadius: BorderRadius.circular(YbRadius.md),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Minta ganti ke ${plan.label}',
-                          style: YbText.body(size: 15, weight: FontWeight.w600),
-                        ),
-                        if (shop.planRequestedAt case final at?)
-                          Text(
-                            'Dikirim ${shortDate(at)}',
-                            style: YbText.body(size: 13, color: YbColors.muted),
-                          ),
-                        if (shop.planRequestNote case final note?)
-                          Text(
-                            'Catatan toko: $note',
-                            style: YbText.body(size: 13, color: YbColors.muted),
-                          ),
-                      ],
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 14),
-                OutlinedButton.icon(
-                  onPressed: () => _chat(shop),
-                  icon: const Icon(Icons.chat_bubble_outline_rounded, size: 20),
-                  label: const Text('Chat via WhatsApp'),
-                ),
-                const SizedBox(height: 8),
-                FilledButton(
-                  onPressed: _busy ? null : () => _offer(shop),
-                  child: YbFitLabel(
-                    pending
-                        ? 'Kirim penawaran'
-                        : 'Kirim penawaran perpanjangan',
-                  ),
-                ),
-                if (pending && shop.status != ShopStatus.ditolak)
-                  TextButton(
-                    onPressed: _busy ? null : () => _reject(shop),
-                    child: const Text('Tolak pengajuan'),
-                  ),
-              ],
-            ),
+    final limit = shop.status == ShopStatus.aktif ? shop.maxProducts : null;
+    final red = TextButton.styleFrom(foregroundColor: YbColors.error);
+    return [
+      if (shop.hidden) ...[
+        const SizedBox(height: 14),
+        _moderation(shop),
+        const SizedBox(height: 12),
+      ],
+      YbFacts([
+        (label: 'Alamat', value: shop.address, action: null),
+        if (shop.hours.isNotEmpty)
+          (label: 'Jam buka', value: shop.hours, action: null),
+        (
+          label: 'WhatsApp',
+          value: displayWhatsapp(shop.whatsapp),
+          action: null,
+        ),
+        if (shop.status == ShopStatus.ditolak && shop.reviewNote != null)
+          (label: 'Alasan ditolak', value: shop.reviewNote!, action: null),
+      ]),
+      const SizedBox(height: 4),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton(
+          style: TextButton.styleFrom(
+            padding: EdgeInsets.zero,
+            alignment: Alignment.centerLeft,
           ),
-          const SizedBox(height: 20),
-          YbSectionTitle(
-            productState == null ? 'Produk (${products.length})' : 'Produk',
+          onPressed: () => _chat(shop),
+          child: const Text('Chat via WhatsApp'),
+        ),
+      ),
+      const SizedBox(height: 16),
+      YbSectionTitle(
+        productState != null || products.isEmpty
+            ? 'Produk'
+            : '${products.length} produk',
+      ),
+      if (productState != null)
+        productState
+      else if (products.isEmpty)
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(
+            'Belum ada produk. Minta pemiliknya mengisi dulu.',
+            style: YbText.body(size: 14, color: YbColors.muted),
           ),
-          const SizedBox(height: 8),
-          if (productState != null)
-            productState
-          else if (products.isEmpty)
-            const YbEmptyState(
-              look: YbCardLook.edged,
-              icon: Icons.inventory_2_outlined,
-              title: 'Belum ada produk',
-              message:
-                  'Minta pemilik toko mengisi produknya dulu supaya paketnya '
-                  'bisa disesuaikan.',
-            )
-          else ...[
-            YbGroup(
-              children: [
-                // Urutan dari seluruh produk, karena batas paket dihitung
-                // dari urutan itu.
-                for (final (i, p) in ybPageSlice(
-                  products.indexed.toList(),
-                  _productPage,
-                  _pageSize,
-                ))
-                  YbListRow(
-                    leading: ClipRRect(
-                      borderRadius: BorderRadius.circular(YbRadius.sm),
-                      child: SizedBox.square(
-                        dimension: 48,
-                        child: ProductImage(product: p, thumb: true),
-                      ),
-                    ),
-                    title: p.name,
-                    subtitle: '${p.category.label} · ${formatRupiah(p.price)}',
-                    trailing: limit != null && i >= limit
-                        ? const YbTag('Tidak tampil', tone: YbTagTone.neutral)
-                        : null,
-                  ),
-              ],
-            ),
-            if (productPages > 1) ...[
-              const SizedBox(height: 14),
-              Center(
-                child: YbPager(
-                  page: _productPage,
-                  pageCount: productPages,
-                  onChanged: (p) => setState(() => _productPage = p),
-                ),
+        )
+      else
+        YbPagedGroup(
+          flat: true,
+          // Urutan dari seluruh produk, karena batas paket dihitung dari
+          // urutan itu.
+          items: products.indexed.toList(),
+          itemBuilder: (e) =>
+              _ProductRow(e.$2, shown: limit == null || e.$1 < limit),
+        ),
+      const SizedBox(height: 24),
+      const YbSectionTitle('Riwayat penawaran'),
+      offers.orFailed.when(
+        loading: () => const Padding(
+          padding: EdgeInsets.only(top: 12),
+          child: Center(child: YbLoading()),
+        ),
+        error: (_, _) => Align(
+          alignment: Alignment.centerLeft,
+          child: Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                'Penawaran gagal dimuat.',
+                style: YbText.body(size: 14, color: YbColors.muted),
+              ),
+              TextButton(
+                onPressed: () => ref.invalidate(shopOffersProvider(shop.id)),
+                child: const Text('Coba lagi'),
               ),
             ],
-          ],
-          const SizedBox(height: 20),
-          const YbSectionTitle('Riwayat penawaran'),
-          const SizedBox(height: 8),
-          offers.orFailed.when(
-            loading: () => const Center(child: YbLoading()),
-            error: (_, _) => YbEmptyState(
-              look: YbCardLook.edged,
-              icon: Icons.cloud_off_outlined,
-              title: 'Penawaran gagal dimuat',
-              message: 'Periksa koneksi internet, lalu coba lagi.',
-              actionLabel: 'Coba lagi',
-              onAction: () => ref.invalidate(shopOffersProvider(shop.id)),
-            ),
-            data: (list) => list.isEmpty
-                ? Text(
-                    'Belum ada penawaran. Chat pemilik toko dulu, lalu kirim '
-                    'penawaran sesuai kesepakatan.',
-                    style: YbText.body(size: 14, color: YbColors.muted),
-                  )
-                : Column(
-                    children: [
-                      for (final o in list)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 10),
-                          child: YbCard(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        shortDate(o.createdAt),
-                                        style: YbText.body(
-                                          size: 13,
-                                          color: YbColors.muted,
-                                        ),
-                                      ),
-                                    ),
-                                    YbTag(
-                                      o.isExpired(now)
-                                          ? 'Kedaluwarsa'
-                                          : o.status.label,
-                                      tone: switch (o.status) {
-                                        OfferStatus.lunas => YbTagTone.success,
-                                        OfferStatus.dikirim
-                                            when !o.isExpired(now) =>
-                                          YbTagTone.pending,
-                                        _ => YbTagTone.neutral,
-                                      },
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 8),
-                                OfferDetails(offer: o),
-                              ],
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
           ),
-          if (shop.status == ShopStatus.aktif && !shop.hidden) ...[
-            const SizedBox(height: 28),
-            _moderation(shop),
-          ],
-        ],
-      );
-    }
+        ),
+        data: (list) => list.isEmpty
+            ? Text(
+                'Belum ada penawaran.',
+                style: YbText.body(size: 13, color: YbColors.muted),
+              )
+            : YbPagedGroup(
+                flat: true,
+                items: list,
+                itemBuilder: (o) => _OfferRow(o, now: now),
+              ),
+      ),
+      const SizedBox(height: 12),
+      if (shop.status != ShopStatus.aktif && shop.status != ShopStatus.ditolak)
+        Center(
+          child: TextButton(
+            style: red,
+            onPressed: _busy ? null : () => _reject(shop),
+            child: const Text('Tolak pengajuan'),
+          ),
+        ),
+      if (shop.status == ShopStatus.aktif && !shop.hidden) _moderation(shop),
+    ];
+  }
+}
 
-    return Scaffold(
-      body: YbNightLayout(
-        header: YbNightHeader(title: shop?.name ?? 'Toko'),
-        body: SafeArea(bottom: false, child: body),
+/// Keadaan toko di kepala halaman: satu kata besar, lalu keterangannya.
+class _Standing extends StatelessWidget {
+  const _Standing(this.shop, this.now);
+
+  final Shop shop;
+  final DateTime now;
+
+  @override
+  Widget build(BuildContext context) {
+    final until = shop.subscribedUntil;
+    final (word, note) = shop.hidden
+        ? ('Nonaktif', 'Produknya tidak tampil ke pemain')
+        : switch (shop.status) {
+            ShopStatus.aktif when until != null && shop.isSubscribed(now) => (
+              'Aktif',
+              'Sampai ${formatLongDate(until)}, batas ${shop.maxProducts} '
+                  'produk',
+            ),
+            ShopStatus.aktif => (
+              'Habis',
+              until == null
+                  ? 'Belum punya paket'
+                  : 'Sejak ${formatLongDate(until)}',
+            ),
+            ShopStatus.menungguTinjauan => (
+              'Perlu ditinjau',
+              switch (shop.createdAt) {
+                final at? => 'Diajukan ${formatLongDate(at)}',
+                null => 'Pengajuan kerja sama baru',
+              },
+            ),
+            ShopStatus.ditawari => (
+              'Ditawari',
+              'Produk tampil setelah toko membayar',
+            ),
+            ShopStatus.ditolak => (
+              'Ditolak',
+              switch (shop.reviewedAt) {
+                final at? => 'Sejak ${formatLongDate(at)}',
+                null => 'Pengajuannya belum diterima',
+              },
+            ),
+          };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        YbFitText(
+          word,
+          style: YbText.score(
+            size: 46,
+            color: word == 'Aktif' ? YbColors.accent : YbColors.onNight,
+          ),
+          minSize: 26,
+        ),
+        Text(
+          note,
+          textAlign: TextAlign.start,
+          style: YbText.body(size: 14, color: YbBrand.nightMuted),
+        ),
+      ],
+    );
+  }
+}
+
+class _ProductRow extends StatelessWidget {
+  const _ProductRow(this.product, {required this.shown});
+
+  final Product product;
+
+  /// False: di luar batas paketnya, jadi tidak tampil ke pemain.
+  final bool shown;
+
+  @override
+  Widget build(BuildContext context) {
+    final price = Text(
+      formatRupiah(product.price),
+      style: YbText.score(size: 21),
+      softWrap: false,
+    );
+    final stacked = ybCompact(context) || ybNarrow(context);
+    return MergeSemantics(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Row(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: SizedBox.square(
+                dimension: 56,
+                child: ProductImage(product: product, thumb: true),
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  YbFitText(
+                    product.name,
+                    style: YbText.body(size: 15, weight: FontWeight.w600),
+                    minSize: 11,
+                    maxLines: 2,
+                  ),
+                  Text(
+                    shown
+                        ? product.category.label
+                        : '${product.category.label} · Tidak tampil',
+                    style: YbText.body(size: 13, color: YbColors.muted),
+                  ),
+                  if (stacked) price,
+                ],
+              ),
+            ),
+            if (!stacked) ...[const SizedBox(width: 12), price],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Satu penawaran: paket dan lamanya, keadaannya, lalu totalnya.
+class _OfferRow extends StatelessWidget {
+  const _OfferRow(this.offer, {required this.now});
+
+  final ShopOffer offer;
+  final DateTime now;
+
+  @override
+  Widget build(BuildContext context) {
+    final o = offer;
+    final expired = o.isExpired(now);
+    return MergeSemantics(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${o.plan.label}, ${o.months} bulan',
+                    style: YbText.body(size: 15, weight: FontWeight.w600),
+                  ),
+                  Text(
+                    '${formatLongDate(o.createdAt)} · ${o.maxProducts} produk',
+                    style: YbText.body(size: 13, color: YbColors.muted),
+                  ),
+                  if (o.discount > 0)
+                    Text(
+                      'Potongan ${formatRupiah(o.discount)}',
+                      style: YbText.body(size: 13, color: YbColors.muted),
+                    ),
+                  if (o.note case final note?)
+                    Text(
+                      note,
+                      style: YbText.body(size: 13, color: YbColors.muted),
+                    ),
+                  YbStatusText(
+                    expired ? 'Kedaluwarsa' : o.status.label,
+                    tone: switch (o.status) {
+                      OfferStatus.lunas => YbTagTone.success,
+                      OfferStatus.dikirim when !expired => YbTagTone.warning,
+                      _ => YbTagTone.neutral,
+                    },
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Text(
+              o.total == 0 ? 'Gratis' : formatRupiah(o.total),
+              style: YbText.score(size: 21),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -571,7 +714,7 @@ class _OfferSheetState extends State<_OfferSheet> {
       child: SafeArea(
         top: false,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

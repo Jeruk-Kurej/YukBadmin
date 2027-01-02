@@ -15,12 +15,10 @@ import '../competition/state/competition_providers.dart'
     show myCompetitionsProvider;
 import '../gear/state/gear_providers.dart' show ownShopProvider;
 import '../manage/pages/manage_widgets.dart'
-    show FieldError, confirmDestructive;
+    show BottomActionBar, FieldError, YbGlassBottomLayout, confirmDestructive;
 import '../manage/data/ask_server.dart' show RequestFailure;
 import '../manage/state/manage_providers.dart' show myPbsProvider, nowProvider;
 import '../moderation/pages/moderation_widgets.dart' show GoneAndKept;
-import '../pb/data/pb_models.dart' show Pb;
-import '../pb/pages/pb_avatar.dart';
 import '../pb/state/providers.dart' show pbByIdProvider, sessionProvider;
 import 'data/account_deletion.dart';
 import 'hand_over_card.dart';
@@ -119,29 +117,39 @@ class _DeleteAccountPageState extends ConsumerState<DeleteAccountPage> {
     return PopScope(
       canPop: !_deleting,
       child: Scaffold(
-        body: YbNightLayout(
-          header: const YbNightHeader(title: 'Hapus akun', bottom: _Account()),
-          body: Builder(
-            builder: (context) => ListView(
-              padding: EdgeInsets.fromLTRB(16, 8, 16, ybScrollBottom(context)),
-              children: [
-                if (plan.value case final value?)
-                  ..._content(value)
-                else if (loadFailed(plan))
-                  YbEmptyState(
-                    look: YbCardLook.edged,
-                    icon: Icons.cloud_off_outlined,
-                    title: 'Belum bisa diperiksa',
-                    message: '${plan.error}',
-                    actionLabel: 'Coba lagi',
-                    onAction: () => ref.invalidate(deletionPlanProvider),
-                  )
-                else
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 48),
-                    child: Center(child: YbLoading()),
-                  ),
-              ],
+        body: YbGlassBottomLayout(
+          bar: plan.value == null ? null : _bar(plan.value!),
+          body: YbNightLayout(
+            header: const YbNightHeader(
+              title: 'Hapus akun',
+              bottom: _Account(),
+            ),
+            body: Builder(
+              builder: (context) => ListView(
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  16,
+                  20,
+                  ybScrollBottom(context),
+                ),
+                children: [
+                  if (plan.value case final value?)
+                    ..._content(value)
+                  else if (loadFailed(plan))
+                    YbEmptyState(
+                      icon: Icons.cloud_off_outlined,
+                      title: 'Belum bisa diperiksa',
+                      message: '${plan.error}',
+                      actionLabel: 'Coba lagi',
+                      onAction: () => ref.invalidate(deletionPlanProvider),
+                    )
+                  else
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 48),
+                      child: Center(child: YbLoading()),
+                    ),
+                ],
+              ),
             ),
           ),
         ),
@@ -149,15 +157,83 @@ class _DeleteAccountPageState extends ConsumerState<DeleteAccountPage> {
     );
   }
 
+  /// Tombol hapus di bawah layar. Alasan kenapa belum bisa dihapus ditulis
+  /// tepat di atasnya, supaya terlihat di posisi gulir mana pun.
+  Widget _bar(DeletionPlan plan) {
+    final note = plan.lastAdmin
+        ? 'Kamu satu-satunya admin. Tunjuk admin lain dulu.'
+        : _error;
+    return BottomActionBar(
+      form: true,
+      children: [
+        Expanded(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (note != null) ...[
+                FieldError(note),
+                const SizedBox(height: 10),
+              ],
+              FilledButton.icon(
+                style: YbButtons.danger,
+                onPressed: _deleting || plan.lastAdmin
+                    ? null
+                    : () => _delete(plan, _others(plan)),
+                icon: _deleting
+                    ? const YbLoading(radius: 9)
+                    : const Icon(YbDeleteButton.icon, size: 19),
+                label: Text(_deleting ? 'Menghapus akun…' : 'Hapus akun'),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
   List<Widget> _content(DeletionPlan plan) {
-    final owned = {for (final pb in plan.pbs) pb.id};
-    final others = _others(owned);
+    final others = _others(plan);
+    final owing = [
+      for (final pb in others)
+        if (pb.notes.any((n) => n.money)) pb,
+    ];
+    final rest = [
+      for (final pb in others)
+        if (!owing.contains(pb)) pb,
+    ];
     final shop = ref.watch(ownShopProvider);
     // Lomba yang dibuat admin milik YukBadmin, jadi tetap tayang.
     final competitions = ref.watch(isAdminProvider).value == true
         ? const <Competition>[]
         : ref.watch(myCompetitionsProvider).value ?? const [];
     return [
+      if (owing.isNotEmpty) ...[
+        YbCard(
+          padding: const EdgeInsets.fromLTRB(0, 16, 0, 5),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    'Bereskan dulu uangnya',
+                    style: YbText.body(
+                      size: 14,
+                      weight: FontWeight.w700,
+                      color: YbColors.warning,
+                    ),
+                  ),
+                ),
+              ),
+              for (final pb in owing) _otherRow(pb, Icons.payments_outlined),
+            ],
+          ),
+        ),
+        const SizedBox(height: 26),
+      ],
       if (plan.pbs.isNotEmpty) ...[
         const YbSectionTitle('PB milikmu'),
         for (final pb in plan.pbs)
@@ -176,39 +252,17 @@ class _DeleteAccountPageState extends ConsumerState<DeleteAccountPage> {
           ),
         const SizedBox(height: 28),
       ],
-      if (others.isNotEmpty) ...[
+      if (rest.isNotEmpty) ...[
         const YbSectionTitle('PB yang kamu ikuti'),
         const SizedBox(height: 10),
         YbGroup(
-          look: YbCardLook.edged,
           children: [
-            for (final pb in others)
-              YbListRow(
-                leading: ExcludeSemantics(
-                  child: PbAvatar(name: pb.name, pb: pb.pb, size: 40),
-                ),
-                title: pb.name,
-                subtitle: pb.notes.isEmpty ? 'Kamu keluar dari PB ini' : null,
-                footer: pb.notes.isEmpty ? null : _notes(pb.notes),
-                onTap: pb.member && !_deleting
-                    ? () => context.push('/pb-ku/${pb.id}')
-                    : null,
-              ),
+            for (final pb in rest) _otherRow(pb, Icons.groups_outlined),
           ],
         ),
-        if (others.any((pb) => pb.notes.any((n) => n.money))) ...[
-          const SizedBox(height: 10),
-          Text(
-            'Sebaiknya bereskan uangnya dulu.',
-            style: YbText.body(size: 14, color: YbColors.muted),
-          ),
-        ],
-        const SizedBox(height: 28),
+        const SizedBox(height: 26),
       ],
-      const YbSectionTitle('Datamu'),
-      const SizedBox(height: 10),
       GoneAndKept(
-        keptTitle: 'Tetap ada, tanpa namamu',
         gone: [
           (Icons.person_outline_rounded, 'Nama, foto, dan preferensi mainmu'),
           if (shop.shop case final s?)
@@ -228,49 +282,38 @@ class _DeleteAccountPageState extends ConsumerState<DeleteAccountPage> {
           (Icons.star_outline_rounded, 'PB tersimpan, permintaan gabung'),
         ],
         kept: [
-          (Icons.payments_outlined, 'Iuran yang sudah kamu bayar'),
-          if (owned.isNotEmpty || shop.hasShop)
-            (Icons.receipt_long_outlined, 'Pembayaran paketmu'),
+          (
+            Icons.payments_outlined,
+            'Iuran yang sudah kamu bayar, tanpa namamu',
+          ),
+          if (plan.pbs.isNotEmpty || shop.hasShop)
+            (Icons.receipt_long_outlined, 'Pembayaran paketmu, tanpa namamu'),
         ],
       ),
-      const SizedBox(height: 28),
-      if (plan.lastAdmin)
-        const Padding(
-          padding: EdgeInsets.only(bottom: 12),
-          child: FieldError('Kamu satu-satunya admin. Tunjuk admin lain dulu.'),
-        )
-      else ...[
-        if (_error case final error?)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: FieldError(error),
-          ),
-        Text(
-          'Sekali dihapus, tidak bisa dikembalikan.',
-          style: YbText.body(size: 14, color: YbColors.muted),
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: 10),
-      ],
-      OutlinedButton.icon(
-        style: OutlinedButton.styleFrom(
-          minimumSize: const Size.fromHeight(52),
-          foregroundColor: YbColors.error,
-          side: BorderSide(color: YbColors.error),
-        ),
-        onPressed: _deleting || plan.lastAdmin
-            ? null
-            : () => _delete(plan, others),
-        icon: _deleting
-            ? const YbLoading(radius: 9)
-            : const Icon(YbDeleteButton.icon, size: 20),
-        label: Text(_deleting ? 'Menghapus akun…' : 'Hapus akun'),
+      const SizedBox(height: 20),
+      Text(
+        'Sekali dihapus, tidak bisa dikembalikan.',
+        style: YbText.body(size: 13, color: YbColors.muted),
+        textAlign: TextAlign.center,
       ),
     ];
   }
 
+  Widget _otherRow(_OtherPb pb, IconData icon) => YbListRow(
+    icon: icon,
+    title: pb.name,
+    subtitle: pb.notes.isEmpty
+        ? 'Kamu keluar dari PB ini'
+        : pb.notes.map((n) => n.text).join('\n'),
+    subtitleMaxLines: null,
+    onTap: pb.member && !_deleting
+        ? () => context.push('/pb-ku/${pb.id}')
+        : null,
+  );
+
   /// PB lain yang akan ditinggalkan, beserta yang perlu dibereskan dulu.
-  List<_OtherPb> _others(Set<String> owned) {
+  List<_OtherPb> _others(DeletionPlan plan) {
+    final owned = {for (final pb in plan.pbs) pb.id};
     final now = ref.watch(nowProvider)();
     final memberships = {
       for (final m in ref.watch(membershipProvider)) m.pbId: m,
@@ -285,7 +328,6 @@ class _DeleteAccountPageState extends ConsumerState<DeleteAccountPage> {
           id: id,
           name:
               ref.watch(pbByIdProvider(id)).value?.name ?? helping[id] ?? 'PB',
-          pb: ref.watch(pbByIdProvider(id)).value,
           member: memberships.containsKey(id),
           notes: [
             if (helping.containsKey(id))
@@ -295,23 +337,11 @@ class _DeleteAccountPageState extends ConsumerState<DeleteAccountPage> {
         ),
     ];
   }
-
-  Widget _notes(List<LeavingNote> notes) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      for (final note in notes)
-        if (note.money)
-          YbStatusText(note.text, tone: YbTagTone.warning)
-        else
-          Text(note.text, style: YbText.body(size: 13, color: YbColors.muted)),
-    ],
-  );
 }
 
 typedef _OtherPb = ({
   String id,
   String name,
-  Pb? pb,
   bool member,
   List<LeavingNote> notes,
 });
@@ -325,31 +355,22 @@ class _Account extends ConsumerWidget {
     final user = ref.watch(sessionProvider);
     // Sudah keluar: halamannya sedang ditutup.
     if (user == null) return const SizedBox.shrink();
-    return Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        YbAvatar(user.initials, photoPath: ref.watch(avatarProvider)),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              YbFitText(
-                user.name,
-                style: YbText.display(size: 19, color: YbColors.onNight),
-                minSize: 16,
-                maxLines: 2,
-              ),
-              YbFitText(
-                user.email,
-                style: YbText.body(
-                  size: 14,
-                  color: YbColors.onNight.withValues(alpha: 0.78),
-                ),
-                minSize: 12,
-                maxLines: 2,
-              ),
-            ],
-          ),
+        YbFitText(
+          user.name,
+          style: YbText.display(size: 24, color: YbColors.onNight),
+          minSize: 18,
+          maxLines: 2,
+          textAlign: TextAlign.start,
+        ),
+        YbFitText(
+          user.email,
+          style: YbText.body(size: 13, color: YbBrand.nightMuted),
+          minSize: 12,
+          maxLines: 2,
+          textAlign: TextAlign.start,
         ),
       ],
     );

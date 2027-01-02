@@ -1,6 +1,27 @@
 # YukBadmin: status dan konteks project
 
-Terakhir diperbarui: 31 Desember 2026, oleh Hanzelius. Sebelumnya oleh Bryan.
+Terakhir diperbarui: 2 Januari 2027, oleh Hanzelius. Sebelumnya oleh Bryan.
+
+## Pembaruan 2 Januari 2027: desain baru di semua layar
+
+Semua layar pemain, pengurus, toko, dan admin mengikuti desain terkunci. Aturannya di `docs/DESIGN.md` §0.
+
+**Yang baru, bukan cuma tampilan**
+
+- **Siapa yang ikut** terlihat di sesi: foto dan nama member yang profilnya terbuka.
+- **Satu halaman Sesi** untuk pengurus: yang ikut, kehadiran, iuran, pengeluaran, dan hapus sesi.
+- **Tab Pelanggan di mode Toko**: catatan servis raket (Dikerjakan, Jadi, Dikabari, Diambil), Waktunya ganti, dan Tunggu stok. Kabarnya dikirim lewat WhatsApp dengan pesan yang sudah terisi dan bisa diubah.
+- **Batas paket toko**: produk tampil 5, 25, dan 50. Catatan servis 10 per bulan di Basic dan Plus, bebas di Pro. Riwayat pelanggan, pembelian, dan Tunggu stok hanya di Pro.
+- **Admin**: titik biru untuk yang belum dilihat, toko yang paketnya hampir habis atau minta ditinjau ulang masuk antrean, dan pratinjau artikel sebelum tayang (kartu dan halaman baca).
+
+**Belum dijalankan di server**
+
+- `20270102090000_siapa_yang_ikut.sql`. Sebelum itu app hanya menampilkan jumlah yang ikut.
+- `20270102100000_pelanggan_toko.sql`. Sebelum itu tab Pelanggan belum bisa menyimpan, dan batas produk di server masih yang lama.
+
+Cara dan isinya di `docs/SUPABASE.md`.
+
+**Hasil:** 2.027 tes lolos dan `flutter analyze` bersih. Semua layar sudah dibandingkan dengan desainnya, termasuk mode gelap dan HP kecil berhuruf besar. Di simulator iPhone 17 (mode demo) baru dicoba Beranda, Akun, mode Pengurus, dan tab Pelanggan. Belum dicoba di HP sungguhan.
 
 ## Pembaruan 31 Desember 2026: revisi dari UAT pengurus PB
 

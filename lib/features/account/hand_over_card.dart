@@ -70,39 +70,39 @@ class HandOverCard extends StatelessWidget {
     ),
   );
 
-  Widget _head() => Row(
+  Widget _head() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      ExcludeSemantics(
-        child: PbAvatar(
-          name: plan.name,
-          pb: pb,
-          size: 40,
-          back: YbBrand.nightRaised,
-        ),
-      ),
-      const SizedBox(width: 12),
-      Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            YbFitText(
+      Row(
+        children: [
+          ExcludeSemantics(
+            child: PbAvatar(
+              name: plan.name,
+              pb: pb,
+              size: 40,
+              back: YbBrand.nightRaised,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: YbFitText(
               plan.name,
               style: YbText.display(size: 19, color: YbColors.onNight),
               minSize: 16,
               maxLines: 3,
             ),
-            YbOneLine(
-              [
-                plan.members == 0
-                    ? 'Belum ada member'
-                    : '${plan.members} member',
-                if (plan.plusUntil case final until?)
-                  'PB Plus sampai ${formatLongDate(until)}',
-              ].join(' · '),
-              style: YbText.body(size: 13, color: _soft),
-            ),
-          ],
-        ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 8),
+      // Selebar kartu, supaya tetap sebaris di HP kecil.
+      YbOneLine(
+        [
+          plan.members == 0 ? 'Belum ada member' : '${plan.members} member',
+          if (plan.plusUntil case final until?)
+            'PB Plus sampai ${formatLongDate(until)}',
+        ].join(' · '),
+        style: YbText.body(size: 13, color: _soft),
       ),
     ],
   );

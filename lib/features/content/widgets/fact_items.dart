@@ -120,6 +120,63 @@ String _sentence(String text) {
   return RegExp(r'[.!?…]$').hasMatch(t) ? t : '$t.';
 }
 
+/// Jawaban yang intinya sebuah angka, misalnya "565 km/jam" dengan kalimat "Jauh
+/// lebih cepat dari mobil Formula 1." di bawahnya.
+class FactNumber {
+  const FactNumber._({
+    required this.number,
+    required this.unit,
+    required this.line,
+    required this.rest,
+  });
+
+  final String number;
+  final String unit;
+
+  /// Kalimat di bawah angkanya.
+  final String line;
+
+  /// Sisa penjelasannya, untuk awal bacaan.
+  final String rest;
+
+  static final _start = RegExp(
+    r'^(\d[\d.,]*(?:[–-]\d[\d.,]*)?) ([^\s.]+(?: [^\s.]+)?)\.(?:\s+|$)',
+  );
+
+  /// Null kalau ringkasannya tidak diawali angka dan satuannya sebagai satu
+  /// kalimat ("565 km/jam. Rekor Guinness ini ...").
+  static FactNumber? of(Article a) {
+    final m = _start.firstMatch(a.summary.trim());
+    if (m == null) return null;
+    final after = a.summary.trim().substring(m.end).trim();
+    final item = a.items.length == 1 ? a.items.single : null;
+    // Satu-satunya jenisnya angka yang sama: keterangannya dipakai di sini.
+    if (item == null || item.name.trim() != '${m[1]} ${m[2]}') {
+      final (line, rest) = _split(after);
+      return FactNumber._(number: m[1]!, unit: m[2]!, line: line, rest: rest);
+    }
+    final (line, more) = _split(item.description?.trim() ?? '');
+    return FactNumber._(
+      number: m[1]!,
+      unit: m[2]!,
+      line: line,
+      rest: [after, more].where((t) => t.isNotEmpty).join(' '),
+    );
+  }
+
+  /// Kalimat pertama dan sisanya.
+  static (String, String) _split(String text) {
+    final cut = text.indexOf('. ');
+    return cut < 0
+        ? (text, '')
+        : (text.substring(0, cut + 1), text.substring(cut + 2).trim());
+  }
+
+  /// Jenisnya sudah tampil sebagai angka ini, jadi papannya tidak diulang.
+  bool covers(Article a) =>
+      a.items.length == 1 && a.items.single.name.trim() == '$number $unit';
+}
+
 /// Papan jenis di Detail Tahukah Kamu?. Bentuknya mengikuti isinya: satu angka
 /// besar, kode pendek (3U, 76) berjajar seperti papan skor, dua jenis
 /// berdampingan, selebihnya bersusun. Yang tidak bergambar tampil tulisannya
@@ -150,7 +207,11 @@ class FactItems extends StatelessWidget {
           : items.every((i) => i.name.length <= 4)
           ? _ScoreItems(items, topic, level: level)
           : items.length == 2 && level
-          ? _PairItems(items, topic)
+          // Tulisannya mulai sejajar judulnya.
+          ? Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 7),
+              child: _PairItems(items, topic),
+            )
           : _ListItems(items, topic, level: level),
     );
   }
@@ -283,7 +344,7 @@ class _BigItem extends StatelessWidget {
     final number = _number.firstMatch(item.name);
     final (first, rest) = item.parts;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -393,7 +454,7 @@ class _ScoreItems extends StatelessWidget {
   );
 
   Widget _rows() => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

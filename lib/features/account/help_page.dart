@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme.dart';
-import '../../core/widgets/yb_brand.dart' show YbNightHeader, YbNightLayout;
+import '../../core/widgets/court_scene.dart' show YbCourtScene;
+import '../../core/widgets/mascot.dart';
+import '../../core/widgets/yb_brand.dart' show YbCollapsingTitle, YbNightHeader;
 import '../../core/widgets/yb_widgets.dart';
 import '../club/state/club_providers.dart' show membershipProvider;
 import '../manage/data/manage_models.dart' show displayWhatsapp;
@@ -43,7 +45,7 @@ class _HelpPageState extends State<HelpPage> {
   static const _faq = [
     (
       'Apakah YukBadmin bisa sewa lapangan?',
-      'Tidak. YukBadmin untuk mencari PB dan mengelola member, jadwal, dan iuran.',
+      'Tidak. Tempat main diatur tiap PB.',
     ),
     (
       'Bagaimana cara bergabung ke PB?',
@@ -66,54 +68,112 @@ class _HelpPageState extends State<HelpPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: YbNightLayout(
-        header: const YbNightHeader(
-          title: 'Bantuan',
-          bottom: Text('Jawaban singkat untuk pertanyaan yang sering muncul.'),
-        ),
-        body: Builder(
-          builder: (context) => ListView(
-            padding: EdgeInsets.fromLTRB(16, 0, 16, ybScrollBottom(context)),
-            children: [
-              YbGroup(
+      body: YbCollapsingTitle(
+        title: 'Bantuan',
+        back: true,
+        child: ListView(
+          padding: EdgeInsets.only(bottom: ybScrollBottom(context)),
+          children: [
+            const YbNightHeader(title: 'Bantuan'),
+            const _Greeting(),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (final (i, (q, a)) in _faq.indexed)
-                    Theme(
-                      data: Theme.of(context)
-                          .copyWith(dividerColor: Colors.transparent),
-                      child: ExpansionTile(
-                        controller: _controllers[i],
-                        onExpansionChanged: (open) =>
-                            _onExpansionChanged(i, open),
-                        tilePadding: const EdgeInsets.symmetric(horizontal: 16),
-                        childrenPadding: const EdgeInsets.fromLTRB(
-                          16,
-                          0,
-                          16,
-                          14,
+                  YbGroup(
+                    children: [
+                      for (final (i, (q, a)) in _faq.indexed)
+                        Theme(
+                          data: Theme.of(context)
+                              .copyWith(dividerColor: Colors.transparent),
+                          child: ExpansionTile(
+                            controller: _controllers[i],
+                            initiallyExpanded: i == 0,
+                            onExpansionChanged: (open) =>
+                                _onExpansionChanged(i, open),
+                            tilePadding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                            ),
+                            childrenPadding: const EdgeInsets.fromLTRB(
+                              14,
+                              0,
+                              44,
+                              14,
+                            ),
+                            expandedCrossAxisAlignment:
+                                CrossAxisAlignment.start,
+                            expandedAlignment: Alignment.centerLeft,
+                            iconColor: YbColors.ink,
+                            collapsedIconColor: YbColors.muted,
+                            title: Text(
+                              q,
+                              style: YbText.body(
+                                size: 15,
+                                weight: FontWeight.w600,
+                              ),
+                            ),
+                            children: [
+                              Text(
+                                a,
+                                style: YbText.body(
+                                  size: 13,
+                                  color: YbColors.muted,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                        expandedCrossAxisAlignment: CrossAxisAlignment.start,
-                        iconColor: YbColors.ink,
-                        collapsedIconColor: YbColors.muted,
-                        title: Text(
-                          q,
-                          style: YbText.body(size: 16, weight: FontWeight.w600),
-                        ),
-                        children: [
-                          Text(a, style: YbText.body(color: YbColors.muted)),
-                        ],
-                      ),
-                    ),
+                    ],
+                  ),
+                  const SizedBox(height: 28),
+                  const _AskManagers(),
                 ],
               ),
-              const SizedBox(height: 28),
-              const _AskManagers(),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
   }
+}
+
+/// Sapaan maskot di lapangan, di bawah kepala halaman.
+class _Greeting extends StatelessWidget {
+  const _Greeting();
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: 180,
+    child: Stack(
+      children: [
+        const Positioned.fill(child: YbCourtScene()),
+        const Positioned(
+          right: 14,
+          bottom: 4,
+          child: Mascot(
+            pose: MascotPose.jelasin,
+            height: 158,
+            flip: true,
+            enter: false,
+          ),
+        ),
+        Positioned(
+          left: 20,
+          bottom: 22,
+          child: Text(
+            'Ada yang\nbingung?',
+            textScaler: MediaQuery.textScalerOf(context)
+                .clamp(maxScaleFactor: 1.2),
+            style: YbText.display(
+              size: 27,
+              color: Colors.white,
+            ).copyWith(height: 1.1),
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 /// Pengurus dari PB yang diikuti, tinggal ditekan untuk membuka WhatsApp.
@@ -136,8 +196,8 @@ class _AskManagers extends ConsumerWidget {
         Text(
           pbs.isEmpty
               ? 'Soal jadwal, iuran, dan keanggotaan, tanya pengurus PB-nya. Buka halaman PB itu, lalu tekan tombol Tanya pengurus.'
-              : 'Soal jadwal, iuran, dan keanggotaan. Pesannya dibuka di WhatsApp.',
-          style: YbText.body(color: YbColors.muted),
+              : 'Soal jadwal, iuran, dan keanggotaan.',
+          style: YbText.body(size: 13, color: YbColors.muted),
         ),
         if (pbs.isNotEmpty) ...[
           const SizedBox(height: 12),
@@ -147,15 +207,15 @@ class _AskManagers extends ConsumerWidget {
                 YbListRow(
                   leading: YbAvatar(
                     pb.manager.initials,
-                    size: 40,
+                    size: 34,
                     photoPath: pb.manager.photoPath,
                   ),
                   title: pb.manager.name,
                   subtitle: pb.name,
                   trailing: Icon(
                     Icons.chat_bubble_outline_rounded,
-                    size: 20,
-                    color: YbColors.primaryDark,
+                    size: 22,
+                    color: YbColors.primary,
                   ),
                   onTap: () => _ask(context, pb),
                 ),

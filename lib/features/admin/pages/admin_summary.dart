@@ -1,18 +1,29 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
 import '../../../core/data/supabase_config.dart';
-import '../../../core/widgets/fit_text.dart' show ybStacked;
-import '../../../core/widgets/yb_brand.dart' show YbNightHeader, YbNightLayout;
+import '../../../core/data/load_state.dart';
+import '../../../core/widgets/court_scene.dart';
+import '../../../core/widgets/money.dart';
+import '../../../core/widgets/offline.dart';
+import '../../../core/widgets/yb_brand.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../../competition/data/competition_models.dart';
 import '../../competition/state/competition_providers.dart';
+import '../../gear/data/gear_models.dart' show Shop;
 import '../../gear/state/gear_providers.dart';
-import '../../manage/data/manage_models.dart' show monthNames;
+import '../../manage/data/manage_models.dart' show SessionEvent, monthNames;
 import '../../manage/state/manage_providers.dart' show nowProvider;
+import '../../moderation/data/moderation.dart' show AdminPb;
+import '../../moderation/state/moderation_providers.dart' show adminPbsProvider;
 import '../../payment/payment.dart';
 import '../../payment/payment_log.dart';
+import '../../shop/data/shop_offer.dart';
+import '../state/admin_pb_news.dart' show plusLength;
+import '../state/admin_seen.dart';
+import '../widgets/admin_widgets.dart';
 
 /// Angka Ringkasan admin untuk bulan berjalan.
 class AdminSummary {
@@ -23,7 +34,11 @@ class AdminSummary {
     required this.liveCompetitions,
     required this.waitingCompetitions,
     this.pbPlusIncome = 0,
+    this.paidToday = 0,
   });
+
+  /// Pembayaran yang lunas hari ini.
+  final int paidToday;
 
   final int promoIncome;
   final int shopIncome;
@@ -61,6 +76,9 @@ final adminSummaryProvider = Provider<AsyncValue<AdminSummary>>((ref) {
       .fold(0, (sum, p) => sum + p.amount);
 
   final comps = competitions.value!;
+  final paidToday = payments.value!
+      .where((p) => thisMonth(p) && p.paidAt!.day == now.day)
+      .length;
   return AsyncData(
     AdminSummary(
       promoIncome: income(PaymentKind.promosiLomba),
@@ -68,6 +86,7 @@ final adminSummaryProvider = Provider<AsyncValue<AdminSummary>>((ref) {
           income(PaymentKind.langgananToko) + income(PaymentKind.penawaranToko),
       pbPlusIncome:
           income(PaymentKind.pbPlusBulan) + income(PaymentKind.pbPlusTahun),
+      paidToday: paidToday,
       listedShops: shops.value!.where((s) => s.isListed(now)).length,
       liveCompetitions: comps.where((c) => c.isPublic(now)).length,
       waitingCompetitions: comps
@@ -81,7 +100,7 @@ final adminSummaryProvider = Provider<AsyncValue<AdminSummary>>((ref) {
   );
 });
 
-/// Kartu Ringkasan bulan ini di Akun mode Admin.
+/// Pemasukan bulan ini di Akun mode Admin, lalu angka toko dan lombanya.
 class AdminSummaryCard extends ConsumerWidget {
   const AdminSummaryCard({super.key});
 
@@ -90,136 +109,227 @@ class AdminSummaryCard extends ConsumerWidget {
     final async = ref.watch(adminSummaryProvider);
     final now = ref.watch(nowProvider)();
     final local = ref.watch(supabaseClientProvider) == null;
-    final month = '${monthNames[now.month - 1]} ${now.year}';
+    final seen = ref.watch(adminSeenProvider);
+    final latest = [
+      for (final p
+          in ref.watch(paymentLogProvider).value ?? const <PaymentRecord>[])
+        if (p.status == PaymentStatus.lunas) p.paidAt ?? p.createdAt,
+    ].fold<DateTime?>(null, (a, b) => a == null || b.isAfter(a) ? b : a);
+    final s = async.value;
+    final muted = YbText.body(size: 13, color: YbColors.muted);
 
-    Widget stat(String value, String label) => Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(value, style: YbText.score(size: 22, color: YbColors.onNight)),
-        Text(
-          label,
-          style: YbText.body(
-            size: 12,
-            color: YbColors.onNight.withValues(alpha: 0.75),
-          ),
+    Widget count(String label, int value) => MergeSemantics(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                label,
+                style: YbText.body(size: 15, weight: FontWeight.w600),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Text('$value', style: YbText.score(size: 25)),
+          ],
         ),
-      ],
+      ),
     );
 
-    final Widget body;
-    if (async.hasError) {
-      body = Text(
-        'Ringkasan gagal dimuat. Periksa koneksi, lalu buka lagi tab ini.',
-        style: YbText.body(
-          size: 14,
-          color: YbColors.onNight.withValues(alpha: 0.75),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'Pemasukan ${monthNames[now.month - 1]} ${now.year}',
+          style: YbText.body(size: 14, color: YbColors.muted),
         ),
-      );
-    } else if (!async.hasValue) {
-      body = Center(child: YbLoading(color: YbColors.onNight));
-    } else {
-      final s = async.value!;
-      final stats = [
-        stat('${s.listedShops}', 'Toko tampil'),
-        stat('${s.liveCompetitions}', 'Lomba tayang'),
-        stat('${s.waitingCompetitions}', 'Menunggu bayar'),
-      ];
-      body = Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            formatRupiah(s.monthIncome),
-            style: YbText.score(size: 30, color: YbColors.accent),
-          ),
+        const SizedBox(height: 2),
+        if (s != null) ...[
+          YbBigMoney(s.monthIncome, size: 58),
           const SizedBox(height: 2),
-          Text(
-            s.monthIncome == 0
-                ? 'Belum ada pemasukan bulan ini.'
-                : 'Promosi lomba ${formatRupiah(s.promoIncome)} · '
-                      'Langganan toko ${formatRupiah(s.shopIncome)}'
-                      '${s.pbPlusIncome > 0 ? ' · PB Plus ${formatRupiah(s.pbPlusIncome)}' : ''}',
-            style: YbText.body(
-              size: 13,
-              color: YbColors.onNight.withValues(alpha: 0.75),
-            ),
-          ),
-          if (local) ...[
-            const SizedBox(height: 2),
+          Text(switch ((s.paidToday, s.monthIncome)) {
+            (0, 0) => 'Belum ada pemasukan bulan ini.',
+            (0, _) => 'Belum ada pembayaran baru hari ini.',
+            (final n, _) => '$n pembayaran baru hari ini.',
+          }, style: muted),
+          if (local)
             Text(
               'Mode demo: dari pembayaran simulasi di perangkat ini.',
-              style: YbText.body(
-                size: 12,
-                color: YbColors.onNight.withValues(alpha: 0.75),
-              ),
+              style: muted,
+            ),
+        ] else if (async.hasError)
+          Text(
+            'Ringkasan gagal dimuat. Periksa koneksi, lalu buka lagi tab ini.',
+            style: muted,
+          )
+        else
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 16),
+            child: Center(child: YbLoading()),
+          ),
+        const SizedBox(height: 14),
+        Divider(height: 1, color: YbColors.line),
+        const SizedBox(height: 14),
+        YbGroup(
+          children: [
+            if (s != null) ...[
+              count('Toko tampil', s.listedShops),
+              count('Lomba tayang', s.liveCompetitions),
+              count('Menunggu bayar', s.waitingCompetitions),
+            ],
+            YbListRow(
+              icon: Icons.receipt_long_outlined,
+              title: 'Riwayat pembayaran',
+              subtitle: 'Lomba, paket toko, dan PB Plus',
+              trailing: isAdminNews(seen, AdminSeen.payments, latest, now)
+                  ? const YbNewDot()
+                  : null,
+              chevron: true,
+              onTap: () => context.push('/admin/pembayaran'),
             ),
           ],
-          const SizedBox(height: 14),
-          Divider(height: 1, color: YbBrand.nightRaised),
-          const SizedBox(height: 14),
-          if (ybStacked(context))
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 10,
-              children: stats,
-            )
-          else
-            Row(children: [for (final s in stats) Expanded(child: s)]),
-        ],
-      );
-    }
-
-    return YbCard(
-      look: YbCardLook.board,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Semantics(
-            header: true,
-            child: Text(
-              'Ringkasan $month',
-              style: YbText.body(
-                size: 13,
-                weight: FontWeight.w600,
-                color: YbColors.onNight.withValues(alpha: 0.75),
-              ),
-            ),
-          ),
-          const SizedBox(height: 6),
-          body,
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
 
-/// Semua pembayaran ke YukBadmin, terbaru dulu.
-class PaymentHistoryPage extends ConsumerWidget {
+/// Penawaran toko menurut id, untuk menyebut toko dan paketnya di riwayat
+/// pembayaran. Mode lokal hanya mengenal penawaran untuk toko di HP ini.
+final _offersProvider = FutureProvider.autoDispose<Map<String, ShopOffer>>((
+  ref,
+) async {
+  final client = ref.watch(supabaseClientProvider);
+  if (client == null) {
+    return {for (final o in ref.watch(ownShopProvider).offers) o.id: o};
+  }
+  final rows = await client
+      .from('shop_offers')
+      .select()
+      .order('created_at', ascending: false)
+      .limit(200);
+  return {for (final o in rows.map(shopOfferFromRow)) o.id: o};
+}, retry: (_, _) => null);
+
+/// Yang dibayar: siapa, untuk apa, dan halaman adminnya.
+typedef _Paid = ({String name, String what, String? route});
+
+/// Semua pembayaran ke YukBadmin, dari hari ini lalu per bulan.
+class PaymentHistoryPage extends ConsumerStatefulWidget {
   const PaymentHistoryPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<PaymentHistoryPage> createState() => _PaymentHistoryPageState();
+}
+
+class _PaymentHistoryPageState extends ConsumerState<PaymentHistoryPage> {
+  /// Keadaan sebelum halaman ini dibuka, supaya titik birunya tetap terlihat
+  /// selama dibaca.
+  late final _seen = ref.read(adminSeenProvider);
+
+  @override
+  void initState() {
+    super.initState();
+    _seen;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        ref.read(adminSeenProvider.notifier).mark(AdminSeen.payments);
+      }
+    });
+  }
+
+  static DateTime _at(PaymentRecord p) => p.paidAt ?? p.createdAt;
+
+  @override
+  Widget build(BuildContext context) {
     final async = ref.watch(paymentLogProvider);
-    final competitions = ref.watch(competitionsProvider).value ?? const [];
-    final shops = ref.watch(allShopsProvider).value ?? const [];
-    final list = async.value ?? const <PaymentRecord>[];
-
-    String nameOf(PaymentRecord p) =>
-        switch (p.kind) {
-          PaymentKind.promosiLomba =>
-            competitions.where((c) => c.id == p.refId).firstOrNull?.title,
-          PaymentKind.langgananToko =>
-            shops.where((s) => s.id == p.refId).firstOrNull?.name,
-          PaymentKind.penawaranToko => null,
-          PaymentKind.pbPlusBulan || PaymentKind.pbPlusTahun => null,
-        } ??
-        p.kind.label;
-
-    YbTagTone tone(PaymentStatus s) => switch (s) {
-      PaymentStatus.lunas => YbTagTone.success,
-      PaymentStatus.menunggu => YbTagTone.pending,
-      PaymentStatus.gagal => YbTagTone.error,
-      PaymentStatus.kedaluwarsa => YbTagTone.neutral,
+    final now = ref.watch(nowProvider)();
+    final competitions = {
+      for (final c
+          in ref.watch(competitionsProvider).value ?? const <Competition>[])
+        c.id: c.title,
     };
+    final shops = {
+      for (final s in ref.watch(allShopsProvider).value ?? const <Shop>[])
+        s.id: s.name,
+    };
+    final pbs = {
+      for (final p in ref.watch(adminPbsProvider).value ?? const <AdminPb>[])
+        p.id: p.name,
+    };
+    final offers = ref.watch(_offersProvider).value ?? const {};
+
+    _Paid describe(PaymentRecord p) {
+      _Paid known(String? name, String what, String route) => (
+        name: name ?? what,
+        what: name == null ? 'Sudah dihapus' : what,
+        route: name == null ? null : route,
+      );
+      switch (p.kind) {
+        case PaymentKind.promosiLomba:
+          return known(
+            competitions[p.refId],
+            'Promosi lomba',
+            '/admin/lomba/${p.refId}',
+          );
+        case PaymentKind.langgananToko:
+          return known(
+            shops[p.refId],
+            'Langganan toko',
+            '/admin/toko/${p.refId}',
+          );
+        case PaymentKind.penawaranToko:
+          final offer = offers[p.refId];
+          return known(
+            shops[offer?.shopId],
+            offer == null
+                ? 'Paket toko'
+                : 'Paket ${offer.plan.label}, ${offer.months} bulan',
+            '/admin/toko/${offer?.shopId}',
+          );
+        case PaymentKind.pbPlusBulan || PaymentKind.pbPlusTahun:
+          return known(
+            pbs[p.refId],
+            'PB Plus, ${plusLength(p.kind)}',
+            '/admin/pb/${p.refId}',
+          );
+      }
+    }
+
+    final list = [...?async.value]..sort((a, b) => _at(b).compareTo(_at(a)));
+    bool today(PaymentRecord p) => calendarDays(_at(p), now) == 0;
+    final groups = <String, List<PaymentRecord>>{};
+    for (final p in list) {
+      final at = _at(p);
+      final title = today(p)
+          ? 'Baru'
+          : '${monthNames[at.month - 1]} ${at.year}';
+      (groups[title] ??= []).add(p);
+    }
+
+    AdminRow row(PaymentRecord p) {
+      final paid = describe(p);
+      final at = _at(p);
+      return AdminRow(
+        name: paid.name,
+        subtitle: p.isDemo ? '${paid.what} · demo' : paid.what,
+        amount: formatRupiahShort(p.amount).replaceFirst('Rp', ''),
+        time: today(p)
+            ? SessionEvent.hmOf(at)
+            : '${at.day} ${monthNames[at.month - 1]}',
+        pill: false,
+        status: p.status == PaymentStatus.lunas ? null : p.status.label,
+        tone: switch (p.status) {
+          PaymentStatus.menunggu => YbTagTone.warning,
+          PaymentStatus.gagal => YbTagTone.error,
+          _ => YbTagTone.neutral,
+        },
+        news:
+            p.status == PaymentStatus.lunas &&
+            isAdminNews(_seen, AdminSeen.payments, at, now),
+        onTap: paid.route == null ? null : () => context.push(paid.route!),
+      );
+    }
 
     return Scaffold(
       body: YbNightLayout(
@@ -227,68 +337,45 @@ class PaymentHistoryPage extends ConsumerWidget {
           title: 'Riwayat pembayaran',
           bottom: Text('Promosi lomba, paket toko, dan PB Plus.'),
         ),
-        body: SafeArea(
-          bottom: false,
-          child: RefreshIndicator.adaptive(
-            onRefresh: () async => ref.invalidate(paymentLogProvider),
-            child: ListView(
-              padding: EdgeInsets.fromLTRB(16, 20, 16, ybScrollBottom(context)),
-              children: [
-                if (async.isLoading && !async.hasValue)
-                  const YbListSkeleton(itemHeight: 88)
-                else if (async.hasError && !async.hasValue)
-                  YbEmptyState(
-                    look: YbCardLook.edged,
-                    icon: Icons.cloud_off_outlined,
-                    title: 'Riwayat gagal dimuat',
-                    message: 'Periksa koneksi internet, lalu coba lagi.',
-                    actionLabel: 'Coba lagi',
-                    onAction: () => ref.invalidate(paymentLogProvider),
-                  )
-                else if (list.isEmpty)
-                  const YbEmptyState(
-                    look: YbCardLook.edged,
-                    icon: Icons.receipt_long_outlined,
-                    title: 'Belum ada pembayaran',
-                    message:
-                        'Pembayaran promosi lomba, paket toko, dan PB Plus '
-                        'muncul di sini.',
-                  )
-                else
-                  YbGroup(
-                    children: [
-                      for (final p in list)
-                        YbListRow(
-                          icon: p.kind == PaymentKind.promosiLomba
-                              ? Icons.emoji_events_outlined
-                              : Icons.storefront_outlined,
-                          title: nameOf(p),
-                          subtitle:
-                              '${p.kind.label} · '
-                              '${competitionDateRange(p.createdAt, p.createdAt)}'
-                              '${p.isDemo ? ' · demo' : ''}',
-                          trailing: Column(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                formatRupiah(p.amount),
-                                style: YbText.body(
-                                  size: 14,
-                                  weight: FontWeight.w600,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              YbTag(p.status.label, tone: tone(p.status)),
-                            ],
-                          ),
-                        ),
-                    ],
+        body: loadFailed(async) && !async.hasValue
+            ? YbOffline(
+                title: 'Riwayat gagal dimuat',
+                onRetry: () => ref.invalidate(paymentLogProvider),
+              )
+            : async.hasValue && list.isEmpty
+            ? const YbCourtEmpty(
+                art: AdminEmptyArt(AdminArt.wallet),
+                title: 'Belum ada pembayaran',
+                message: 'Lomba, paket toko, dan PB Plus.',
+              )
+            : RefreshIndicator.adaptive(
+                onRefresh: () async => ref.invalidate(paymentLogProvider),
+                child: ListView(
+                  padding: EdgeInsets.fromLTRB(
+                    20,
+                    20,
+                    20,
+                    ybScrollBottom(context),
                   ),
-              ],
-            ),
-          ),
-        ),
+                  children: [
+                    if (!async.hasValue)
+                      const YbListSkeleton(itemHeight: 88)
+                    else
+                      for (final (i, g) in groups.entries.indexed) ...[
+                        if (i > 0) const SizedBox(height: 26),
+                        AdminSectionTitle(
+                          g.key,
+                          note: g.key == 'Baru' ? 'Hari ini' : null,
+                        ),
+                        YbPagedGroup(
+                          key: ValueKey(g.key),
+                          items: g.value,
+                          itemBuilder: row,
+                        ),
+                      ],
+                  ],
+                ),
+              ),
       ),
     );
   }

@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,24 +6,16 @@ import 'package:go_router/go_router.dart';
 import '../../app/theme.dart';
 import '../../core/widgets/delete_button.dart';
 import '../../core/widgets/discard_guard.dart';
-import '../../core/widgets/fit_text.dart' show ybWordWidth;
+import '../../core/widgets/level_bar.dart';
 import '../../core/widgets/yb_widgets.dart';
 import '../location/data/player_location.dart';
 import '../location/state/location_providers.dart';
-import '../manage/pages/manage_widgets.dart' show PickerField, YbFormHeader;
+import '../manage/pages/manage_widgets.dart'
+    show BottomActionBar, YbFormHeader, YbGlassBottomLayout;
 import '../pb/data/pb_models.dart';
 import '../pb/pages/level_guide.dart';
 import '../pb/state/providers.dart';
 import 'state/auth_providers.dart';
-
-/// Level dikelompokkan supaya pemain tahu rentangnya, tapi yang dipilih
-/// tetap satu huruf. Tidak ada pilihan "Belum tahu": pemain yang belum tahu
-/// levelnya atau benar-benar baru dimasukkan ke F.
-const levelGroups = <(String, List<Level>)>[
-  ('Baru mulai', [Level.f, Level.e]),
-  ('Menengah', [Level.d, Level.c]),
-  ('Mahir', [Level.b, Level.a, Level.s]),
-];
 
 /// P2 Preferensi. Dipakai saat pertama masuk dan saat mengubah dari Akun.
 class PreferencesPage extends ConsumerStatefulWidget {
@@ -107,153 +97,12 @@ class _PreferencesPageState extends ConsumerState<PreferencesPage> {
 
   Widget _page(BuildContext context) {
     final place = _draft.area ?? _location?.name;
-    final groupStyle = YbText.body(
-      size: 14,
-      weight: FontWeight.w600,
-      color: YbColors.muted,
-    );
-    final groupWidth = math.max(
-      104.0,
-      ybWordWidth(context, [for (final g in levelGroups) g.$1], groupStyle) + 8,
-    );
+    final back = widget.editing || context.canPop();
     return Scaffold(
-      body: SafeArea(
-        // Bar aksi putih di bawah diteruskan sampai tepi layar.
-        bottom: false,
-        child: Column(
+      body: YbGlassBottomLayout(
+        bar: BottomActionBar(
           children: [
             Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
-                children: [
-                  YbFormHeader(
-                    title: widget.editing
-                        ? 'Ubah preferensi main'
-                        : 'Atur preferensi mainmu',
-                    subtitle: 'Untuk mengurutkan PB yang cocok.',
-                    back: widget.editing,
-                    trailing: widget.editing
-                        ? null
-                        : TextButton(
-                            style: TextButton.styleFrom(
-                              foregroundColor: YbColors.ink,
-                            ),
-                            onPressed: () => _finish(save: false),
-                            child: const Text('Lewati'),
-                          ),
-                  ),
-                  const SizedBox(height: 24),
-                  const _Section('Level mainmu'),
-                  for (final (i, (group, levels)) in levelGroups.indexed) ...[
-                    if (i > 0) const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        SizedBox(
-                          width: groupWidth,
-                          child: Text(group, style: groupStyle),
-                        ),
-                        Expanded(
-                          child: Wrap(
-                            spacing: 6,
-                            runSpacing: 6,
-                            children: [
-                              for (final level in levels)
-                                YbChoiceChip(
-                                  round: true,
-                                  label: level.label,
-                                  semanticLabel: 'Level ${level.label}',
-                                  selected: _level == level,
-                                  onTap: () => setState(() => _level = level),
-                                ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                  const SizedBox(height: 12),
-                  // Arti level yang sedang dipilih, supaya tidak menebak.
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: YbColors.primarySoft,
-                      borderRadius: BorderRadius.circular(YbRadius.md),
-                    ),
-                    child: Text(
-                      'Level ${_level.label}: ${levelDescription(_level)}',
-                      style: YbText.body(size: 14, color: YbColors.primaryDark),
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Wrap(
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      const SizedBox(width: 6),
-                      Text(
-                        'Belum tahu levelmu? Pilih F.',
-                        style: YbText.body(size: 13, color: YbColors.muted),
-                      ),
-                      const LevelHelpButton(),
-                    ],
-                  ),
-                  const SizedBox(height: 18),
-                  const _Section('Lokasimu'),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: PickerField(
-                          icon: Icons.place_outlined,
-                          text: place ?? 'Pilih lokasimu',
-                          empty: place == null,
-                          onTap: _pickLocation,
-                        ),
-                      ),
-                      if (place != null)
-                        YbDeleteButton(
-                          tooltip: 'Hapus lokasi',
-                          onPressed: () => _setLocation(null),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Yang tampil di profilmu hanya kecamatan dan kotanya.',
-                    style: YbText.body(size: 13, color: YbColors.muted),
-                  ),
-                  const SizedBox(height: 24),
-                  const _Section('Hari kamu bisa main'),
-                  YbEqualChips(
-                    children: [
-                      for (final day in dayShort.entries)
-                        YbChoiceChip(
-                          round: true,
-                          label: day.value,
-                          semanticLabel: dayNames[day.key],
-                          selected: _draft.weekdays.contains(day.key),
-                          onTap: () => setState(() {
-                            final days = {..._draft.weekdays};
-                            if (!days.add(day.key)) days.remove(day.key);
-                            _draft = _draft.copyWith(weekdays: days);
-                          }),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Boleh lebih dari satu.',
-                    style: YbText.body(size: 13, color: YbColors.muted),
-                  ),
-                ],
-              ),
-            ),
-            Container(
-              padding: EdgeInsets.fromLTRB(
-                16,
-                8,
-                16,
-                12 + MediaQuery.viewPaddingOf(context).bottom,
-              ),
-              color: YbColors.bg,
               child: FilledButton(
                 onPressed: () => _finish(save: true),
                 child: Text(widget.editing ? 'Simpan' : 'Lanjut'),
@@ -261,23 +110,130 @@ class _PreferencesPageState extends ConsumerState<PreferencesPage> {
             ),
           ],
         ),
+        body: Builder(
+          builder: (context) => ListView(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              8 + MediaQuery.paddingOf(context).top,
+              20,
+              ybScrollBottom(context),
+            ),
+            children: [
+              YbFormHeader(
+                title: widget.editing
+                    ? 'Ubah preferensi main'
+                    : 'Atur preferensi main',
+                subtitle: 'Untuk mengurutkan PB yang cocok.',
+                back: back,
+                trailing: widget.editing
+                    ? null
+                    : TextButton(
+                        style: TextButton.styleFrom(
+                          padding: EdgeInsets.zero,
+                          minimumSize: const Size(48, 44),
+                          textStyle: YbText.body(
+                            size: 14,
+                            weight: FontWeight.w600,
+                          ),
+                        ),
+                        onPressed: () => _finish(save: false),
+                        child: const Text('Lewati'),
+                      ),
+              ),
+              const SizedBox(height: 12),
+              YbSectionTitle(
+                'Level mainmu',
+                action: 'Apa arti level?',
+                onAction: () => showLevelGuide(context, highlight: _level),
+              ),
+              YbLevelBar(
+                selected: {_level},
+                onTap: (level) => setState(() => _level = level),
+              ),
+              Row(
+                children: [
+                  Expanded(child: Text('Baru mulai', style: _caption)),
+                  Expanded(
+                    child: Text(
+                      'Atlet klub',
+                      textAlign: TextAlign.end,
+                      style: _caption,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              // Arti level yang sedang dipilih, supaya tidak menebak.
+              Semantics(
+                liveRegion: true,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Level ${_level.label}',
+                      style: YbText.score(size: 34),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      levelMeanings[_level]!.$2,
+                      style: YbText.body(size: 14, color: YbColors.muted),
+                    ),
+                  ],
+                ),
+              ),
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 18),
+                child: Divider(height: 1),
+              ),
+              const YbSectionTitle('Lokasimu'),
+              const SizedBox(height: 10),
+              YbGroup(
+                children: [
+                  YbListRow(
+                    icon: Icons.place_outlined,
+                    title: place ?? 'Pilih lokasimu',
+                    subtitle: 'Di profil hanya tampil kecamatan dan kota.',
+                    trailing: place == null
+                        ? null
+                        : YbDeleteButton(
+                            tooltip: 'Hapus lokasi',
+                            onPressed: () => _setLocation(null),
+                          ),
+                    onTap: _pickLocation,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 22),
+              OverflowBar(
+                alignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const YbSectionTitle('Hari kamu bisa main'),
+                  Text('Boleh lebih dari satu', style: YbText.label()),
+                ],
+              ),
+              const SizedBox(height: 8),
+              YbEqualChips(
+                children: [
+                  for (final day in dayShort.entries)
+                    YbChoiceChip(
+                      round: true,
+                      label: day.value,
+                      semanticLabel: dayNames[day.key],
+                      selected: _draft.weekdays.contains(day.key),
+                      onTap: () => setState(() {
+                        final days = {..._draft.weekdays};
+                        if (!days.add(day.key)) days.remove(day.key);
+                        _draft = _draft.copyWith(weekdays: days);
+                      }),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
-}
 
-/// Judul kecil tiap bagian preferensi.
-class _Section extends StatelessWidget {
-  const _Section(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 10),
-    child: Semantics(
-      header: true,
-      child: Text(text, style: YbText.body(size: 18, weight: FontWeight.w600)),
-    ),
-  );
+  static TextStyle get _caption => YbText.body(size: 12, color: YbColors.muted);
 }

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../app/platform.dart';
 import '../../../app/theme.dart';
 import '../../../core/widgets/yb_widgets.dart' show YbLoading;
 import '../../pb/state/providers.dart' show mapTilesEnabledProvider;
@@ -67,7 +66,7 @@ class HerePin extends StatelessWidget {
   );
 }
 
-/// Tombol bulat yang mengambang di sudut peta.
+/// Tombol putih bersudut yang mengambang di sudut peta.
 class MapButton extends StatelessWidget {
   const MapButton({
     super.key,
@@ -89,11 +88,14 @@ class MapButton extends StatelessWidget {
     style: IconButton.styleFrom(
       backgroundColor: YbColors.surface,
       disabledBackgroundColor: YbColors.surface,
-      side: BorderSide(color: YbDepth.popEdge, width: 1.5),
-      fixedSize: Size.square(ybMinTap),
+      side: YbDepth.hairline,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(YbRadius.md),
+      ),
+      fixedSize: const Size.square(48),
     ),
     icon: busy
         ? const YbLoading(radius: 9)
-        : Icon(icon, size: 20, color: YbColors.ink),
+        : Icon(icon, size: 22, color: YbColors.ink),
   );
 }

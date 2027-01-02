@@ -4,39 +4,45 @@ import 'package:flutter/material.dart';
 
 import '../../../app/theme.dart';
 import '../../../core/widgets/fit_text.dart' show ybWordWidth;
-import '../../../core/widgets/yb_widgets.dart' show YbCard, YbCardLook;
+import '../../../core/widgets/yb_widgets.dart' show YbCard;
 import '../data/article_text.dart';
 import '../data/content_models.dart' show ArticleTopic;
 import 'article_art.dart';
 import 'marked_text.dart';
 
-/// Kotak biru malam di artikel. Selalu berjudul, jadi sebelum dibaca sudah
+/// Bagian artikel selebar layar: biru muda untuk pesan legenda, biru malam
+/// untuk jenis di Tahukah Kamu?. Selalu berjudul, jadi sebelum dibaca sudah
 /// jelas isinya apa.
 class ArticleBoard extends StatelessWidget {
-  const ArticleBoard({super.key, required this.title, required this.child});
+  const ArticleBoard({
+    super.key,
+    required this.title,
+    required this.child,
+    this.light = false,
+  });
 
   final String title;
   final Widget child;
+  final bool light;
 
   static Color get rule => YbColors.onNight.withValues(alpha: 0.14);
   static Color get soft => YbColors.onNight.withValues(alpha: 0.82);
 
   @override
-  Widget build(BuildContext context) => YbCard(
-    look: YbCardLook.board,
-    padding: EdgeInsets.zero,
+  Widget build(BuildContext context) => ColoredBox(
+    color: light ? YbColors.primarySoft : YbColors.night,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 18, 16, 6),
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 6),
           child: Semantics(
             header: true,
             child: Text(
               title,
               style: YbText.display(
-                size: 21,
-                color: YbColors.onNight,
+                size: 18,
+                color: light ? YbColors.ink : YbColors.onNight,
                 height: 1.2,
               ),
             ),
@@ -73,9 +79,8 @@ class TipBoard extends StatelessWidget {
   static const _smallArt = 88.0;
 
   static TextStyle get _digit =>
-      YbText.score(size: 48, color: YbColors.accent).copyWith(height: 1);
-  static TextStyle get _term =>
-      YbText.display(size: 18, color: YbColors.onNight, height: 1.2);
+      YbText.score(size: 34, color: YbBrand.step).copyWith(height: 1);
+  static TextStyle get _term => YbText.body(size: 15, weight: FontWeight.w600);
 
   /// Lebar gambar di samping tulisannya, setelah nomor dan kata terpanjang
   /// muat. Null: terlalu sempit, jadi tulisannya turun ke bawah nomor.
@@ -88,7 +93,7 @@ class TipBoard extends StatelessWidget {
       ybWordWidth(context, [for (final t in tips) ?t.term], _term),
       ybWordWidth(context, [
         for (final t in tips) t.text,
-      ], YbText.body(size: 15, weight: FontWeight.w700)),
+      ], YbText.body(size: 14, weight: FontWeight.w700)),
     );
     if (width - 32 - number < words(tips)) return null;
     final pictured = tips.where((t) => hasArticlePicture(t.image));
@@ -100,6 +105,7 @@ class TipBoard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ArticleBoard(
+    light: true,
     title: title,
     child: LayoutBuilder(
       builder: (context, box) {
@@ -108,7 +114,6 @@ class TipBoard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             for (final (i, tip) in tips.indexed) ...[
-              if (i > 0) Container(height: 1, color: ArticleBoard.rule),
               art == null ? _stacked(i + 1, tip) : _beside(i + 1, tip, art),
             ],
             const SizedBox(height: 6),
@@ -128,9 +133,7 @@ class TipBoard extends StatelessWidget {
   Widget _beside(int number, TipPoint tip, double art) {
     final pictured = hasArticlePicture(tip.image);
     return Padding(
-      padding: pictured
-          ? const EdgeInsets.fromLTRB(16, 10, 12, 10)
-          : const EdgeInsets.fromLTRB(16, 10, 16, 14),
+      padding: EdgeInsets.fromLTRB(20, 8, pictured ? 12 : 20, 10),
       child: Row(
         children: [
           Expanded(
@@ -154,7 +157,7 @@ class TipBoard extends StatelessWidget {
   /// Layar sempit atau huruf besar: gambarnya naik ke samping nomor, supaya
   /// tulisannya memakai seluruh lebar.
   Widget _stacked(int number, TipPoint tip) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+    padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -179,20 +182,13 @@ class TipBoard extends StatelessWidget {
   Widget _words(TipPoint tip) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      if (tip.term != null) ...[
-        const SizedBox(height: 3),
-        Text(tip.term!, style: _term),
-        const SizedBox(height: 4),
-      ] else
-        const SizedBox(height: 5),
+      if (tip.term != null) Text(tip.term!, style: _term),
       if (tip.text.isNotEmpty)
         MarkedText(
           tip.term == null ? tip.text : capitalized(tip.text),
-          look: MarkLook.lime,
-          style: YbText.body(
-            size: 15,
-            color: tip.term == null ? YbColors.onNight : ArticleBoard.soft,
-          ),
+          style: tip.term == null
+              ? YbText.body(size: 15)
+              : YbText.body(size: 13.5, color: YbColors.muted),
         ),
     ],
   );
@@ -207,7 +203,7 @@ class ArticleTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     header: true,
-    child: Text(text, style: YbText.display(size: 20, height: 1.2)),
+    child: Text(text, style: YbText.display(size: 18, height: 1.2)),
   );
 }
 
@@ -287,7 +283,6 @@ class ArticleRightWrong extends StatelessWidget {
         const SizedBox(height: 6),
         MarkedText(
           text,
-          look: MarkLook.bold,
           style: YbText.body(size: 15.5, weight: FontWeight.w600),
         ),
       ],
@@ -314,7 +309,7 @@ class ArticleList extends StatelessWidget {
   static TextStyle get _text => YbText.body(size: 15.5);
 
   Widget _terms() => YbCard(
-    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
     child: LayoutBuilder(
       builder: (context, box) {
         final side = box.maxWidth * _side;

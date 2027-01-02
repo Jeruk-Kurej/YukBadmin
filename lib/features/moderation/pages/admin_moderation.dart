@@ -101,15 +101,12 @@ class _AdminModerationCardState extends ConsumerState<AdminModerationCard> {
   @override
   Widget build(BuildContext context) {
     if (!widget.suspended) {
-      return OutlinedButton.icon(
-        style: OutlinedButton.styleFrom(
-          minimumSize: const Size.fromHeight(52),
-          foregroundColor: YbColors.error,
-          side: BorderSide(color: YbColors.error),
+      return Center(
+        child: TextButton(
+          style: TextButton.styleFrom(foregroundColor: YbColors.error),
+          onPressed: _suspend,
+          child: Text(_pb ? 'Nonaktifkan PB' : 'Nonaktifkan toko'),
         ),
-        onPressed: _suspend,
-        icon: const Icon(Icons.block_rounded, size: 20),
-        label: Text(_pb ? 'Nonaktifkan PB' : 'Nonaktifkan toko'),
       );
     }
     final async = ref.watch(moderationProvider((widget.target, widget.id)));

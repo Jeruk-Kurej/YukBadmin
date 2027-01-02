@@ -8,10 +8,11 @@ import 'package:latlong2/latlong.dart' show LatLng;
 
 import '../../../app/theme.dart';
 import '../../../core/widgets/motion.dart' show YbMotion;
-import '../../../core/widgets/yb_brand.dart'
-    show YbNightBar, YbSheetCorners, YbSheetHeader;
+import '../../../core/widgets/yb_brand.dart' show YbNightBar, YbSheetHeader;
 import '../../../core/widgets/yb_widgets.dart';
 import '../../manage/pages/location_field.dart' show geocodingProvider;
+import '../../manage/pages/manage_widgets.dart'
+    show BottomActionBar, YbGlassBottomLayout;
 import '../data/device_location.dart';
 import '../data/location_search.dart';
 import '../data/player_location.dart';
@@ -132,15 +133,23 @@ class _LocationMapPageState extends ConsumerState<LocationMapPage> {
   Widget build(BuildContext context) {
     final known = _near && (_found?.area.isNotEmpty ?? false);
     return Scaffold(
-      body: SafeArea(
-        top: false,
-        child: Column(
+      body: YbGlassBottomLayout(
+        bar: BottomActionBar(
+          children: [
+            Expanded(
+              child: FilledButton(
+                onPressed: _near && !_using ? _use : null,
+                child: _using
+                    ? const YbLoading(radius: 10)
+                    : const Text('Pakai lokasi ini'),
+              ),
+            ),
+          ],
+        ),
+        body: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const YbSheetHeader(
-              foot: SizedBox.shrink(),
-              child: YbNightBar(title: 'Pilih di peta'),
-            ),
+            const YbSheetHeader(child: YbNightBar(title: 'Pilih di peta')),
             Expanded(
               child: RepaintBoundary(
                 child: Stack(
@@ -152,16 +161,10 @@ class _LocationMapPageState extends ConsumerState<LocationMapPage> {
                         child: _buildMap(),
                       ),
                     ),
-                    const Positioned(
-                      top: 0,
-                      left: 0,
-                      right: 0,
-                      child: YbSheetCorners(),
-                    ),
                     Positioned.fill(child: _Pin(lifted: _moving)),
                     Positioned(
-                      right: 12,
-                      bottom: 28,
+                      right: 16,
+                      bottom: 16,
                       child: MapButton(
                         icon: Icons.my_location_rounded,
                         tooltip: 'Ke lokasiku',
@@ -175,31 +178,24 @@ class _LocationMapPageState extends ConsumerState<LocationMapPage> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Semantics(
-                    liveRegion: true,
-                    child: Text(
-                      _status,
-                      textAlign: TextAlign.center,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: known
-                          ? YbText.body(size: 16, weight: FontWeight.w600)
-                          : YbText.body(size: 14, color: YbColors.muted),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  FilledButton(
-                    onPressed: _near && !_using ? _use : null,
-                    child: _using
-                        ? const YbLoading(radius: 10)
-                        : const Text('Pakai lokasi ini'),
-                  ),
-                ],
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+              child: Semantics(
+                liveRegion: true,
+                child: Text(
+                  _status,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: known
+                      ? YbText.body(weight: FontWeight.w600)
+                      : YbText.body(size: 14, color: YbColors.muted),
+                ),
               ),
+            ),
+            // Setinggi bar tombol di atasnya.
+            Builder(
+              builder: (context) =>
+                  SizedBox(height: MediaQuery.paddingOf(context).bottom),
             ),
           ],
         ),

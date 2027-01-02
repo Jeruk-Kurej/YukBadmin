@@ -351,16 +351,24 @@ class GuestNotifier extends Notifier<bool> {
 
 final guestProvider = NotifierProvider<GuestNotifier, bool>(GuestNotifier.new);
 
-/// Halaman yang ditekan tamu sebelum diminta masuk, misalnya detail PB.
-/// Dibuka oleh router begitu proses masuk selesai.
-class AfterLoginNotifier extends Notifier<String?> {
-  @override
-  String? build() => null;
+/// Yang ditekan tamu sebelum diminta masuk: halaman yang dibuka setelahnya, dan
+/// PB yang mau ia simpan.
+class AfterLogin {
+  const AfterLogin(this.location, {this.savePb});
 
-  void set(String? location) => state = location;
+  final String location;
+  final String? savePb;
 }
 
-final afterLoginProvider = NotifierProvider<AfterLoginNotifier, String?>(
+/// Dijalankan oleh router begitu proses masuk selesai.
+class AfterLoginNotifier extends Notifier<AfterLogin?> {
+  @override
+  AfterLogin? build() => null;
+
+  void set(AfterLogin? next) => state = next;
+}
+
+final afterLoginProvider = NotifierProvider<AfterLoginNotifier, AfterLogin?>(
   AfterLoginNotifier.new,
 );
 

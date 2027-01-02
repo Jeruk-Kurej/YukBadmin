@@ -127,7 +127,7 @@ void startManagerTour(BuildContext context, WidgetRef ref) {
         body: 'Tandai yang sudah bayar, cek bukti transfer, dan kirim pengingat lewat WhatsApp.',
       ),
       TourStep(
-        location: '/kelola/profil',
+        location: '/kelola/akun',
         targets: [TourKeys.profileManagers],
         title: 'Ajak pengurus lain',
         body: 'Supaya pencatatan tidak bergantung pada satu orang.',

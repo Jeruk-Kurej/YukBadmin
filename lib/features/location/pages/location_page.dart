@@ -236,7 +236,7 @@ class _LocationPageState extends ConsumerState<LocationPage> {
             removeTop: true,
             child: ListView(
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              padding: EdgeInsets.fromLTRB(16, 0, 16, ybScrollBottom(context)),
+              padding: EdgeInsets.fromLTRB(20, 20, 20, ybScrollBottom(context)),
               children: _searching ? _results() : _choices(),
             ),
           ),
@@ -260,7 +260,6 @@ class _LocationPageState extends ConsumerState<LocationPage> {
             title: 'Lokasi saat ini',
             footer: _locating || _problem != null ? _deviceStatus() : null,
             trailing: _locating ? const YbLoading(radius: 10) : null,
-            chevron: false,
             onTap: _useDevice,
           ),
           YbListRow(
