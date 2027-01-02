@@ -5,68 +5,74 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/data/load_state.dart';
 import '../../../app/theme.dart';
-import '../../../core/widgets/fit_text.dart' show ybCompact;
-import '../../../core/widgets/mascot.dart';
+import '../../../core/widgets/covers.dart' show PbCover;
+import '../../../core/widgets/fit_text.dart' show YbFitText, ybWithText;
+import '../../../core/widgets/offline.dart';
+import '../../../core/widgets/court_scene.dart' show YbCourtEmpty;
 import '../../../core/widgets/shared.dart';
-import '../../../core/widgets/ticket.dart';
 import '../../../core/widgets/yb_brand.dart'
-    show YbCollapsingTitle, YbNightHeader, YbNightLayout, YbNightTextButton;
+    show YbCollapsingTitle, YbNightHeader, YbNightTextButton;
 import '../../../core/widgets/yb_widgets.dart';
-import '../../manage/data/manage_models.dart'
-    show DueStage, lateText, longestLate;
+import '../../location/state/location_providers.dart'
+    show playerLocationProvider;
+import '../../manage/data/manage_models.dart';
 import '../../manage/state/manage_providers.dart';
 import '../../pb/data/pb_models.dart';
+import '../../pb/pages/pb_card.dart' show pbCoverShade, pbVenue;
 import '../../pb/state/providers.dart';
 import '../data/club_models.dart';
 import '../state/club_providers.dart';
-import 'bill_slip.dart' show DueStageLook;
 import 'club_view.dart';
 import 'membership_empty.dart';
-import 'session_ticket.dart' show TicketDateStub, TicketEmptyStub;
+import 'session_goers.dart' show SessionFaces;
 import '../../moderation/pages/moderation_widgets.dart' show ClosingCard;
 import '../../moderation/pages/pb_actions.dart';
 
-/// Satu hal yang perlu diketahui member di kartu PB-ku. `todo`: perlu
-/// dikerjakan. `stage`: seberapa lewat batas bayarnya, untuk warna pilnya.
-typedef ClubAction = ({String label, IconData icon, bool todo, DueStage stage});
+/// Satu hal yang perlu diketahui member di PB-ku. `late`: iurannya sudah lewat
+/// batas bayar, jadi keterangannya ditegaskan.
+typedef ClubAction = ({String label, String note, IconData icon, bool late});
 
 /// Yang perlu dikerjakan member di satu PB, uang dulu. Kosong kalau tidak ada:
-/// kartu tidak perlu berkata "beres" untuk sesuatu yang memang kosong.
+/// tidak perlu berkata "beres" untuk sesuatu yang memang kosong.
 List<ClubAction> clubActions(Membership m, DateTime now) {
   final unanswered = m.unansweredCount(now);
   final dues = memberDues(m.events, m.memberId);
   final owed = dues.unpaid.fold(0, (sum, d) => sum + d.$2.remaining);
-  final late = longestLate(m.deadlines(), now);
-  final waiting = dues.open.where((d) => d.$2.awaitingCheck).length;
+  final deadlines = m.deadlines();
+  final late = longestLate(deadlines, now);
+  final waiting = proofGroups([
+    for (final d in dues.open)
+      if (d.$2.awaitingCheck) d,
+  ]).length;
   return [
     if (owed > 0)
       (
-        label: [
-          'Bayar ${formatRupiahShort(owed)}',
-          if (late != null) lateText(late),
-        ].join(', '),
+        label: '${formatRupiah(owed)} belum dibayar',
+        note: late != null
+            ? lateTitle(late, several: dues.unpaid.length > 1)
+            : 'Batas ${deadlines.reduce((a, b) => b.lateFrom.isBefore(a.lateFrom) ? b : a).label}',
         icon: Icons.payments_outlined,
-        todo: true,
-        stage: DueStage.of(late),
+        late: late != null,
+      ),
+    if (waiting > 0)
+      (
+        label: '$waiting bukti menunggu dicek',
+        note: 'Kamu dikabari setelah dicek pengurus',
+        icon: Icons.schedule_rounded,
+        late: false,
       ),
     if (unanswered > 0)
       (
-        label: 'Jawab $unanswered sesi',
-        icon: Icons.how_to_reg_outlined,
-        todo: true,
-        stage: DueStage.onTime,
-      ),
-    if (owed == 0 && waiting > 0)
-      (
-        label: '$waiting bukti menunggu dicek',
-        icon: Icons.hourglass_empty_rounded,
-        todo: false,
-        stage: DueStage.onTime,
+        label: '$unanswered sesi belum dijawab',
+        note: 'Bilang ikut atau tidak bisa',
+        icon: Icons.fact_check_outlined,
+        late: false,
       ),
   ];
 }
 
-/// P18 PB-ku: daftar PB tempat pengguna tercatat sebagai member.
+/// PB-ku: PB tempat pengguna tercatat sebagai member. Kalau hanya satu,
+/// langsung halaman PB itu.
 class ClubListPage extends ConsumerStatefulWidget {
   const ClubListPage({super.key});
 
@@ -86,257 +92,224 @@ class _ClubListPageState extends ConsumerState<ClubListPage> {
   @override
   Widget build(BuildContext context) {
     final memberships = ref.watch(membershipProvider);
-    final pbs = ref.watch(pbListProvider);
+    final pbs = ref.watch(pbListProvider).orFailed;
     final now = ref.watch(nowProvider)();
+    const header = YbNightHeader(
+      title: 'PB-ku',
+      bottom: Center(child: Text('PB yang kamu ikuti atau urus.')),
+    );
+    Widget page(Widget body) => Scaffold(
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          header,
+          Expanded(child: body),
+        ],
+      ),
+    );
 
-    return Scaffold(
-      body: YbNightLayout(
-        header: const YbNightHeader(
-          title: 'PB-ku',
-          bottom: Text(
-            'PB tempat kamu tercatat sebagai member, termasuk PB yang kamu urus.',
-          ),
-        ),
-        body: SafeArea(
-          bottom: false,
-          child: ListView(
-            padding: EdgeInsets.fromLTRB(16, 0, 16, ybScrollBottom(context)),
-            children: [
-              ...pbs.orFailed.when(
-                loading: () => [const YbListSkeleton(itemHeight: 130)],
-                error: (_, _) => [
-                  YbEmptyState(
-                    icon: Icons.cloud_off_outlined,
-                    title: 'PB-ku gagal dimuat',
-                    message: 'Periksa koneksimu, lalu coba lagi.',
-                    actionLabel: 'Coba lagi',
-                    onAction: () => reloadPbs(ref),
-                  ),
-                ],
-                data: (list) {
-                  final rows = [
-                    for (final m in memberships)
-                      if (list.where((pb) => pb.id == m.pbId).firstOrNull
-                          case final pb?)
-                        (m, pb),
-                  ];
-                  // Yang mainnya paling dekat di atas; tanpa jadwal di bawah.
-                  DateTime? next((Membership, Pb) r) =>
-                      r.$1.upcoming(now).firstOrNull?.start;
-                  rows.sort(
-                    (a, b) => switch ((next(a), next(b))) {
-                      (final x?, final y?) => x.compareTo(y),
-                      (null, null) => 0,
-                      (null, _) => 1,
-                      (_, null) => -1,
-                    },
-                  );
-                  if (rows.isEmpty) {
-                    return [
-                      MembershipEmpty(
-                        child: YbEmptyState(
-                          icon: Icons.groups_outlined,
-                          title: 'Belum jadi member PB mana pun',
-                          message: 'Cari PB yang cocok, lalu hubungi pengurusnya. Setelah kamu ditambahkan sebagai member, PB-nya muncul di sini.',
-                          actionLabel: 'Cari PB',
-                          onAction: () => context.go('/cari'),
-                        ),
-                      ),
-                    ];
-                  }
-                  // Tidak ada maskot selama masih ada iuran yang belum dibayar.
-                  final waiting = rows.any((r) => r.$1.unpaidDues().isNotEmpty)
-                      ? null
-                      : rows
-                            .where((r) => r.$1.upcoming(now).isEmpty)
-                            .firstOrNull;
-                  return [
-                    for (final row in rows) ...[
-                      _ClubCard(
-                        membership: row.$1,
-                        pb: row.$2,
-                        now: now,
-                        mascot: row == waiting,
-                      ),
-                      const SizedBox(height: 16),
-                    ],
-                  ];
-                },
-              ),
-            ],
-          ),
+    return pbs.when(
+      loading: () => page(
+        const Padding(
+          padding: EdgeInsets.all(20),
+          child: YbListSkeleton(itemHeight: 130),
         ),
       ),
+      error: (_, _) => page(YbOffline(onRetry: () => reloadPbs(ref))),
+      data: (list) {
+        final rows = [
+          for (final m in memberships)
+            if (list.where((pb) => pb.id == m.pbId).firstOrNull case final pb?)
+              (m, pb),
+        ];
+        if (rows.isEmpty) {
+          return page(
+            MembershipEmpty(
+              child: YbCourtEmpty(
+                title: 'Belum jadi member PB mana pun',
+                message: 'PB-mu muncul di sini setelah pengurusnya menerimamu.',
+                actionLabel: 'Cari PB',
+                actionIcon: Icons.search_rounded,
+                onAction: () => context.go('/cari'),
+              ),
+            ),
+          );
+        }
+        if (rows case [(_, final only)]) return ClubDetailPage(pbId: only.id);
+        // Yang mainnya paling dekat di atas; tanpa jadwal di bawah.
+        DateTime? next((Membership, Pb) r) =>
+            r.$1.upcoming(now).firstOrNull?.start;
+        rows.sort(
+          (a, b) => switch ((next(a), next(b))) {
+            (final x?, final y?) => x.compareTo(y),
+            (null, null) => 0,
+            (null, _) => 1,
+            (_, null) => -1,
+          },
+        );
+        return Scaffold(
+          body: YbCollapsingTitle(
+            title: 'PB-ku',
+            back: true,
+            child: ListView(
+              padding: EdgeInsets.only(bottom: ybScrollBottom(context)),
+              children: [
+                header,
+                for (final (membership, pb) in rows)
+                  _ClubPanel(membership: membership, pb: pb, now: now),
+                const SizedBox(height: 8),
+                Center(
+                  child: TextButton(
+                    onPressed: () => context.go('/cari'),
+                    child: const Text('Cari PB lain'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }
 
-/// Kartu PB-ku berbentuk tiket, sama dengan tiket sesi di Beranda. Kalau
-/// jadwalnya belum keluar, potongan tanggalnya kosong.
-class _ClubCard extends StatelessWidget {
-  const _ClubCard({
+/// Satu PB di PB-ku: fotonya selebar layar, lalu apa yang perlu dikerjakan di
+/// sana.
+class _ClubPanel extends ConsumerWidget {
+  const _ClubPanel({
     required this.membership,
     required this.pb,
     required this.now,
-    required this.mascot,
   });
 
   final Membership membership;
   final Pb pb;
   final DateTime now;
 
-  /// Maskot mengintip di kartu tanpa jadwal; paling banyak satu per layar.
-  final bool mascot;
-
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final next = membership.upcoming(now).firstOrNull;
-    final actions = clubActions(membership, now);
-    final soft = YbColors.onNight.withValues(alpha: 0.78);
-    final start = next?.start;
-    String two(int v) => v.toString().padLeft(2, '0');
-
-    return Semantics(
-      button: true,
-      child: YbSharedSource(
-        builder: (context, tag) => YbTicket(
-          stubWidth: 78,
-          onTap: () => context.push('/pb-ku/${pb.id}', extra: tag),
-          dashColor: next == null
-              ? YbColors.accent.withValues(alpha: 0.6)
-              : null,
-          stub: next == null
-              ? const TicketEmptyStub()
-              : TicketDateStub(date: next.start),
-          body: YbShared(
-            tag: tag,
-            radius: YbTicket.bodyRadius,
-            back: ColoredBox(color: YbColors.night),
-            over: Stack(
-              children: [
-                const Positioned.fill(child: TicketPrintFrame()),
-                if (mascot)
-                  const Positioned(
-                    right: 12,
-                    bottom: -30,
-                    child: Mascot(
-                      pose: MascotPose.sapa,
-                      height: 112,
-                      outline: true,
-                    ),
-                  ),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 116),
-                  child: Padding(
-                    padding: EdgeInsets.fromLTRB(18, 18, mascot ? 104 : 18, 18),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        YbSharedMark(
-                          child: Text(
-                            pb.name,
-                            style: YbText.display(
-                              size: 19,
-                              color: YbColors.onNight,
-                            ),
-                            maxLines: 3,
-                            overflow: TextOverflow.ellipsis,
+    final white = YbText.body(size: 13, color: Colors.white);
+    return YbSharedSource(
+      builder: (context, tag) {
+        void open() => context.push('/pb-ku/${pb.id}', extra: tag);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Semantics(
+              button: true,
+              child: GestureDetector(
+                onTap: open,
+                child: SizedBox(
+                  height: 220 + (ybWithText(context, 60) - 60),
+                  child: YbShared(
+                    tag: tag,
+                    picture: PbCover(pb: pb, showLamps: false),
+                    shades: [pbCoverShade()],
+                    over: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 18,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            membership.type == MemberType.tetap
+                                ? 'Member tetap'
+                                : 'Member insidental',
+                            style: white.copyWith(fontWeight: FontWeight.w600),
                           ),
-                        ),
-                        const SizedBox(height: 4),
-                        if (start == null)
-                          Text(
-                            'Jadwal belum keluar',
-                            style: YbText.body(size: 14, color: soft),
-                          )
-                        else ...[
-                          Text(
-                            'Main jam ${two(start.hour)}.${two(start.minute)}',
-                            style: YbText.body(
-                              size: 14,
-                              weight: FontWeight.w600,
-                              color: YbColors.onNight,
+                          const Spacer(),
+                          YbSharedMark(
+                            child: YbFitText(
+                              pb.name,
+                              minSize: 26,
+                              maxLines: 2,
+                              style: YbText.score(
+                                size: 42,
+                                color: Colors.white,
+                              ).copyWith(height: 0.95),
                             ),
                           ),
+                          const SizedBox(height: 3),
                           Text(
-                            'di ${next!.venue}',
-                            style: YbText.body(size: 14, color: soft),
-                            maxLines: 3,
+                            pbVenue(pb, ref.watch(playerLocationProvider)),
+                            maxLines: 1,
                             overflow: TextOverflow.ellipsis,
+                            style: white,
                           ),
                         ],
-                        if (actions.isNotEmpty) ...[
-                          const SizedBox(height: 10),
-                          for (final (i, action) in actions.indexed)
-                            Padding(
-                              padding: EdgeInsets.only(top: i == 0 ? 0 : 8),
-                              child: _ActionLabel(action, first: i == 0),
-                            ),
-                        ],
-                      ],
+                      ),
                     ),
                   ),
                 ),
-              ],
+              ),
             ),
-          ),
-        ),
-      ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 18),
+              child: YbGroup(
+                children: [
+                  if (next == null)
+                    YbListRow(
+                      icon: Icons.calendar_month_outlined,
+                      title: 'Jadwal belum keluar',
+                      subtitle: 'Muncul setelah pengurus membuatnya',
+                      onTap: open,
+                    )
+                  else
+                    YbListRow(
+                      icon: Icons.calendar_month_outlined,
+                      title: _when(next),
+                      subtitle:
+                          '${formatLongDate(next.start)} · '
+                          '${next.goingCount == 0 ? 'belum ada yang ikut' : '${next.goingCount} orang ikut'}',
+                      footer: next.goingCount == 0
+                          ? null
+                          : Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: SessionFaces(
+                                event: next,
+                                mine: next.rsvps[membership.memberId],
+                                size: 30,
+                                onNight: false,
+                              ),
+                            ),
+                      onTap: open,
+                    ),
+                  for (final action in clubActions(membership, now))
+                    YbListRow(
+                      icon: action.icon,
+                      title: action.label,
+                      subtitle: action.late ? null : action.note,
+                      footer: action.late
+                          ? Text(
+                              action.note,
+                              style: YbText.body(
+                                size: 13,
+                                weight: FontWeight.w600,
+                                color: YbColors.warning,
+                              ),
+                            )
+                          : null,
+                      onTap: open,
+                    ),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
+
+  /// "Main lagi Sabtu, 08.00"
+  String _when(SessionEvent e) => e.start.isAfter(now)
+      ? 'Main lagi ${dayNames[e.start.weekday]}, ${SessionEvent.hmOf(e.start)}'
+      : 'Sedang main sampai ${SessionEvent.hmOf(e.end)}';
 }
 
-/// Ajakan di kartu PB-ku. Hanya yang paling penting yang berupa pil; sisanya
-/// tulisan biasa. Pil iuran yang telat sewarna dengan kartu tagihannya.
-class _ActionLabel extends StatelessWidget {
-  const _ActionLabel(this.action, {required this.first});
-
-  final ClubAction action;
-  final bool first;
-
-  @override
-  Widget build(BuildContext context) {
-    final pill = first && action.todo;
-    final color = pill
-        ? action.stage.ink
-        : action.todo
-        ? YbColors.accent
-        : YbColors.onNight.withValues(alpha: 0.78);
-    // Mengecil sedikit supaya tetap satu baris. Dengan huruf besar, turun
-    // baris.
-    final wrap = ybCompact(context);
-    final label = Text(
-      action.label,
-      // Tanpa ini tinggi tiketnya tetap dihitung untuk dua baris.
-      softWrap: wrap,
-      style: YbText.body(size: 13, weight: FontWeight.w700, color: color),
-    );
-    final row = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(action.icon, size: 16, color: color),
-        const SizedBox(width: 6),
-        Flexible(
-          child: wrap ? label : FittedBox(fit: BoxFit.scaleDown, child: label),
-        ),
-      ],
-    );
-    if (!pill) return row;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: action.stage.fill,
-        borderRadius: BorderRadius.circular(YbRadius.pill),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        child: row,
-      ),
-    );
-  }
-}
-
-/// P19 Halaman PB untuk member: jadwal, konfirmasi ikut, dan Iuranku.
+/// Halaman satu PB untuk member: iuran, jadwal, dan jawaban ikut.
 class ClubDetailPage extends ConsumerWidget {
   const ClubDetailPage({super.key, required this.pbId, this.heroTag});
 
@@ -371,21 +344,13 @@ class ClubDetailPage extends ConsumerWidget {
                 builder: (context, tag) => YbNightHeader(
                   tag: tag,
                   title: title,
-                  large: true,
-                  photo: of.photoPaths.firstOrNull,
                   trailing: YbNightTextButton(
-                    label: 'Profil PB',
+                    label: 'Info PB',
                     onPressed: () => context.push('/pb/$pbId', extra: tag),
                   ),
                 ),
               ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: children,
-              ),
-            ),
+            ...children,
           ],
         ),
       ),
@@ -393,15 +358,8 @@ class ClubDetailPage extends ConsumerWidget {
 
     return pb.when(
       loading: () => body('PB-ku', [const Center(child: YbLoading())]),
-      error: (_, _) => body('PB-ku', [
-        YbEmptyState(
-          icon: Icons.cloud_off_outlined,
-          title: 'Data PB gagal dimuat',
-          message: 'Periksa koneksimu, lalu coba lagi.',
-          actionLabel: 'Coba lagi',
-          onAction: () => reloadPbs(ref),
-        ),
-      ]),
+      error: (_, _) =>
+          body('PB-ku', [YbOffline(onRetry: () => reloadPbs(ref))]),
       data: (pb) => pb == null || membership == null
           ? body('PB-ku', [
               MembershipEmpty(
@@ -417,7 +375,7 @@ class ClubDetailPage extends ConsumerWidget {
           : body(pb.name, of: pb, [
               if (pb.deleteAt case final at?)
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 20),
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
                   child: ClosingCard(
                     what: 'PB ini',
                     deleteAt: at,
@@ -426,7 +384,7 @@ class ClubDetailPage extends ConsumerWidget {
                 )
               else if (closedPbText(pb) case final text?)
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 20),
+                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
                   child: YbStatusText(text, tone: YbTagTone.warning, size: 14),
                 ),
               ClubMemberView(
@@ -449,7 +407,10 @@ class ClubDetailPage extends ConsumerWidget {
                 system: membership.duesSystem,
                 paymentInfo: membership.paymentInfo,
               ),
-              LeavePbRow(pb: pb, membership: membership),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: LeavePbRow(pb: pb, membership: membership),
+              ),
             ]),
     );
   }

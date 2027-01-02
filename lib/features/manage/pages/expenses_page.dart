@@ -5,27 +5,25 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/theme.dart';
 import '../../../core/widgets/delete_button.dart';
 import '../../../core/widgets/discard_guard.dart';
-import '../../../core/widgets/fit_text.dart' show ybCompact;
+import '../../../core/widgets/court_scene.dart' show YbCourtEmpty;
+import '../../../core/widgets/fit_text.dart' show ybCompact, ybNarrow;
+import '../../../core/widgets/half_sheet.dart' show YbSheetHandle, YbSheetTitle;
+import '../../../core/widgets/money.dart' show YbBigMoney;
 import '../../../core/widgets/yb_brand.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../data/manage_models.dart';
 import '../state/manage_providers.dart';
-import 'manage_shell.dart' show sessionHeadline;
+import 'manage_art.dart';
 import 'manage_widgets.dart';
-import 'sessions_page.dart' show MissingSession;
+import 'session_page.dart' show MissingSession;
 
 extension ExpenseKindLook on ExpenseKind {
-  IconData get icon => switch (this) {
-    ExpenseKind.lapangan => Icons.stadium_outlined,
-    ExpenseKind.shuttlecock => Icons.sports_cricket_outlined,
-    ExpenseKind.pelatih => Icons.sports_outlined,
-    ExpenseKind.konsumsi => Icons.local_cafe_outlined,
-    ExpenseKind.lainnya => Icons.receipt_long_outlined,
-  };
+  /// Nama pendek di pilihan jenisnya.
+  String get short => this == ExpenseKind.lapangan ? 'Lapangan' : label;
 
   /// Contoh catatannya.
   String get hint => switch (this) {
-    ExpenseKind.lapangan => 'Misal: 2 lapangan, 2 jam',
+    ExpenseKind.lapangan => 'Misal: 2 lapangan, 3 jam',
     ExpenseKind.shuttlecock => 'Misal: 1 slop',
     ExpenseKind.pelatih => 'Misal: Coach Budi, 2 jam',
     ExpenseKind.konsumsi => 'Misal: air mineral 2 dus',
@@ -44,78 +42,81 @@ class SessionExpensesPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final event = ref.watch(manageProvider.select((s) => s.eventById(eventId)));
     if (event == null) return const MissingSession();
-    final now = ref.watch(nowProvider)();
     void add() => showExpenseSheet(context, event);
+    final when = '${event.title}, ${formatFullDate(event.start)}';
+    if (event.expenses.isEmpty) {
+      return Scaffold(
+        body: YbNightLayout(
+          header: YbNightHeader(title: 'Pengeluaran sesi', bottom: Text(when)),
+          body: YbCourtEmpty(
+            title: 'Belum ada pengeluaran',
+            message: 'Catat biayanya, sisa kas langsung terhitung.',
+            art: const ManageArtwork(ManageArt.receipt),
+            actionLabel: 'Catat pengeluaran',
+            onAction: add,
+          ),
+        ),
+      );
+    }
+    final short = event.balance < 0;
     return Scaffold(
       body: YbNightLayout(
         header: YbNightHeader(
           title: 'Pengeluaran sesi',
-          bottom: Text(sessionHeadline(event, now)),
-        ),
-        body: SafeArea(
-          bottom: false,
-          child: YbGlassBottomLayout(
-            bar: event.expenses.isEmpty
-                ? null
-                : BottomActionBar(
-                    children: [
-                      Expanded(
-                        child: FilledButton.icon(
-                          onPressed: add,
-                          icon: const Icon(Icons.add_rounded, size: 20),
-                          label: const Text('Catat pengeluaran'),
-                        ),
-                      ),
-                    ],
-                  ),
-            // Builder: jarak bawah dibaca di bawah YbGlassBottomLayout.
-            body: Builder(
-              builder: (context) => ListView(
-                padding: EdgeInsets.fromLTRB(
-                  16,
-                  12,
-                  16,
-                  ybScrollBottom(context, 20),
-                ),
-                children: [
-                  if (event.expenses.isEmpty)
-                    YbEmptyState(
-                      look: YbCardLook.edged,
-                      icon: Icons.shopping_bag_outlined,
-                      title: 'Belum ada pengeluaran',
-                      message:
-                          'Catat sewa lapangan, shuttlecock, dan lainnya. '
-                          'Sisa kas sesi ini langsung terhitung.',
-                      actionLabel: 'Catat pengeluaran',
-                      onAction: add,
-                    )
-                  else ...[
-                    MoneyBoard(
-                      label: event.balance < 0 ? 'Kurang' : 'Sisa kas',
-                      amount: event.balance.abs(),
-                      short: event.balance < 0,
-                      parts: [
-                        ('Iuran masuk', event.collected),
-                        ('Pengeluaran', event.spent),
-                      ],
-                    ),
-                    const SizedBox(height: 24),
-                    const YbSectionTitle('Yang sudah dicatat'),
-                    const SizedBox(height: 10),
-                    YbGroup(
-                      look: YbCardLook.edged,
-                      children: [
-                        for (final x in event.expenses)
-                          _ExpenseRow(
-                            key: ValueKey(x.id),
-                            expense: x,
-                            onTap: () => showExpenseSheet(context, event, x),
-                          ),
-                      ],
-                    ),
-                  ],
-                ],
+          bottom: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${short ? 'Kas kurang' : 'Sisa kas'}, ${formatFullDate(event.start)}',
               ),
+              YbBigMoney(
+                event.balance.abs(),
+                size: 58,
+                color: short ? YbBrand.dueLate : YbColors.onNight,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Iuran masuk ${formatRupiah(event.collected)} · '
+                'keluar ${formatRupiah(event.spent)}',
+                style: YbText.body(size: 13, color: YbBrand.nightMuted),
+              ),
+              const SizedBox(height: 4),
+            ],
+          ),
+        ),
+        body: YbGlassBottomLayout(
+          bar: BottomActionBar(
+            children: [
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: add,
+                  icon: const Icon(Icons.add_rounded, size: 20),
+                  label: const Text('Catat pengeluaran'),
+                ),
+              ),
+            ],
+          ),
+          // Builder: jarak bawah dibaca di bawah YbGlassBottomLayout.
+          body: Builder(
+            builder: (context) => ListView(
+              padding: EdgeInsets.fromLTRB(
+                20,
+                4,
+                20,
+                ybScrollBottom(context, 20),
+              ),
+              children: [
+                YbFlatList(
+                  children: [
+                    for (final x in event.expenses)
+                      _ExpenseRow(
+                        key: ValueKey(x.id),
+                        expense: x,
+                        onTap: () => showExpenseSheet(context, event, x),
+                      ),
+                  ],
+                ),
+              ],
             ),
           ),
         ),
@@ -134,12 +135,13 @@ class _ExpenseRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final amount = Text(
       formatRupiah(expense.amount),
-      style: YbText.body(size: 16, weight: FontWeight.w600),
+      style: YbText.score(size: 22),
     );
     // Di layar kecil nominalnya di bawah, supaya jenisnya tidak terjepit.
     final below = ybCompact(context);
     return YbListRow(
-      icon: expense.kind.icon,
+      flat: true,
+      leading: ExpenseArt(expense.kind, size: 36),
       title: expense.kind.label,
       subtitle: expense.note,
       onTap: onTap,
@@ -190,10 +192,17 @@ class _ExpenseSheetState extends ConsumerState<_ExpenseSheet> {
   );
   late final _note = TextEditingController(text: _old?.note ?? '');
 
+  /// Pilihannya. Konsumsi digabung ke Lainnya, kecuali untuk catatan lama yang
+  /// sudah memakainya.
+  late final _kinds = [
+    for (final k in ExpenseKind.values)
+      if (k != ExpenseKind.konsumsi || _old?.kind == k) k,
+  ];
+
   /// Bawaannya jenis pertama yang belum dicatat di sesi ini.
   late ExpenseKind _kind =
       _old?.kind ??
-      ExpenseKind.values.firstWhere(
+      _kinds.firstWhere(
         (k) => widget.event.expenses.every((x) => x.kind != k),
         orElse: () => ExpenseKind.lainnya,
       );
@@ -235,93 +244,201 @@ class _ExpenseSheetState extends ConsumerState<_ExpenseSheet> {
   @override
   Widget build(BuildContext context) => DiscardGuard(
     dirty: _dirty,
-    child: SafeArea(
-      child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(
-          16,
-          12,
-          16,
-          12 + MediaQuery.viewInsetsOf(context).bottom,
-        ),
-        child: Form(
-          key: _form,
-          onChanged: () => setState(() => _dirty = true),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              YbFormHeader(
-                title: _old == null ? 'Catat pengeluaran' : 'Ubah pengeluaran',
-                back: false,
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
+    child: Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: Form(
+        key: _form,
+        onChanged: () => setState(() => _dirty = true),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const YbSheetHandle(),
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (_old case final old?)
-                      YbDeleteButton(
-                        tooltip: 'Hapus pengeluaran',
-                        onPressed: () => _remove(old),
-                      ),
-                    IconButton(
-                      tooltip: 'Tutup',
-                      onPressed: () => Navigator.of(context).maybePop(),
-                      icon: Icon(Icons.close_rounded, color: YbColors.ink),
+                    YbSheetTitle(
+                      _old == null ? 'Catat pengeluaran' : 'Ubah pengeluaran',
                     ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-              LabeledField(
-                label: 'Untuk apa',
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final kind in ExpenseKind.values)
-                      YbChoiceChip(
-                        label: kind.label,
-                        selected: _kind == kind,
-                        onTap: () => setState(() {
-                          _dirty = _dirty || _kind != kind;
-                          _kind = kind;
-                        }),
+                    const SizedBox(height: 8),
+                    const YbSectionTitle('Untuk apa'),
+                    const SizedBox(height: 10),
+                    LayoutBuilder(
+                      builder: (context, box) {
+                        final columns = ybNarrow(context) ? 2 : 4;
+                        return Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final kind in _kinds)
+                              SizedBox(
+                                width:
+                                    ((box.maxWidth - 8 * (columns - 1)) /
+                                            columns)
+                                        .floorToDouble(),
+                                child: _KindCard(
+                                  kind: kind,
+                                  selected: _kind == kind,
+                                  onTap: () => setState(() {
+                                    _dirty = _dirty || _kind != kind;
+                                    _kind = kind;
+                                  }),
+                                ),
+                              ),
+                          ],
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    LabeledField(
+                      label: 'Nominal',
+                      child: TextFormField(
+                        key: const Key('nominal'),
+                        controller: _amount,
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [RupiahInputFormatter()],
+                        decoration: rupiahDecoration(hint: 'Misal: 120.000'),
+                        autovalidateMode:
+                            AutovalidateMode.onUserInteractionIfError,
+                        validator: (v) {
+                          final amount = parseRupiah(v ?? '') ?? 0;
+                          if (amount == 0) return 'Isi nominalnya.';
+                          return amount > maxExpense
+                              ? 'Nominal terlalu besar, cek lagi.'
+                              : null;
+                        },
+                      ),
+                    ),
+                    LabeledField(
+                      label: 'Catatan',
+                      optional: true,
+                      child: TextFormField(
+                        key: const Key('catatan'),
+                        controller: _note,
+                        textCapitalization: TextCapitalization.sentences,
+                        inputFormatters: [
+                          LengthLimitingTextInputFormatter(100),
+                        ],
+                        decoration: InputDecoration(hintText: _kind.hint),
+                      ),
+                    ),
+                    if (_old case final old?)
+                      Center(
+                        child: TextButton.icon(
+                          style: TextButton.styleFrom(
+                            foregroundColor: YbColors.error,
+                          ),
+                          onPressed: () => _remove(old),
+                          icon: const Icon(YbDeleteButton.icon, size: 20),
+                          label: const Text('Hapus pengeluaran'),
+                        ),
                       ),
                   ],
                 ),
               ),
-              LabeledField(
-                label: 'Nominal',
-                child: TextFormField(
-                  key: const Key('nominal'),
-                  controller: _amount,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [RupiahInputFormatter()],
-                  decoration: rupiahDecoration(hint: 'Misal: 120.000'),
-                  autovalidateMode: AutovalidateMode.onUserInteractionIfError,
-                  validator: (v) {
-                    final amount = parseRupiah(v ?? '') ?? 0;
-                    if (amount == 0) return 'Isi nominalnya.';
-                    return amount > maxExpense
-                        ? 'Nominal terlalu besar, cek lagi.'
-                        : null;
-                  },
+            ),
+            BottomActionBar(
+              form: true,
+              children: [
+                Expanded(
+                  child: FilledButton(
+                    onPressed: _save,
+                    child: const Text('Simpan'),
+                  ),
                 ),
-              ),
-              LabeledField(
-                label: 'Catatan',
-                optional: true,
-                child: TextFormField(
-                  key: const Key('catatan'),
-                  controller: _note,
-                  textCapitalization: TextCapitalization.sentences,
-                  inputFormatters: [LengthLimitingTextInputFormatter(100)],
-                  decoration: InputDecoration(hintText: _kind.hint),
-                ),
-              ),
-              FilledButton(onPressed: _save, child: const Text('Simpan')),
-            ],
-          ),
+              ],
+            ),
+          ],
         ),
       ),
     ),
   );
+}
+
+/// Satu jenis pengeluaran bergambar. Yang dipilih gelap dan bercentang.
+class _KindCard extends StatelessWidget {
+  const _KindCard({
+    required this.kind,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final ExpenseKind kind;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    const radius = BorderRadius.all(Radius.circular(14));
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: kind.short,
+      excludeSemantics: true,
+      onTap: onTap,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Material(
+            color: selected ? YbBrand.chipNight : YbColors.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: radius,
+              side: selected
+                  ? BorderSide.none
+                  : BorderSide(color: YbColors.edge),
+            ),
+            child: InkWell(
+              onTap: onTap,
+              borderRadius: radius,
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 98),
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                width: double.infinity,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    ExpenseArt(kind),
+                    const SizedBox(height: 7),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        kind.short,
+                        style: YbText.body(
+                          size: 12.5,
+                          weight: FontWeight.w600,
+                          color: selected ? YbColors.onNight : YbColors.ink,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          if (selected)
+            Positioned(
+              right: -5,
+              top: -6,
+              child: Container(
+                width: 27,
+                height: 27,
+                decoration: BoxDecoration(
+                  color: YbColors.accent,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: YbColors.bg, width: 2.5),
+                ),
+                child: Icon(
+                  Icons.check_rounded,
+                  size: 16,
+                  color: YbColors.onAccent,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }

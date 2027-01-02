@@ -302,10 +302,9 @@ class _ReminderSheetState extends ConsumerState<_ReminderSheet>
     return SafeArea(
       top: false,
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
         child: event == null || unpaid.isEmpty
             ? const YbEmptyState(
-                look: YbCardLook.edged,
                 icon: Icons.check_circle_outline_rounded,
                 title: 'Tidak perlu diingatkan',
                 message:

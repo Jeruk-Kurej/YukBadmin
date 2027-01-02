@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../app/platform.dart';
 import '../../../app/theme.dart';
+import '../../../core/widgets/court_plan.dart';
 import '../../../core/widgets/fit_text.dart';
 import '../../../core/widgets/motion.dart' show YbMotion, YbRollingText;
 import '../../../core/widgets/nav_area.dart' show YbNavArea;
@@ -102,36 +103,41 @@ Future<bool> openWhatsApp(String number, String message) =>
 /// Bar tombol di bawah layar, kaca buram sampai tepi bawah seperti tab bar.
 /// Pasang lewat [YbGlassBottomLayout] supaya isi lewat di baliknya.
 class BottomActionBar extends StatelessWidget {
-  const BottomActionBar({super.key, required this.children});
+  const BottomActionBar({super.key, required this.children, this.form = false});
 
   final List<Widget> children;
+
+  /// Di formulir tombolnya rata: isiannya yang menonjol.
+  final bool form;
 
   @override
   Widget build(BuildContext context) {
     return YbGlass.blurred(
       child: Container(
         padding: EdgeInsets.fromLTRB(
-          16,
+          20,
           12,
-          16,
-          12 + MediaQuery.viewPaddingOf(context).bottom,
+          20,
+          (form ? 12 : 16) + MediaQuery.viewPaddingOf(context).bottom,
         ),
         decoration: BoxDecoration(
           color: YbGlass.fill,
           border: Border(top: BorderSide(color: YbGlass.edge, width: 0.5)),
         ),
-        // Tombol utama di bar bawah bergaya stiker limau. Saat ditekan,
-        // bayangannya menyusut seperti stiker yang ditekan.
-        child: Theme(
-          data: Theme.of(context).copyWith(
-            filledButtonTheme: FilledButtonThemeData(
-              style: _stickerButton.merge(
-                Theme.of(context).filledButtonTheme.style,
+        // Tombol utama di bar bawah bertepi tegas dan berbayangan padat. Saat
+        // ditekan, bayangannya menyusut.
+        child: form
+            ? Row(children: children)
+            : Theme(
+                data: Theme.of(context).copyWith(
+                  filledButtonTheme: FilledButtonThemeData(
+                    style: _stickerButton.merge(
+                      Theme.of(context).filledButtonTheme.style,
+                    ),
+                  ),
+                ),
+                child: Row(children: children),
               ),
-            ),
-          ),
-          child: Row(children: children),
-        ),
       ),
     );
   }
@@ -142,7 +148,7 @@ class BottomActionBar extends StatelessWidget {
         disabledBackgroundColor: Colors.transparent,
         shadowColor: Colors.transparent,
         elevation: 0,
-        textStyle: YbText.body(size: 16, weight: FontWeight.w700),
+        textStyle: YbText.body(size: 15, weight: FontWeight.w700),
       ).copyWith(
         foregroundColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.disabled)
@@ -151,17 +157,20 @@ class BottomActionBar extends StatelessWidget {
         ),
         backgroundBuilder: (context, states, child) {
           final disabled = states.contains(WidgetState.disabled);
-          final offset = disabled
-              ? Offset.zero
-              : states.contains(WidgetState.pressed)
-              ? const Offset(1, 1)
-              : const Offset(3, 4);
+          final offset = states.contains(WidgetState.pressed)
+              ? const Offset(0, 1)
+              : const Offset(0, 4);
           return DecoratedBox(
-            decoration: YbDepth.pop(
-              disabled ? YbColors.line : YbColors.accent,
-              radius: YbRadius.button,
-              offset: offset,
-            ),
+            decoration: disabled
+                ? BoxDecoration(
+                    color: YbColors.quiet,
+                    borderRadius: BorderRadius.circular(YbRadius.button),
+                  )
+                : YbDepth.pop(
+                    YbColors.accent,
+                    radius: YbRadius.button,
+                    offset: offset,
+                  ),
             child: child,
           );
         },
@@ -201,8 +210,8 @@ class PbNumbers extends StatelessWidget {
   );
 }
 
-/// Judul bagian bernomor untuk formulir panjang: nomor di lingkaran stiker
-/// limau, lalu judul bagian. Membuat formulir terasa seperti langkah.
+/// Judul bagian bernomor untuk formulir panjang: nomor besar, lalu judul
+/// bagian. Membuat formulir terasa seperti langkah.
 class FormSection extends StatelessWidget {
   const FormSection(this.number, this.title, {super.key, this.first = false});
 
@@ -230,25 +239,15 @@ class FormSection extends StatelessWidget {
   }
 }
 
-/// Nomor bagian formulir di lingkaran limau.
+/// Nomor bagian formulir.
 class YbStepNumber extends StatelessWidget {
   const YbStepNumber(this.number, {super.key});
 
   final int number;
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: 30,
-    height: 30,
-    alignment: Alignment.center,
-    decoration: YbDepth.pop(YbColors.accent, circle: true, offset: Offset.zero),
-    child: Text(
-      '$number',
-      // Lingkarannya tidak ikut membesar.
-      textScaler: TextScaler.noScaling,
-      style: YbText.score(size: 16, color: YbColors.onAccent),
-    ),
-  );
+  Widget build(BuildContext context) =>
+      Text('$number', style: YbText.score(size: 28, color: YbBrand.step));
 }
 
 /// Isi halaman dengan bar bawah kaca ([bar]) yang mengambang di atasnya.
@@ -414,13 +413,13 @@ class LabeledField extends StatelessWidget {
 class PickerField extends StatelessWidget {
   const PickerField({
     super.key,
-    required this.icon,
+    this.icon,
     required this.text,
     required this.onTap,
     this.empty = false,
   });
 
-  final IconData icon;
+  final IconData? icon;
   final String text;
   final VoidCallback onTap;
 
@@ -436,12 +435,12 @@ class PickerField extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
       backgroundColor: YbColors.surface,
       foregroundColor: YbColors.ink,
-      side: BorderSide(color: YbColors.control),
+      side: BorderSide(color: YbColors.edge),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(YbRadius.md),
       ),
     ),
-    icon: Icon(icon, size: 20, color: YbColors.muted),
+    icon: icon == null ? null : Icon(icon, size: 20, color: YbColors.muted),
     label: Text(
       text,
       textAlign: TextAlign.start,
@@ -453,55 +452,93 @@ class PickerField extends StatelessWidget {
   );
 }
 
-/// Jumlah lapangan, ditambah atau dikurangi satu-satu. Bentuknya sama dengan
-/// kolom isian lain di formulir.
+/// Jumlah lapangan: judul dengan pengaturnya di kanan, lalu gambar tiap
+/// lapangan dari atas dengan tempat pemainnya.
 class CourtsField extends StatelessWidget {
   const CourtsField({
     super.key,
     required this.label,
     required this.value,
     required this.onChanged,
+    this.helper,
   });
 
-  /// Nama kolomnya untuk pembaca layar.
   final String label;
   final int value;
   final ValueChanged<int> onChanged;
+  final String? helper;
 
   @override
   Widget build(BuildContext context) {
     final fewer = value > 1 ? () => onChanged(value - 1) : null;
     final more = value < maxSessionCourts ? () => onChanged(value + 1) : null;
-    return Container(
-      constraints: const BoxConstraints(minHeight: 52),
-      decoration: BoxDecoration(
-        color: YbColors.surface,
-        border: Border.all(color: YbColors.control),
-        borderRadius: BorderRadius.circular(YbRadius.md),
-      ),
-      child: Row(
+    final columns = value <= 2
+        ? 2
+        : value <= 6
+        ? 3
+        : value <= 12
+        ? 4
+        : 5;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          IconButton(
-            tooltip: 'Kurangi lapangan',
-            onPressed: fewer,
-            icon: const Icon(Icons.remove_rounded),
-          ),
-          Expanded(
-            child: Semantics(
-              label: label,
-              liveRegion: true,
-              child: Text(
-                '$value lapangan',
-                textAlign: TextAlign.center,
-                style: YbText.body(size: 16, weight: FontWeight.w600),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(label, style: YbText.display(size: 18)),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    tooltip: 'Kurangi lapangan',
+                    onPressed: fewer,
+                    icon: const Icon(Icons.remove_rounded, size: 22),
+                  ),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(minWidth: 30),
+                    child: Text(
+                      '$value',
+                      semanticsLabel: '$value lapangan',
+                      textAlign: TextAlign.center,
+                      style: YbText.score(size: 28),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Tambah lapangan',
+                    onPressed: more,
+                    icon: const Icon(Icons.add_rounded, size: 22),
+                  ),
+                ],
               ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          ExcludeSemantics(
+            child: LayoutBuilder(
+              builder: (context, box) {
+                const gap = 10.0;
+                final width = (box.maxWidth - gap * (columns - 1)) / columns;
+                return Wrap(
+                  spacing: gap,
+                  runSpacing: gap,
+                  children: [
+                    for (var i = 0; i < value; i++)
+                      SizedBox(
+                        width: width.floorToDouble(),
+                        child: const YbCourtPlan(label: 'Lapangan'),
+                      ),
+                  ],
+                );
+              },
             ),
           ),
-          IconButton(
-            tooltip: 'Tambah lapangan',
-            onPressed: more,
-            icon: const Icon(Icons.add_rounded),
-          ),
+          if (helper case final helper?) ...[
+            const SizedBox(height: 8),
+            Text(helper, style: YbText.body(size: 13, color: YbColors.muted)),
+          ],
         ],
       ),
     );
@@ -782,7 +819,7 @@ class YbFormHeader extends StatelessWidget {
               header: true,
               child: YbFitText(
                 title,
-                style: YbText.body(size: 17, weight: FontWeight.w600),
+                style: YbText.display(size: 18),
                 minSize: 15,
                 maxLines: 2,
                 textAlign: TextAlign.center,
@@ -1257,4 +1294,120 @@ class _TextControllerScopeState extends State<TextControllerScope> {
 
   @override
   Widget build(BuildContext context) => widget.builder(context, _controller);
+}
+
+/// Pita merah muda selebar layar untuk satu hal yang menunggu jawaban
+/// pengurus, misalnya bukti transfer atau permintaan gabung.
+class AttentionBand extends StatelessWidget {
+  const AttentionBand({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.action,
+    this.actionLabel,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final String action;
+
+  /// Yang dibacakan untuk tombolnya, kalau [action] saja belum jelas.
+  final String? actionLabel;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
+    decoration: BoxDecoration(
+      color: YbColors.errorSoft,
+      border: Border(
+        bottom: BorderSide(color: YbColors.error.withValues(alpha: 0.12)),
+      ),
+    ),
+    child: Row(
+      children: [
+        Icon(icon, size: 23, color: YbColors.error),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: YbText.body(size: 15, weight: FontWeight.w600),
+              ),
+              Text(
+                subtitle,
+                style: YbText.body(size: 13, color: YbColors.muted),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 12),
+        FilledButton(
+          style: YbButtons.blue.merge(YbButtons.small),
+          onPressed: onPressed,
+          child: Text(action, semanticsLabel: actionLabel),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Seberapa penuh sesinya: satu kotak per pemain. Kuota yang besar jadi satu
+/// batang menyambung.
+class FillBar extends StatelessWidget {
+  const FillBar({
+    super.key,
+    required this.filled,
+    required this.of,
+    this.color,
+    this.rest,
+  });
+
+  final int filled;
+  final int of;
+
+  /// Warna yang terisi dan sisanya. Bawaannya hijau dan abu.
+  final Color? color;
+  final Color? rest;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget part(Color color) => Container(
+      height: 9,
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(3),
+      ),
+    );
+    final on = filled.clamp(0, of);
+    return ExcludeSemantics(
+      child: of <= 32
+          ? Row(
+              spacing: of > 20 ? 2 : 4,
+              children: [
+                for (var i = 0; i < of; i++)
+                  Expanded(
+                    child: part(
+                      i < on
+                          ? (color ?? YbColors.success)
+                          : (rest ?? YbColors.edge),
+                    ),
+                  ),
+              ],
+            )
+          : Row(
+              children: [
+                if (on > 0)
+                  Expanded(flex: on, child: part((color ?? YbColors.success))),
+                if (on < of)
+                  Expanded(flex: of - on, child: part((rest ?? YbColors.edge))),
+              ],
+            ),
+    );
+  }
 }

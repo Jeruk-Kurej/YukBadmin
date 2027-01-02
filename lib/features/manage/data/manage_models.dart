@@ -26,6 +26,18 @@ String formatFullDate(DateTime d) =>
 String formatLongDate(DateTime d) =>
     '${d.day} ${monthNames[d.month - 1]} ${d.year}';
 
+/// "27 Des", untuk angka pendek yang keterangannya ada di dekatnya.
+String formatDayMonth(DateTime d) =>
+    '${d.day} ${monthNames[d.month - 1].substring(0, 3)}';
+
+/// "latihan 27 Desember 2026", untuk menyebut satu sesi di tengah kalimat.
+String sessionShort(SessionEvent e) {
+  final what = e.title.toLowerCase().startsWith('latihan')
+      ? 'latihan'
+      : e.title;
+  return '$what ${formatLongDate(e.start)}';
+}
+
 /// Kehadiran dicatat mulai hari sesinya. Sebelum itu belum ada yang datang,
 /// dan menyimpannya langsung menerbitkan tagihan.
 bool attendanceOpen(SessionEvent e, DateTime now) =>
@@ -37,6 +49,17 @@ String attendanceAction(SessionEvent e, DateTime now) => e.attendanceSaved
     : attendanceOpen(e, now)
     ? 'Catat kehadiran'
     : 'Atur yang ikut';
+
+/// Halaman di balik [attendanceAction].
+String attendancePath(SessionEvent e, DateTime now) =>
+    attendanceOpen(e, now) ? '/sesi/${e.id}/kehadiran' : '/sesi/${e.id}/ikut';
+
+/// Selisih minggu antara [now] dan [start]: 0 minggu ini, -1 minggu lalu.
+/// Minggu dimulai hari Senin.
+int sessionWeek(DateTime start, DateTime now) {
+  final monday = DateTime(now.year, now.month, now.day - now.weekday + 1);
+  return (calendarDays(monday, start) / 7).floor();
+}
 
 /// Sudah ada sesi bernama sama yang jamnya bertabrakan.
 bool sessionExists(
@@ -511,11 +534,11 @@ class Refund {
 
 /// Kapan dan bagaimana iuran dibayar (K22 Sistem iuran).
 enum DuesTiming {
-  sebelum('Sebelum main, harga tetap', 'Dibayar setelah konfirmasi ikut.'),
-  setelahTetap('Setelah main, harga tetap', 'Ditagih ke yang hadir.'),
+  sebelum('Bayar sebelum main', 'Harga tetap, ditagih setelah menjawab ikut.'),
+  setelahTetap('Bayar setelah main', 'Harga tetap, ditagih ke yang hadir.'),
   perOrang(
-    'Setelah main, dihitung per orang',
-    'Match, shuttlecock, atau lapangan.',
+    'Dihitung dari pemakaian',
+    'Dari match, shuttlecock, atau lapangannya.',
   );
 
   const DuesTiming(this.label, this.hint);
@@ -714,10 +737,11 @@ String lateText(int days, {bool several = false}) {
 extension DuesSystemLabel on DuesSystem {
   /// Ringkasan satu baris untuk menu Akun pengurus.
   String summary(int fee) => switch (timing) {
-    DuesTiming.sebelum => 'Sebelum main · ${_rp(fee)}',
-    DuesTiming.setelahTetap => 'Setelah main · ${_rp(fee)}',
+    DuesTiming.sebelum => 'Sebelum main, ${_rp(fee)}',
+    DuesTiming.setelahTetap => 'Setelah main, ${_rp(fee)}',
     DuesTiming.perOrang =>
-      'Per orang · ${_rp(matchPrice)}/match · ${_rp(shuttlePrice)}/shuttlecock',
+      'Dari pemakaian, ${_rp(matchPrice)} per match dan '
+          '${_rp(shuttlePrice)} per shuttlecock',
   };
 
   /// Penjelasan cara bayar untuk pemain (bagian "Cara bayar").
@@ -1096,7 +1120,8 @@ class SessionEvent {
     );
   }
 
-  /// Pengurus mengikutkan [add] dan membatalkan [remove] sekaligus. Yang batal
+  /// Pengurus mengikutkan [add] dan mencatat [remove] tidak ikut sekaligus,
+  /// juga untuk yang belum menjawab. Yang batal
   /// didahulukan, jadi antrean yang sudah ada mendapat tempatnya lebih dulu.
   SessionEvent enroll({
     Iterable<String> add = const [],
@@ -1107,7 +1132,7 @@ class SessionEvent {
   }) {
     var e = this;
     for (final id in remove) {
-      if (e.isListed(id)) e = e.cancel(id, now, sys, fee);
+      if (e.rsvps[id] != Rsvp.tidak) e = e.cancel(id, now, sys, fee);
     }
     for (final id in add) {
       if (e.isListed(id)) continue;
@@ -1445,6 +1470,49 @@ class ManageState {
     final recorded = events.where((e) => e.attendanceSaved).toList()
       ..sort((a, b) => b.start.compareTo(a.start));
     return recorded.firstOrNull;
+  }
+
+  /// Sesi terbaru yang sudah mulai dan iurannya belum masuk semua.
+  SessionEvent? lastUnpaid(DateTime now) {
+    final open =
+        events.where((e) => !e.start.isAfter(now) && e.outstanding > 0).toList()
+          ..sort((a, b) => b.start.compareTo(a.start));
+    return open.firstOrNull;
+  }
+
+  /// Iuran [memberId] di semua sesi: yang belum masuk, dan apakah ada yang
+  /// pernah ditagih.
+  ({int owed, bool billed}) duesOf(String memberId) {
+    var owed = 0;
+    var billed = false;
+    for (final e in events) {
+      final due = e.dues[memberId];
+      if (due == null || !due.billable) continue;
+      billed = true;
+      if (!due.paid) owed += due.remaining;
+    }
+    return (owed: owed, billed: billed);
+  }
+
+  /// Member menurut jawabannya untuk [e]. Yang di daftar tunggu dipisah, bukan
+  /// dihitung ikut.
+  ({
+    List<Member> going,
+    List<Member> unanswered,
+    List<Member> notGoing,
+    List<Member> waiting,
+  })
+  answers(SessionEvent e) {
+    List<Member> who(Rsvp? answer) => [
+      for (final m in members)
+        if (e.rsvps[m.id] == answer) m,
+    ];
+    return (
+      going: who(Rsvp.ikut),
+      unanswered: who(null),
+      notGoing: who(Rsvp.tidak),
+      waiting: who(Rsvp.tunggu),
+    );
   }
 
   /// Persentase iuran yang sudah lunas dari semua sesi, atau null kalau

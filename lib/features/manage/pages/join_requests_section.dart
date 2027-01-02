@@ -1,20 +1,19 @@
-import 'dart:async';
-
-import '../../../core/widgets/motion.dart';
 import '../../pb_plus/pb_plus_widgets.dart' show ensureCanAddMembers;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme.dart';
+import '../../../core/widgets/half_sheet.dart' show YbSheetTitle;
 import '../../../core/widgets/select_mark.dart';
 import '../../../core/widgets/yb_widgets.dart';
+import '../../account/data/activity_feed.dart' show ageText;
 import '../../pb/data/join_request.dart';
 import '../../pb/data/pb_models.dart';
 import '../../pb/state/join_request_providers.dart';
 import '../data/manage_models.dart';
 import '../state/manage_providers.dart';
-import 'manage_widgets.dart' show FieldError, confirmDestructive;
+import 'manage_widgets.dart' show AttentionBand, FieldError, confirmDestructive;
 
 /// Catatan member yang mungkin sama dengan pengirim permintaan: nomor
 /// WhatsApp sama lebih dulu, lalu nama depan sama. Hanya member yang belum
@@ -33,104 +32,108 @@ List<Member> suggestedMatches(JoinRequest r, List<Member> members) {
   ];
 }
 
-/// "Permintaan gabung (n)" di atas daftar member (K5).
-class JoinRequestsSection extends ConsumerWidget {
+/// Yang minta gabung, di atas daftar member: satu pita per orang.
+class JoinRequestsSection extends ConsumerStatefulWidget {
   const JoinRequestsSection({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<JoinRequestsSection> createState() =>
+      _JoinRequestsSectionState();
+}
+
+class _JoinRequestsSectionState extends ConsumerState<JoinRequestsSection> {
+  /// Yang tampil sebelum "Lihat semua" ditekan.
+  static const _few = 3;
+  var _all = false;
+
+  @override
+  Widget build(BuildContext context) {
     final pending = ref.watch(pendingJoinRequestsProvider);
     if (pending.isEmpty) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          YbSectionTitle('Permintaan gabung (${pending.length})'),
-          const SizedBox(height: 10),
-          YbPagedGroup(
-            items: pending,
-            itemBuilder: (r) => YbCollapse(
-              key: ValueKey(r.id),
-              builder: (context, remove) => YbListRow(
-                leading: YbAvatar(initialsOf(r.name), size: 40),
-                title: r.name,
-                subtitle:
-                    '${displayWhatsapp(r.whatsapp)}${r.level == null ? '' : ' · Level ${r.level!.label}'}',
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      tooltip: 'Tolak ${r.name}',
-                      onPressed: () =>
-                          confirmDeclineJoin(context, ref, r, remove),
-                      icon: Icon(Icons.close_rounded, color: YbColors.muted),
-                    ),
-                    FilledButton(
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size(0, 44),
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
-                      ),
-                      onPressed: () => showAcceptJoinSheet(context, r),
-                      child: const Text('Terima'),
-                    ),
-                  ],
-                ),
-              ),
+    final now = ref.watch(nowProvider)();
+    final shown = _all ? pending : pending.take(_few).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final r in shown)
+          _RequestBand(key: ValueKey(r.id), request: r, now: now),
+        if (shown.length < pending.length)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: YbTextLink(
+              label: 'Lihat ${pending.length - shown.length} permintaan lagi',
+              onPressed: () => setState(() => _all = true),
             ),
           ),
-        ],
-      ),
+      ],
     );
   }
 }
 
-/// Bertanya dulu, lalu menolak permintaan [r]. [remove] menghilangkan barisnya
-/// dengan gerakan, kalau ada.
-Future<void> confirmDeclineJoin(
+class _RequestBand extends StatelessWidget {
+  const _RequestBand({super.key, required this.request, required this.now});
+
+  final JoinRequest request;
+  final DateTime now;
+
+  @override
+  Widget build(BuildContext context) => AttentionBand(
+    icon: Icons.person_outline_rounded,
+    title: '${request.name} mau gabung',
+    subtitle: ageText(request.createdAt, now),
+    action: 'Jawab',
+    actionLabel: 'Jawab permintaan ${request.name}',
+    onPressed: () => showAcceptJoinSheet(context, request, answer: true),
+  );
+}
+
+/// Bertanya dulu, lalu menolak permintaan [r]. True kalau jadi ditolak.
+Future<bool> confirmDeclineJoin(
   BuildContext context,
   WidgetRef ref,
-  JoinRequest r, [
-  Future<void> Function(FutureOr<void> Function() commit)? remove,
-]) async {
+  JoinRequest r,
+) async {
   final ok = await confirmDestructive(
     context,
     title: 'Tolak permintaan ${r.name}?',
-    message: 'Pemain akan melihat permintaannya ditolak dan bisa mengirim ulang setelah bertanya ke kamu.',
+    message:
+        'Pemain akan melihat permintaannya ditolak dan bisa mengirim ulang '
+        'setelah bertanya ke kamu.',
     confirmLabel: 'Tolak',
   );
-  if (!ok || !context.mounted) return;
+  if (!ok || !context.mounted) return false;
   final requests = ref.read(joinRequestsProvider.notifier);
-  Future<void> decline() async {
-    try {
-      await requests.decline(r);
-    } on Object catch (error) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(joinRequestError(error))));
-      }
-      // Bisa jadi pengurus lain sudah memutuskan lebih dulu.
-      await requests.refresh();
-    }
+  final messenger = ScaffoldMessenger.of(context);
+  try {
+    await requests.decline(r);
+  } on Object catch (error) {
+    messenger.showSnackBar(SnackBar(content: Text(joinRequestError(error))));
+    // Bisa jadi pengurus lain sudah memutuskan lebih dulu.
+    await requests.refresh();
   }
-
-  await (remove == null ? decline() : remove(decline));
+  return true;
 }
 
-Future<void> showAcceptJoinSheet(BuildContext context, JoinRequest r) =>
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      useRootNavigator: true,
-      showDragHandle: true,
-      builder: (_) => _AcceptSheet(request: r),
-    );
+/// Lembar menerima [r]. [answer]: dibuka dari tombol Jawab, jadi menolaknya
+/// juga dari sini.
+Future<void> showAcceptJoinSheet(
+  BuildContext context,
+  JoinRequest r, {
+  bool answer = false,
+}) => showModalBottomSheet<void>(
+  context: context,
+  isScrollControlled: true,
+  useSafeArea: true,
+  useRootNavigator: true,
+  showDragHandle: true,
+  builder: (_) => _AcceptSheet(request: r, answer: answer),
+);
 
 class _AcceptSheet extends ConsumerStatefulWidget {
-  const _AcceptSheet({required this.request});
+  const _AcceptSheet({required this.request, required this.answer});
 
   final JoinRequest request;
+  final bool answer;
 
   @override
   ConsumerState<_AcceptSheet> createState() => _AcceptSheetState();
@@ -237,12 +240,17 @@ class _AcceptSheetState extends ConsumerState<_AcceptSheet> {
 
     return SafeArea(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Terima ${r.name}', style: YbText.display(size: 22)),
-            const SizedBox(height: 4),
+            YbSheetTitle(
+              widget.answer ? '${r.name} mau gabung' : 'Terima ${r.name}',
+              subtitle:
+                  '${r.level == null ? '' : 'Level ${r.level!.label}, '}'
+                  '${displayWhatsapp(r.whatsapp)}',
+            ),
+            const SizedBox(height: 8),
             Text(
               'Sudah pernah kamu catat? Pilih catatannya supaya riwayat hadir dan iurannya ikut tertaut dan namanya tidak dobel.',
               style: YbText.body(size: 14, color: YbColors.muted),
@@ -264,19 +272,13 @@ class _AcceptSheetState extends ConsumerState<_AcceptSheet> {
             option(null, 'Tambah sebagai member baru', 'Belum pernah dicatat'),
             if (_existing == null) ...[
               const SizedBox(height: 4),
-              Row(
-                children: [
-                  for (final t in MemberType.values) ...[
-                    Expanded(
-                      child: YbChoiceChip(
-                        label: t.label,
-                        selected: _type == t,
-                        onTap: () => setState(() => _type = t),
-                      ),
-                    ),
-                    if (t != MemberType.values.last) const SizedBox(width: 8),
-                  ],
+              YbSegmented<MemberType>(
+                options: const [
+                  (MemberType.tetap, 'Tetap', null),
+                  (MemberType.insidental, 'Insidental', null),
                 ],
+                selected: _type,
+                onChanged: (t) => setState(() => _type = t),
               ),
             ],
             if (others.isNotEmpty) ...[
@@ -313,6 +315,24 @@ class _AcceptSheetState extends ConsumerState<_AcceptSheet> {
               onPressed: _saving ? null : _accept,
               child: Text(_saving ? 'Menyimpan…' : 'Terima'),
             ),
+            if (widget.answer) ...[
+              const SizedBox(height: 10),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: YbColors.quiet,
+                  foregroundColor: YbColors.ink,
+                ),
+                onPressed: _saving
+                    ? null
+                    : () async {
+                        final done = await confirmDeclineJoin(context, ref, r);
+                        if (done && context.mounted) {
+                          Navigator.of(context).pop();
+                        }
+                      },
+                child: const Text('Tolak'),
+              ),
+            ],
           ],
         ),
       ),

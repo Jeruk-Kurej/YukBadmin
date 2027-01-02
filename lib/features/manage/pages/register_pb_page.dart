@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
 import '../../../core/widgets/delete_button.dart';
+import '../../../core/widgets/level_bar.dart';
 import '../../../core/widgets/fit_text.dart';
 import '../../../core/widgets/select_mark.dart';
 import '../../../core/widgets/yb_widgets.dart';
@@ -43,12 +44,6 @@ class _ScheduleDraft {
 }
 
 class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
-  static const _stepHints = [
-    'Isi data yang dilihat calon member di Cari PB. Nomor WhatsApp dipakai pemain untuk bertanya, jadi pakai nomor yang aktif.',
-    'Tulis jadwal rutin dan iuran yang biasa kamu tagih. Semua bisa diubah lagi nanti di Profil PB.',
-    'Cek sekali lagi. Tekan baris untuk mengubah. Setelah didaftarkan, PB-mu langsung muncul di Cari PB.',
-  ];
-
   final _basicForm = GlobalKey<FormState>();
   final _feeForm = GlobalKey<FormState>();
   var _step = 0;
@@ -276,9 +271,9 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
           child: Column(
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     YbFormHeader(title: titles[_step], onBack: _back),
                     const SizedBox(height: 12),
@@ -291,15 +286,11 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
                             if (i > 0) const SizedBox(width: 6),
                             Expanded(
                               child: Container(
-                                height: 6,
+                                height: 5,
                                 decoration: BoxDecoration(
-                                  // Biru malam tidak terlihat di latar
-                                  // gelap.
                                   color: i > _step
                                       ? YbColors.line
-                                      : YbColors.isDark
-                                      ? YbColors.primary
-                                      : YbColors.night,
+                                      : YbColors.primary,
                                   borderRadius: BorderRadius.circular(
                                     YbRadius.pill,
                                   ),
@@ -311,13 +302,19 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    Text(
-                      'Langkah ${_step + 1} dari 3 · ${steps[_step]}',
-                      style: YbText.body(
-                        size: 13,
-                        color: YbColors.muted,
-                        weight: FontWeight.w600,
-                      ),
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      spacing: 12,
+                      children: [
+                        Text(
+                          steps[_step],
+                          style: YbText.body(size: 13, weight: FontWeight.w600),
+                        ),
+                        Text(
+                          'Langkah ${_step + 1} dari 3',
+                          style: YbText.label(),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -339,6 +336,7 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
                     },
                   ),
                   bar: BottomActionBar(
+                    form: true,
                     children: [
                       // Langkah pertama: PB bisa langsung dibuat, sisanya diisi
                       // nanti.
@@ -384,86 +382,25 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
   }
 
   Widget _basicStep(double bottom) {
-    final user = ref.watch(sessionProvider);
-    final stacked = ybStacked(context);
-    const linked = YbTag(
-      'Terhubung',
-      tone: YbTagTone.success,
-      icon: Icons.check_rounded,
-    );
     return Form(
       key: _basicForm,
       onChanged: () => _edit(() {}),
       child: SingleChildScrollView(
         // Bukan ListView: kolom yang belum terlihat harus tetap dibangun
         // supaya ikut divalidasi.
-        padding: EdgeInsets.fromLTRB(16, 20, 16, bottom),
+        padding: EdgeInsets.fromLTRB(20, 14, 20, bottom),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _StepHint(_stepHints[0]),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                PhotoCircle(
-                  path: _logoPath,
-                  fallback: const PhotoPlaceholder(),
-                  tooltip: 'Unggah logo PB',
-                  onTap: _pickLogo,
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text.rich(
-                        TextSpan(
-                          text: _logoPath == null
-                              ? 'Unggah logo PB'
-                              : 'Logo PB',
-                          children: [
-                            TextSpan(
-                              text: ' (opsional)',
-                              style: YbText.label(),
-                            ),
-                          ],
-                        ),
-                        style: YbText.body(size: 15, weight: FontWeight.w700),
-                      ),
-                      Text(
-                        'Logo membantu calon member mengenali PB-mu.',
-                        style: YbText.label(),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+            _PbPreview(
+              name: _name.text.trim(),
+              venue: _venue.text.trim(),
+              logoPath: _logoPath,
+              onLogo: _pickLogo,
             ),
+            const SizedBox(height: 10),
+            Text('Data ini dilihat calon member.', style: YbText.label()),
             const SizedBox(height: 16),
-            YbCard(
-              look: YbCardLook.soft,
-              child: Row(
-                children: [
-                  YbAvatar(user?.initials ?? '?'),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          user?.name ?? '-',
-                          style: YbText.body(size: 15, weight: FontWeight.w700),
-                        ),
-                        Text('Masuk sebagai pengurus', style: YbText.label()),
-                        if (stacked) ...[const SizedBox(height: 8), linked],
-                      ],
-                    ),
-                  ),
-                  if (!stacked) linked,
-                ],
-              ),
-            ),
-            const SizedBox(height: 18),
             LabeledField(
               label: 'Nama PB',
               child: TextFormField(
@@ -491,7 +428,7 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
             ),
             LabeledField(
               label: 'Nomor WhatsApp pengurus',
-              helper: 'Pemain menghubungi nomor ini untuk bergabung.',
+              helper: 'Pemain menghubungi nomor ini.',
               child: TextFormField(
                 autovalidateMode: AutovalidateMode.onUserInteraction,
                 controller: _whatsapp,
@@ -536,38 +473,27 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
       child: SingleChildScrollView(
         // Bukan ListView: kolom yang belum terlihat harus tetap dibangun
         // supaya ikut divalidasi.
-        padding: EdgeInsets.fromLTRB(16, 20, 16, bottom),
+        padding: EdgeInsets.fromLTRB(20, 14, 20, bottom),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _StepHint(_stepHints[1]),
-            const SizedBox(height: 16),
-            const FieldLabel('Level pemain di PB'),
+            Text('Level yang diterima', style: YbText.display(size: 18)),
             const SizedBox(height: 8),
-            YbEqualChips(
-              letters: 1,
-              children: [
-                for (final level in Level.values)
-                  YbChoiceChip(
-                    round: true,
-                    label: level.label,
-                    semanticLabel: 'Level ${level.label}',
-                    selected: _levels.contains(level),
-                    onTap: () => _edit(() {
-                      if (!_levels.add(level)) _levels.remove(level);
-                      _levelError = null;
-                    }),
-                  ),
-              ],
+            YbLevelBar(
+              selected: _levels,
+              onTap: (level) => _edit(() {
+                if (!_levels.add(level)) _levels.remove(level);
+                _levelError = null;
+              }),
             ),
             if (_levelError != null) FieldError(_levelError!),
             const SizedBox(height: 6),
             Text(
-              'Pilih level terendah dan tertinggi. F untuk yang baru mulai, S paling mahir.',
+              'F untuk yang baru mulai, S paling mahir.',
               style: YbText.label(),
             ),
             const SizedBox(height: 18),
-            Text('Jadwal rutin', style: YbText.display(size: 17)),
+            Text('Jadwal rutin', style: YbText.display(size: 18)),
             const SizedBox(height: 10),
             for (final (i, s) in _schedules.indexed) ...[
               _ScheduleRow(
@@ -591,19 +517,13 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
               label: const Text('Tambah jadwal lain'),
             ),
             const SizedBox(height: 18),
-            LabeledField(
-              label: 'Jumlah lapangan per sesi',
-              helper:
-                  'Kuota tiap sesi jadi ${idealPlayers(_courts)} orang, '
-                  '$idealPerCourt orang per lapangan.\n'
-                  'Keduanya bisa diganti di tiap sesi.',
-              child: CourtsField(
-                label: 'Jumlah lapangan per sesi',
-                value: _courts,
-                onChanged: (v) => _edit(() => _courts = v),
-              ),
+            CourtsField(
+              label: 'Lapangan per sesi',
+              value: _courts,
+              onChanged: (v) => _edit(() => _courts = v),
+              helper: 'Cukup untuk ${idealPlayers(_courts)} orang per sesi.',
             ),
-            Text('Biaya', style: YbText.display(size: 17)),
+            Text('Biaya', style: YbText.display(size: 18)),
             const SizedBox(height: 10),
             const FieldLabel('Jenis member yang diterima'),
             const SizedBox(height: 8),
@@ -710,10 +630,8 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
     if (_step < 2) return const SizedBox.shrink();
     final pb = _build();
     return ListView(
-      padding: EdgeInsets.fromLTRB(16, 20, 16, bottom),
+      padding: EdgeInsets.fromLTRB(20, 14, 20, bottom),
       children: [
-        _StepHint(_stepHints[2]),
-        const SizedBox(height: 20),
         if (_overLimit && _canBuyPlus) ...[
           const YbSectionTitle('Pilih paket'),
           const SizedBox(height: 10),
@@ -787,39 +705,11 @@ class _RegisterPbPageState extends ConsumerState<RegisterPbPage> {
           ],
         ),
         const SizedBox(height: 14),
-        const SizedBox(height: 4),
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: YbColors.surface,
-            borderRadius: BorderRadius.circular(YbRadius.lg),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Tampil di Cari PB',
-                      style: YbText.body(weight: FontWeight.w700),
-                    ),
-                    Text(
-                      'Setelah didaftarkan, pemain bisa menemukan PB-mu.',
-                      style: YbText.body(size: 13, color: YbColors.muted),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              YbTag(
-                pb.openForNewMembers ? 'Buka' : 'Slot penuh',
-                tone: pb.openForNewMembers
-                    ? YbTagTone.success
-                    : YbTagTone.neutral,
-              ),
-            ],
-          ),
+        Text(
+          pb.openForNewMembers
+              ? 'Setelah didaftarkan, pemain bisa menemukan PB-mu di Cari PB.'
+              : 'Tampil di Cari PB dengan tulisan "Slot penuh".',
+          style: YbText.label(),
         ),
       ],
     );
@@ -1035,35 +925,133 @@ class _ReviewRow extends StatelessWidget {
   }
 }
 
-/// Petunjuk singkat di awal tiap langkah. Hasil UAT: pendaftaran PB adalah
-/// task yang paling butuh bantuan. Ditaruh di dalam area gulir supaya tidak
-/// memakan ruang form saat keyboard terbuka.
-class _StepHint extends StatelessWidget {
-  const _StepHint(this.text);
+/// Kartu PB yang sedang diisi: logo, nama, dan tempat mainnya, berubah selama
+/// diketik.
+class _PbPreview extends StatelessWidget {
+  const _PbPreview({
+    required this.name,
+    required this.venue,
+    required this.logoPath,
+    required this.onLogo,
+  });
 
-  final String text;
+  final String name;
+  final String venue;
+  final String? logoPath;
+  final VoidCallback onLogo;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: YbColors.surface,
-        borderRadius: BorderRadius.circular(YbRadius.lg),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(Icons.info_outline_rounded, size: 20, color: YbColors.muted),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              text,
-              style: YbText.body(size: 13, color: YbColors.muted),
+    final empty = Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(
+          Icons.add_photo_alternate_outlined,
+          size: 28,
+          color: YbColors.onAccent,
+        ),
+        const SizedBox(height: 2),
+        Text(
+          'Logo',
+          textScaler: TextScaler.noScaling,
+          style: YbText.body(
+            size: 13,
+            weight: FontWeight.w600,
+            color: YbColors.onAccent,
+          ),
+        ),
+      ],
+    );
+    return Material(
+      color: YbColors.night,
+      borderRadius: BorderRadius.circular(14),
+      clipBehavior: Clip.antiAlias,
+      child: CustomPaint(
+        painter: const _CourtLines(),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 136),
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Row(
+              children: [
+                Semantics(
+                  button: true,
+                  label: logoPath == null ? 'Unggah logo PB' : 'Ubah logo PB',
+                  excludeSemantics: true,
+                  onTap: onLogo,
+                  child: Material(
+                    color: YbColors.accent,
+                    borderRadius: BorderRadius.circular(16),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: onLogo,
+                      child: SizedBox.square(
+                        dimension: 88,
+                        child: logoPath == null
+                            ? empty
+                            : YbPhoto(
+                                path: logoPath,
+                                fallback: empty,
+                                thumb: true,
+                              ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      YbFitText(
+                        name.isEmpty ? 'Nama PB-mu' : name,
+                        minSize: 20,
+                        maxLines: 2,
+                        style: YbText.score(
+                          size: 33,
+                          color: name.isEmpty
+                              ? YbBrand.nightMuted
+                              : YbColors.onNight,
+                        ),
+                      ),
+                      Text(
+                        venue.isEmpty ? 'Tempat main' : venue,
+                        style: YbText.body(size: 13, color: YbBrand.nightMuted),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }
+}
+
+/// Garis lapangan samar di sudut kanan kartu.
+class _CourtLines extends CustomPainter {
+  const _CourtLines();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final pen = Paint()
+      ..color = YbBrand.nightLine
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2;
+    final h = size.height;
+    final lean = h * 0.24;
+    Offset at(double x, double y) =>
+        Offset(size.width - 76 + x + lean * (1 - y / h), y);
+    for (final x in const [0.0, 32.0, 64.0]) {
+      canvas.drawLine(at(x, 0), at(x, h), pen);
+    }
+    for (final y in [h * 0.36, h * 0.74]) {
+      canvas.drawLine(at(0, y), Offset(size.width, y), pen);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_CourtLines old) => false;
 }
