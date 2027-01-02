@@ -3,12 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
+import '../../../core/widgets/half_sheet.dart' show YbSheetTitle;
+import '../../../core/widgets/level_bar.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../../location/data/player_location.dart' show kmChoices;
 import '../../location/state/location_providers.dart';
+import '../../manage/pages/manage_widgets.dart' show BottomActionBar;
 import '../data/pb_models.dart';
 import '../state/providers.dart';
-import 'level_guide.dart';
 
 /// P6 Filter (sheet).
 Future<void> showFilterSheet(BuildContext context) =>
@@ -32,14 +34,31 @@ class _FilterSheet extends ConsumerStatefulWidget {
 class _FilterSheetState extends ConsumerState<_FilterSheet> {
   late PbFilter _draft = ref.read(filterProvider);
 
+  /// "20rb", "Rp0".
+  static String _short(int fee) => fee < 1000
+      ? formatRupiahShort(fee)
+      : formatRupiahShort(fee).replaceFirst('Rp', '');
+
   Set<T> _toggled<T>(Set<T> set, T value) {
     final next = {...set};
     if (!next.add(value)) next.remove(value);
     return next;
   }
 
-  Widget _label(String text) =>
-      Text(text, style: YbText.body(size: 14, color: YbColors.muted));
+  /// Judul satu saringan, dengan isinya sekarang di kanan.
+  Widget _label(String text, [Widget? now]) {
+    final title = Semantics(
+      header: true,
+      child: Text(text, style: YbText.display(size: 18)),
+    );
+    if (now == null) return title;
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 12,
+      children: [title, now],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -56,6 +75,8 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
     final matchCount = all.where((pb) => _draft.matches(pb, from)).length;
 
     return SafeArea(
+      // Bar tombolnya sendiri yang mengisi sampai tepi bawah.
+      bottom: false,
       child: ConstrainedBox(
         constraints: BoxConstraints(
           maxHeight: MediaQuery.sizeOf(context).height * 0.85,
@@ -66,51 +87,27 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
             Flexible(
               child: ListView(
                 shrinkWrap: true,
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Semantics(
-                          header: true,
-                          child: Text(
-                            'Filter PB',
-                            style: YbText.display(size: 22),
-                          ),
-                        ),
+                  const YbSheetTitle('Filter PB'),
+                  const SizedBox(height: 4),
+                  _label(
+                    'Level',
+                    Text(
+                      levelsLabel(_draft.levels),
+                      style: YbText.body(size: 13, color: YbColors.muted),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  YbLevelBar(
+                    selected: _draft.levels,
+                    onTap: (level) => setState(
+                      () => _draft = _draft.copyWith(
+                        levels: _toggled(_draft.levels, level),
                       ),
-                      TextButton(
-                        onPressed: () => setState(
-                          () => _draft = PbFilter(query: _draft.query),
-                        ),
-                        child: const Text('Atur ulang'),
-                      ),
-                    ],
+                    ),
                   ),
-                  const SizedBox(height: 12),
-                  const Align(
-                    alignment: Alignment.centerLeft,
-                    child: LevelHeading(),
-                  ),
-                  // Tujuh kotak level sama lebar dalam satu baris.
-                  YbEqualChips(
-                    letters: 1,
-                    children: [
-                      for (final level in Level.values)
-                        YbChoiceChip(
-                          round: true,
-                          label: level.label,
-                          semanticLabel: 'Level ${level.label}',
-                          selected: _draft.levels.contains(level),
-                          onTap: () => setState(
-                            () => _draft = _draft.copyWith(
-                              levels: _toggled(_draft.levels, level),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 16),
                   if (from == null || distances.isNotEmpty) ...[
                     _label('Jarak'),
                     if (from == null)
@@ -149,19 +146,16 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                     spacing: 8,
                     runSpacing: 8,
                     children: [
-                      for (final type in <MemberType?>[
-                        null,
-                        ...MemberType.values,
-                      ])
+                      for (final type in MemberType.values)
                         YbChoiceChip(
                           label: switch (type) {
-                            null => 'Semua',
                             MemberType.tetap => 'Tetap',
                             MemberType.insidental => 'Insidental',
                           },
                           selected: _draft.memberType == type,
+                          // Ditekan lagi: kembali ke semua jenis.
                           onTap: () => setState(
-                            () => _draft = type == null
+                            () => _draft = _draft.memberType == type
                                 ? _draft.copyWith(clearMemberType: true)
                                 : _draft.copyWith(memberType: type),
                           ),
@@ -169,15 +163,13 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                     ],
                   ),
                   const SizedBox(height: 20),
-                  Row(
-                    children: [
-                      Expanded(child: _label('Biaya per sesi')),
-                      Text(
-                        '${formatRupiahShort(_draft.minFee)} – ${formatRupiahShort(_draft.maxFee)}'
-                        '${_draft.maxFee < PbFilter.feeCeiling ? '' : '+'}',
-                        style: YbText.body(size: 14, weight: FontWeight.w700),
-                      ),
-                    ],
+                  _label(
+                    'Biaya per sesi',
+                    Text(
+                      '${_short(_draft.minFee)} – ${_short(_draft.maxFee)}'
+                      '${_draft.maxFee < PbFilter.feeCeiling ? '' : '+'}',
+                      style: YbText.body(size: 13, weight: FontWeight.w600),
+                    ),
                   ),
                   RangeSlider(
                     min: PbFilter.feeFloor.toDouble(),
@@ -245,19 +237,36 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                 ],
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-              child: FilledButton(
-                onPressed: () {
-                  ref.read(filterProvider.notifier).set(_draft);
-                  Navigator.of(context).pop();
-                },
-                child: Text(
-                  matchCount == 0
-                      ? 'Tidak ada PB yang cocok'
-                      : 'Tampilkan $matchCount PB',
+            BottomActionBar(
+              children: [
+                Expanded(
+                  flex: 3,
+                  child: OutlinedButton(
+                    onPressed: () =>
+                        setState(() => _draft = PbFilter(query: _draft.query)),
+                    child: const Text(
+                      'Atur ulang',
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
                 ),
-              ),
+                const SizedBox(width: 10),
+                Expanded(
+                  flex: 5,
+                  child: FilledButton(
+                    onPressed: () {
+                      ref.read(filterProvider.notifier).set(_draft);
+                      Navigator.of(context).pop();
+                    },
+                    child: Text(
+                      matchCount == 0
+                          ? 'Tidak ada PB yang cocok'
+                          : 'Tampilkan $matchCount PB',
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ],
         ),

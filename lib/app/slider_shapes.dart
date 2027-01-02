@@ -94,19 +94,28 @@ class YbCapsuleRangeThumb extends RangeSliderThumbShape {
 /// riak, dan tanpa label melayang (nilainya sudah tertulis di samping
 /// judul). Area sentuh tetap 44 pt lewat overlay transparan.
 ///
-/// Di Android memakai bentuk slider Material 3 dengan warna app.
+/// Di Android pegangannya bulat biru di jalur yang tipis, seperti di desain.
 SliderThemeData ybSliderTheme() => ybIos ? _iosSlider() : _materialSlider();
 
 SliderThemeData _materialSlider() => SliderThemeData(
-  // ignore: deprecated_member_use, satu-satunya cara memakai bentuk M3 terbaru
-  year2023: false,
+  trackHeight: 5,
   activeTrackColor: YbColors.primary,
   inactiveTrackColor: YbSliderColors.track,
   disabledActiveTrackColor: YbColors.primary.withValues(alpha: 0.4),
   disabledInactiveTrackColor: YbSliderColors.track,
   thumbColor: YbColors.primary,
-  activeTickMarkColor: YbColors.onPrimary,
-  inactiveTickMarkColor: YbColors.control,
+  thumbShape: const RoundSliderThumbShape(
+    enabledThumbRadius: 11.5,
+    elevation: 0,
+  ),
+  rangeThumbShape: const RoundRangeSliderThumbShape(
+    enabledThumbRadius: 11.5,
+    elevation: 0,
+  ),
+  trackShape: const RoundedRectSliderTrackShape(),
+  rangeTrackShape: const RoundedRectRangeSliderTrackShape(),
+  tickMarkShape: SliderTickMarkShape.noTickMark,
+  rangeTickMarkShape: const RoundRangeSliderTickMarkShape(tickMarkRadius: 0),
   // Nilainya sudah tertulis di samping judul.
   showValueIndicator: ShowValueIndicator.never,
 );

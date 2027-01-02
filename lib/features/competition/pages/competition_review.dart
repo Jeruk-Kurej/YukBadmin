@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/platform.dart';
 import '../../../app/theme.dart';
+import '../../../core/widgets/fit_text.dart' show YbFitLabel;
 import '../../../core/widgets/discard_guard.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../../manage/pages/manage_widgets.dart'
@@ -11,6 +12,7 @@ import '../../manage/pages/manage_widgets.dart'
 import '../../manage/state/manage_providers.dart' show nowProvider;
 import '../data/competition_models.dart';
 import '../state/competition_providers.dart';
+import '../widgets/competition_board.dart' show PromoTrack;
 import 'competition_pages.dart' show PromoPayCard;
 import '../../../core/widgets/delete_button.dart' show YbDeleteButton;
 import '../../manage/data/manage_models.dart' show formatLongDate;
@@ -137,6 +139,42 @@ class DeleteCompetitionRow extends ConsumerWidget {
   }
 }
 
+/// Alasan tim menolak lomba, di kotak merah muda.
+class RejectedReason extends StatelessWidget {
+  const RejectedReason(this.note, {super.key});
+
+  final String? note;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+    decoration: BoxDecoration(
+      color: YbColors.errorSoft,
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Alasannya',
+          style: YbText.body(
+            size: 13,
+            weight: FontWeight.w600,
+            color: YbColors.error,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          note?.trim().isNotEmpty ?? false
+              ? note!.trim()
+              : 'Tidak ditulis. Tanyakan lewat Bantuan.',
+          style: YbText.body(size: 15),
+        ),
+      ],
+    ),
+  );
+}
+
 /// Status pengajuan lomba untuk penyelenggaranya, dengan aksi yang sesuai.
 class OrganizerStatusCard extends ConsumerWidget {
   const OrganizerStatusCard({super.key, required this.competition});
@@ -165,14 +203,26 @@ class OrganizerStatusCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = competition;
     final now = ref.watch(nowProvider)();
-    Widget card(String title, String message, List<Widget> actions) => YbCard(
-      highlight: true,
+    Widget card(
+      String title,
+      String message,
+      List<Widget> actions, {
+      bool highlight = true,
+      int? step,
+    }) => YbCard(
+      highlight: highlight,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(title, style: YbText.display(size: 17)),
-          const SizedBox(height: 6),
-          Text(message, style: YbText.body(size: 14, color: YbColors.muted)),
+          if (step != null) ...[
+            const SizedBox(height: 10),
+            PromoTrack(step: step),
+          ],
+          if (message.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(message, style: YbText.body(size: 14, color: YbColors.muted)),
+          ],
           if (actions.isNotEmpty) ...[const SizedBox(height: 14), ...actions],
         ],
       ),
@@ -185,7 +235,7 @@ class OrganizerStatusCard extends ConsumerWidget {
     if (c.isExpired(now)) {
       return card(
         'Batas bayar sudah lewat',
-        'Lomba disetujui, tetapi tidak dibayar dalam 7 hari. Ajukan lagi untuk ditinjau ulang.',
+        'Tidak dibayar dalam 7 hari. Ajukan lagi untuk ditinjau ulang.',
         [
           FilledButton(
             onPressed: () => resubmitCompetition(context, ref, c),
@@ -197,7 +247,7 @@ class OrganizerStatusCard extends ConsumerWidget {
     return switch (c.status) {
       CompetitionStatus.menungguTinjauan => card(
         'Sedang ditinjau',
-        'Tim YukBadmin memeriksa poster dan detail lombamu. Setelah disetujui, kamu bisa membayar promosi. Belum ada biaya apa pun.',
+        'Belum ada biaya. Kami kabari kalau sudah disetujui.',
         [
           OutlinedButton(
             onPressed: () => context.push('/info-lomba/${c.id}/ubah'),
@@ -205,17 +255,18 @@ class OrganizerStatusCard extends ConsumerWidget {
           ),
           cancel,
         ],
+        highlight: false,
+        step: promoStep(c, now),
       ),
-      CompetitionStatus.ditolak => card(
-        'Pengajuan ditolak',
-        'Alasan dari tim: ${c.reviewNote ?? '-'}. Perbaiki lalu ajukan lagi.',
-        [
-          FilledButton(
-            onPressed: () => context.push('/info-lomba/${c.id}/ubah'),
-            child: const Text('Perbaiki dan ajukan ulang'),
-          ),
-        ],
-      ),
+      CompetitionStatus.ditolak => card('Pengajuan ditolak', '', [
+        RejectedReason(c.reviewNote),
+        const SizedBox(height: 14),
+        FilledButton(
+          style: YbButtons.blue,
+          onPressed: () => context.push('/info-lomba/${c.id}/ubah'),
+          child: const YbFitLabel('Perbaiki dan ajukan lagi'),
+        ),
+      ]),
       CompetitionStatus.menungguBayar => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -224,7 +275,7 @@ class OrganizerStatusCard extends ConsumerWidget {
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Text(
-                'Bayar sebelum ${shortDate(deadline)}. Lewat dari itu, pengajuan kedaluwarsa.',
+                'Bayar sampai ${formatLongDate(deadline)}.',
                 style: YbText.body(size: 13, color: YbColors.muted),
               ),
             ),
@@ -233,7 +284,7 @@ class OrganizerStatusCard extends ConsumerWidget {
       ),
       CompetitionStatus.dibatalkan => card(
         'Pengajuan dibatalkan',
-        'Lomba ini tidak ditinjau atau ditayangkan.',
+        'Lomba ini tidak ditayangkan.',
         [
           OutlinedButton(
             onPressed: () => resubmitCompetition(context, ref, c),
@@ -243,8 +294,9 @@ class OrganizerStatusCard extends ConsumerWidget {
       ),
       CompetitionStatus.diturunkan => card(
         'Diturunkan',
-        'Lomba ini diturunkan tim YukBadmin dan tidak tampil ke pemain. Hubungi kami lewat Akun → Bantuan.',
+        'Lomba ini tidak tampil ke pemain. Hubungi kami lewat Bantuan di Akun.',
         const [],
+        highlight: false,
       ),
       CompetitionStatus.tayang => const SizedBox.shrink(),
     };

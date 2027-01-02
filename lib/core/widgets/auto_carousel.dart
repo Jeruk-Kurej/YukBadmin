@@ -45,7 +45,7 @@ class YbAutoCarousel extends ConsumerStatefulWidget {
   final double bottomRoom;
 
   /// Jarak kartu ke tepi layar.
-  static const inset = 16.0;
+  static const inset = 20.0;
 
   /// Lama satu kartu diam sebelum berganti, juga sesudah jari diangkat.
   static const interval = Duration(seconds: 5);

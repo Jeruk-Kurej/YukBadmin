@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 import 'dart:ui' show PathMetric;
 
-import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show HapticFeedback;
 
@@ -16,7 +15,6 @@ typedef ChartSeries = ({String name, Color color});
 class ChartColumn {
   const ChartColumn({
     required this.label,
-    this.note,
     required this.values,
     this.expected = const [],
     required this.spoken,
@@ -24,9 +22,6 @@ class ChartColumn {
 
   /// Di bawah kolomnya, misalnya "Des".
   final String label;
-
-  /// Baris kedua di bawah [label], diisi saat berganti saja: "2026".
-  final String? note;
 
   /// Yang sudah terjadi, satu angka per deret.
   final List<int> values;
@@ -41,34 +36,6 @@ class ChartColumn {
   int totalOf(int series) => values[series] + expectedOf(series);
 }
 
-/// Angka di garis bantu: bulat, mulai dari nol, paling banyak empat garis.
-List<int> chartTicks(int top) {
-  if (top <= 0) return const [0, 1];
-  var unit = 1;
-  while (true) {
-    for (final step in [unit, unit * 2, unit * 5]) {
-      if (step * 3 >= top) {
-        return [for (var v = 0; v < top + step; v += step) v];
-      }
-    }
-    unit *= 10;
-  }
-}
-
-/// "50 rb", "1,5 jt": rupiah ringkas untuk garis bantu grafik.
-String compactRupiah(int amount) {
-  String cut(double v) => v
-      .toStringAsFixed(2)
-      .replaceFirst(RegExp(r'\.?0+$'), '')
-      .replaceFirst('.', ',');
-  return switch (amount) {
-    < 1000 => '$amount',
-    < 1000000 => '${cut(amount / 1000)} rb',
-    < 1000000000 => '${cut(amount / 1000000)} jt',
-    _ => '${cut(amount / 1000000000)} M',
-  };
-}
-
 /// Grafik batang per waktu. Batang penuh sudah terjadi, batang bertepi
 /// putus-putus perkiraan. Ditekan atau digeser untuk memilih satu kolom;
 /// angka kolom yang dipilih ditulis oleh halamannya, jadi grafik ini tidak
@@ -81,9 +48,7 @@ class YbBarChart extends StatelessWidget {
     required this.columns,
     required this.selected,
     required this.onSelect,
-    required this.tickText,
-    this.average,
-    this.plotHeight = 132,
+    this.plotHeight = 150,
   });
 
   /// Nama grafik untuk pembaca layar.
@@ -92,24 +57,15 @@ class YbBarChart extends StatelessWidget {
   final List<ChartColumn> columns;
   final int selected;
   final ValueChanged<int> onSelect;
-
-  /// Tulisan angka di garis bantu.
-  final String Function(int value) tickText;
-
-  /// Garis rata-rata: tulisannya dan angkanya.
-  final (String, int)? average;
   final double plotHeight;
-
-  static const _barWidth = 22.0;
 
   @override
   Widget build(BuildContext context) {
     final hasExpected = columns.any((c) => c.expected.any((v) => v > 0));
     final keys = [
-      if (series.length > 1 || hasExpected || average != null)
-        for (final s in series) (s.name, _Swatch.solid, s.color),
-      if (hasExpected) ('Perkiraan', _Swatch.expected, YbColors.muted),
-      if (average case (final text, _)?) (text, _Swatch.line, YbColors.muted),
+      if (series.length > 1 || hasExpected)
+        for (final s in series) (s.name, s.color, false),
+      if (hasExpected) ('Perkiraan', YbColors.muted, true),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -120,15 +76,15 @@ class YbBarChart extends StatelessWidget {
               spacing: 16,
               runSpacing: 6,
               children: [
-                for (final (text, swatch, color) in keys)
+                for (final (text, color, expected) in keys)
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       CustomPaint(
-                        size: const Size(14, 14),
-                        painter: _SwatchPainter(swatch, color),
+                        size: const Size(11, 11),
+                        painter: _SwatchPainter(color, expected),
                       ),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: 5),
                       Flexible(child: Text(text, style: YbText.body(size: 13))),
                     ],
                   ),
@@ -143,47 +99,23 @@ class YbBarChart extends StatelessWidget {
   }
 
   Widget _plot(BuildContext context, BoxConstraints box) {
-    final scaler = MediaQuery.textScalerOf(context);
-    final top = [
-      average?.$2 ?? 0,
-      for (final c in columns)
-        for (var i = 0; i < series.length; i++) c.totalOf(i),
-    ].fold(0, math.max);
-    final ticks = chartTicks(top);
-    final tickStyle = YbText.body(
-      size: 12,
-      color: YbColors.muted,
-    ).copyWith(height: 1.2);
-    final tickSize = scaler.scale(12);
-    final gutter =
-        // Spasi yang tidak putus: "50 rb" diukur utuh.
-        ybWordWidth(context, [
-          for (final t in ticks) tickText(t).replaceAll(' ', '\u00A0'),
-        ], tickStyle) +
-        8;
-    final cell = (box.maxWidth - gutter) / columns.length;
+    final cell = (box.maxWidth + _BarPainter.gap) / columns.length;
     final labelStyle = YbText.body(
-      size: 13,
+      size: 12,
       weight: FontWeight.w700,
       color: YbColors.ink,
     ).copyWith(height: 1.2);
-    // Semua nama bulan sama besar, sekecil yang paling panjang.
+    // Semua nama bulan sama besar, sekecil yang paling panjang. Spasi yang
+    // tidak putus: "27 Des" diukur utuh.
     final labelSize = ybFitSize(
       context,
-      [for (final c in columns) c.label, for (final c in columns) ?c.note],
+      [for (final c in columns) c.label.replaceAll(' ', '\u00A0')],
       labelStyle,
       cell - 2,
       min: 9,
     );
-    final hasNote = columns.any((c) => c.note != null);
-    final height =
-        tickSize * 0.6 +
-        plotHeight +
-        8 +
-        labelSize * 1.2 * (hasNote ? 2 : 1) +
-        6;
     void pick(double dx) {
-      final i = ((dx - gutter) / cell).floor().clamp(0, columns.length - 1);
+      final i = (dx / cell).floor().clamp(0, columns.length - 1);
       if (i == selected) return;
       HapticFeedback.selectionClick();
       onSelect(i);
@@ -211,23 +143,15 @@ class YbBarChart extends StatelessWidget {
           duration: YbMotion.of(context, const Duration(milliseconds: 420)),
           curve: YbMotion.curve,
           builder: (context, grow, _) => CustomPaint(
-            size: Size(box.maxWidth, height),
+            size: Size(box.maxWidth, plotHeight + 6 + labelSize * 1.2 + 2),
             painter: _BarPainter(
               series: series,
               columns: columns,
               selected: selected,
-              ticks: ticks,
-              tickText: [for (final t in ticks) tickText(t)],
-              average: average?.$2,
-              gutter: gutter,
-              plotTop: tickSize * 0.6,
               plotHeight: plotHeight,
-              tickStyle: tickStyle.copyWith(fontSize: tickSize),
               labelStyle: labelStyle.copyWith(fontSize: labelSize),
               muted: YbColors.muted,
-              line: YbColors.line,
               base: YbColors.control,
-              band: YbColors.primarySoft,
               grow: grow,
             ),
           ),
@@ -239,7 +163,7 @@ class YbBarChart extends StatelessWidget {
 
 /// Batang yang ujung atasnya membulat dan dasarnya rata.
 Path _bar(Rect rect, {bool rounded = true}) {
-  final r = rounded ? math.min(4.0, rect.width / 2) : 0.0;
+  final r = rounded ? math.min(3.0, rect.width / 2) : 0.0;
   final radius = Radius.circular(math.min(r, rect.height));
   return Path()..addRRect(
     RRect.fromRectAndCorners(rect, topLeft: radius, topRight: radius),
@@ -260,112 +184,73 @@ Path _dashed(Path path, {double dash = 4, double gap = 3}) {
   return out;
 }
 
-void _paintExpected(Canvas canvas, Rect rect, Color color) {
-  canvas
-    ..drawPath(_bar(rect), Paint()..color = color.withValues(alpha: 0.16))
-    ..drawPath(
-      _dashed(_bar(rect.deflate(0.75))),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.5
-        ..color = color,
-    );
-}
+void _paintExpected(Canvas canvas, Rect rect, Color color) => canvas.drawPath(
+  _dashed(_bar(rect.deflate(0.75))),
+  Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 1.5
+    ..color = color,
+);
 
 class _BarPainter extends CustomPainter {
   _BarPainter({
     required this.series,
     required this.columns,
     required this.selected,
-    required this.ticks,
-    required this.tickText,
-    required this.average,
-    required this.gutter,
-    required this.plotTop,
     required this.plotHeight,
-    required this.tickStyle,
     required this.labelStyle,
     required this.muted,
-    required this.line,
     required this.base,
-    required this.band,
     required this.grow,
   });
+
+  /// Jarak antar kolom.
+  static const gap = 10.0;
 
   final List<ChartSeries> series;
   final List<ChartColumn> columns;
   final int selected;
-  final List<int> ticks;
-  final List<String> tickText;
-  final int? average;
-  final double gutter;
-  final double plotTop;
   final double plotHeight;
-  final TextStyle tickStyle;
   final TextStyle labelStyle;
   final Color muted;
-  final Color line;
   final Color base;
-  final Color band;
 
   /// 0 sampai 1, tinggi batang saat baru muncul.
   final double grow;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final bottom = plotTop + plotHeight;
-    final cell = (size.width - gutter) / columns.length;
-    double y(num value) => bottom - plotHeight * value / ticks.last;
-
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTRB(
-          gutter + cell * selected,
-          0,
-          gutter + cell * (selected + 1),
-          size.height,
-        ),
-        const Radius.circular(8),
-      ),
-      Paint()..color = band,
-    );
-
-    for (final (i, tick) in ticks.indexed) {
-      final at = y(tick);
-      canvas.drawLine(
-        Offset(gutter, at),
-        Offset(size.width, at),
-        Paint()
-          ..strokeWidth = 1
-          ..color = i == 0 ? base : line,
-      );
-      _text(
-        canvas,
-        tickText[i],
-        tickStyle,
-        (painter) =>
-            Offset(gutter - 8 - painter.width, at - painter.height / 2),
-      );
-    }
-
+    final top = [
+      1,
+      for (final c in columns)
+        for (var i = 0; i < series.length; i++) c.totalOf(i),
+    ].reduce(math.max);
+    final cell = (size.width + gap) / columns.length;
+    double y(num value) => plotHeight - plotHeight * value / top;
     final count = series.length;
-    const gap = 2.0;
-    final group = math.min(
-      cell - 6,
-      count * YbBarChart._barWidth + (count - 1) * gap,
+    const between = 3.0;
+    final width = math.min(
+      count == 1 ? 26.0 : 15.0,
+      (cell - gap - between * (count - 1)) / count,
     );
-    final width = (group - gap * (count - 1)) / count;
+    final group = width * count + between * (count - 1);
     for (final (c, column) in columns.indexed) {
-      final left = gutter + cell * c + (cell - group) / 2;
+      final start = cell * c;
+      final left = start + (cell - gap - group) / 2;
       for (final (s, item) in series.indexed) {
         final value = column.values[s] * grow;
         final expected = column.expectedOf(s) * grow;
-        final x = left + s * (width + gap);
-        final top = y(value);
+        final x = left + s * (width + between);
+        final at = y(value);
         if (value > 0) {
           canvas.drawPath(
             _bar(
-              Rect.fromLTRB(x, top, x + width, bottom),
+              Rect.fromLTRB(
+                x,
+                math.min(at, plotHeight - 2),
+                x + width,
+                plotHeight,
+              ),
               rounded: expected <= 0,
             ),
             Paint()..color = item.color,
@@ -373,58 +258,43 @@ class _BarPainter extends CustomPainter {
         }
         if (expected > 0) {
           // Jarak tipis supaya perkiraan tidak menyatu dengan yang terjadi.
-          final from = value > 0 ? top - gap : bottom;
-          final to = math.min(y(value + expected), from - 3);
+          final from = value > 0 ? at - 2 : plotHeight;
           _paintExpected(
             canvas,
-            Rect.fromLTRB(x, to, x + width, from),
+            Rect.fromLTRB(
+              x,
+              math.min(y(value + expected), from - 3),
+              x + width,
+              from,
+            ),
             item.color,
           );
         }
       }
-      final style = labelStyle.copyWith(color: c == selected ? null : muted);
-      double center(TextPainter p) => gutter + cell * (c + 0.5) - p.width / 2;
-      _text(canvas, column.label, style, (p) => Offset(center(p), bottom + 8));
-      if (column.note case final note?) {
-        _text(
-          canvas,
-          note,
-          style.copyWith(fontWeight: FontWeight.w500),
-          (p) => Offset(center(p), bottom + 8 + p.height),
-        );
-      }
-    }
-
-    if (average case final average?) {
-      final at = y(average);
-      canvas.drawPath(
-        _dashed(
-          Path()
-            ..moveTo(gutter, at)
-            ..lineTo(size.width, at),
-        ),
+      canvas.drawLine(
+        Offset(start, plotHeight),
+        Offset(start + cell - gap, plotHeight),
         Paint()
-          ..style = PaintingStyle.stroke
           ..strokeWidth = 1.5
-          ..color = muted,
+          ..color = base,
       );
+      final painter = TextPainter(
+        text: TextSpan(
+          text: column.label,
+          style: c == selected
+              ? labelStyle
+              : labelStyle.copyWith(color: muted, fontWeight: FontWeight.w500),
+        ),
+        textDirection: TextDirection.ltr,
+        maxLines: 1,
+      )..layout();
+      painter
+        ..paint(
+          canvas,
+          Offset(start + (cell - gap - painter.width) / 2, plotHeight + 6),
+        )
+        ..dispose();
     }
-  }
-
-  void _text(
-    Canvas canvas,
-    String text,
-    TextStyle style,
-    Offset Function(TextPainter painter) at,
-  ) {
-    final painter = TextPainter(
-      text: TextSpan(text: text, style: style),
-      textDirection: TextDirection.ltr,
-      maxLines: 1,
-    )..layout();
-    painter
-      ..paint(canvas, at(painter))
-      ..dispose();
   }
 
   @override
@@ -432,50 +302,38 @@ class _BarPainter extends CustomPainter {
       grow != old.grow ||
       selected != old.selected ||
       columns != old.columns ||
-      band != old.band ||
-      gutter != old.gutter ||
-      labelStyle != old.labelStyle ||
-      average != old.average ||
-      !listEquals(ticks, old.ticks);
+      base != old.base ||
+      labelStyle != old.labelStyle;
 }
 
-enum _Swatch { solid, expected, line }
-
 class _SwatchPainter extends CustomPainter {
-  const _SwatchPainter(this.kind, this.color);
+  const _SwatchPainter(this.color, this.expected);
 
-  final _Swatch kind;
   final Color color;
+  final bool expected;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final box = Offset.zero & size;
-    switch (kind) {
-      case _Swatch.solid:
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(box.deflate(1), const Radius.circular(3)),
-          Paint()..color = color,
-        );
-      case _Swatch.expected:
-        _paintExpected(canvas, box.deflate(1), color);
-      case _Swatch.line:
-        canvas.drawPath(
-          _dashed(
-            Path()
-              ..moveTo(0, size.height / 2)
-              ..lineTo(size.width, size.height / 2),
-          ),
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 1.5
-            ..color = color,
-        );
+    final box = RRect.fromRectAndRadius(
+      (Offset.zero & size).deflate(expected ? 0.75 : 0),
+      const Radius.circular(2),
+    );
+    if (expected) {
+      canvas.drawPath(
+        _dashed(Path()..addRRect(box), dash: 3, gap: 2),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.5
+          ..color = color,
+      );
+    } else {
+      canvas.drawRRect(box, Paint()..color = color);
     }
   }
 
   @override
   bool shouldRepaint(_SwatchPainter old) =>
-      kind != old.kind || color != old.color;
+      expected != old.expected || color != old.color;
 }
 
 /// Baris daftar dengan batang tipis yang panjangnya sebanding dengan nilainya,
@@ -499,7 +357,7 @@ class YbMeterRow extends StatelessWidget {
   /// 0 sampai 1.
   final double ratio;
 
-  /// Bawaan [YbChart.first].
+  /// Bawaan hijau.
   final Color? color;
   final VoidCallback? onTap;
 
@@ -522,7 +380,7 @@ class YbMeterRow extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          padding: const EdgeInsets.symmetric(vertical: 9),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -549,14 +407,14 @@ class YbMeterRow extends StatelessWidget {
                         );
                 },
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 4),
               ExcludeSemantics(
                 child: LinearProgressIndicator(
                   value: ratio.clamp(0, 1),
                   minHeight: 6,
-                  color: color ?? YbChart.first,
+                  color: color ?? YbColors.success,
                   backgroundColor: YbColors.line,
-                  borderRadius: BorderRadius.circular(YbRadius.pill),
+                  borderRadius: BorderRadius.circular(3),
                 ),
               ),
             ],

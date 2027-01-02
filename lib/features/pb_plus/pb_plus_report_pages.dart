@@ -5,9 +5,13 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/data/file_share.dart';
 import '../../core/data/spreadsheet.dart';
+import '../../app/theme.dart';
+import '../../core/widgets/court_scene.dart';
 import '../../core/widgets/fit_text.dart';
+import '../../core/widgets/offline.dart';
 import '../../core/widgets/yb_brand.dart' show YbNightHeader, YbNightLayout;
 import '../../core/widgets/yb_widgets.dart';
+import '../manage/pages/manage_art.dart';
 import '../manage/pages/manage_widgets.dart'
     show BottomActionBar, YbGlassBottomLayout;
 import '../manage/state/manage_providers.dart';
@@ -23,6 +27,8 @@ class PlusFeatureScaffold extends ConsumerWidget {
     required this.scene,
     required this.content,
     this.bar,
+    this.summary,
+    this.fill = false,
   });
 
   final String title;
@@ -30,6 +36,12 @@ class PlusFeatureScaffold extends ConsumerWidget {
   /// Adegan paywall yang dibuka pertama untuk PB Gratis.
   final PlusScene scene;
   final Widget Function(BuildContext) content;
+
+  /// Angka utamanya, di kepala biru malam.
+  final Widget? summary;
+
+  /// Isinya setinggi layar dan mengatur gulirannya sendiri ([YbCourtEmpty]).
+  final bool fill;
 
   /// Tombol di bawah layar, hanya untuk PB Plus.
   final Widget? bar;
@@ -42,14 +54,7 @@ class PlusFeatureScaffold extends ConsumerWidget {
     if (async.isLoading && !async.hasValue) {
       body = const YbLoading();
     } else if (async.hasError && !async.hasValue) {
-      body = YbEmptyState(
-        look: YbCardLook.edged,
-        icon: Icons.cloud_off_outlined,
-        title: 'Paket belum bisa dimuat',
-        message: 'Periksa koneksimu, lalu coba lagi.',
-        actionLabel: 'Coba lagi',
-        onAction: () => ref.invalidate(pbPlusStatusProvider),
-      );
+      body = YbOffline(onRetry: () => ref.invalidate(pbPlusStatusProvider));
     } else if (plus) {
       body = content(context);
     } else {
@@ -57,16 +62,18 @@ class PlusFeatureScaffold extends ConsumerWidget {
     }
     return Scaffold(
       body: YbNightLayout(
-        header: YbNightHeader(title: title),
+        header: YbNightHeader(title: title, bottom: plus ? summary : null),
         body: YbGlassBottomLayout(
           bar: plus ? bar : null,
           // Builder: jarak bawah dibaca di bawah YbGlassBottomLayout.
-          body: Builder(
-            builder: (context) => ListView(
-              padding: EdgeInsets.fromLTRB(16, 0, 16, ybScrollBottom(context)),
-              children: [body],
-            ),
-          ),
+          body: plus && !fill
+              ? Builder(
+                  builder: (context) => ListView(
+                    padding: EdgeInsets.only(bottom: ybScrollBottom(context)),
+                    children: [body],
+                  ),
+                )
+              : body,
         ),
       ),
     );
@@ -82,13 +89,11 @@ class AutoReminderPage extends StatelessWidget {
   Widget build(BuildContext context) => PlusFeatureScaffold(
     title: 'Pengingat otomatis',
     scene: PlusScene.pengingat,
-    content: (context) => YbEmptyState(
-      look: YbCardLook.edged,
-      icon: Icons.notifications_active_outlined,
+    fill: true,
+    content: (context) => YbCourtEmpty(
+      art: const ManageArtwork(ManageArt.clock),
       title: 'Pengingat otomatis sudah aktif',
-      message:
-          'Buka iuran satu sesi, tekan Ingatkan, lalu pilih tanggal dan '
-          'jamnya. Berhenti sendiri begitu lunas.',
+      message: 'Atur dari iuran sesi. Berhenti sendiri begitu lunas.',
       actionLabel: 'Buka Iuran',
       onAction: () => context.go('/kelola/iuran'),
     ),
@@ -150,7 +155,6 @@ class _ReportBarState extends ConsumerState<ReportBar> {
   Widget build(BuildContext context) => BottomActionBar(
     children: [
       Expanded(
-        flex: 2,
         child: OutlinedButton.icon(
           onPressed: _copy,
           icon: const Icon(Icons.copy_rounded, size: 20),
@@ -160,7 +164,6 @@ class _ReportBarState extends ConsumerState<ReportBar> {
       const SizedBox(width: 10),
       Expanded(
         key: _export,
-        flex: 3,
         child: FilledButton.icon(
           onPressed: _share,
           icon: const Icon(Icons.table_view_outlined, size: 20),
@@ -168,5 +171,29 @@ class _ReportBarState extends ConsumerState<ReportBar> {
         ),
       ),
     ],
+  );
+}
+
+/// Bagian grafik: putih selebar layar, menempel ke kepala halaman.
+class ChartBand extends StatelessWidget {
+  const ChartBand({super.key, required this.title, required this.children});
+
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+    color: YbColors.surface,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          YbSectionTitle(title),
+          const SizedBox(height: 8),
+          ...children,
+        ],
+      ),
+    ),
   );
 }

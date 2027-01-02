@@ -2,6 +2,43 @@
 
 Dibaca sebelum mengubah tampilan, di app (Flutter) maupun di Figma. Acuan sejak 28 November 2026 adalah halaman Figma **"Final Design V5"** (node `748:4344`), terutama baris "V5 Final" (Beranda, Cari PB, Perlengkapan, Akun, Riwayat transaksi, Notifikasi, terang dan gelap). "Final Design v4" (node `654:3932`) tinggal arsip.
 
+## 0. Desain 2 Januari 2027 (yang berlaku)
+
+Semua layar dipasang ulang mengikuti desain terkunci: pemain, pengurus, toko, dan admin. **Kalau bagian lain dokumen ini bertentangan, bagian ini yang berlaku.** Aturan gaya per HP (§1a), ringan di HP lama (§6a), dan pemeriksaannya (§9) tetap.
+
+**Warna**
+
+| Peran | Nilai | Dipakai untuk |
+|---|---|---|
+| Latar | `#FCFCFA` (`YbColors.bg`) | Hampir putih, bukan krem |
+| Limau `#D5E88A` | `YbColors.accent` | Satu tombol utama per layar |
+| Biru `#1C4570` | `YbButtons.blue` | Tindakan di dalam isi: Bayar, Jawab, Cek, Tandai lunas, Kabari |
+| Kuning | `warning`, `YbBrand.dueBar` | Hanya iuran, jatah, pengingat, dan yang perlu ditindak |
+| Merah | `error` | Galat dan hapus |
+| Hijau | `success` | Sudah beres |
+| Titik biru | `YbNewDot` | Kabar baru di chip dan baris admin. Di tab selalu angka merah |
+
+**Bentuk**
+
+- Radius: `sm` 8, `md` 12, `lg` 16, tombol 12, lembar 22.
+- Kartu biasa bertepi tipis. **Tepi gelap 1,5 hanya untuk yang perlu ditindak** (`YbCard(highlight: true)`). Info biasa ditulis rata tanpa kotak.
+- Kepala layar biru malam dengan satu angka besar (`YbText.score`) kalau layarnya memang tentang angka: iuran, kas, rekap, paket, statistik.
+- Kotak level F sampai S selebar 41 dp, tujuh dalam satu baris di HP 360 dp. Di layar yang lebih sempit mengecil bersama.
+- Jaring net (`YbNetStrip`) hanya di Info lomba, Lombaku, dan halaman paket.
+
+**Pola yang dipakai ulang**
+
+- `YbCourtEmpty`: layar kosong, yaitu lapangan hijau, gambar, judul, lalu satu tombol.
+- `YbOffline(onRetry:)`: galat internet, dengan tombol coba lagi.
+- `YbNightSegmented`: segmen di kepala gelap, dengan angka atau titik biru.
+- `YbFacts`: pasangan keterangan dan isi, tanpa kotak.
+- `pbCoverShade()` untuk sampul PB yang tinggi, `pbBandShade()` untuk pita PB yang pendek. Yang kedua gelap di kiri supaya garis lapangan tidak mencoret nama PB.
+- `GoneAndKept`: "Ikut terhapus" dan "Tetap ada" sebelum menghapus.
+
+**Halaman yang isinya berubah saat ditindak** (misalnya status besar di kepala yang berganti setelah tombol di bawah ditekan) memakai `SingleChildScrollView`, bukan `ListView`. Bagian `ListView` yang sudah tergulir keluar layar membuat pembaca layar Flutter galat.
+
+**Tulisan:** tanggal lengkap dengan tahunnya, kalimat pendek, hapus memakai ikon tong sampah. Istilah tetap: member, tetap atau insidental, shuttlecock. Tahap servis: Dikerjakan, Jadi, Dikabari, Diambil.
+
 ## 1. Arah: sporty dan hidup, tetap jelas
 
 UAT menilai tampilan v4 terlalu polos. V5 memberi energi olahraga tanpa mengorbankan kejelasan: YukBadmin tetap dipakai di sela urusan lain (cek jadwal, konfirmasi ikut, kirim bukti transfer).
@@ -37,7 +74,7 @@ Diputuskan Hanzelius: **iPhone mengikuti Apple HIG, Android mengikuti Material 3
 | Area sentuh (`ybMinTap`) | 44 | 48 |
 | Tombol navigasi HP | Tidak ada | Selalu tampil. Tab bar dan tombol bawah app berada di atasnya, dan latarnya diteruskan sampai tepi bawah layar |
 
-**Pilihan admin:** di Akun, admin bisa memilih "Gaya app" Sistem, iOS, atau Android (`lookProvider`, `lib/app/look.dart`) untuk memeriksa dan mendemokan kedua gaya di satu HP. App dimulai ulang dengan pembuka smash. Yang tetap mengikuti HP asli: pembayaran, login Google, kalender asli iOS, papan ketik, dan izin.
+**Pilihan admin:** di Akun, admin bisa memilih "Gaya app" Ikut HP, iOS, atau Android (`lookProvider`, `lib/app/look.dart`) untuk memeriksa dan mendemokan kedua gaya di satu HP. App dimulai ulang dengan pembuka smash. Yang tetap mengikuti HP asli: pembayaran, login Google, kalender asli iOS, papan ketik, dan izin.
 
 Cara memakainya:
 
@@ -55,13 +92,13 @@ Hanya dari `YbColors` di `lib/app/theme.dart` (variabel Figma "YukBadmin Warna v
 
 | Peran | Token app | Terang | Gelap | Aturan |
 | --- | --- | --- | --- | --- |
-| Latar halaman | `bg` | #F7F7F2 | #101820 | |
+| Latar halaman | `bg` | #FCFCFA | #101820 | |
 | Kartu | `surface` | #FFFFFF | #1C2835 | |
-| Teks | `ink`, `muted` | #192533, #526173 | #F0F3F6, #BCC8D4 | `muted` hanya keterangan, minimal 12 px |
-| Aksi utama | `primary`, `onPrimary` | #244B76, putih | #A9C8EF, #10263E | Tombol utama, tautan, pilihan aktif. Teks di atasnya selalu `onPrimary`, bukan `Colors.white` |
-| Pilihan | `primarySoft` | #E4EEF9 | #2C425C | Latar chip terpilih |
-| Garis | `control`, `line` | #6A7888, #E2E5E9 | #8592A2, #2C3846 | `control` untuk kolom isian dan tombol kedua |
-| Kartu gelap | `night`, `onNight` | #13283F, putih | sama | Hero dan kepala halaman. Sama di kedua mode |
+| Teks | `ink`, `muted` | #152334, #5A6877 | #F0F3F6, #BCC8D4 | `muted` hanya keterangan, minimal 12 px |
+| Aksi utama | `primary`, `onPrimary` | #1C4570, putih | #A9C8EF, #10263E | Tombol utama, tautan, pilihan aktif. Teks di atasnya selalu `onPrimary`, bukan `Colors.white` |
+| Pilihan | `primarySoft` | #E1ECF8 | #2C425C | Latar chip terpilih |
+| Garis | `control`, `line` | #6A7888, #E1E5E8 | #8592A2, #2C3846 | `control` untuk kolom isian dan tombol kedua |
+| Kartu gelap | `night`, `onNight` | #0D1D2E, putih | #13283F, #F0F3F6 | Hero dan kepala halaman. Sama di kedua mode |
 | Merek | `YbBrand.nightRaised`, `nightGlow`, warna bulu logo | #1E3A5C, #244B76 | sama | Chip dan panel di atas hero, logo |
 | Sorotan | `accent`, `onAccent`, `accentSoft` | #D5E88A | #D5E88A | Satu sorotan per layar |
 | Status | `success`, `warning`, `error`, `pending` + `…Soft` | | | Hanya untuk arti. Teks di atas `error` memakai `onError` |

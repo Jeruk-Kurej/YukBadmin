@@ -1,11 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show LengthLimitingTextInputFormatter;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
 import '../../../core/widgets/date_picker.dart';
 import '../../../core/widgets/discard_guard.dart';
-import '../../../core/widgets/yb_brand.dart';
+import '../../../core/widgets/court_scene.dart';
+import '../../../core/widgets/fit_text.dart' show YbFitLabel, ybNarrow;
+import '../../../core/widgets/mascot.dart' show MascotPose;
+import '../../../core/widgets/offline.dart';
+import '../../../core/widgets/yb_brand.dart' show YbCollapsingTitle;
 import '../../../core/widgets/yb_widgets.dart';
 import '../../../core/data/load_state.dart';
 import '../../manage/data/manage_models.dart'
@@ -15,10 +20,13 @@ import '../../manage/pages/venue_field.dart';
 import '../../manage/pages/manage_widgets.dart';
 import '../../manage/state/manage_providers.dart' show nowProvider;
 import '../../payment/payment.dart';
+import '../../payment/purchase_channel.dart';
 import '../../../core/data/photo_upload.dart';
-import '../../../core/widgets/photo.dart' show PhotoField, YbPhoto;
+import '../../../core/widgets/photo.dart'
+    show YbPhoto, ZoomablePhoto, changePhoto;
 import '../data/competition_models.dart';
 import '../state/competition_providers.dart';
+import '../widgets/competition_poster.dart';
 import 'category_field.dart';
 import 'competition_review.dart' show deleteCompetition;
 import '../../../core/widgets/delete_button.dart' show YbDeleteButton;
@@ -327,11 +335,13 @@ class _CompetitionFormPageState extends ConsumerState<CompetitionFormPage> {
     label: label,
     child: Semantics(
       button: true,
-      label: '$label, ${value == null ? 'belum dipilih' : shortDate(value)}',
+      label:
+          '$help, '
+          '${value == null ? 'belum dipilih' : competitionDateRange(value, value)}',
       excludeSemantics: true,
       onTap: () => _pick(help, value, set),
       child: PickerField(
-        icon: Icons.calendar_today_outlined,
+        icon: Icons.calendar_month_outlined,
         text: value == null
             ? 'Pilih tanggal'
             : competitionDateRange(value, value),
@@ -356,228 +366,458 @@ class _CompetitionFormPageState extends ConsumerState<CompetitionFormPage> {
   /// Lomba yang mau diubah belum bisa ditampilkan: gagal dimuat, masih
   /// memuat, atau memang tidak ada.
   Widget _unavailable(AsyncValue<Competition?> async) => Scaffold(
-    body: YbNightLayout(
-      header: const YbNightHeader(title: 'Ubah lomba'),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
+    body: SafeArea(
+      bottom: false,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (loadFailed(async))
-            YbEmptyState(
-              icon: Icons.cloud_off_outlined,
-              title: 'Lomba gagal dimuat',
-              message: 'Periksa koneksi internet, lalu coba lagi.',
-              actionLabel: 'Coba lagi',
-              onAction: () => ref.invalidate(competitionsProvider),
-            )
-          else if (!async.hasValue)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 48),
-              child: Center(child: YbLoading()),
-            )
-          else
-            const YbEmptyState(
-              icon: Icons.emoji_events_outlined,
-              title: 'Lomba tidak ditemukan',
-              message: 'Kembali ke daftar Lomba.',
-            ),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(20, 8, 20, 8),
+            child: YbFormHeader(title: 'Ubah lomba'),
+          ),
+          Expanded(
+            child: loadFailed(async)
+                ? YbOffline(onRetry: () => ref.invalidate(competitionsProvider))
+                : !async.hasValue
+                ? const Center(child: YbLoading())
+                : const YbCourtEmpty(
+                    title: 'Lomba tidak ditemukan',
+                    message: 'Mungkin sudah dihapus.',
+                    pose: MascotPose.jelasin,
+                  ),
+          ),
         ],
       ),
     ),
   );
 
+  Future<void> _changePoster() async {
+    final change = await changePhoto(
+      context,
+      ref,
+      title: 'Poster lomba',
+      current: _poster,
+    );
+    if (change == null || !mounted) return;
+    _edit(() {
+      _poster = change.path;
+      _posterError = null;
+    });
+  }
+
+  /// Poster dan isian yang sudah ada, seperti nanti terlihat di Info lomba.
+  Widget _preview(BuildContext context) {
+    final start = _start;
+    final end = _end;
+    final title = _title.text.trim();
+    final place = _location == null
+        ? ''
+        : [
+            _venue.text.trim(),
+            cityOf(_location!),
+          ].where((t) => t.isNotEmpty).join(', ');
+    // Lomba lama yang belum punya poster memakai poster bawaan.
+    final drawn = _poster == null && _editing && start != null && end != null;
+    final filled = _poster != null || drawn;
+    final ink = filled ? YbColors.onNight : YbColors.muted;
+    final soft = filled ? YbBrand.nightMuted : YbColors.muted;
+    final small = ybNarrow(context);
+    final size = small ? const Size(112, 162) : const Size(148, 214);
+    final radius = BorderRadius.circular(12);
+    final picture = SizedBox.fromSize(
+      size: size,
+      child: filled
+          ? ZoomablePhoto(
+              paths: [_poster],
+              label: 'Lihat poster',
+              child: ClipRRect(
+                borderRadius: radius,
+                child: drawn
+                    ? ExcludeSemantics(
+                        child: CompetitionArt(
+                          title: title,
+                          start: start,
+                          end: end,
+                        ),
+                      )
+                    : YbPhoto(
+                        path: _poster,
+                        alignment: Alignment.topCenter,
+                        fallback: ColoredBox(color: YbBrand.nightRaised),
+                      ),
+              ),
+            )
+          : Semantics(
+              button: true,
+              child: Material(
+                color: YbColors.surface,
+                shape: RoundedRectangleBorder(
+                  borderRadius: radius,
+                  side: BorderSide(
+                    color: _posterError == null
+                        ? YbColors.edge
+                        : YbColors.error,
+                    width: 1.5,
+                  ),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: _busy ? null : _changePoster,
+                  child: Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.add_photo_alternate_outlined,
+                          size: 40,
+                          color: YbColors.primary,
+                        ),
+                        const SizedBox(height: 4),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            'Tambah poster',
+                            style: YbText.display(
+                              size: 15,
+                              color: YbColors.primary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+    );
+    final when = start == null
+        ? 'Tanggal'
+        : competitionDateRange(start, end ?? start);
+    return Container(
+      color: filled ? YbColors.night : YbColors.primarySoft,
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          picture,
+          const SizedBox(width: 16),
+          Expanded(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: size.height),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  // Salinan isian di bawahnya, jadi tidak dibacakan lagi.
+                  ExcludeSemantics(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Begini di Info lomba',
+                          style: YbText.body(size: 12.5, color: soft),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          title.isEmpty ? 'Nama lomba' : title,
+                          maxLines: 4,
+                          overflow: TextOverflow.ellipsis,
+                          style: YbText.display(
+                            size: small ? 17 : 21,
+                            height: 1.2,
+                            color: ink,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            when,
+                            style: YbText.score(
+                              size: 27,
+                              color: filled && start != null
+                                  ? YbColors.accent
+                                  : ink,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          place.isEmpty ? 'Tempat lomba' : place,
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                          style: YbText.body(size: 13, color: ink),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (filled) ...[
+                    const SizedBox(height: 12),
+                    FilledButton.icon(
+                      onPressed: _busy ? null : _changePoster,
+                      style: YbButtons.onNight
+                          .merge(YbButtons.small)
+                          .merge(
+                            const ButtonStyle(
+                              padding: WidgetStatePropertyAll(
+                                EdgeInsets.symmetric(horizontal: 10),
+                              ),
+                            ),
+                          ),
+                      icon: const Icon(
+                        Icons.add_photo_alternate_outlined,
+                        size: 18,
+                      ),
+                      label: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          _poster == null ? 'Tambah poster' : 'Ganti poster',
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _page(Competition? current) {
-    final title = widget.admin ? 'Tambah lomba' : 'Promosikan lomba';
+    final title = _editing
+        ? 'Ubah lomba'
+        : widget.admin
+        ? 'Tambah lomba'
+        : 'Promosikan lomba';
+    // Rilis App Store di iOS tidak menyebut harga (lihat purchase_channel.dart).
+    final canBuy =
+        ref.watch(purchaseChannelProvider(PaymentKind.promosiLomba)) ==
+        PurchaseChannel.inApp;
+    Widget inset(List<Widget> children) => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: children,
+      ),
+    );
     // Builder: jarak bawah dibaca di bawah YbGlassBottomLayout.
     final fields = Builder(
       builder: (context) => Form(
         key: _form,
         onChanged: () => _edit(() {}),
         child: SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(16, 12, 16, ybScrollBottom(context, 20)),
+          padding: EdgeInsets.only(
+            top: 12,
+            bottom: ybScrollBottom(context, 20),
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (!_editing) ...[
+              inset([
                 YbFormHeader(
                   title: title,
-                  subtitle: widget.admin
-                      ? 'Lomba dari admin langsung tayang tanpa bayar. Isi '
-                            'penyelenggara sesuai sumber aslinya.'
-                      : 'Tim YukBadmin meninjau poster dan detailnya dulu. '
-                            'Setelah disetujui, bayar promosi '
-                            '${formatRupiah(Pricing.competitionPromo)} dan '
-                            'lombamu tayang di Info lomba dan Beranda pemain.',
-                ),
-                const SizedBox(height: 20),
-              ],
-              if (current != null) ...[
-                // Wrap: tag bisa turun ke baris berikut di layar sempit.
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Text('Status', style: YbText.label()),
-                    YbTag(
-                      current.status.label,
-                      tone: current.status == CompetitionStatus.tayang
-                          ? YbTagTone.success
-                          : YbTagTone.neutral,
-                    ),
-                    if (current.promoted) const YbTag('Promosi berbayar'),
-                  ],
-                ),
-                const SizedBox(height: 26),
-              ],
-              const FormSection(1, 'Poster dan nama', first: true),
-              LabeledField(
-                label: 'Poster lomba',
-                optional: widget.admin,
-                // Lomba dari admin langsung tayang, tidak ada pemeriksaan.
-                helper: widget.admin
-                    ? null
-                    : 'Tim memeriksa poster sebelum lomba tayang.',
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    PhotoField(
-                      path: _poster,
-                      title: 'Poster lomba',
-                      noun: 'poster',
-                      addLabel: 'Tambah poster',
-                      enabled: !_busy,
-                      onChanged: (path) => _edit(() {
-                        _poster = path;
-                        _posterError = null;
-                      }),
-                      preview: AspectRatio(
-                        aspectRatio: 3 / 4,
-                        child: YbPhoto(
-                          path: _poster,
-                          fallback: ColoredBox(color: YbColors.line),
+                  subtitle: _editing
+                      ? null
+                      : widget.admin
+                      ? 'Langsung tayang, tanpa bayar.'
+                      : canBuy
+                      ? 'Ditinjau dulu. Bayar '
+                            '${formatRupiah(Pricing.competitionPromo)} setelah '
+                            'disetujui.'
+                      : 'Ditinjau dulu sebelum tayang.',
+                  trailing: !widget.admin || current == null
+                      ? null
+                      : YbDeleteButton(
+                          tooltip: 'Hapus lomba',
+                          quiet: true,
+                          onPressed: _busy ? null : () => _delete(current),
                         ),
-                      ),
+                ),
+                if (current != null)
+                  Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: current.status.label,
+                          style: YbText.body(
+                            size: 14,
+                            weight: FontWeight.w600,
+                            color: switch (current.status) {
+                              CompetitionStatus.tayang => YbColors.success,
+                              CompetitionStatus.ditolak => YbColors.error,
+                              _ => YbColors.ink,
+                            },
+                          ),
+                        ),
+                        if (current.promoted)
+                          const TextSpan(text: ' · Promosi berbayar'),
+                      ],
                     ),
-                    if (_posterError != null) FieldError(_posterError!),
-                  ],
+                    textAlign: TextAlign.center,
+                    style: YbText.body(size: 14, color: YbColors.muted),
+                  ),
+                const SizedBox(height: 24),
+                const FormSection(1, 'Poster dan nama', first: true),
+              ]),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _preview(context),
+                  // Di dalam kolomnya sendiri, supaya isian di bawahnya tidak
+                  // bergeser lalu kehilangan pesan galatnya.
+                  if (_posterError case final error?)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                      child: FieldError(error),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              inset([
+                LabeledField(
+                  label: 'Nama lomba',
+                  child: TextFormField(
+                    autovalidateMode: AutovalidateMode.onUserInteraction,
+                    controller: _title,
+                    inputFormatters: [LengthLimitingTextInputFormatter(80)],
+                    textCapitalization: TextCapitalization.words,
+                    textInputAction: TextInputAction.next,
+                    decoration: const InputDecoration(
+                      hintText: 'Misal: Gesit Open',
+                    ),
+                    validator: (v) => _required(v, 'Isi nama lombanya.'),
+                  ),
                 ),
-              ),
-              LabeledField(
-                label: 'Nama lomba',
-                child: TextFormField(
-                  autovalidateMode: AutovalidateMode.onUserInteraction,
-                  controller: _title,
-                  maxLength: 80,
-                  textCapitalization: TextCapitalization.words,
-                  textInputAction: TextInputAction.next,
-                  validator: (v) => _required(v, 'Isi nama lombanya.'),
+                LabeledField(
+                  label: 'Penyelenggara',
+                  child: TextFormField(
+                    autovalidateMode: AutovalidateMode.onUserInteraction,
+                    controller: _organizer,
+                    inputFormatters: [LengthLimitingTextInputFormatter(80)],
+                    textCapitalization: TextCapitalization.words,
+                    textInputAction: TextInputAction.next,
+                    decoration: const InputDecoration(
+                      hintText: 'Misal: Panitia Gesit Open',
+                    ),
+                    validator: (v) =>
+                        _required(v, 'Isi nama penyelenggara atau panitia.'),
+                  ),
                 ),
-              ),
-              LabeledField(
-                label: 'Penyelenggara',
-                child: TextFormField(
-                  autovalidateMode: AutovalidateMode.onUserInteraction,
-                  controller: _organizer,
-                  maxLength: 80,
-                  textCapitalization: TextCapitalization.words,
-                  textInputAction: TextInputAction.next,
-                  validator: (v) =>
-                      _required(v, 'Isi nama penyelenggara atau panitia.'),
+                const FormSection(2, 'Tempat dan tanggal'),
+                LabeledField(
+                  label: 'Tempat lomba',
+                  child: VenueField(
+                    name: _venue,
+                    location: _location,
+                    searchError: 'Cari tempat lombanya atau tempel link Google Maps, lalu pilih hasilnya.',
+                    accept: (v) => cityOf(v).isEmpty
+                        ? 'Kotanya belum ketemu. Coba tambahkan nama kotanya.'
+                        : null,
+                    onNameChanged: () => setState(() {}),
+                    onChanged: (v) => setState(() => _location = v),
+                  ),
                 ),
-              ),
-              const FormSection(2, 'Tempat dan tanggal'),
-              LabeledField(
-                label: 'Tempat lomba',
-                child: VenueField(
-                  name: _venue,
-                  location: _location,
-                  searchError: 'Cari tempat lombanya atau tempel link Google Maps, lalu pilih hasilnya.',
-                  accept: (v) => cityOf(v).isEmpty
-                      ? 'Kotanya belum ketemu. Coba tambahkan nama kotanya.'
-                      : null,
-                  onNameChanged: () => setState(() {}),
-                  onChanged: (v) => setState(() => _location = v),
+                () {
+                  final first = _dateField(
+                    'Mulai',
+                    _start,
+                    'Tanggal mulai',
+                    (d) => _start = d,
+                  );
+                  final last = _dateField(
+                    'Selesai',
+                    _end,
+                    'Tanggal selesai',
+                    (d) => _end = d,
+                  );
+                  // Di layar sempit tanggalnya patah kalau berdampingan.
+                  return ybNarrow(context)
+                      ? Column(children: [first, last])
+                      : Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(child: first),
+                            const SizedBox(width: 12),
+                            Expanded(child: last),
+                          ],
+                        );
+                }(),
+                _dateField(
+                  'Batas pendaftaran',
+                  _deadline,
+                  'Batas pendaftaran',
+                  (d) => _deadline = d,
                 ),
-              ),
-              _dateField(
-                'Tanggal mulai',
-                _start,
-                'Tanggal mulai',
-                (d) => _start = d,
-              ),
-              _dateField(
-                'Tanggal selesai',
-                _end,
-                'Tanggal selesai',
-                (d) => _end = d,
-              ),
-              _dateField(
-                'Batas pendaftaran',
-                _deadline,
-                'Batas pendaftaran',
-                (d) => _deadline = d,
-              ),
-              if (_dateError != null) ...[
-                FieldError(_dateError!),
-                const SizedBox(height: 16),
-              ],
-              const FormSection(3, 'Kategori dan biaya'),
-              LabeledField(
-                label: 'Kategori',
-                helper: 'Usia dan level bisa beda di tiap kategori.',
-                child: CategoryField(
+                if (_dateError != null) ...[
+                  FieldError(_dateError!),
+                  const SizedBox(height: 16),
+                ],
+                const FormSection(3, 'Kategori dan biaya'),
+                CategoryField(
                   categories: _categories,
                   onChanged: (v) => _edit(() {
                     _categories = v;
                     _categoryError = null;
                   }),
                 ),
-              ),
-              if (_categoryError != null) ...[
-                FieldError(_categoryError!),
+                Text(
+                  'Usia dan level bisa beda per kategori.',
+                  style: YbText.label(),
+                ),
                 const SizedBox(height: 16),
-              ],
-              LabeledField(
-                label: 'Biaya pendaftaran',
-                child: TextFormField(
-                  autovalidateMode: AutovalidateMode.onUserInteraction,
-                  controller: _fee,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [RupiahInputFormatter()],
-                  decoration: rupiahDecoration(hint: 'Kosongkan kalau gratis'),
+                if (_categoryError != null) ...[
+                  FieldError(_categoryError!),
+                  const SizedBox(height: 16),
+                ],
+                LabeledField(
+                  label: 'Biaya pendaftaran',
+                  child: TextFormField(
+                    autovalidateMode: AutovalidateMode.onUserInteraction,
+                    controller: _fee,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [RupiahInputFormatter()],
+                    decoration: rupiahDecoration(
+                      hint: 'Kosongkan kalau gratis',
+                    ),
+                  ),
                 ),
-              ),
-              const FormSection(4, 'Cara mendaftar'),
-              LabeledField(
-                label: 'WhatsApp penyelenggara',
-                helper: 'Pemain menghubungi nomor ini untuk mendaftar.',
-                child: TextFormField(
-                  autovalidateMode: AutovalidateMode.onUserInteraction,
-                  controller: _whatsapp,
-                  keyboardType: TextInputType.phone,
-                  autofillHints: const [AutofillHints.telephoneNumber],
-                  validator: (v) => normalizeWhatsapp(v ?? '') == null
-                      ? 'Isi nomor WhatsApp yang aktif, misalnya 0812 3456 7890.'
-                      : null,
+                const FormSection(4, 'Cara mendaftar'),
+                LabeledField(
+                  label: 'WhatsApp penyelenggara',
+                  child: TextFormField(
+                    autovalidateMode: AutovalidateMode.onUserInteraction,
+                    controller: _whatsapp,
+                    keyboardType: TextInputType.phone,
+                    autofillHints: const [AutofillHints.telephoneNumber],
+                    decoration: const InputDecoration(
+                      hintText: 'Misal: 0812 3456 7890',
+                    ),
+                    validator: (v) => normalizeWhatsapp(v ?? '') == null
+                        ? 'Isi nomor WhatsApp yang aktif, misalnya 0812 3456 7890.'
+                        : null,
+                  ),
                 ),
-              ),
-              LabeledField(
-                label: 'Tautan pendaftaran',
-                optional: true,
-                child: TextFormField(
-                  autovalidateMode: AutovalidateMode.onUserInteraction,
-                  controller: _url,
-                  keyboardType: TextInputType.url,
-                  autocorrect: false,
-                  validator: (v) {
-                    final text = (v ?? '').trim();
-                    if (text.isEmpty) return null;
-                    return webUri(text) == null
-                        ? 'Tautan tidak sah. Salin alamat lengkap dari peramban.'
-                        : null;
-                  },
+                LabeledField(
+                  label: 'Tautan pendaftaran',
+                  optional: true,
+                  child: TextFormField(
+                    autovalidateMode: AutovalidateMode.onUserInteraction,
+                    controller: _url,
+                    keyboardType: TextInputType.url,
+                    autocorrect: false,
+                    validator: (v) {
+                      final text = (v ?? '').trim();
+                      if (text.isEmpty) return null;
+                      return webUri(text) == null
+                          ? 'Tautan tidak sah. Salin alamat lengkap dari peramban.'
+                          : null;
+                    },
+                  ),
                 ),
-              ),
+              ]),
             ],
           ),
         ),
@@ -589,12 +829,13 @@ class _CompetitionFormPageState extends ConsumerState<CompetitionFormPage> {
         (current.status == CompetitionStatus.tayang ||
             current.status == CompetitionStatus.diturunkan);
     final bar = BottomActionBar(
+      form: true,
       children: [
         if (canToggle) ...[
           Expanded(
             child: OutlinedButton(
               onPressed: _busy ? null : () => _toggle(current),
-              child: Text(
+              child: YbFitLabel(
                 current.status == CompetitionStatus.tayang
                     ? 'Turunkan'
                     : 'Tayangkan lagi',
@@ -610,7 +851,7 @@ class _CompetitionFormPageState extends ConsumerState<CompetitionFormPage> {
               _editing
                   ? (!widget.admin &&
                             _original?.status == CompetitionStatus.ditolak
-                        ? 'Ajukan ulang'
+                        ? 'Ajukan lagi'
                         : 'Simpan')
                   : widget.admin
                   ? 'Tayangkan'
@@ -621,29 +862,15 @@ class _CompetitionFormPageState extends ConsumerState<CompetitionFormPage> {
       ],
     );
 
-    final content = SafeArea(
-      bottom: false,
-      child: YbGlassBottomLayout(body: fields, bar: bar),
-    );
-
     return Scaffold(
-      body: _editing
-          ? YbNightLayout(
-              header: YbNightHeader(
-                title: 'Ubah lomba',
-                trailing: !widget.admin || current == null
-                    ? null
-                    : YbNightIconButton(
-                        icon: YbDeleteButton.icon,
-                        tooltip: 'Hapus lomba',
-                        onPressed: () {
-                          if (!_busy) _delete(current);
-                        },
-                      ),
-              ),
-              body: content,
-            )
-          : YbCollapsingTitle(title: title, back: true, child: content),
+      body: YbCollapsingTitle(
+        title: title,
+        back: true,
+        child: SafeArea(
+          bottom: false,
+          child: YbGlassBottomLayout(body: fields, bar: bar),
+        ),
+      ),
     );
   }
 }

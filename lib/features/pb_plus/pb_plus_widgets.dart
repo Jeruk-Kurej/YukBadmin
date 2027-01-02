@@ -168,7 +168,7 @@ class _AlwaysHint extends StatelessWidget {
       color: YbColors.errorSoft,
       borderRadius: BorderRadius.circular(YbRadius.lg),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -253,13 +253,17 @@ Future<bool> ensureCanAddMembers(BuildContext context, WidgetRef ref) async {
 
 /// Menawarkan pengingat lewat app di tempat PB Gratis menagih iuran.
 class AutoReminderRow extends StatelessWidget {
-  const AutoReminderRow({super.key});
+  const AutoReminderRow({super.key, this.flat = false});
+
+  /// Lihat [YbListRow.flat].
+  final bool flat;
 
   @override
   Widget build(BuildContext context) => PlusListRow(
-    icon: Icons.notifications_active_outlined,
+    flat: flat,
+    icon: Icons.notifications_none_rounded,
     title: 'Pengingat otomatis',
-    subtitle: 'Notifikasi ke HP member sampai lunas',
+    subtitle: 'Sampai iurannya lunas',
     onTap: () => context.push('/kelola/pengingat-otomatis'),
   );
 }
@@ -273,6 +277,7 @@ class PlusListRow extends ConsumerWidget {
     required this.title,
     required this.subtitle,
     required this.onTap,
+    this.flat = false,
   });
 
   final IconData icon;
@@ -280,9 +285,33 @@ class PlusListRow extends ConsumerWidget {
   final String subtitle;
   final VoidCallback onTap;
 
+  /// Lihat [YbListRow.flat]. Labelnya jadi tulisan hijau tanpa panah.
+  final bool flat;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final free = ref.watch(pbPlusStatusProvider).value?.plus == false;
+    if (flat) {
+      return YbListRow(
+        flat: true,
+        icon: icon,
+        title: title,
+        subtitle: subtitle,
+        subtitleMaxLines: null,
+        onTap: onTap,
+        chevron: !free,
+        tag: free
+            ? Text(
+                'PB Plus',
+                style: YbText.body(
+                  size: 13,
+                  weight: FontWeight.w700,
+                  color: YbColors.success,
+                ),
+              )
+            : null,
+      );
+    }
     return YbListRow(
       icon: icon,
       title: title,

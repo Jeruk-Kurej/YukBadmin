@@ -18,6 +18,9 @@ Future<T?> showYbHalfSheet<T>(
   BuildContext context, {
   required Widget Function(BuildContext context, ScrollController controller)
   builder,
+
+  /// Tinggi saat baru terbuka, bagian dari layar.
+  double open = _open,
 }) => showModalBottomSheet<T>(
   context: context,
   isScrollControlled: true,
@@ -26,17 +29,80 @@ Future<T?> showYbHalfSheet<T>(
   showDragHandle: true,
   builder: (context) => DraggableScrollableSheet(
     expand: false,
-    initialChildSize: _open,
+    initialChildSize: open,
     minChildSize: 0.3,
     maxChildSize: 0.92,
     snap: true,
-    snapSizes: const [_open],
+    snapSizes: [open],
     builder: (context, controller) => SafeArea(
       top: false,
       child: _FadingEnd(child: builder(context, controller)),
     ),
   ),
 );
+
+/// Garis pegangan untuk lembar yang tidak bisa ditarik turun, misalnya formulir
+/// yang bertanya dulu sebelum ditutup.
+class YbSheetHandle extends StatelessWidget {
+  const YbSheetHandle({super.key});
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Container(
+      width: 40,
+      height: 4,
+      margin: const EdgeInsets.only(top: 10, bottom: 8),
+      decoration: BoxDecoration(
+        color: YbColors.edge,
+        borderRadius: BorderRadius.circular(YbRadius.pill),
+      ),
+    ),
+  );
+}
+
+/// Judul lembar di bawah garis pegangannya: judul, keterangan kalau ada, dan
+/// tombol tutup.
+class YbSheetTitle extends StatelessWidget {
+  const YbSheetTitle(this.title, {super.key, this.subtitle, this.leading});
+
+  final String title;
+  final String? subtitle;
+  final Widget? leading;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      if (leading != null) ...[leading!, const SizedBox(width: 12)],
+      Expanded(
+        child: Padding(
+          padding: const EdgeInsets.only(top: 7, bottom: 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Semantics(
+                header: true,
+                child: Text(title, style: YbText.display(size: 21)),
+              ),
+              if (subtitle case final subtitle?) ...[
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: YbText.body(size: 14, color: YbColors.muted),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+      IconButton(
+        tooltip: 'Tutup',
+        onPressed: () => Navigator.of(context).maybePop(),
+        icon: Icon(Icons.close_rounded, color: YbColors.ink, size: 24),
+      ),
+    ],
+  );
+}
 
 /// Tepi bawah isi lembar menipis selama di bawahnya masih ada lanjutan. Tanpa
 /// ini, isi yang kebetulan terpotong pas di antara dua baris terlihat seperti
@@ -73,10 +139,7 @@ class _FadingEndState extends State<_FadingEnd> {
         child: NotificationListener<ScrollUpdateNotification>(
           onNotification: (n) => _follow(n.metrics),
           child: CustomPaint(
-            foregroundPainter: YbSheetFade(
-              below: _below,
-              color: YbColors.surface,
-            ),
+            foregroundPainter: YbSheetFade(below: _below, color: YbColors.bg),
             child: widget.child,
           ),
         ),

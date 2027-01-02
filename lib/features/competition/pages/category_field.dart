@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../app/platform.dart' show ybMinTap;
 import '../../../app/theme.dart';
 import '../../../core/widgets/delete_button.dart';
 import '../../../core/widgets/discard_guard.dart';
@@ -75,13 +76,21 @@ class CategoryField extends StatelessWidget {
               ),
           ],
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 4),
       ],
-      OutlinedButton.icon(
-        style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-        onPressed: () => _open(context),
-        icon: const Icon(Icons.add_rounded, size: 20),
-        label: const Text('Tambah kategori'),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          onPressed: () => _open(context),
+          style: TextButton.styleFrom(
+            foregroundColor: YbColors.primary,
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            minimumSize: Size(48, ybMinTap),
+            textStyle: YbText.body(size: 15, weight: FontWeight.w600),
+          ),
+          icon: const Icon(Icons.add_rounded, size: 19),
+          label: const Text('Tambah kategori'),
+        ),
       ),
     ],
   );
@@ -224,9 +233,9 @@ class _CategorySheetState extends State<_CategorySheet> {
       child: SafeArea(
         child: SingleChildScrollView(
           padding: EdgeInsets.fromLTRB(
-            16,
+            20,
             12,
-            16,
+            20,
             12 + MediaQuery.viewInsetsOf(context).bottom,
           ),
           child: Column(

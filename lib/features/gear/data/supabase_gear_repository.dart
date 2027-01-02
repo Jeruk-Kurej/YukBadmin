@@ -44,6 +44,9 @@ Shop shopFromRow(Map<String, dynamic> r) => Shop(
   hidden: (r['hidden'] as bool?) ?? false,
   status: ShopStatus.fromDb(r['status'] as String?),
   reviewNote: r['review_note'] as String?,
+  reviewedAt: r['reviewed_at'] == null
+      ? null
+      : DateTime.parse(r['reviewed_at'] as String).toLocal(),
   maxProducts: (r['max_products'] as int?) ?? 25,
   planRequest: shopPlanRequestFrom(r['plan_request']),
   planRequestNote: r['plan_request_note'] as String?,
@@ -53,6 +56,9 @@ Shop shopFromRow(Map<String, dynamic> r) => Shop(
   deleteAt: r['delete_at'] == null
       ? null
       : DateTime.parse(r['delete_at'] as String).toLocal(),
+  createdAt: r['created_at'] == null
+      ? null
+      : DateTime.parse(r['created_at'] as String).toLocal(),
 );
 
 Product productFromRow(Map<String, dynamic> r) {

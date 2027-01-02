@@ -10,6 +10,9 @@ enum YbPullDownStyle {
 
   /// Tombol pil kecil, misalnya pemilih bulan di atas daftar.
   pill,
+
+  /// Pil limau di atas foto atau biru malam.
+  accent,
 }
 
 /// Gaya menu pull-down bersama: kartu membulat dengan bayangan, tanpa
@@ -67,7 +70,7 @@ class YbPullDown<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final label = _label;
-    final pill = style == YbPullDownStyle.pill;
+    final pill = style != YbPullDownStyle.field;
     // Gaya kolom: menu selebar kolomnya, supaya tidak tampak terpotong.
     return LayoutBuilder(
       builder: (context, constraints) => _menu(
@@ -117,6 +120,7 @@ class YbPullDown<T> extends StatelessWidget {
       builder: (context, controller, _) {
         void toggle() =>
             controller.isOpen ? controller.close() : controller.open();
+        if (style == YbPullDownStyle.accent) return _accent(label, toggle);
         final text = Text(
           label ?? placeholder,
           maxLines: 1,
@@ -175,4 +179,54 @@ class YbPullDown<T> extends StatelessWidget {
       },
     );
   }
+
+  Widget _accent(String? label, VoidCallback toggle) => Semantics(
+    button: true,
+    label: [?semanticLabel, label ?? placeholder].join(', '),
+    excludeSemantics: true,
+    onTap: toggle,
+    // Pilnya 34, bidang sentuhnya tetap setinggi tombol lain.
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: toggle,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: ybMinTap),
+        child: Center(
+          widthFactor: 1,
+          heightFactor: 1,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 34),
+            padding: const EdgeInsets.fromLTRB(14, 4, 8, 4),
+            decoration: ShapeDecoration(
+              color: YbColors.accent,
+              shape: const StadiumBorder(),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    label ?? placeholder,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: YbText.body(
+                      size: 13,
+                      weight: FontWeight.w600,
+                      color: YbColors.onAccent,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Icon(
+                  Icons.arrow_drop_down_rounded,
+                  size: 20,
+                  color: YbColors.onAccent,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 }

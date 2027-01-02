@@ -1,3 +1,4 @@
+import '../../manage/data/manage_models.dart' show monthNames;
 import '../../pb/data/pb_models.dart' show Level;
 
 /// Status lomba di YukBadmin. "Selesai" tidak disimpan; dihitung dari
@@ -331,6 +332,37 @@ List<CompetitionCategory> splitCompetitionCategories(String text) => [
     if (part.trim().isNotEmpty) CompetitionCategory.parse(part),
 ];
 
+/// Kategori baku tanpa batas usia dan level, diringkas per jenisnya: nama,
+/// siapa saja, dan jumlah pemain per sisi. Null kalau ada yang dibatasi atau
+/// ditulis sendiri; kategorinya ditulis satu per satu.
+List<(String, String, int)>? groupCompetitionCategories(
+  List<CompetitionCategory> categories,
+) {
+  if (categories.isEmpty ||
+      categories.any(
+        (c) =>
+            c.limits.isNotEmpty || !competitionCategoryOptions.contains(c.name),
+      )) {
+    return null;
+  }
+  final kinds = <String, List<String>>{};
+  for (final c in categories) {
+    final [kind, ...who] = c.name.split(' ');
+    kinds.putIfAbsent(kind, () => []).addAll(who);
+  }
+  return [
+    for (final MapEntry(key: kind, value: who) in kinds.entries)
+      (
+        kind,
+        switch (who.length == 2 ? who.join(' dan ') : who.join(', ')) {
+          '' => '',
+          final text => text[0].toUpperCase() + text.substring(1),
+        },
+        playersPerSide(kind)!,
+      ),
+  ];
+}
+
 /// Jumlah pemain di tiap sisi lapangan, dibaca dari nama kategorinya. Null
 /// kalau namanya tidak menyebutkannya (misalnya "Veteran 40+").
 int? playersPerSide(String event) {
@@ -414,6 +446,26 @@ String competitionDateRange(DateTime start, DateTime end) {
     return start.day == end.day ? full(start) : '${start.day}–${full(end)}';
   }
   return '${full(start)} – ${full(end)}';
+}
+
+/// Hari lombanya untuk tulisan besar: "18–19 Januari", atau "31 Okt–4 Nov"
+/// kalau lintas bulan. [long]: nama bulannya selalu penuh.
+String competitionDays(
+  DateTime start,
+  DateTime end, {
+  bool year = false,
+  bool long = false,
+}) {
+  final sameYear = start.year == end.year;
+  final sameMonth = sameYear && start.month == end.month;
+  String day(DateTime d, {required bool withYear}) {
+    final names = sameMonth || long ? monthNames : _monthShort;
+    return '${d.day} ${names[d.month - 1]}${withYear ? ' ${d.year}' : ''}';
+  }
+
+  final last = day(end, withYear: year || !sameYear);
+  if (sameMonth) return start.day == end.day ? last : '${start.day}–$last';
+  return '${day(start, withYear: !sameYear)}–$last';
 }
 
 /// "12 Des"

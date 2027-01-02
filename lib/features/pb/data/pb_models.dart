@@ -14,6 +14,18 @@ enum Level {
   final String label;
 }
 
+/// Beberapa level sebagai satu tulisan: "D sampai C" kalau bersambung, "F, D"
+/// kalau tidak.
+String levelsLabel(Set<Level> levels) {
+  if (levels.isEmpty) return 'Semua level';
+  final sorted = levels.toList()..sort((a, b) => a.index - b.index);
+  final (first, last) = (sorted.first, sorted.last);
+  if (sorted.length == 1) return 'Level ${first.label}';
+  return last.index - first.index == sorted.length - 1
+      ? '${first.label} sampai ${last.label}'
+      : sorted.map((l) => l.label).join(', ');
+}
+
 /// Yang bisa sudah termasuk dalam iuran per sesi. Pelatih diatur sendiri lewat
 /// [Pb.coachFee].
 enum FeeItem {
@@ -36,6 +48,7 @@ enum MemberType {
 enum DayPart {
   pagi('Pagi'),
   siang('Siang'),
+  sore('Sore'),
   malam('Malam');
 
   const DayPart(this.label);
@@ -63,6 +76,21 @@ const dayShort = {
   7: 'Min',
 };
 
+/// "Rabu dan Sabtu". Empat hari atau lebih disingkat: "Sen, Sel, Rab, dan Kam".
+String dayList(Iterable<int> days) {
+  final sorted = days.toSet().toList()..sort();
+  if (sorted.length == 7) return 'Setiap hari';
+  final names = [
+    for (final d in sorted) (sorted.length > 3 ? dayShort : dayNames)[d]!,
+  ];
+  return switch (names) {
+    [] => '',
+    [final one] => one,
+    [final a, final b] => '$a dan $b',
+    _ => '${names.take(names.length - 1).join(', ')}, dan ${names.last}',
+  };
+}
+
 class PbSession {
   const PbSession({
     required this.weekday,
@@ -88,8 +116,10 @@ class PbSession {
 
   DayPart get dayPart => startHour < 11
       ? DayPart.pagi
-      : startHour < 17
+      : startHour < 15
       ? DayPart.siang
+      : startHour < 18
+      ? DayPart.sore
       : DayPart.malam;
 
   bool get isWeekend => weekday >= 6;
@@ -392,5 +422,18 @@ class PlayerPreferences {
     if (pb.acceptsLevel(playLevel)) score += 2;
     if (pb.sessions.any((s) => weekdays.contains(s.weekday))) score += 2;
     return score;
+  }
+
+  /// Yang cocok antara pemain dan PB ini, atau null. Level yang belum diisi
+  /// tidak dianggap cocok.
+  String? matchLabel(Pb pb) {
+    final byLevel = level != null && pb.acceptsLevel(level!);
+    final byDay = pb.sessions.any((s) => weekdays.contains(s.weekday));
+    return switch ((byLevel, byDay)) {
+      (true, true) => 'Level dan harimu cocok',
+      (true, false) => 'Levelmu cocok',
+      (false, true) => 'Harimu cocok',
+      _ => null,
+    };
   }
 }

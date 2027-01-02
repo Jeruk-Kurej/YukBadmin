@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../app/theme.dart';
+import '../../../core/widgets/racket_paint.dart';
 import '../data/gear_models.dart';
 
 /// Gambar sederhana per kategori, dipakai selama produk belum punya foto.
@@ -16,8 +17,30 @@ class ProductArt extends StatelessWidget {
     YbBrand.featherBlue,
   ];
 
+  /// Warna rangka raket: biru, limau, merah.
+  static const _rackets = [
+    Color(0xFF2F6DB5),
+    Color(0xFFD5E88A),
+    Color(0xFFB5342F),
+  ];
+
   @override
   Widget build(BuildContext context) {
+    if (category == GearCategory.raket) {
+      return ExcludeSemantics(
+        child: RepaintBoundary(
+          child: LayoutBuilder(
+            builder: (context, box) => CustomPaint(
+              painter: YbRacketPainter(
+                color: _rackets[seed % _rackets.length],
+                close: box.maxWidth < 250,
+              ),
+              child: const SizedBox.expand(),
+            ),
+          ),
+        ),
+      );
+    }
     return ExcludeSemantics(
       child: ColoredBox(
         color: YbColors.isDark ? YbColors.line : YbColors.primarySoft,
@@ -49,39 +72,8 @@ class _ArtPainter extends CustomPainter {
 
     switch (category) {
       case GearCategory.raket:
-        canvas.save();
-        canvas.translate(c.dx, c.dy);
-        canvas.rotate(-0.5);
-        final head = Rect.fromCenter(
-          center: Offset(0, -s * 0.17),
-          width: s * 0.3,
-          height: s * 0.4,
-        );
-        canvas.drawOval(head, Paint()..color = Colors.white);
-        final strings = Paint()
-          ..color = YbColors.line
-          ..strokeWidth = s * 0.008;
-        for (var i = -2; i <= 2; i++) {
-          canvas.drawLine(
-            Offset(i * s * 0.05, head.top + s * 0.04),
-            Offset(i * s * 0.05, head.bottom - s * 0.04),
-            strings,
-          );
-        }
-        canvas.drawOval(head, ink..color = accent);
-        canvas.drawLine(
-          Offset(0, head.bottom),
-          Offset(0, s * 0.3),
-          ink..color = YbColors.ink,
-        );
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(
-            Rect.fromLTWH(-s * 0.025, s * 0.2, s * 0.05, s * 0.16),
-            Radius.circular(s * 0.02),
-          ),
-          Paint()..color = YbColors.ink,
-        );
-        canvas.restore();
+        // Digambar [YbRacketPainter].
+        break;
       case GearCategory.sepatu:
         final w = s * 0.62;
         final left = c.dx - w / 2;
@@ -131,23 +123,46 @@ class _ArtPainter extends CustomPainter {
             ..strokeWidth = s * 0.01,
         );
       case GearCategory.grip:
-        final roll = Rect.fromCenter(
-          center: c,
-          width: s * 0.5,
-          height: s * 0.26,
-        );
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(roll, Radius.circular(s * 0.13)),
-          Paint()..color = YbColors.ink,
-        );
-        canvas.drawOval(
-          Rect.fromCenter(
-            center: Offset(roll.right - s * 0.06, c.dy),
-            width: s * 0.12,
-            height: s * 0.26,
-          ),
-          fill,
-        );
+        // Gagang miring yang baru dibalut, dengan pita limau di ujungnya.
+        canvas
+          ..save()
+          ..clipRect(Offset.zero & size)
+          ..translate(c.dx, c.dy)
+          ..rotate(-0.38);
+        final bar = Rect.fromLTRB(-size.width, -s * 0.17, s * 0.5, s * 0.17);
+        canvas
+          ..drawRRect(
+            RRect.fromRectAndRadius(bar, Radius.circular(s * 0.05)),
+            Paint()
+              ..shader = const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                stops: [0, 0.3, 1],
+                colors: [
+                  Color(0xFF1B242E),
+                  Color(0xFF55636F),
+                  Color(0xFF0B1118),
+                ],
+              ).createShader(bar),
+          )
+          ..drawRRect(
+            RRect.fromRectAndRadius(
+              Rect.fromLTRB(s * 0.4, -s * 0.18, s * 0.53, s * 0.18),
+              Radius.circular(s * 0.03),
+            ),
+            Paint()..color = YbPalette.light.accent,
+          );
+        final wrap = Paint()
+          ..color = const Color(0xFF0A0F14)
+          ..strokeWidth = s * 0.014;
+        for (var x = s * 0.34; x > -size.width; x -= s * 0.11) {
+          canvas.drawLine(
+            Offset(x - s * 0.08, -s * 0.17),
+            Offset(x, s * 0.17),
+            wrap,
+          );
+        }
+        canvas.restore();
       case GearCategory.shuttlecock:
         // Kepala gabus di bawah, bulu melebar ke atas.
         final cork = Offset(c.dx, c.dy + s * 0.18);

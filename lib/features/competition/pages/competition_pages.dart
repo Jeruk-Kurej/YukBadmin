@@ -4,22 +4,24 @@ import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../app/theme.dart';
+import '../../../core/widgets/fit_text.dart' show YbFitLabel;
+import '../../../core/widgets/court_scene.dart';
+import '../../../core/widgets/date_chip.dart';
+import '../../../core/widgets/mascot.dart' show MascotPose;
+import '../../../core/widgets/offline.dart';
 import '../../../core/widgets/yb_brand.dart'
-    show
-        YbCollapsingTitle,
-        YbNightBar,
-        YbNightHeader,
-        YbNightLayout,
-        YbSheetHeader;
+    show YbCollapsingTitle, YbNightBar, YbSheetHeader;
 import '../../../core/widgets/yb_widgets.dart';
 import '../../admin/state/admin_providers.dart';
 import '../../manage/pages/manage_widgets.dart'
     show
         BottomActionBar,
         YbGlassBottomLayout,
+        YbStepNumber,
         openExternal,
         openWhatsApp,
         webUri;
+import '../../manage/data/manage_models.dart' show formatLongDate;
 import '../../manage/state/manage_providers.dart' show nowProvider;
 import '../../payment/payment.dart';
 import '../../payment/purchase_channel.dart';
@@ -28,7 +30,7 @@ import '../../payment/pending_payments.dart';
 import '../data/competition_models.dart';
 import '../state/competition_providers.dart';
 import '../widgets/competition_board.dart';
-import '../widgets/competition_card.dart';
+import '../widgets/competition_feed.dart';
 import 'competition_review.dart';
 import '../../auth/guest_gate.dart';
 
@@ -80,7 +82,58 @@ class CompetitionStatusTag extends ConsumerWidget {
       plain ? YbStatusText(text, tone: tone) : YbTag(text, tone: tone);
 }
 
-/// Semua lomba yang tayang, terdekat dulu, dan ajakan mempromosikan lomba.
+/// Kerangka Info lomba dan Lombaku: kepala biru malam yang ikut tergulir, lalu
+/// isinya selebar layar.
+class _CompetitionScaffold extends StatelessWidget {
+  const _CompetitionScaffold({
+    required this.title,
+    required this.children,
+    this.bar,
+    this.fill,
+  });
+
+  final String title;
+  final List<Widget> children;
+  final Widget? bar;
+
+  /// Pengganti [children] yang memenuhi sisa layar, misalnya internet terputus.
+  final Widget? fill;
+
+  @override
+  Widget build(BuildContext context) {
+    final header = YbSheetHeader(child: YbNightBar(title: title));
+    return Scaffold(
+      body: fill != null
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                header,
+                Expanded(child: fill!),
+              ],
+            )
+          : YbCollapsingTitle(
+              title: title,
+              back: true,
+              child: YbGlassBottomLayout(
+                bar: bar,
+                // Builder: jarak bawah dibaca di bawah YbGlassBottomLayout.
+                body: Builder(
+                  builder: (context) => SingleChildScrollView(
+                    padding: EdgeInsets.only(bottom: ybScrollBottom(context)),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [header, ...children],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+    );
+  }
+}
+
+/// Semua lomba yang tayang, terdekat dulu, ajakan mempromosikan lomba, lalu
+/// yang sudah selesai.
 class CompetitionListPage extends ConsumerWidget {
   const CompetitionListPage({super.key});
 
@@ -88,55 +141,67 @@ class CompetitionListPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(publicCompetitionsProvider);
     final list = async.value ?? const <Competition>[];
-    return Scaffold(
-      body: YbNightLayout(
-        header: const YbNightHeader(
-          title: 'Info lomba',
-          bottom: Text('Lomba terdekat tampil paling atas.'),
+    final finished = ref.watch(finishedCompetitionsProvider);
+    // Rilis App Store di iOS tidak menyebut harga (lihat purchase_channel.dart).
+    final canBuy =
+        ref.watch(purchaseChannelProvider(PaymentKind.promosiLomba)) ==
+        PurchaseChannel.inApp;
+    final promote = YbGroup(
+      children: [
+        YbListRow(
+          icon: Icons.campaign_outlined,
+          title: 'Promosikan lombamu',
+          subtitle: canBuy
+              ? '${formatRupiah(Pricing.competitionPromo)} sekali bayar'
+              : 'Tampil di Beranda pemain',
+          onTap: () => context.push('/lombaku'),
         ),
-        body: SafeArea(
-          bottom: false,
-          child: ListView(
-            padding: EdgeInsets.fromLTRB(16, 0, 16, ybScrollBottom(context)),
+      ],
+    );
+    return _CompetitionScaffold(
+      title: 'Info lomba',
+      fill: async.isLoading && !async.hasValue
+          ? const Center(child: YbLoading())
+          : async.hasError && !async.hasValue
+          ? YbOffline(onRetry: () => ref.invalidate(competitionsProvider))
+          : null,
+      children: [
+        if (list.isEmpty)
+          const YbCourtEmpty(
+            title: 'Belum ada lomba',
+            message: 'Lomba yang akan datang muncul di sini.',
+            pose: MascotPose.jelasin,
+          )
+        else ...[
+          CompetitionLead(competition: list.first),
+          const YbNetStrip(),
+          for (final c in list.skip(1)) ...[
+            CompetitionRow(competition: c),
+            Divider(height: 1, indent: 20, endIndent: 20, color: YbColors.line),
+          ],
+          const SizedBox(height: 16),
+        ],
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (async.isLoading && !async.hasValue)
-                const YbListSkeleton(itemHeight: 120)
-              else if (async.hasError && !async.hasValue)
-                YbEmptyState(
-                  icon: Icons.cloud_off_outlined,
-                  title: 'Info lomba gagal dimuat',
-                  message: 'Periksa koneksi internet, lalu coba lagi.',
-                  actionLabel: 'Coba lagi',
-                  onAction: () => ref.invalidate(competitionsProvider),
-                )
-              else if (list.isEmpty)
-                const YbEmptyState(
-                  icon: Icons.emoji_events_outlined,
-                  title: 'Belum ada lomba',
-                  message: 'Lomba yang akan datang muncul di sini.',
-                )
-              else
-                for (final (i, c) in list.indexed) ...[
-                  if (i > 0) const SizedBox(height: 12),
-                  CompetitionCard(competition: c),
-                ],
-              const SizedBox(height: 24),
-              YbGroup(
-                children: [
-                  YbListRow(
-                    icon: Icons.campaign_outlined,
-                    title: 'Promosikan lombamu',
-                    subtitle:
-                        'Tampil di Beranda pemain, '
-                        '${formatRupiah(Pricing.competitionPromo)} sekali bayar',
-                    onTap: () => context.push('/lombaku'),
-                  ),
-                ],
-              ),
+              promote,
+              if (finished.isNotEmpty) ...[
+                const SizedBox(height: 24),
+                const YbSectionTitle('Sudah selesai'),
+                const SizedBox(height: 12),
+                YbGroup(
+                  children: [
+                    for (final c in finished)
+                      FinishedCompetitionRow(competition: c),
+                  ],
+                ),
+              ],
             ],
           ),
         ),
-      ),
+      ],
     );
   }
 }
@@ -200,6 +265,22 @@ class CompetitionDetailPage extends ConsumerWidget {
   /// Tombol di bawah layar. Pendaftaran lewat situs didahulukan selama masih
   /// buka; selain itu tinggal menghubungi penyelenggara.
   Widget _actions(BuildContext context, Competition c, DateTime now) {
+    if (c.isFinished(now)) {
+      return BottomActionBar(
+        children: [
+          Expanded(
+            child: OutlinedButton(
+              onPressed: () {
+                final router = GoRouter.of(context);
+                router.go('/beranda');
+                router.push('/info-lomba');
+              },
+              child: const _BarLabel('Lihat lomba lain'),
+            ),
+          ),
+        ],
+      );
+    }
     final url = c.registrationUrl;
     if (url != null && c.registrationOpen(now)) {
       return BottomActionBar(
@@ -254,68 +335,68 @@ class CompetitionDetailPage extends ConsumerWidget {
     final visible =
         c != null && (c.status == CompetitionStatus.tayang || mine || isAdmin);
 
-    const title = 'Info lomba';
+    const title = 'Detail lomba';
     Widget header = const YbSheetHeader(child: YbNightBar(title: title));
     Widget? bar;
-    final Widget body;
+    Widget? fill;
+    Widget body = const SizedBox.shrink();
+    var finished = false;
     // Lomba yang belum tayang mungkin boleh dilihat admin, jadi status admin
     // ditunggu dulu sebelum menyatakan lombanya tidak tersedia.
     final checkingAdmin = c != null && !visible && !admin.hasValue;
     if ((async.isLoading && !async.hasValue) || checkingAdmin) {
-      body = const Center(child: YbLoading());
+      fill = const Center(child: YbLoading());
     } else if (async.hasError && !async.hasValue) {
-      body = YbEmptyState(
-        icon: Icons.cloud_off_outlined,
-        title: 'Lomba gagal dimuat',
-        message: 'Periksa koneksi internet, lalu coba lagi.',
-        actionLabel: 'Coba lagi',
-        onAction: () => ref.invalidate(competitionsProvider),
-      );
+      fill = YbOffline(onRetry: () => ref.invalidate(competitionsProvider));
     } else if (!visible) {
-      body = const YbEmptyState(
-        icon: Icons.emoji_events_outlined,
+      fill = YbCourtEmpty(
         title: 'Lomba ini tidak tersedia',
-        message:
-            'Mungkin sudah diturunkan atau belum tayang. Lihat lomba lain.',
+        message: 'Mungkin sudah diturunkan atau belum tayang.',
+        pose: MascotPose.jelasin,
+        actionLabel: 'Lihat lomba lain',
+        onAction: () => context.pushReplacement('/info-lomba'),
       );
     } else {
-      header = CompetitionHeader(
-        competition: c,
-        now: now,
-        title: title,
-        tag: heroTag,
-      );
-      if (!c.isFinished(now) && !mine) bar = _actions(context, c, now);
+      finished = c.isFinished(now);
+      header = CompetitionHeader(competition: c, title: title, tag: heroTag);
+      if (!mine) bar = _actions(context, c, now);
       body = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          const SizedBox(height: 20),
+          Semantics(
+            header: true,
+            child: Text(c.title, style: YbText.display(size: 26, height: 1.15)),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'oleh ${c.organizer}${c.promoted ? ' · Promosi' : ''}',
+            style: YbText.label(),
+          ),
+          const SizedBox(height: 16),
           if (isAdmin && c.status == CompetitionStatus.menungguTinjauan) ...[
             AdminReviewCard(competition: c),
             const SizedBox(height: 20),
           ] else if (mine && c.status != CompetitionStatus.tayang) ...[
             OrganizerStatusCard(competition: c),
             const SizedBox(height: 20),
-          ] else if (mine || isAdmin) ...[
-            // Kartu di atas sudah menyebut statusnya; tag ini untuk lomba yang
+          ] else if ((mine || isAdmin) && !finished) ...[
+            // Kartu di atas sudah menyebut statusnya; ini untuk lomba yang
             // tidak punya kartu.
-            Align(
-              alignment: Alignment.centerLeft,
-              child: CompetitionStatusTag(competition: c),
-            ),
+            CompetitionStatusTag(competition: c, plain: true),
             const SizedBox(height: 12),
           ],
-          CompetitionEntryCard(
-            competition: c,
-            now: now,
-            onMap: () => _openMap(context, c),
-          ),
-          const SizedBox(height: 28),
+          CompetitionFacts(competition: c, now: now),
+          const SizedBox(height: 14),
+          Divider(height: 1, color: YbColors.line),
+          const SizedBox(height: 14),
+          CompetitionPlace(competition: c, onMap: () => _openMap(context, c)),
+          const SizedBox(height: 24),
           CompetitionEvents(c.categories),
-          const SizedBox(height: 20),
+          const SizedBox(height: 14),
           Text(
-            'Info ini dari penyelenggara. YukBadmin tidak menerima '
-            'pendaftaran atau biaya lomba.',
-            style: YbText.body(size: 13, color: YbColors.muted),
+            'Daftar dan bayar langsung ke penyelenggara.',
+            style: YbText.label(),
           ),
           if (mine || isAdmin) ...[
             const SizedBox(height: 24),
@@ -325,6 +406,17 @@ class CompetitionDetailPage extends ConsumerWidget {
       );
     }
 
+    if (fill != null) {
+      return Scaffold(
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            header,
+            Expanded(child: fill),
+          ],
+        ),
+      );
+    }
     return Scaffold(
       body: YbCollapsingTitle(
         title: title,
@@ -341,10 +433,11 @@ class CompetitionDetailPage extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   header,
+                  if (finished) const CompetitionFinishedBand(),
                   SafeArea(
                     top: false,
                     bottom: false,
-                    minimum: const EdgeInsets.symmetric(horizontal: 16),
+                    minimum: const EdgeInsets.symmetric(horizontal: 20),
                     child: body,
                   ),
                 ],
@@ -370,16 +463,74 @@ class _BarLabel extends StatelessWidget {
 }
 
 /// Kartu bayar promosi untuk pembuat lomba yang belum membayar.
-class PromoPayCard extends ConsumerStatefulWidget {
+class PromoPayCard extends ConsumerWidget {
   const PromoPayCard({super.key, required this.competition});
 
   final Competition competition;
 
   @override
-  ConsumerState<PromoPayCard> createState() => _PromoPayCardState();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final demo = ref.watch(paymentGatewayProvider).isDemo;
+    final waiting = ref
+        .watch(pendingPaymentsProvider.notifier)
+        .has(PaymentKind.promosiLomba, competition.id);
+    ref.watch(pendingPaymentsProvider);
+    // Rilis App Store di iOS: status saja, tanpa tombol beli dan tanpa
+    // menyebut tempat bayar lain (lihat purchase_channel.dart).
+    final canBuy =
+        ref.watch(purchaseChannelProvider(PaymentKind.promosiLomba)) ==
+        PurchaseChannel.inApp;
+    final soft = YbText.body(size: 14, color: YbColors.muted);
+    return YbCard(
+      highlight: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            canBuy
+                ? 'Disetujui, tinggal bayar'
+                : 'Disetujui, menunggu pembayaran',
+            style: YbText.display(size: 17),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            canBuy && waiting
+                ? 'Selesaikan pembayaran di halaman Midtrans, lalu tekan '
+                      'Cek status.'
+                : 'Lombamu tayang setelah pembayaran diterima.',
+            style: soft,
+          ),
+          if (canBuy && demo) ...[
+            const SizedBox(height: 6),
+            Text('Mode demo: tanpa uang sungguhan.', style: YbText.label()),
+          ],
+          const SizedBox(height: 14),
+          PromoPayButtons(competition: competition),
+        ],
+      ),
+    );
+  }
 }
 
-class _PromoPayCardState extends ConsumerState<PromoPayCard> {
+/// Tombol bayar promosi, atau cek statusnya selama menunggu Midtrans. Dipakai
+/// di detail lomba dan di Lombaku.
+class PromoPayButtons extends ConsumerStatefulWidget {
+  const PromoPayButtons({
+    super.key,
+    required this.competition,
+    this.quiet = false,
+  });
+
+  final Competition competition;
+
+  /// Abu-abu, di layar yang tombol utamanya sudah ada.
+  final bool quiet;
+
+  @override
+  ConsumerState<PromoPayButtons> createState() => _PromoPayButtonsState();
+}
+
+class _PromoPayButtonsState extends ConsumerState<PromoPayButtons> {
   bool _busy = false;
 
   void _say(String message) {
@@ -436,89 +587,39 @@ class _PromoPayCardState extends ConsumerState<PromoPayCard> {
     }
   }
 
+  Widget _button(String label, VoidCallback onPressed) => widget.quiet
+      ? OutlinedButton(onPressed: _busy ? null : onPressed, child: Text(label))
+      : FilledButton(onPressed: _busy ? null : onPressed, child: Text(label));
+
   @override
   Widget build(BuildContext context) {
-    final demo = ref.watch(paymentGatewayProvider).isDemo;
     ref.watch(pendingPaymentsProvider);
     final waiting = ref
         .read(pendingPaymentsProvider.notifier)
         .has(PaymentKind.promosiLomba, widget.competition.id);
-    final price = formatRupiah(Pricing.competitionPromo);
-    // Rilis App Store di iOS: status saja, tanpa tombol beli dan tanpa
-    // menyebut tempat bayar lain (lihat purchase_channel.dart).
     final canBuy =
         ref.watch(purchaseChannelProvider(PaymentKind.promosiLomba)) ==
         PurchaseChannel.inApp;
-    if (!canBuy) {
-      return YbCard(
-        highlight: true,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'Disetujui, menunggu pembayaran',
-              style: YbText.display(size: 17),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'Lombamu tampil di Info lomba dan Beranda pemain setelah '
-              'pembayaran diterima.',
-              style: YbText.body(size: 14, color: YbColors.muted),
-            ),
-            const SizedBox(height: 14),
-            FilledButton(
-              onPressed: _busy ? null : _check,
-              child: const Text('Cek status'),
-            ),
-          ],
-        ),
-      );
+    if (!canBuy) return _button('Cek status', _check);
+    if (!waiting) {
+      return _button('Bayar ${formatRupiah(Pricing.competitionPromo)}', _pay);
     }
-    return YbCard(
-      highlight: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text('Disetujui, tinggal bayar', style: YbText.display(size: 17)),
-          const SizedBox(height: 6),
-          Text(
-            waiting
-                ? 'Selesaikan pembayaran di halaman Midtrans, lalu tekan '
-                      'Cek status.'
-                : 'Lombamu tampil di Info lomba dan Beranda pemain setelah '
-                      'biaya promosi $price diterima.',
-            style: YbText.body(size: 14, color: YbColors.muted),
-          ),
-          if (demo) ...[
-            const SizedBox(height: 6),
-            Text(
-              'Mode demo: pembayaran disimulasikan, tanpa uang sungguhan.',
-              style: YbText.body(size: 12, color: YbColors.muted),
-            ),
-          ],
-          const SizedBox(height: 14),
-          if (waiting) ...[
-            FilledButton(
-              onPressed: _busy ? null : _check,
-              child: const Text('Cek status'),
-            ),
-            const SizedBox(height: 8),
-            OutlinedButton(
-              onPressed: _busy ? null : _pay,
-              child: const Text('Buka lagi halaman bayar'),
-            ),
-          ] else
-            FilledButton(
-              onPressed: _busy ? null : _pay,
-              child: Text('Bayar $price'),
-            ),
-        ],
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _button('Cek status', _check),
+        const SizedBox(height: 8),
+        OutlinedButton(
+          onPressed: _busy ? null : _pay,
+          child: const Text('Buka lagi halaman bayar'),
+        ),
+      ],
     );
   }
 }
 
-/// Lomba yang pernah dipromosikan pengguna ini.
+/// Lomba yang dipromosikan pengguna ini: yang menunggu tindakannya dulu, lalu
+/// yang lain, lalu riwayatnya.
 class MyCompetitionsPage extends ConsumerWidget {
   const MyCompetitionsPage({super.key});
 
@@ -527,111 +628,175 @@ class MyCompetitionsPage extends ConsumerWidget {
     final async = ref.watch(myCompetitionsProvider);
     final list = async.value ?? const <Competition>[];
     final now = ref.watch(nowProvider)();
-    final running = [
+    bool rejected(Competition c) =>
+        c.status == CompetitionStatus.ditolak && !c.isFinished(now);
+    final todo = [
       for (final c in list)
-        if (!c.isPast(now)) c,
+        if (rejected(c) || c.isPayable(now)) c,
+    ];
+    final others = [
+      for (final c in list)
+        if (!todo.contains(c) && !c.isPast(now)) c,
     ];
     final past = [
       for (final c in list)
-        if (c.isPast(now)) c,
+        if (!todo.contains(c) && c.isPast(now)) c,
     ];
-    Widget rows(List<Competition> list) => YbGroup(
-      children: [
-        for (final c in list)
-          YbListRow(
-            leading: FlipDigits(
-              '${c.startDate.day}',
-              width: 46,
-              caption: monthAbbr(c.startDate),
-            ),
-            title: c.title,
-            subtitle: competitionDateRange(c.startDate, c.endDate),
-            footer: _PromoStatus(c),
-            chevron: true,
-            onTap: () => context.push('/info-lomba/${c.id}'),
-          ),
-      ],
-    );
-    return Scaffold(
-      body: YbNightLayout(
-        header: const YbNightHeader(
-          title: 'Lombaku',
-          bottom: Text('Lomba yang kamu promosikan dan statusnya.'),
-        ),
-        body: SafeArea(
-          bottom: false,
-          child: ListView(
-            padding: EdgeInsets.fromLTRB(16, 0, 16, ybScrollBottom(context)),
-            children: [
-              if (async.isLoading && !async.hasValue)
-                const YbListSkeleton(itemHeight: 120)
-              else if (async.hasError && !async.hasValue)
-                YbEmptyState(
-                  icon: Icons.cloud_off_outlined,
-                  title: 'Lombaku gagal dimuat',
-                  message: 'Periksa koneksi internet, lalu coba lagi.',
-                  actionLabel: 'Coba lagi',
-                  onAction: () => ref.invalidate(competitionsProvider),
-                )
-              else if (list.isEmpty)
-                const _PromoGuide()
-              else ...[
-                if (running.isNotEmpty) ...[
-                  rows(running),
-                  const SizedBox(height: 16),
-                ],
-                OutlinedButton.icon(
-                  onPressed: () => context.push('/info-lomba/promosi'),
-                  icon: const Icon(Icons.add_rounded),
-                  label: const Text('Promosikan lomba lain'),
-                ),
-                if (past.isNotEmpty) ...[
-                  const SizedBox(height: 28),
-                  const YbSectionTitle('Riwayat'),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Terhapus sendiri setelah 30 hari.',
-                    style: YbText.body(size: 14, color: YbColors.muted),
-                  ),
-                  const SizedBox(height: 12),
-                  rows(past),
-                ],
+
+    List<Widget> section(
+      String title,
+      List<Competition> list, {
+      String? note,
+      String? below,
+    }) => [
+      const SizedBox(height: 18),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(child: YbSectionTitle(title)),
+                if (note != null) Text(note, style: YbText.label()),
               ],
+            ),
+            if (below != null) Text(below, style: YbText.label()),
+            for (final c in list) ...[
+              const SizedBox(height: 12),
+              _MyCompetitionCard(competition: c, todo: todo.contains(c)),
+            ],
+          ],
+        ),
+      ),
+    ];
+
+    return _CompetitionScaffold(
+      title: 'Lombaku',
+      fill: async.isLoading && !async.hasValue
+          ? const Center(child: YbLoading())
+          : async.hasError && !async.hasValue
+          ? YbOffline(onRetry: () => ref.invalidate(competitionsProvider))
+          : null,
+      bar: BottomActionBar(
+        children: [
+          Expanded(
+            child: FilledButton(
+              onPressed: () => context.push('/info-lomba/promosi'),
+              child: const _BarLabel('Promosikan lomba'),
+            ),
+          ),
+        ],
+      ),
+      children: list.isEmpty
+          ? const [YbNetStrip(), _PromoGuide()]
+          : [
+              if (todo.isNotEmpty)
+                ...section(
+                  'Perlu kamu urus',
+                  todo,
+                  note: '${todo.length} lomba',
+                ),
+              if (others.isNotEmpty)
+                ...section(todo.isEmpty ? 'Lombamu' : 'Lainnya', others),
+              if (past.isNotEmpty)
+                ...section(
+                  'Riwayat',
+                  past,
+                  below: 'Terhapus sendiri setelah 30 hari.',
+                ),
+            ],
+    );
+  }
+}
+
+/// Satu lomba di Lombaku: tanggal, nama, dan statusnya. Yang ditolak langsung
+/// memuat alasannya dan tombol memperbaikinya.
+class _MyCompetitionCard extends ConsumerWidget {
+  const _MyCompetitionCard({required this.competition, required this.todo});
+
+  final Competition competition;
+
+  /// Menunggu tindakan pembuatnya.
+  final bool todo;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = competition;
+    final now = ref.watch(nowProvider)();
+    final rejected = c.status == CompetitionStatus.ditolak;
+    final (status, tone) = switch (c.status) {
+      _ when c.isFinished(now) => ('Selesai', YbTagTone.neutral),
+      _ when c.isExpired(now) => ('Lewat batas bayar', YbTagTone.neutral),
+      CompetitionStatus.tayang => ('Sedang tayang', YbTagTone.success),
+      CompetitionStatus.menungguTinjauan => (
+        'Menunggu tinjauan',
+        YbTagTone.neutral,
+      ),
+      CompetitionStatus.ditolak => ('Ditolak', YbTagTone.error),
+      CompetitionStatus.menungguBayar => (
+        switch (c.payDeadline()) {
+          final limit? => 'Disetujui, bayar sampai ${formatLongDate(limit)}',
+          null => 'Disetujui, menunggu bayar',
+        },
+        YbTagTone.warning,
+      ),
+      CompetitionStatus.dibatalkan => ('Dibatalkan', YbTagTone.neutral),
+      CompetitionStatus.diturunkan => ('Diturunkan', YbTagTone.neutral),
+    };
+    return YbCard(
+      highlight: todo && rejected,
+      onTap: () => context.push('/info-lomba/${c.id}'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              YbDateChip(c.startDate, night: true, month: true),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(c.title, style: YbText.display(size: 16.5)),
+                    const SizedBox(height: 2),
+                    Text(
+                      competitionDays(
+                        c.startDate,
+                        c.endDate,
+                        year: true,
+                        long: true,
+                      ),
+                      style: YbText.label(),
+                    ),
+                    const SizedBox(height: 2),
+                    YbStatusText(status, tone: tone),
+                  ],
+                ),
+              ),
             ],
           ),
-        ),
+          if (todo) ...[
+            const SizedBox(height: 14),
+            if (rejected) ...[
+              RejectedReason(c.reviewNote),
+              const SizedBox(height: 14),
+              FilledButton(
+                style: YbButtons.blue,
+                onPressed: () => context.push('/info-lomba/${c.id}/ubah'),
+                child: const YbFitLabel('Perbaiki dan ajukan lagi'),
+              ),
+            ] else
+              PromoPayButtons(competition: c, quiet: true),
+          ],
+        ],
       ),
     );
   }
 }
 
-/// Status satu lomba di Lombaku: tahapnya sebagai ruas, lalu tulisannya.
-class _PromoStatus extends ConsumerWidget {
-  const _PromoStatus(this.competition);
-
-  final Competition competition;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final now = ref.watch(nowProvider)();
-    final step = competition.isFinished(now)
-        ? null
-        : promoStep(competition, now);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (step != null) ...[
-          const SizedBox(height: 4),
-          PromoTrack(step: step),
-          const SizedBox(height: 6),
-        ],
-        CompetitionStatusTag(competition: competition, plain: true),
-      ],
-    );
-  }
-}
-
-/// Lombaku yang masih kosong: urutan mempromosikan lomba, lalu tombolnya.
+/// Lombaku yang masih kosong: ajakan di lapangan, lalu urutan mempromosikan
+/// lomba.
 class _PromoGuide extends ConsumerWidget {
   const _PromoGuide();
 
@@ -642,96 +807,72 @@ class _PromoGuide extends ConsumerWidget {
         ref.watch(purchaseChannelProvider(PaymentKind.promosiLomba)) ==
         PurchaseChannel.inApp;
     final steps = [
-      (
-        'Ajukan lombamu',
-        'Isi tanggal, tempat, kategori, dan poster. Belum ada biaya.',
-      ),
-      ('Ditinjau tim YukBadmin', 'Kalau ada yang kurang, alasannya ditulis.'),
+      ('Ajukan lombamu', 'Isi datanya. Belum ada biaya.'),
+      ('Ditinjau tim YukBadmin', 'Kalau ada yang kurang, kami kabari.'),
       (
         canBuy
             ? 'Bayar ${formatRupiah(Pricing.competitionPromo)}'
             : 'Selesaikan pembayaran',
         'Sekali saja, setelah lombamu disetujui.',
       ),
-      ('Tayang', 'Muncul di Beranda pemain dan Info lomba sampai selesai.'),
+      ('Tayang', 'Tampil di Beranda sampai lomba selesai.'),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Semantics(
-          header: true,
-          child: Text(
-            'Belum ada lomba yang kamu promosikan',
-            style: YbText.display(size: 22),
+        YbCourtScene(
+          horizon: 0.2,
+          bright: true,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 190),
+            alignment: Alignment.bottomLeft,
+            padding: const EdgeInsets.fromLTRB(20, 64, 20, 20),
+            child: Semantics(
+              header: true,
+              child: Text(
+                'Punya lomba?\nKabari pemain',
+                style: YbText.display(
+                  size: 27,
+                  height: 1.12,
+                  color: Colors.white,
+                ),
+              ),
+            ),
           ),
         ),
-        const SizedBox(height: 6),
-        Text(
-          'Begini urutannya kalau kamu mau mulai:',
-          style: YbText.body(color: YbColors.muted),
-        ),
-        const SizedBox(height: 20),
-        for (final (i, (name, text)) in steps.indexed)
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SizedBox(
-                  width: 32,
-                  child: Column(
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
+          child: Column(
+            children: [
+              for (final (i, (name, text)) in steps.indexed)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 18),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Container(
-                        width: 32,
-                        height: 32,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: YbColors.night,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: YbDepth.popEdge),
-                        ),
-                        child: Text(
-                          '${i + 1}',
-                          textScaler: TextScaler.noScaling,
-                          style: YbText.score(size: 18, color: YbColors.accent),
+                      SizedBox(width: 24, child: YbStepNumber(i + 1)),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              name,
+                              style: YbText.body(
+                                size: 15,
+                                weight: FontWeight.w600,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(text, style: YbText.label()),
+                          ],
                         ),
                       ),
-                      if (i < steps.length - 1)
-                        Expanded(
-                          child: Container(width: 2, color: YbColors.line),
-                        ),
                     ],
                   ),
                 ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Padding(
-                    padding: EdgeInsets.only(
-                      top: 4,
-                      bottom: i < steps.length - 1 ? 20 : 0,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          name,
-                          style: YbText.body(size: 16, weight: FontWeight.w600),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          text,
-                          style: YbText.body(size: 14, color: YbColors.muted),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
+            ],
           ),
-        const SizedBox(height: 28),
-        FilledButton(
-          onPressed: () => context.push('/info-lomba/promosi'),
-          child: const Text('Promosikan lomba'),
         ),
       ],
     );

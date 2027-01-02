@@ -3,9 +3,9 @@ import 'gear_models.dart';
 /// Kelompok level untuk saran perlengkapan. Lebih sederhana dari tier F–S
 /// supaya pemula bisa menjawab.
 enum SkillGroup {
-  pemula('Baru mulai', 'level F–E'),
-  menengah('Menengah', 'level D–C'),
-  mahir('Mahir', 'level B–S');
+  pemula('Baru mulai', 'Level F–E'),
+  menengah('Menengah', 'Level D–C'),
+  mahir('Mahir', 'Level B–S');
 
   const SkillGroup(this.label, this.tiers);
   final String label;
@@ -13,10 +13,10 @@ enum SkillGroup {
 }
 
 enum PlayStyle {
-  menyerang('Suka menyerang', 'sering smash dari belakang'),
-  seimbang('Seimbang', 'menyerang dan bertahan sama seringnya'),
-  bertahan('Lebih bertahan', 'banyak mengembalikan bola dan main di depan net'),
-  belumTahu('Belum tahu', 'pilih ini kalau belum yakin');
+  menyerang('Suka menyerang', 'Sering smash'),
+  bertahan('Lebih bertahan', 'Mengembalikan bola'),
+  seimbang('Seimbang', 'Dua-duanya'),
+  belumTahu('Belum tahu', 'Kami pilihkan yang umum');
 
   const PlayStyle(this.label, this.hint);
   final String label;
@@ -24,20 +24,36 @@ enum PlayStyle {
 }
 
 enum CourtPosition {
-  depan('Depan net (ganda)'),
-  belakang('Belakang (ganda)'),
-  tunggal('Main tunggal'),
-  belumTahu('Belum tahu');
+  depan('Depan net', 'Main ganda'),
+  belakang('Belakang', 'Main ganda'),
+  tunggal('Main tunggal', 'Seluruh lapangan'),
+  belumTahu('Belum tahu', '');
 
-  const CourtPosition(this.label);
+  const CourtPosition(this.label, this.hint);
   final String label;
+  final String hint;
 }
 
+/// Satu kriteria saran: spesifikasinya, cocok atau tidak, dan sebabnya.
 class Reason {
-  const Reason(this.matched, this.text);
+  const Reason(
+    this.matched,
+    this.text, {
+    required this.label,
+    this.options = const [],
+    this.chosen,
+  });
 
   final bool matched;
   final String text;
+
+  /// Yang dinilai, misalnya "Titik berat".
+  final String label;
+
+  /// Semua nilai yang mungkin, sejajar, dan nomor yang dimiliki produknya.
+  /// Kosong kalau kriterianya tidak berupa pilihan.
+  final List<String> options;
+  final int? chosen;
 }
 
 class Suggestion {
@@ -148,12 +164,19 @@ class GearAdvisor {
         Suggestion(
           product: p,
           reasons: [
-            Reason(true, 'Ukuran $size tersedia (ukuran ${p.sizeRange}).'),
+            Reason(
+              true,
+              'Tersedia di toko ini.',
+              label: 'Ukuran (EU)',
+              options: [for (final s in p.shoeSizes) '$s'],
+              chosen: p.shoeSizes.indexOf(size),
+            ),
             Reason(
               p.inStock,
               p.inStock
                   ? 'Stoknya ada di toko.'
                   : 'Sedang habis. Tanya toko kapan datang lagi.',
+              label: 'Stok',
             ),
           ],
         ),
@@ -174,19 +197,50 @@ class GearAdvisor {
     });
 
   static Reason _weightReason(RacketWeight w, SkillGroup skill) {
-    final ideal = switch (skill) {
-      SkillGroup.pemula => {RacketWeight.u5},
-      SkillGroup.menengah => {RacketWeight.u4, RacketWeight.u5},
-      SkillGroup.mahir => {RacketWeight.u3, RacketWeight.u4},
+    final (ok, text) = switch ((skill, w)) {
+      (SkillGroup.pemula, RacketWeight.u5) => (
+        true,
+        'Ringan, enak untuk yang baru mulai.',
+      ),
+      (SkillGroup.pemula, RacketWeight.u4) => (
+        false,
+        'Sedikit lebih berat dari yang enak untuk pemula.',
+      ),
+      (SkillGroup.pemula, RacketWeight.u3) => (
+        false,
+        'Terasa berat, tangan cepat capek.',
+      ),
+      (SkillGroup.menengah, RacketWeight.u5) => (
+        true,
+        'Ringan dan mudah diayun.',
+      ),
+      (SkillGroup.menengah, RacketWeight.u4) => (
+        true,
+        'Pas antara ringan dan bertenaga.',
+      ),
+      (SkillGroup.menengah, RacketWeight.u3) => (
+        false,
+        'Terasa berat, tangan cepat capek.',
+      ),
+      (SkillGroup.mahir, RacketWeight.u5) => (
+        false,
+        'Lebih ringan dari yang biasa dipakai pemain mahir.',
+      ),
+      (SkillGroup.mahir, RacketWeight.u4) => (
+        true,
+        'Pas antara cepat dan bertenaga.',
+      ),
+      (SkillGroup.mahir, RacketWeight.u3) => (
+        true,
+        'Bobotnya menambah tenaga pukulan.',
+      ),
     };
-    final ok = ideal.contains(w);
     return Reason(
       ok,
-      ok
-          ? 'Berat ${w.label} (${w.grams}) pas untuk ${skill.label.toLowerCase()}.'
-          : w == RacketWeight.u3
-          ? 'Berat ${w.label} (${w.grams}) terasa berat untuk ${skill.label.toLowerCase()}, tangan cepat capek.'
-          : 'Berat ${w.label} (${w.grams}) lebih ringan dari yang biasa dipakai pemain ${skill.label.toLowerCase()}.',
+      text,
+      label: 'Berat',
+      options: RacketWeight.scale,
+      chosen: w.index,
     );
   }
 
@@ -196,36 +250,51 @@ class GearAdvisor {
       PlayStyle.bertahan => RacketBalance.headLight,
       PlayStyle.seimbang || PlayStyle.belumTahu => RacketBalance.even,
     };
-    final why = switch (b) {
-      RacketBalance.headHeavy => 'membantu smash lebih bertenaga',
-      RacketBalance.headLight => 'membantu reaksi cepat saat bertahan',
-      RacketBalance.even => 'aman untuk mencoba semua gaya main',
-    };
     final ok = b == ideal;
-    final styleText = style == PlayStyle.belumTahu
-        ? 'kamu yang belum tahu gaya mainnya'
-        : 'gaya ${style.label.toLowerCase()}';
     return Reason(
       ok,
-      ok
-          ? '${b.label}: $why, cocok untuk $styleText.'
-          : '${b.label}: $why, kurang pas untuk $styleText.',
+      switch (b) {
+        RacketBalance.headHeavy when ok => 'Membantu smash lebih bertenaga.',
+        RacketBalance.headHeavy => 'Lebih pas untuk yang suka smash.',
+        RacketBalance.headLight when ok => 'Cepat diayun saat bertahan.',
+        RacketBalance.headLight => 'Lebih pas untuk yang sering bertahan.',
+        RacketBalance.even when style == PlayStyle.belumTahu =>
+          'Aman kalau belum tahu gaya mainmu.',
+        RacketBalance.even when ok => 'Pas untuk menyerang dan bertahan.',
+        RacketBalance.even when style == PlayStyle.menyerang =>
+          'Tenaga smash-nya tidak sekuat yang berat di kepala.',
+        RacketBalance.even => 'Ayunannya tidak secepat yang ringan di kepala.',
+      },
+      label: 'Titik berat',
+      options: RacketBalance.scale,
+      chosen: b.index,
     );
   }
 
   static Reason _flexReason(RacketFlex f, SkillGroup skill) {
-    final ok = switch (skill) {
-      SkillGroup.pemula => f != RacketFlex.stiff,
-      SkillGroup.menengah => true,
-      SkillGroup.mahir => f != RacketFlex.flexible,
+    final (ok, text) = switch ((skill, f)) {
+      (SkillGroup.mahir, RacketFlex.flexible) => (
+        false,
+        'Kurang cepat merespons untuk pemain mahir.',
+      ),
+      (_, RacketFlex.flexible) => (true, 'Membantu pukulan jauh.'),
+      (SkillGroup.pemula, RacketFlex.medium) => (
+        true,
+        'Masih mudah dipakai pemula.',
+      ),
+      (_, RacketFlex.medium) => (true, 'Pas antara tenaga dan arah pukulan.'),
+      (SkillGroup.pemula, RacketFlex.stiff) => (
+        false,
+        'Butuh teknik dan tenaga lebih.',
+      ),
+      (_, RacketFlex.stiff) => (true, 'Arah pukulan lebih terjaga.'),
     };
     return Reason(
       ok,
-      ok
-          ? 'Batang ${f.label.toLowerCase()} sesuai untuk ${skill.label.toLowerCase()}.'
-          : f == RacketFlex.stiff
-          ? 'Batang kaku butuh teknik dan tenaga lebih, berat untuk ${skill.label.toLowerCase()}.'
-          : 'Batang lentur kurang responsif untuk pemain mahir.',
+      text,
+      label: 'Batang',
+      options: RacketFlex.scale,
+      chosen: f.index,
     );
   }
 
@@ -235,16 +304,12 @@ class GearAdvisor {
       CourtPosition.belakang => RacketBalance.headHeavy,
       _ => RacketBalance.even,
     };
-    final ok = b == ideal;
-    final why = switch (pos) {
-      CourtPosition.depan => 'pemain depan net butuh raket yang cepat diayun',
-      CourtPosition.belakang => 'pemain belakang banyak smash dan lob jauh',
-      _ => 'main tunggal butuh raket serbaguna untuk serang dan bertahan',
-    };
-    return Reason(
-      ok,
-      ok ? 'Cocok di posisimu: $why.' : 'Kurang pas di posisimu: $why.',
-    );
+    return Reason(b == ideal, switch (pos) {
+      CourtPosition.depan => 'Di depan net butuh raket yang cepat diayun.',
+      CourtPosition.belakang =>
+        'Di belakang banyak smash dan lob, butuh raket berat di kepala.',
+      _ => 'Main tunggal butuh raket yang seimbang.',
+    }, label: 'Posisi');
   }
 
   static StringTip _stringTip(

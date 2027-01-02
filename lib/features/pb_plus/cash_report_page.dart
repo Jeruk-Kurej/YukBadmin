@@ -1,13 +1,17 @@
+import 'dart:math' show min;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
 import '../../core/widgets/bar_chart.dart';
-import '../../core/widgets/fit_text.dart' show ybCompact, ybFitSize;
+import '../../core/widgets/court_scene.dart';
+import '../../core/widgets/fit_text.dart' show ybCompact, ybWordWidth;
+import '../../core/widgets/money.dart';
 import '../../core/widgets/yb_widgets.dart';
 import '../manage/data/manage_models.dart';
-import '../manage/pages/manage_widgets.dart' show MoneyBoard;
+import '../manage/pages/manage_art.dart';
 import '../manage/state/manage_providers.dart';
 import 'pb_plus_paywall.dart';
 import 'pb_plus_report_pages.dart';
@@ -37,38 +41,22 @@ class _CashReportPageState extends ConsumerState<CashReportPage> {
       state.pb?.sessions ?? const [],
       now,
     );
-    return PlusFeatureScaffold(
-      title: 'Laporan kas',
-      scene: PlusScene.kas,
-      bar: months.isEmpty
-          ? null
-          : ReportBar(
-              title: 'Laporan kas',
-              sheets: () => cashSheets(
-                months,
-                nameOf: _nameIn(state),
-                forecast: forecast,
-              ),
-            ),
-      content: (context) => months.isEmpty
-          ? const YbEmptyState(
-              look: YbCardLook.edged,
-              icon: Icons.account_balance_wallet_outlined,
-              title: 'Belum ada iuran tercatat',
-              message:
-                  'Laporan muncul setelah sesi pertama punya iuran atau '
-                  'pengeluaran.',
-            )
-          : _report(state, months, forecast, now),
-    );
-  }
-
-  Widget _report(
-    ManageState state,
-    List<CashMonth> months,
-    CashForecast? forecast,
-    DateTime now,
-  ) {
+    if (months.isEmpty) {
+      return PlusFeatureScaffold(
+        title: 'Laporan kas',
+        scene: PlusScene.kas,
+        fill: true,
+        content: (context) => YbCourtEmpty(
+          art: const ManageArtwork(ManageArt.receipt),
+          title: 'Belum ada iuran tercatat',
+          message:
+              'Laporan muncul setelah sesi pertama punya iuran atau '
+              'pengeluaran.',
+          actionLabel: 'Buka Iuran',
+          onAction: () => context.go('/kelola/iuran'),
+        ),
+      );
+    }
     final past = cashTimeline(months, now);
     // Sisa bulan ini, lalu bulan-bulan yang belum datang.
     final rest = forecast?.months.first;
@@ -80,34 +68,45 @@ class _CashReportPageState extends ConsumerState<CashReportPage> {
     );
     final month = selected < past.length ? past[selected] : null;
     final guess = month == null ? ahead[selected - past.length] : null;
-    final thisMonth = selected == past.length - 1;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (month != null)
-          _MonthBoard(
-            month: month,
-            rest: thisMonth && (rest?.sessions ?? 0) > 0 ? rest : null,
-          )
-        else
-          MoneyBoard(
-            label: guess!.balance < 0
-                ? 'Perkiraan kurang ${guess.label}'
-                : 'Perkiraan sisa kas ${guess.label}',
-            amount: guess.balance.abs(),
-            short: guess.balance < 0,
-            parts: [
-              ('Perkiraan masuk', guess.income),
-              ('Perkiraan keluar', guess.spent),
-            ],
-          ),
-        const SizedBox(height: 24),
-        const YbSectionTitle('Masuk dan keluar per bulan'),
-        const SizedBox(height: 10),
-        YbCard(
-          look: YbCardLook.edged,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+    final ends = selected == past.length - 1 && (rest?.sessions ?? 0) > 0
+        ? month!.balance + rest!.balance
+        : null;
+    return PlusFeatureScaffold(
+      title: 'Laporan kas',
+      scene: PlusScene.kas,
+      summary: month != null
+          ? _CashBoard(
+              label: month.balance < 0
+                  ? 'Kas kurang, ${month.label}'
+                  : 'Sisa kas, ${month.label}',
+              balance: month.balance,
+              collected: month.collected,
+              spent: month.spent,
+              outstanding: month.outstanding,
+              note: ends == null
+                  ? null
+                  : 'Perkiraan akhir bulan '
+                        '${ends < 0 ? 'kurang' : 'sisa'} '
+                        '${formatRupiah(ends.abs())}',
+            )
+          : _CashBoard(
+              label: guess!.balance < 0
+                  ? 'Perkiraan kurang, ${guess.label}'
+                  : 'Perkiraan sisa kas, ${guess.label}',
+              balance: guess.balance,
+              collected: guess.income,
+              spent: guess.spent,
+            ),
+      bar: ReportBar(
+        title: 'Laporan kas',
+        sheets: () =>
+            cashSheets(months, nameOf: _nameIn(state), forecast: forecast),
+      ),
+      content: (context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ChartBand(
+            title: 'Masuk dan keluar per bulan',
             children: [
               YbBarChart(
                 label: 'Grafik uang masuk dan keluar per bulan',
@@ -118,38 +117,28 @@ class _CashReportPageState extends ConsumerState<CashReportPage> {
                 columns: _columns(past, rest, ahead),
                 selected: selected,
                 onSelect: (i) => setState(() => _picked = i),
-                tickText: compactRupiah,
               ),
-              const SizedBox(height: 12),
-              Text(
-                forecast == null
-                    ? 'Perkiraan muncul setelah $minForecastSessions sesi '
-                          'tercatat.'
-                    : 'Tekan satu bulan untuk rinciannya.',
-                style: YbText.body(size: 13, color: YbColors.muted),
-              ),
+              if (forecast == null) ...[
+                const SizedBox(height: 10),
+                Text(
+                  'Perkiraan muncul setelah $minForecastSessions sesi '
+                  'tercatat.',
+                  style: YbText.label(),
+                ),
+              ],
             ],
           ),
-        ),
-        const SizedBox(height: 28),
-        if (month != null)
-          ..._monthDetails(state, month)
-        else
-          ..._forecastDetails(guess!, forecast!),
-        if (months.length > 1) ...[
-          const SizedBox(height: 28),
-          const YbSectionTitle('Semua bulan'),
-          const SizedBox(height: 10),
-          YbPagedGroup(
-            items: months,
-            itemBuilder: (m) => _BalanceRow(
-              title: m.label,
-              collected: m.collected,
-              spent: m.spent,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: month != null
+                  ? _monthDetails(state, month)
+                  : _forecastDetails(guess!, forecast!),
             ),
           ),
         ],
-      ],
+      ),
     );
   }
 
@@ -159,9 +148,6 @@ class _CashReportPageState extends ConsumerState<CashReportPage> {
     List<ForecastMonth> ahead,
   ) {
     String label(int month) => monthNames[month - 1].substring(0, 3);
-    // Tahunnya ditulis di kolom pertama dan saat berganti.
-    String? year(int i, int year, int month) =>
-        i == 0 || month == 1 ? '$year' : null;
     String money(int income, int spent) =>
         'masuk ${formatRupiah(income)}, keluar ${formatRupiah(spent)}';
     return [
@@ -170,7 +156,6 @@ class _CashReportPageState extends ConsumerState<CashReportPage> {
             when rest.sessions > 0)
           ChartColumn(
             label: label(m.month),
-            note: year(i, m.year, m.month),
             values: [m.collected, m.spent],
             expected: [rest.income, rest.spent],
             spoken:
@@ -180,14 +165,12 @@ class _CashReportPageState extends ConsumerState<CashReportPage> {
         else
           ChartColumn(
             label: label(m.month),
-            note: year(i, m.year, m.month),
             values: [m.collected, m.spent],
             spoken: '${m.label}, ${money(m.collected, m.spent)}',
           ),
       for (final m in ahead)
         ChartColumn(
           label: label(m.month),
-          note: year(1, m.year, m.month),
           values: const [0, 0],
           expected: [m.income, m.spent],
           spoken: '${m.label}, perkiraan ${money(m.income, m.spent)}',
@@ -196,77 +179,80 @@ class _CashReportPageState extends ConsumerState<CashReportPage> {
   }
 
   List<Widget> _monthDetails(ManageState state, CashMonth month) {
+    final members = {for (final m in state.members) m.id: m};
     final nameOf = _nameIn(state);
     return [
-      YbSectionTitle('Pengeluaran ${month.label}'),
-      const SizedBox(height: 10),
-      if (month.expenses.isEmpty)
-        const _Quiet(
-          'Belum ada. Catat lewat Pengeluaran di iuran sesi.',
-          icon: Icons.shopping_bag_outlined,
-        )
-      else
-        YbGroup(
-          children: [
-            for (final MapEntry(key: kind, value: amount)
-                in month.expenses.entries)
-              YbMeterRow(
-                title: kind.label,
-                value: formatRupiah(amount),
-                ratio: amount / month.spent,
-                color: YbChart.second,
-              ),
-          ],
-        ),
-      const SizedBox(height: 28),
       const YbSectionTitle('Belum bayar'),
-      const SizedBox(height: 10),
       if (month.debtors.isEmpty)
-        const _Quiet('Tidak ada. Semua lunas.', icon: Icons.check_rounded)
+        const _Quiet('Semua sudah lunas.')
       else
         YbPagedGroup(
           key: ValueKey(month.label),
+          flat: true,
           items: month.debtors,
-          pageSize: 5,
           itemBuilder: (d) {
+            final member = members[d.memberId];
             final amount = _Amount(d.amount);
             // Di layar kecil nominalnya di bawah, supaya namanya tidak terjepit.
             final below = ybCompact(context);
             return YbListRow(
+              flat: true,
+              leading: YbAvatar(
+                member?.initials ?? 'M',
+                photoPath: member?.photoPath,
+                size: 36,
+              ),
               title: nameOf(d.memberId),
               subtitle: '${d.sessions} sesi',
               trailing: below ? null : amount,
               footer: below ? amount : null,
+              onTap: member == null
+                  ? null
+                  : () => context.push('/member/${member.id}'),
+              chevron: false,
             );
           },
         ),
-      const SizedBox(height: 28),
+      const SizedBox(height: 24),
       const YbSectionTitle('Per sesi'),
-      const SizedBox(height: 10),
       if (month.events.isEmpty)
-        const _Quiet(
-          'Tidak ada sesi yang punya iuran.',
-          icon: Icons.event_outlined,
-        )
+        const _Quiet('Tidak ada sesi yang punya iuran.')
       else
         YbPagedGroup(
           key: ValueKey('sesi ${month.label}'),
+          flat: true,
           items: month.events,
-          pageSize: 5,
-          itemBuilder: (e) => _BalanceRow(
-            title: formatLongDate(e.start),
-            collected: e.collected,
-            spent: e.spent,
-            onTap: () => context.push('/sesi/${e.id}/iuran'),
-          ),
+          itemBuilder: (e) {
+            final amount = _Amount(e.collected - e.spent);
+            final below = ybCompact(context);
+            return YbListRow(
+              flat: true,
+              leading: SizedBox(
+                width: 32,
+                child: Text(
+                  '${e.start.day}',
+                  textScaler: TextScaler.noScaling,
+                  style: YbText.score(size: 26),
+                ),
+              ),
+              title: '${monthNames[e.start.month - 1]} ${e.start.year}',
+              subtitle:
+                  'Masuk ${formatRupiah(e.collected)}, '
+                  'keluar ${formatRupiah(e.spent)}',
+              subtitleMaxLines: null,
+              trailing: below ? null : amount,
+              footer: below ? amount : null,
+              onTap: () => context.push('/sesi/${e.id}/iuran'),
+              chevron: false,
+            );
+          },
         ),
     ];
   }
 
   List<Widget> _forecastDetails(ForecastMonth guess, CashForecast forecast) => [
     const YbSectionTitle('Cara menghitungnya'),
-    const SizedBox(height: 10),
-    YbGroup(
+    YbFlatList(
       children: [
         for (final (title, value) in [
           ('Jadwal ${guess.label}', '${guess.sessions} sesi'),
@@ -274,6 +260,7 @@ class _CashReportPageState extends ConsumerState<CashReportPage> {
           ('Rata-rata keluar per sesi', formatRupiah(forecast.spentPerSession)),
         ])
           YbListRow(
+            flat: true,
             title: title,
             trailing: Text(
               value,
@@ -297,120 +284,137 @@ String Function(String id) _nameIn(ManageState state) {
   return (id) => names[id] ?? 'Member';
 }
 
-/// Angka satu bulan, paling atas di halaman.
-class _MonthBoard extends StatelessWidget {
-  const _MonthBoard({required this.month, this.rest});
-
-  final CashMonth month;
-
-  /// Perkiraan sisa bulan ini.
-  final ForecastMonth? rest;
-
-  @override
-  Widget build(BuildContext context) => MoneyBoard(
-    label: month.balance < 0
-        ? 'Kas kurang ${month.label}'
-        : 'Sisa kas ${month.label}',
-    amount: month.balance.abs(),
-    short: month.balance < 0,
-    parts: [('Masuk', month.collected), ('Keluar', month.spent)],
-    notes: [
-      if (month.outstanding > 0)
-        ('Belum masuk dari ${month.debtors.length} orang', month.outstanding),
-      if (rest case final rest?)
-        ('Perkiraan akhir bulan', month.balance + rest.balance),
-    ],
-  );
-}
-
-/// Masuk, keluar, dan sisanya. Angkanya lurus antar baris.
-class _BalanceRow extends StatelessWidget {
-  const _BalanceRow({
-    required this.title,
+/// Angka satu bulan di kepala halaman: sisa atau kurangnya, lalu asalnya.
+/// Panjang batangnya sebanding dengan yang paling besar.
+class _CashBoard extends StatelessWidget {
+  const _CashBoard({
+    required this.label,
+    required this.balance,
     required this.collected,
     required this.spent,
-    this.onTap,
+    this.outstanding = 0,
+    this.note,
   });
 
-  final String title;
+  final String label;
+  final int balance;
   final int collected;
   final int spent;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) => YbListRow(
-    title: title,
-    footer: _Figures([
-      ('Masuk', formatRupiah(collected)),
-      ('Keluar', formatRupiah(spent)),
-      ('Sisa', formatRupiah(collected - spent)),
-    ]),
-    onTap: onTap,
-    chevron: onTap != null,
-  );
-}
-
-/// Beberapa angka berdampingan dengan namanya di atas. Di layar kecil satu
-/// angka per baris.
-class _Figures extends StatelessWidget {
-  const _Figures(this.items);
-
-  final List<(String, String)> items;
+  final int outstanding;
+  final String? note;
 
   @override
   Widget build(BuildContext context) {
-    final label = YbText.body(size: 13, color: YbColors.muted);
-    final value = YbText.score(size: 18);
-    if (ybCompact(context)) {
-      return Column(
-        children: [
-          for (final (name, amount) in items)
-            Row(
+    final short = balance < 0;
+    final rows = [
+      ('Masuk', collected, YbBrand.sky),
+      ('Keluar', spent, YbBrand.dueLate),
+      if (outstanding > 0) ('Belum masuk', outstanding, YbBrand.nightOutInk),
+    ];
+    final top = rows.fold(1, (m, r) => r.$2 > m ? r.$2 : m);
+    final muted = YbText.body(size: 13, color: YbBrand.nightMuted);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          label,
+          textAlign: TextAlign.start,
+          style: YbText.body(color: YbBrand.nightMuted),
+        ),
+        const SizedBox(height: 4),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: YbBigMoney(
+            balance.abs(),
+            size: 64,
+            color: short ? YbBrand.dueLate : YbColors.accent,
+          ),
+        ),
+        const SizedBox(height: 10),
+        LayoutBuilder(
+          builder: (context, box) {
+            final names = ybWordWidth(context, [
+              for (final r in rows) r.$1.replaceAll(' ', '\u00A0'),
+            ], muted);
+            final amountStyle = YbText.score(size: 21, color: YbColors.onNight);
+            final amounts = ybWordWidth(context, [
+              for (final r in rows) formatRupiah(r.$2),
+            ], amountStyle);
+            final bar = box.maxWidth - names - amounts - 24;
+            return Column(
               children: [
-                Expanded(child: Text(name, style: label)),
-                Text(amount, style: value, softWrap: false),
-              ],
-            ),
-        ],
-      );
-    }
-    const gap = 10.0;
-    return LayoutBuilder(
-      builder: (context, box) {
-        final cell = (box.maxWidth - gap * (items.length - 1)) / items.length;
-        final size = ybFitSize(
-          context,
-          [for (final (_, amount) in items) amount],
-          value,
-          cell,
-          min: 12,
-        );
-        return Row(
-          spacing: gap,
-          children: [
-            for (final (name, amount) in items)
-              SizedBox(
-                width: cell,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(name, style: label),
-                    Text(
-                      amount,
-                      style: value.copyWith(fontSize: size),
-                      textScaler: TextScaler.noScaling,
-                      softWrap: false,
+                for (final (name, amount, color) in rows)
+                  MergeSemantics(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 2),
+                      child: Row(
+                        children: [
+                          // Tanpa tempat yang cukup, batangnya mengalah.
+                          if (bar < 40)
+                            Expanded(
+                              child: Text(
+                                name,
+                                textAlign: TextAlign.start,
+                                style: muted,
+                              ),
+                            )
+                          else ...[
+                            SizedBox(
+                              width: names + 1,
+                              child: Text(
+                                name,
+                                textAlign: TextAlign.start,
+                                style: muted,
+                              ),
+                            ),
+                            Expanded(
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 11,
+                                ),
+                                child: ExcludeSemantics(
+                                  child: LinearProgressIndicator(
+                                    value: amount / top,
+                                    minHeight: 9,
+                                    color: color,
+                                    backgroundColor: YbBrand.nightRaised,
+                                    borderRadius: BorderRadius.circular(3),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                          SizedBox(
+                            width: min(amounts + 1, box.maxWidth * 0.66),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerRight,
+                              child: Text(
+                                formatRupiah(amount),
+                                textAlign: TextAlign.end,
+                                softWrap: false,
+                                style: amountStyle,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ],
-                ),
-              ),
-          ],
-        );
-      },
+                  ),
+              ],
+            );
+          },
+        ),
+        if (note case final note?) ...[
+          const SizedBox(height: 6),
+          Text(note, textAlign: TextAlign.start, style: muted),
+        ],
+      ],
     );
   }
 }
 
+/// Nominal di ujung baris. Minus ditulis kuning tua.
 class _Amount extends StatelessWidget {
   const _Amount(this.amount);
 
@@ -419,20 +423,23 @@ class _Amount extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Text(
     formatRupiah(amount),
-    style: YbText.score(size: 20),
+    style: YbText.score(
+      size: 21,
+      color: amount < 0 ? YbColors.warning : YbColors.ink,
+    ),
     softWrap: false,
   );
 }
 
-/// Seksi yang kosong: satu baris saja, supaya halamannya tidak penuh kartu.
+/// Seksi yang kosong: satu baris saja.
 class _Quiet extends StatelessWidget {
-  const _Quiet(this.text, {required this.icon});
+  const _Quiet(this.text);
 
   final String text;
-  final IconData icon;
 
   @override
-  Widget build(BuildContext context) => YbGroup(
-    children: [YbListRow(icon: icon, title: text)],
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 6),
+    child: Text(text, style: YbText.body(color: YbColors.muted)),
   );
 }

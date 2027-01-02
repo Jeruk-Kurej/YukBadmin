@@ -22,6 +22,8 @@ class YbPalette {
     required this.bg,
     required this.surface,
     required this.line,
+    required this.edge,
+    required this.quiet,
     required this.control,
     required this.primary,
     required this.onPrimary,
@@ -48,6 +50,8 @@ class YbPalette {
   final Color bg;
   final Color surface;
   final Color line;
+  final Color edge;
+  final Color quiet;
   final Color control;
   final Color primary;
   final Color onPrimary;
@@ -69,29 +73,31 @@ class YbPalette {
   final Color onNight;
 
   static const light = YbPalette(
-    ink: Color(0xFF192533),
-    muted: Color(0xFF526173),
-    bg: Color(0xFFF7F7F2),
+    ink: Color(0xFF152334),
+    muted: Color(0xFF5A6877),
+    bg: Color(0xFFFCFCFA),
     surface: Color(0xFFFFFFFF),
-    line: Color(0xFFE2E5E9),
+    line: Color(0xFFE1E5E8),
+    edge: Color(0xFFCBD3DA),
+    quiet: Color(0xFFE3E8ED),
     control: Color(0xFF6A7888),
-    primary: Color(0xFF244B76),
+    primary: Color(0xFF1C4570),
     onPrimary: Color(0xFFFFFFFF),
-    pressed: Color(0xFF193B60),
-    primaryDark: Color(0xFF1F426C),
-    primarySoft: Color(0xFFE4EEF9),
+    pressed: Color(0xFF163857),
+    primaryDark: Color(0xFF1C4570),
+    primarySoft: Color(0xFFE1ECF8),
     accent: Color(0xFFD5E88A),
     accentSoft: Color(0xFFEEF5D3),
-    success: Color(0xFF20643D),
-    successSoft: Color(0xFFE1F2E5),
-    warning: Color(0xFF764807),
-    warningSoft: Color(0xFFFFF0CF),
-    error: Color(0xFFA33136),
+    success: Color(0xFF1D6B4B),
+    successSoft: Color(0xFFDDEFE3),
+    warning: Color(0xFF7A4700),
+    warningSoft: Color(0xFFFFF0CC),
+    error: Color(0xFFA3282B),
     onError: Color(0xFFFFFFFF),
-    errorSoft: Color(0xFFFCE8E7),
-    pending: Color(0xFF475369),
-    pendingSoft: Color(0xFFECF0F5),
-    night: Color(0xFF13283F),
+    errorSoft: Color(0xFFFBE6E4),
+    pending: Color(0xFF415264),
+    pendingSoft: Color(0xFFE6EAEE),
+    night: Color(0xFF0D1D2E),
     onNight: Color(0xFFFFFFFF),
   );
 
@@ -101,6 +107,8 @@ class YbPalette {
     bg: Color(0xFF101820),
     surface: Color(0xFF1C2835),
     line: Color(0xFF2C3846),
+    edge: Color(0xFF3B4B5E),
+    quiet: Color(0xFF2B394A),
     control: Color(0xFF8592A2),
     primary: Color(0xFFA9C8EF),
     onPrimary: Color(0xFF10263E),
@@ -140,6 +148,12 @@ abstract final class YbColors {
   static Color get surface => _palette.surface;
   static Color get line => _palette.line;
 
+  /// Tepi tipis kartu dan kolom isian.
+  static Color get edge => _palette.edge;
+
+  /// Isi tombol kedua dan kontrol abu-abu yang tenang.
+  static Color get quiet => _palette.quiet;
+
   /// Garis kontrol yang perlu terlihat jelas, misalnya radio dan kotak centang.
   static Color get control => _palette.control;
   static Color get primary => _palette.primary;
@@ -168,16 +182,27 @@ abstract final class YbColors {
   static Color get onError => _palette.onError;
 
   /// Teks di atas warna aksen hijau limau. Tetap gelap di kedua tema.
-  static const onAccent = Color(0xFF192533);
+  static const onAccent = Color(0xFF0D1D2E);
 }
 
 /// Warna tetap merek (Final Design V5): sama di tema terang dan gelap.
 abstract final class YbBrand {
   /// Biru malam yang sedikit lebih terang, untuk chip dan kartu di atas hero.
-  static const nightRaised = Color(0xFF1E3A5C);
+  static const nightRaised = Color(0xFF23374C);
+
+  /// Kotak gelap bertulisan limau di atas kertas, misalnya tanggal dan nomor.
+  static Color get chipNight => YbColors.isDark ? nightRaised : YbColors.night;
+
+  /// Wajah yang belum menjawab, lalu yang tidak ikut, di atas biru malam.
+  static const nightPending = Color(0xFF2F4459);
+  static const nightOut = Color(0xFF1B2E42);
+  static const nightOutInk = Color(0xFF8FA2B5);
+
+  /// Garis tegak dan pemisah di atas biru malam.
+  static const nightLine = Color(0xFF34506B);
 
   /// Cahaya biru samar di pojok hero.
-  static const nightGlow = Color(0xFF244B76);
+  static const nightGlow = Color(0xFF1C4570);
 
   /// Bulu shuttlecock di logo, dari atas ke bawah setelah bulu biru malam.
   static const featherBlue = Color(0xFF2F5C9E);
@@ -187,14 +212,51 @@ abstract final class YbBrand {
   /// Titik cetak di panel limau, sedikit lebih tua dari limau.
   static const limeDot = Color(0xFFB4CA5E);
 
+  /// Tulisan kedua di atas biru malam.
+  static const nightMuted = Color(0xFF9FB2C6);
+
+  /// Lantai lapangan hijau di layar kosong dan sampul.
+  static const court = Color(0xFF1D6B4B);
+  static const courtDeep = Color(0xFF174D3E);
+  static const courtBright = Color(0xFF2A8468);
+
+  /// Biru muda di gambar dan lingkaran wajah.
+  static const sky = Color(0xFFA9C8F2);
+
+  /// Lingkaran tombol di atas foto.
+  static const onPhoto = Color(0xAA0D1D2E);
+
+  /// Latar di belakang balon chat.
+  static Color get chat =>
+      YbColors.isDark ? nightRaised : const Color(0xFFE6EBE3);
+
+  /// Nomor langkah dan huruf level di atas latar terang.
+  static Color get step => YbColors.isDark ? YbColors.accent : court;
+
+  /// Poster bawaan lomba yang belum punya gambar.
+  static const poster = Color(0xFF152B5E);
+  static const posterLight = Color(0xFF22428A);
+  static const posterGold = Color(0xFFE6B94A);
+
+  /// Titik tanda ada yang baru.
+  static const news = Color(0xFF3E8BE0);
+
+  /// Kotak inisial PB, lomba, dan toko di daftar admin, beserta hurufnya.
+  static Color get mark =>
+      YbColors.isDark ? nightRaised : const Color(0xFFD9E3EC);
+  static Color get markInk => YbColors.ink;
+
+  /// Batang di tepi kartu iuran yang telat.
+  static const dueBar = Color(0xFFF2B431);
+
   /// Kuning penanda member insidental (tepi stiker dan kartu PB).
   static const amber = Color(0xFFE3A008);
 
   /// Kartu tagihan yang lewat batas bayar, beserta titik cetaknya. Sama di
   /// mode terang dan gelap, seperti [YbColors.accent].
-  static const dueLate = Color(0xFFFFD166);
+  static const dueLate = Color(0xFFFFD36B);
   static const dueLateDot = Color(0xFFEDB93F);
-  static const dueVeryLate = Color(0xFFA33136);
+  static const dueVeryLate = Color(0xFFA3282B);
   static const dueVeryLateDot = Color(0xFF85242A);
 
   /// Bulu biru versi logo di atas latar biru malam.
@@ -206,9 +268,9 @@ abstract final class YbBrand {
 /// terang maupun gelap. Bukan warna status, jadi tidak berarti baik atau buruk.
 abstract final class YbChart {
   static Color get first =>
-      YbColors.isDark ? const Color(0xFF5B93D6) : YbBrand.featherBlue;
+      YbColors.isDark ? const Color(0xFF5B93D6) : const Color(0xFF1C4570);
   static Color get second =>
-      YbColors.isDark ? const Color(0xFF8CA62F) : const Color(0xFF7F9A2E);
+      YbColors.isDark ? const Color(0xFFD9982F) : const Color(0xFFD08A1E);
 }
 
 /// Warna tombol "Masuk dengan Google" menurut pedoman merek Google
@@ -227,28 +289,12 @@ abstract final class GoogleBrand {
       YbColors.isDark ? const Color(0xFFE3E3E3) : const Color(0xFF1F1F1F);
 }
 
-/// Kedalaman kartu. Kartu dan daftar bertepi tegas ([popEdge]) tanpa bayangan;
-/// bayangan padat ([pop]) hanya untuk sorotan utama. Kartu di formulir tetap
-/// lembut: garis rambut [hairline] dan bayangan tipis [card].
+/// Kedalaman kartu. Kartu biasa bertepi tipis ([hairline]) tanpa bayangan. Tepi
+/// biru malam ([popEdge]) hanya untuk yang perlu ditindak, dan bayangan padat
+/// ([pop]) hanya untuk satu sorotan utama.
 abstract final class YbDepth {
-  /// Garis rambut di tepi kartu formulir.
-  static BorderSide get hairline => BorderSide(color: YbColors.line, width: 1);
-
-  /// Bayangan kartu formulir: kontak tipis ditambah sebaran lembut.
-  static List<BoxShadow> get card => YbColors.isDark
-      ? const []
-      : const [
-          BoxShadow(
-            color: Color(0x0A13283F),
-            blurRadius: 2,
-            offset: Offset(0, 1),
-          ),
-          BoxShadow(
-            color: Color(0x1013283F),
-            blurRadius: 16,
-            offset: Offset(0, 6),
-          ),
-        ];
+  /// Tepi tipis kartu dan kolom isian.
+  static BorderSide get hairline => BorderSide(color: YbColors.edge, width: 1);
 
   /// Tepi dan bayangan tegas kartu "pop": biru malam di mode terang. Di mode
   /// gelap warna gelap tenggelam di latar, jadi dibalik: abu-biru terang,
@@ -259,7 +305,7 @@ abstract final class YbDepth {
   /// Tepi pilihan yang belum dipilih. Di mode gelap garis rambut hampir
   /// hilang, jadi dibuat sedikit lebih terang.
   static Color get choiceEdge =>
-      YbColors.isDark ? const Color(0xFF4E6178) : YbColors.line;
+      YbColors.isDark ? const Color(0xFF4E6178) : YbColors.edge;
 
   /// Kartu sorotan bergaya stiker: isi berwarna, garis tepi tegas, dan
   /// bayangan padat bergeser ke kanan bawah. Dipakai hemat (satu atau dua
@@ -271,7 +317,7 @@ abstract final class YbDepth {
     Color fill, {
     bool circle = false,
     double radius = YbRadius.lg,
-    Offset offset = const Offset(3, 5),
+    Offset offset = const Offset(0, 4),
   }) => BoxDecoration(
     color: fill,
     shape: circle ? BoxShape.circle : BoxShape.rectangle,
@@ -283,12 +329,15 @@ abstract final class YbDepth {
 
 abstract final class YbRadius {
   static const sm = 8.0;
-  static const md = 14.0;
-  static const lg = 22.0;
+  static const md = 12.0;
+  static const lg = 16.0;
+
+  /// Sudut atas lembar bawah dan dialog.
+  static const sheet = 22.0;
   static const pill = 999.0;
 
-  /// Setengah tinggi tombol tertinggi, jadi tombol satu baris berbentuk pil.
-  static const button = 28.0;
+  /// Sudut tombol.
+  static const button = 12.0;
 }
 
 /// Latar bilah yang melayang di atas isi (bilah judul ringkas, tab bar, dan
@@ -301,7 +350,7 @@ abstract final class YbGlass {
   /// Tidak lebih bening dari 88 %, supaya nama tab dan judul tetap terbaca
   /// walau kartu biru malam atau foto gelap lewat di belakangnya.
   static Color get fill =>
-      ybIos ? YbColors.bg.withValues(alpha: 0.88) : YbColors.bg;
+      ybIos ? YbColors.surface.withValues(alpha: 0.88) : YbColors.surface;
 
   /// Membungkus bilah dengan latar buram di iOS; di Android [child] apa
   /// adanya.
@@ -341,6 +390,7 @@ TextStyle _font(
   required Color color,
   double? height,
   double? letterSpacing,
+  double? wordSpacing,
   List<FontFeature>? fontFeatures,
 }) => TextStyle(
   fontFamily: family,
@@ -354,6 +404,7 @@ TextStyle _font(
   color: color,
   height: height,
   letterSpacing: letterSpacing,
+  wordSpacing: wordSpacing,
   fontFeatures: fontFeatures,
 );
 
@@ -375,7 +426,7 @@ abstract final class YbText {
   }) => _font(
     YbFonts.judul,
     size: size,
-    weight: size >= 24 ? FontWeight.w700 : FontWeight.w600,
+    weight: FontWeight.w700,
     color: color ?? YbColors.ink,
     height: height,
     letterSpacing: size >= 24 ? -0.4 : -0.1,
@@ -409,13 +460,15 @@ abstract final class YbText {
     double size = 15,
     Color? color,
     FontWeight weight = FontWeight.w400,
-    double height = 1.4,
+    double height = 1.45,
   }) => _font(
     YbFonts.isi,
     size: size,
     weight: weight,
     color: color ?? YbColors.ink,
     height: height,
+    // Spasi bawaan hurufnya sempit, katanya jadi berdempetan.
+    wordSpacing: size * 0.06,
   );
 
   static TextStyle label({Color? color}) =>
@@ -493,9 +546,7 @@ ThemeData buildYbTheme() {
         borderSide: BorderSide(color: color, width: width),
       );
 
-  // Pil untuk tombol satu baris. Tombol yang tulisannya turun baris (huruf HP
-  // besar) sudutnya tetap segini, supaya tidak memotong tulisannya.
-  final pillShape = RoundedRectangleBorder(
+  final buttonShape = RoundedRectangleBorder(
     borderRadius: BorderRadius.circular(YbRadius.button),
   );
 
@@ -534,8 +585,8 @@ ThemeData buildYbTheme() {
       // Pesan salah ditulis utuh, tidak dipotong di ujung baris.
       errorMaxLines: 3,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-      border: border(YbColors.control),
-      enabledBorder: border(YbColors.control),
+      border: border(YbDepth.choiceEdge),
+      enabledBorder: border(YbDepth.choiceEdge),
       // Saat diisi, kolom tampil seperti stiker: tepi tegas dan bayangan
       // padat kecil, senada dengan kartu stiker.
       focusedBorder: YbStickerInputBorder(
@@ -551,24 +602,26 @@ ThemeData buildYbTheme() {
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        backgroundColor: YbColors.primary,
-        foregroundColor: YbColors.onPrimary,
-        disabledBackgroundColor: YbColors.line,
+        backgroundColor: YbColors.accent,
+        foregroundColor: YbColors.onAccent,
+        disabledBackgroundColor: YbColors.quiet,
         disabledForegroundColor: YbColors.muted,
-        minimumSize: const Size.fromHeight(52),
-        shape: pillShape,
-        textStyle: YbText.body(size: 16, weight: FontWeight.w600),
+        minimumSize: const Size.fromHeight(50),
+        shape: buttonShape,
+        textStyle: YbText.body(size: 15, weight: FontWeight.w700),
         foregroundBuilder: _centeredLabel,
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         foregroundColor: YbColors.ink,
-        backgroundColor: YbColors.surface,
+        backgroundColor: YbColors.quiet,
+        disabledBackgroundColor: YbColors.quiet,
+        disabledForegroundColor: YbColors.muted,
         minimumSize: const Size(0, 44),
-        side: BorderSide(color: YbColors.control),
-        shape: pillShape,
-        textStyle: YbText.body(size: 15, weight: FontWeight.w600),
+        side: BorderSide.none,
+        shape: buttonShape,
+        textStyle: YbText.body(size: 15, weight: FontWeight.w700),
         foregroundBuilder: _centeredLabel,
       ),
     ),
@@ -589,20 +642,19 @@ ThemeData buildYbTheme() {
     // Sakelar Material, dipakai di Android ([YbSwitch]).
     switchTheme: SwitchThemeData(
       thumbColor: WidgetStateProperty.resolveWith(
-        (s) => s.contains(WidgetState.selected)
-            ? YbColors.onPrimary
-            : YbColors.control,
+        (s) =>
+            s.contains(WidgetState.selected) ? YbColors.surface : Colors.white,
       ),
+      // Ikon kosong: bulatannya tetap sama besar saat mati dan menyala.
+      thumbIcon: const WidgetStatePropertyAll(Icon(null)),
       trackColor: WidgetStateProperty.resolveWith(
         (s) => s.contains(WidgetState.selected)
-            ? YbColors.primary
-            : YbColors.surface,
+            ? YbColors.success
+            : YbColors.isDark
+            ? YbColors.control
+            : const Color(0xFFA9B4BF),
       ),
-      trackOutlineColor: WidgetStateProperty.resolveWith(
-        (s) => s.contains(WidgetState.selected)
-            ? Colors.transparent
-            : YbColors.control,
-      ),
+      trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
     ),
     // Tab bar Android. Penanda aktif biru lembut, bukan limau.
     navigationBarTheme: NavigationBarThemeData(
@@ -672,18 +724,22 @@ ThemeData buildYbTheme() {
       ),
     ),
     bottomSheetTheme: BottomSheetThemeData(
-      backgroundColor: YbColors.surface,
+      backgroundColor: YbColors.bg,
       surfaceTintColor: Colors.transparent,
       showDragHandle: false,
+      dragHandleColor: YbColors.edge,
+      dragHandleSize: const Size(40, 4),
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(YbRadius.lg)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(YbRadius.sheet),
+        ),
       ),
     ),
     dialogTheme: DialogThemeData(
       backgroundColor: YbColors.surface,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(ybIos ? YbRadius.lg : 28),
+        borderRadius: BorderRadius.circular(ybIos ? YbRadius.sheet : 24),
       ),
       titleTextStyle: YbText.display(size: 20),
       contentTextStyle: YbText.body(color: YbColors.muted),
@@ -785,4 +841,44 @@ class YbStickerInputBorder extends OutlineInputBorder {
 
   @override
   int get hashCode => Object.hash(super.hashCode, shadowColor, shadowOffset);
+}
+
+/// Gaya tombol selain tombol utama limau ([FilledButton] biasa) dan tombol
+/// kedua abu-abu ([OutlinedButton] biasa).
+abstract final class YbButtons {
+  /// Tindakan di dalam isi halaman: biru, supaya limau tetap satu per layar.
+  static ButtonStyle get blue => FilledButton.styleFrom(
+    backgroundColor: YbColors.primary,
+    foregroundColor: YbColors.onPrimary,
+  );
+
+  /// Tombol gelap di atas kuning atau limau.
+  static ButtonStyle get night => FilledButton.styleFrom(
+    backgroundColor: YbColors.onAccent,
+    foregroundColor: Colors.white,
+  );
+
+  /// Tombol kedua di atas biru malam.
+  static ButtonStyle get onNight => FilledButton.styleFrom(
+    backgroundColor: YbBrand.nightRaised,
+    foregroundColor: Colors.white,
+  );
+
+  /// Menghapus: merah muda, tulisannya merah.
+  static ButtonStyle get danger => FilledButton.styleFrom(
+    backgroundColor: YbColors.errorSoft,
+    foregroundColor: YbColors.error,
+  );
+
+  /// Tombol pendek di ujung baris. Gabungkan: `YbButtons.blue.merge(YbButtons.small)`.
+  static ButtonStyle get small => ButtonStyle(
+    minimumSize: const WidgetStatePropertyAll(Size(64, 40)),
+    padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 18)),
+    shape: WidgetStatePropertyAll(
+      RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+    ),
+    textStyle: WidgetStatePropertyAll(
+      YbText.body(size: 14, weight: FontWeight.w700),
+    ),
+  );
 }
