@@ -342,3 +342,33 @@ Promosi lomba dibayar lewat Midtrans Snap. App tidak pernah memegang server key 
 6. Uji: promosikan lomba dari app (mode Supabase), bayar memakai metode uji Sandbox (misalnya simulator di https://simulator.sandbox.midtrans.com), lalu tekan "Cek status". Lomba harus berubah jadi Tayang dengan label Promosi.
 
 Tanpa Supabase (mode lokal), pembayaran disimulasikan dan lomba langsung tayang ("Mode demo").
+
+## Kunjungan halaman toko (1 Januari 2027)
+
+Satu file, dijalankan sekali di SQL Editor setelah kelima file Revisi UAT: `20270101090000_kunjungan_toko.sql`. Aman dijalankan ulang. Kalau `20261230130000_statistik_mingguan.sql` dijalankan ulang, jalankan file ini lagi sesudahnya.
+
+- **Tabel `shop_visits`** mencatat tiap kali halaman toko dibuka. Tidak bisa dibaca langsung; toko hanya melihat jumlahnya lewat `shop_stats()`, untuk semua paket.
+- **Tidak dihitung:** pemilik yang melihat tokonya sendiri, toko yang tidak tampil ke pemain, dan akun yang sama dalam 10 detik.
+- **Hitungannya mulai dari nol** saat file ini dijalankan. Sebelum itu app menyembunyikan angkanya, bukan menulis 0.
+
+Uji di Postgres sementara: `supabase/tests/kunjungan_toko_test.sql` (10 pemeriksaan).
+
+## Siapa yang ikut (2 Januari 2027)
+
+Satu file, dijalankan sekali di SQL Editor: `20270102090000_siapa_yang_ikut.sql`. Aman dijalankan ulang dan tidak bergantung pada urutan file lain. **Belum dijalankan di server.** Selama belum, app hanya menampilkan jumlah yang ikut, tanpa wajahnya.
+
+- **RPC `event_public_goers(p_event)`** mengembalikan nama, level, area, hari main, dan foto orang yang menjawab "ikut", tanpa si pemanggil.
+- **Hanya profil yang terbuka** (`profile_public`), sama seperti `pb_public_members`. Kontak dan jenis member tidak pernah ikut.
+- **Hanya member dan pengurus PB itu** yang mendapat isinya. Orang lain mendapat daftar kosong, dan tamu ditolak.
+
+Uji di Postgres sementara: `supabase/tests/siapa_yang_ikut_test.sql` (7 pemeriksaan).
+
+## Pelanggan toko (2 Januari 2027)
+
+Satu file, dijalankan sekali di SQL Editor setelah `20270101090000_kunjungan_toko.sql`: `20270102100000_pelanggan_toko.sql`. Aman dijalankan ulang. **Belum dijalankan di server.** Selama belum, tab Pelanggan di mode Toko tidak bisa menyimpan, dan batas produk di server masih yang lama.
+
+- **Tabel** `shop_customers`, `shop_services`, `shop_waits`, dan `shop_service_usage`. Hanya pemilik tokonya yang bisa membaca, admin pun tidak. Ikut terhapus bersama tokonya.
+- **Jatah** 10 catatan servis per bulan di Basic dan Plus, bebas di Pro. Menghapus catatan tidak menambah jatah. Pembelian dan daftar tunggu hanya untuk Pro.
+- **Batas produk baru:** Plus 25 dan Pro 50. Toko yang sedang aktif dan penawaran yang belum dibayar ikut dinaikkan.
+
+Uji di Postgres sementara: `supabase/tests/pelanggan_toko_test.sql` (24 pemeriksaan).

@@ -5,7 +5,7 @@ import '../../manage/data/manage_models.dart' show monthNames;
 enum StatSource {
   beranda('Beranda'),
   perlengkapan('Perlengkapan'),
-  saran('Saran'),
+  saran('Saran perlengkapan'),
   artikel('Artikel'),
   toko('Halaman toko');
 
@@ -137,10 +137,11 @@ enum StatsLevel {
   /// Dilihat, dibuka, dan tekan WhatsApp.
   basic,
 
-  /// Ditambah produk teratas, per minggu, dan asal pengunjung.
+  /// Ditambah produk teratas, per minggu, asal pengunjung, dan nama peminat
+  /// yang mengizinkan.
   plus,
 
-  /// Ditambah nama peminat yang mengizinkan.
+  /// Statistiknya sama dengan Plus; Pro menambah data pelanggan.
   pro,
 }
 
@@ -150,6 +151,7 @@ class ShopStats {
     required this.impressions,
     required this.taps,
     required this.contacts,
+    this.visits,
     this.topProducts = const [],
     this.weekly = const [],
     this.sources = const {},
@@ -160,13 +162,17 @@ class ShopStats {
   final int impressions;
   final int taps;
   final int contacts;
+
+  /// Berapa kali halaman toko dibuka. Null kalau server belum mencatatnya.
+  final int? visits;
   final List<TopProduct> topProducts;
   final List<WeekStat> weekly;
 
   /// Jumlah tekan produk per sumber, urut dari yang terbanyak.
   final Map<StatSource, int> sources;
 
-  bool get isEmpty => impressions == 0 && taps == 0 && contacts == 0;
+  bool get isEmpty =>
+      impressions == 0 && taps == 0 && contacts == 0 && (visits ?? 0) == 0;
 
   factory ShopStats.fromJson(Map<String, dynamic> json) {
     int n(Object? v) => (v as num?)?.toInt() ?? 0;
@@ -188,6 +194,7 @@ class ShopStats {
       impressions: n(json['impressions']),
       taps: n(json['taps']),
       contacts: n(json['contacts']),
+      visits: (json['visits'] as num?)?.toInt(),
       topProducts: [
         for (final r in rows(json['top_products']))
           TopProduct(

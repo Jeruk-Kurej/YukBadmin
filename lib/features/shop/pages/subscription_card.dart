@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
+import '../../../core/widgets/fit_text.dart' show YbFitText;
 import '../../../core/widgets/yb_widgets.dart';
 import '../../competition/data/competition_models.dart' show shortDate;
 import '../../gear/data/gear_models.dart';
@@ -184,11 +186,6 @@ class _ShopSubscriptionCardState extends ConsumerState<ShopSubscriptionCard> {
     );
   }
 
-  Future<void> _resubmit() => _run(
-    () => ref.read(ownShopProvider.notifier).resubmit(),
-    'Gagal mengajukan ulang. Periksa koneksi, lalu coba lagi.',
-  );
-
   Widget _card({
     required IconData icon,
     required Color color,
@@ -207,7 +204,14 @@ class _ShopSubscriptionCardState extends ConsumerState<ShopSubscriptionCard> {
             children: [
               Icon(icon, color: color, size: 22),
               const SizedBox(width: 10),
-              Expanded(child: Text(title, style: YbText.display(size: 17))),
+              Expanded(
+                child: YbFitText(
+                  title,
+                  style: YbText.display(size: 17),
+                  minSize: 13,
+                  maxLines: 4,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 6),
@@ -247,43 +251,64 @@ class _ShopSubscriptionCardState extends ConsumerState<ShopSubscriptionCard> {
         o,
       _ => null,
     };
-    return _card(
-      icon: subscribed ? Icons.autorenew_rounded : Icons.error_outline_rounded,
-      color: subscribed ? YbColors.primary : YbColors.warning,
-      highlight: !subscribed,
-      title: subscribed ? 'Perpanjang ${plan.label}' : 'Paketmu sudah habis',
-      message: subscribed
-          ? 'Ditambahkan ke sisa paketmu.'
-          : 'Produkmu tersimpan. Perpanjang supaya tampil lagi.',
-      children: [
-        const SizedBox(height: 14),
-        YbSegmented<int>(
-          options: [for (final m in offerMonths) (m, '$m bulan', null)],
-          selected: _months,
-          onChanged: (m) => setState(() => _months = m),
+    final actions = [
+      YbSegmented<int>(
+        options: [for (final m in offerMonths) (m, '$m bulan', null)],
+        selected: _months,
+        onChanged: (m) => setState(() => _months = m),
+      ),
+      const SizedBox(height: 14),
+      FilledButton(
+        onPressed: _busy ? null : _renew,
+        child: Text(
+          'Bayar ${formatRupiah(offerTotal(plan.monthlyPrice, _months, 0))}',
         ),
-        const SizedBox(height: 14),
-        FilledButton(
-          onPressed: _busy ? null : _renew,
-          child: Text(
-            'Bayar ${formatRupiah(offerTotal(plan.monthlyPrice, _months, 0))}',
-          ),
+      ),
+      if (started != null) ...[
+        const SizedBox(height: 8),
+        OutlinedButton(
+          onPressed: _busy ? null : () => _check(started),
+          child: const Text('Sudah bayar? Cek status'),
         ),
-        if (started != null) ...[
-          const SizedBox(height: 8),
-          OutlinedButton(
-            onPressed: _busy ? null : () => _check(started),
-            child: const Text('Sudah bayar? Cek status'),
-          ),
-        ],
-        if (demo) ...[
-          const SizedBox(height: 8),
-          Text(
-            'Mode demo: pembayaran disimulasikan, tanpa uang sungguhan.',
-            style: YbText.body(size: 12, color: YbColors.muted),
-          ),
-        ],
       ],
+      if (demo) ...[
+        const SizedBox(height: 8),
+        Text(
+          'Mode demo: pembayaran disimulasikan, tanpa uang sungguhan.',
+          style: YbText.body(size: 12, color: YbColors.muted),
+        ),
+      ],
+    ];
+    if (!subscribed) {
+      return _card(
+        icon: Icons.error_outline_rounded,
+        color: YbColors.warning,
+        title: 'Paketmu sudah habis',
+        message: 'Produkmu tersimpan. Perpanjang supaya tampil lagi.',
+        children: [const SizedBox(height: 14), ...actions],
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 28),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            children: [
+              YbSectionTitle('Perpanjang ${plan.label}'),
+              Text(
+                'Ditambahkan ke sisa paketmu',
+                style: YbText.body(size: 13, color: YbColors.muted),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          ...actions,
+        ],
+      ),
     );
   }
 
@@ -404,16 +429,15 @@ class _ShopSubscriptionCardState extends ConsumerState<ShopSubscriptionCard> {
     if (shop.status == ShopStatus.ditolak) {
       return _card(
         icon: Icons.error_outline_rounded,
-        color: YbColors.warning,
-        title: 'Pengajuan ditolak',
-        message:
-            'Alasan dari tim: ${shop.reviewNote ?? '-'}. Perbaiki data toko '
-            'atau produkmu, lalu ajukan ulang.',
+        color: YbColors.error,
+        title: 'Pengajuan belum diterima',
+        message: 'Lihat alasannya, perbaiki, lalu ajukan lagi.',
         children: [
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           FilledButton(
-            onPressed: _busy ? null : _resubmit,
-            child: const Text('Ajukan ulang'),
+            style: YbButtons.blue,
+            onPressed: () => context.push('/toko-saya/pengajuan'),
+            child: const Text('Lihat alasannya'),
           ),
         ],
       );

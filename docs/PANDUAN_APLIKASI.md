@@ -43,7 +43,7 @@ Satu akun bisa memegang beberapa peran. Semua orang masuk sebagai pemain; peran 
 | Pemain | Otomatis setelah masuk | Cari dan simpan PB, tanya atau gabung PB, lihat perlengkapan dan saran, baca konten, lihat dan promosikan lomba |
 | Member PB | Diterima pengurus (permintaan gabung) atau ditambahkan pengurus | PB-ku: jadwal, ikut/batal, daftar tunggu, iuran, bukti transfer, pengembalian |
 | Pengurus PB | Mendaftarkan PB, atau menerima undangan pemilik PB di Beranda, Akun, atau Notifikasi | Mode Kelola PB |
-| Toko partner | Mengajukan kerja sama dari Akun ("Punya toko perlengkapan?"), lalu disetujui lewat penawaran admin | Mode Toko: produk, profil toko, paket toko |
+| Toko partner | Mengajukan kerja sama dari Akun ("Punya toko perlengkapan?"), lalu disetujui lewat penawaran admin | Mode Toko: produk, pelanggan dan servis raket, profil toko, paket toko |
 | Admin YukBadmin | Email terdaftar di tabel `admins` (server) atau `--dart-define=ADMIN_EMAILS=...` (mode lokal) | Mode Admin: konten, lomba, toko, ringkasan pemasukan |
 
 Peran aktif dipilih lewat dropdown mode di Akun. Setiap mode punya tab bar sendiri.
@@ -99,7 +99,7 @@ lib/
 supabase/
   migrations/            skema, RLS, fungsi (dijalankan berurutan di SQL Editor)
   functions/             baca-catatan, buat-pembayaran, cek-pembayaran, kirim-notifikasi, notifikasi-midtrans
-test/                    tes unit dan widget (1.940 tes per 31 Desember 2026)
+test/                    tes unit dan widget (2.027 tes per 2 Januari 2027)
 ```
 
 Tiap fitur dibagi `data/` (model, repository, logika murni), `state/` (provider), dan `pages/` (layar).
@@ -110,8 +110,8 @@ Tiap fitur dibagi `data/` (model, repository, logika murni), `state/` (provider)
 |---|---|---|
 | Pemain | Beranda, Cari PB, Perlengkapan, Akun | `/beranda`, `/cari`, `/perlengkapan`, `/akun` |
 | Pengurus | Beranda, Member, Jadwal, Iuran, Akun | `/kelola/beranda`, `/kelola/member`, `/kelola/jadwal`, `/kelola/iuran`, `/kelola/akun` |
-| Toko | Produk, Akun | `/toko-saya/produk`, `/toko-saya/akun` |
-| Admin | Konten, Lomba, Toko, Akun | `/admin/konten`, `/admin/lomba`, `/admin/toko`, `/admin/akun` |
+| Toko | Produk, Pelanggan, Akun | `/toko-saya/produk`, `/toko-saya/pelanggan`, `/toko-saya/akun` |
+| Admin | Konten, PB, Lomba, Toko, Akun | `/admin/konten`, `/admin/pb`, `/admin/lomba`, `/admin/toko`, `/admin/akun` |
 
 Aturan navigasi (Apple HIG): hanya layar di tab bar yang jadi halaman utama; semua subhalaman punya tombol kembali di kiri atas. Rute pengurus, toko, dan admin dijaga di `router.dart`: tanpa PB atau toko, pengguna diarahkan ke pendaftaran; rute `/admin/...` ditolak untuk non-admin.
 
@@ -125,7 +125,7 @@ Animasi pembuka 2,4 detik (`lib/app/smash_splash.dart`): kok di tengah (sama den
 
 ### 5.2 Pengenalan (`/kenalan`)
 
-Tiga poster saat app pertama kali dibuka di HP itu: "Cari" (cari PB), "Main" (jadwal, konfirmasi ikut, dan iuran), dan "Rapi" (urus PB). Contoh di tiap poster adalah kartu yang sama dengan di halamannya: kartu PB di Peta, tiket sesi di Beranda, dan angka ringkas di Beranda pengurus. Pindah lewat geser atau "Lanjut" (tidak berjalan sendiri), dengan tiga garis penanda langkah. Setelahnya layar sambutan berisi semua yang bisa dilakukan di YukBadmin, dipandu maskot. Hanya tampil sekali per HP, bukan per akun.
+Tiga poster saat app pertama kali dibuka di HP itu: "Cari" (cari PB), "Main" (jadwal, konfirmasi ikut, dan iuran), dan "Rapi" (urus PB). Contoh di tiap poster adalah kartu yang sama dengan di halamannya: kartu PB di Peta, tiket sesi di Beranda, dan angka ringkas di Beranda pengurus. Bergeser sendiri tiap 6 detik sampai poster terakhir, dan bisa juga digeser atau lewat "Lanjut" dan tombol kembali. Selama layar disentuh, ia menunggu; setelah orang mundur, ia berhenti bergeser sendiri. Dengan "kurangi gerakan" atau pembaca layar, tidak bergeser sendiri. Ada tiga garis penanda langkah. Setelahnya layar sambutan berisi semua yang bisa dilakukan di YukBadmin, dipandu maskot. Hanya tampil sekali per HP, bukan per akun.
 
 ### 5.3 Masuk (`/masuk`, `/masuk/email`)
 
@@ -361,8 +361,8 @@ Supaya ringan di HP lama dan hemat kuota:
 
 ### 8.2 Produk (`/toko-saya/produk`, `/toko-saya/produk/baru`, `/toko-saya/produk/:id`)
 
-- Daftar berkelompok dengan cari berbentuk pil dan filter kategori; sakelar stok "Tersedia", tombol ⋮ untuk ubah atau hapus, 10 produk per halaman.
-- Baris **"Paket toko"** di atas daftar menampilkan ringkasan status paket dan membuka halaman Paket. Ikonnya kuning kalau toko perlu bertindak.
+- Daftar produk dengan kolom cari, sakelar Tersedia atau Habis di tiap baris, dan 10 produk per halaman. Di atasnya jumlah produk yang tampil dan batas paketnya, dengan tautan "Lihat paket".
+- Produk habis yang ditunggu orang menulis jumlahnya, misalnya "2 orang menunggu".
 - Pengingat masa coba muncul di sini saat sisa 7 hari atau kurang.
 - Formulir produk: nama, kategori, harga (titik ribuan otomatis), stok, deskripsi, 1–5 foto (`PhotoStrip`, tekan foto lain untuk menjadikannya "Utama"), spesifikasi raket (berat, keseimbangan, kelenturan) atau senar. Hapus produk dengan konfirmasi.
 - Kalau batas paket sudah tercapai, "Tambah" menampilkan pesan, dan server juga menolak.
@@ -381,9 +381,11 @@ Masalah: toko perlu satu tempat untuk melihat paketnya, membayar penawaran, dan 
 | Paket | Harga | Produk tampil | Statistik pengunjung |
 |---|---|---|---|
 | Basic | Rp29.000 | 5 | Dilihat, dibuka, tekan WhatsApp |
-| Plus | Rp49.000 | 10 | Ditambah produk teratas, grafik per minggu, asal pengunjung |
-| Pro | Rp99.000 | 25 | Ditambah nama peminat yang mengizinkan |
+| Plus | Rp49.000 | 25 | Ditambah produk teratas, grafik per minggu, asal pengunjung |
+| Pro | Rp99.000 | 50 | Ditambah nama peminat yang mengizinkan |
 | Kesepakatan khusus | diisi admin | diisi admin |
+
+Catatan servis raket: 10 per bulan di Basic dan Plus, tanpa batas di Pro. Riwayat pelanggan, catatan pembelian, dan Tunggu stok hanya di Pro.
 
 Lama 1, 3, atau 6 bulan; potongan dan catatan opsional; total = harga × lama − potongan. Total Rp0 langsung mengaktifkan toko.
 
@@ -420,27 +422,40 @@ Baris "Paket toko" di Akun dan tab Produk memakai ringkasan yang sama: "Belum ak
 - **Paket Plus dan Pro**: grafik per minggu dengan perkiraan akhir minggu ini dan minggu depan, tabel semua minggu, produk yang paling sering dibuka, dan dari halaman mana produknya dibuka. Menekan satu minggu menampilkan angkanya dan bandingannya dengan minggu sebelumnya.
 - **Perkiraannya** rata-rata sampai empat minggu penuh terakhir, dan baru muncul setelah ada dua minggu penuh.
 
+### 8.7 Pelanggan (`/toko-saya/pelanggan`)
+
+Masalah: toko mencatat raket yang dipasangi senar di buku, lalu lupa mengabari atau lupa siapa yang sudah waktunya ganti.
+
+- **Servis**: catat raket masuk (nama, WhatsApp, raket, senar, tarikan, harga, catatan, janji jadi). Tahapnya Dikerjakan, Jadi, Dikabari, Diambil. "Kabari lewat WhatsApp" membuka pesan yang sudah terisi dan bisa diubah dulu.
+- **Waktunya ganti**: senar yang sudah 3 bulan, atau sesuai setelan pelanggannya. Yang tinggal 14 hari tampil sebagai "sebentar lagi". Hanya untuk pelanggan yang mengizinkan tawaran.
+- **Tunggu stok** (Pro): siapa yang menunggu barang dan ukuran apa. Saat produknya dinyalakan lagi, orangnya tinggal dikabari. Yang sudah dikabari hilang dari daftar setelah 7 hari.
+- **Halaman pelanggan** (Pro): senar yang biasa dipakai, riwayat, pembelian, dan setelan pengingat. Toko yang turun dari Pro tetap bisa membaca catatan lamanya.
+- **Izin dipisah**: kabar raket jadi dan kabar stok selalu boleh dikirim, tawaran hanya untuk yang mengizinkan.
+- **Jatah** dihitung saat dicatat. Menghapus catatan tidak mengembalikannya.
+- **Privasi**: nama dan nomor pelanggan hanya bisa dibaca pemilik tokonya, admin pun tidak. Semuanya ikut terhapus saat tokonya dihapus.
+- Angka merah di tab menghitung raket yang sudah jadi dan orang yang barangnya sudah ada, selama belum dikabari.
+
 ---
 
 ## 9. Fitur admin (mode Admin)
 
 ### 9.1 Konten (`/admin/konten`)
 
-Tulis, ubah, turunkan (dengan konfirmasi), tayangkan lagi, dan hapus artikel Tips Legenda dan Tahukah Kamu?. Isian: jenis, topik, judul, ringkasan, isi, foto atau sampul, daftar poin atau jenis (maksimal 8; jenis di Tahukah Kamu? wajib bergambar dari galeri atau foto sendiri, poin Tips Legenda boleh kosong), sumber (nama dan tautan https wajib berpasangan), kredit foto.
+Tulis, ubah, turunkan (dengan konfirmasi), tayangkan lagi, dan hapus artikel Tips Legenda dan Tahukah Kamu?. Isian: jenis, topik, judul, ringkasan, isi, foto atau sampul, daftar poin atau jenis (maksimal 8; jenis di Tahukah Kamu? wajib bergambar dari galeri atau foto sendiri, poin Tips Legenda boleh kosong), sumber (nama dan tautan https wajib berpasangan), kredit foto. **Pratinjau** menampilkan kartu di Beranda dan halaman bacanya sebelum ditayangkan.
 
 ### 9.2 Lomba (`/admin/lomba`)
 
-Segmen Tinjau, Tayang, Menunggu, Turun, Selesai. Tinjau berisi antrean pengajuan: Setujui atau Tolak dengan alasan. "Tambah" untuk lomba gratis yang langsung tayang (tanpa label Promosi). Ubah, turunkan, tayangkan lagi.
+Segmen Tinjau, Tayang, Bayar, dan Lainnya. Tinjau berisi antrean pengajuan: Setujui atau Tolak dengan alasan. "Tambah" untuk lomba gratis yang langsung tayang (tanpa label Promosi). Ubah, turunkan, tayangkan lagi.
 
 ### 9.3 Toko (`/admin/toko`, `/admin/toko/:id`)
 
-- Segmen Pengajuan / Aktif / Lainnya. Subjudul tiap baris menunjukkan status ("Perlu ditinjau", "Penawaran terkirim", "Aktif sampai … · N produk", "Masa kerja sama berakhir", "Ditolak") dan "Minta ganti paket" kalau ada permintaan. Segmen Aktif punya tombol Turunkan/Tayangkan.
+- Segmen Pengajuan / Aktif / Lainnya. Subjudul tiap baris menunjukkan status ("Perlu ditinjau", "Penawaran terkirim", "Aktif sampai … · N produk", "Masa kerja sama berakhir", "Ditolak") dan "Minta ganti paket" kalau ada permintaan. Toko yang paketnya hampir habis atau minta ditinjau ulang naik ke atas, dan ikut dihitung di angka tab.
 - Detail toko: data toko, produk, kotak permintaan ganti paket, **Chat via WhatsApp**, **Kirim penawaran** (atau "Kirim penawaran perpanjangan" untuk toko aktif), **Tolak pengajuan** dengan alasan, riwayat penawaran.
 - **Lembar Kirim penawaran**: pintasan "Masa coba 30 hari", pilihan paket, harga dan batas untuk Khusus (wajib diisi), lama, potongan (tidak boleh lebih dari total), catatan, pratinjau total ("Gratis" kalau 0).
 
 ### 9.4 PB (`/admin/pb`, `/admin/pb/:id`)
 
-Daftar semua PB dengan laporan dari pemain. Admin bisa menonaktifkan PB dengan alasan, mengaktifkannya lagi, dan menjawab permintaan tinjau ulang. Admin tidak bisa menghapus PB.
+Daftar semua PB dengan laporan dari pemain. Titik biru menandai yang belum pernah dilihat. Admin bisa menonaktifkan PB dengan alasan, mengaktifkannya lagi, dan menjawab permintaan tinjau ulang. Admin tidak bisa menghapus PB.
 
 ### 9.5 Ringkasan dan Riwayat pembayaran (Akun admin, `/admin/pembayaran`)
 
@@ -509,24 +524,19 @@ Rincian lengkap ada di dokumen model bisnis ("Model Bisnis YukBadmin: Freemium P
 
 ## 14. Desain
 
-Acuan lengkap di `docs/DESIGN.md` dan Figma file `tHtwD5zOj78nGucjBPecnc`, halaman "Final Design V5" (node `748:4344`).
+Acuan lengkap di `docs/DESIGN.md`, terutama §0 (desain 2 Januari 2027).
 
-- **Arah**: sporty dan hidup, tetap jelas; rasa iOS di semua platform (transisi Cupertino, geser dari tepi untuk kembali, tanpa riak tinta, alert gaya iOS, pesan singkat berupa kapsul mengambang, bilah kaca buram).
-- **Warna** hanya dari `YbColors` (`lib/app/theme.dart`), terang dan gelap:
-  - biru malam `#13283F`/`#244B76` untuk hero, kepala, dan aksi utama;
-  - limau `#D5E88A` sebagai satu sorotan per layar;
-  - latar krem `#F7F7F2`, kartu putih;
-  - warna status (`success`, `warning`, `error`, `pending`) hanya untuk arti.
+- **Arah**: sporty dan hidup, tetap jelas. iPhone mengikuti Apple HIG, Android mengikuti Material 3.
+- **Warna** hanya dari `lib/app/theme.dart`, terang dan gelap:
+  - latar hampir putih `#FCFCFA`, kartu putih bertepi tipis;
+  - biru malam untuk kepala layar, limau `#D5E88A` untuk satu tombol utama;
+  - biru `#1C4570` untuk tindakan di dalam isi;
+  - kuning untuk iuran, jatah, dan pengingat; merah untuk galat dan hapus; hijau untuk yang beres.
 
   Dilarang: ungu, gradasi warna-warni, kode warna langsung di layar.
 - **Huruf**: Bricolage Grotesque (judul), Plus Jakarta Sans (isi), Barlow Condensed (angka papan skor); semua tegak.
-- **Bentuk**: radius 8 / 14 / 22 / pil; tepi layar 16; area tekan minimal 44 × 44; kartu bergaris rambut dengan bayangan lembut biru malam (tanpa bayangan di mode gelap).
-- **Pola per jenis layar**:
-  - layar tab: hero berbusur (`YbArcHero`) atau kepala biru malam dengan lembar terang (`YbSheetHeader`);
-  - layar tujuan: `YbNightLayout` + `YbNightHeader`;
-  - formulir: terang dengan `YbFormHeader` (judul di tengah, sejajar tombol kembali);
-  - layar baca (artikel, toko, detail lomba): kepala biru malam; detail PB dan produk: foto besar;
-  - menu dan pengaturan: daftar berkelompok `YbGroup` + `YbListRow`.
+- **Bentuk**: radius 8, 12, 16, dan 22 untuk lembar; area tekan minimal 44 di iPhone dan 48 di Android; tepi gelap hanya untuk yang perlu ditindak.
+- **Pola per jenis layar** dan komponennya ada di `docs/DESIGN.md` §0.
 - **Komponen bersama** di `lib/core/widgets/yb_widgets.dart`, `yb_brand.dart`, dan `lib/features/manage/pages/manage_widgets.dart` (`LabeledField`, `FieldLabel`, `BottomActionBar`, `confirmDestructive`, `openWhatsApp`, dan lainnya). Nilai dulu apakah cocok dengan isi halamannya; kalau tidak, buat bentuk baru (`docs/DESIGN.md` §5c).
 - **Teks**: Bahasa Indonesia yang wajar, sapaan "kamu", kata "tekan" untuk interaksi, tombol kata kerja + benda, pesan galat menyebut cara memperbaiki. Tidak mengarang nomor, ulasan, atau jumlah.
 - **Aksesibilitas**: tombol ikon punya tooltip, judul seksi ditandai header, hormati "kurangi gerak", lolos layar 320 × 640 dengan skala teks 1,3 (`test/small_screen_test.dart`), dan tidak ada isi di balik tombol HP (`test/nav_area_test.dart`).

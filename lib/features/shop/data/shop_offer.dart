@@ -3,8 +3,8 @@
 /// samakan kalau harga berubah.
 enum ShopPlan {
   basic('Basic', 29000, 5, 'Statistik dasar'),
-  plus('Plus', 49000, 10, 'Statistik lengkap'),
-  pro('Pro', 99000, 25, 'Statistik lengkap dan nama peminat'),
+  plus('Plus', 49000, 25, 'Statistik lengkap'),
+  pro('Pro', 99000, 50, 'Statistik lengkap dan nama peminat'),
   khusus('Kesepakatan khusus', 0, 0, '');
 
   const ShopPlan(this.label, this.monthlyPrice, this.maxProducts, this.stats);

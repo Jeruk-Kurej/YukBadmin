@@ -6,10 +6,10 @@ import 'package:go_router/go_router.dart';
 import '../../../app/theme.dart';
 import '../../../core/widgets/discard_guard.dart';
 import '../../../core/widgets/photo.dart';
-import '../../../core/widgets/yb_brand.dart'
-    show YbCollapsingTitle, YbRacketArt;
+import '../../../core/widgets/yb_brand.dart' show YbCollapsingTitle;
 import '../../../core/widgets/yb_widgets.dart';
 import '../../gear/data/gear_models.dart';
+import '../../gear/pages/product_art.dart';
 import '../../gear/state/gear_providers.dart';
 import '../../location/data/place_name.dart';
 import '../../manage/data/geocoding.dart' show coordsFromMapsUrl;
@@ -119,18 +119,13 @@ class ShopFieldsState extends ConsumerState<ShopFields> {
   }
 
   Future<void> _pickCover() async {
-    final change = await changePhoto(context, ref, title: 'Foto sampul toko');
-    if (change != null && mounted) _setCover(change.path);
-  }
-
-  void _removeCover() {
-    final before = _coverPath;
-    removePhoto(
+    final change = await changePhoto(
       context,
-      noun: 'sampul',
-      remove: () => _setCover(null),
-      restore: () => _setCover(before),
+      ref,
+      title: 'Foto sampul toko',
+      current: _coverPath,
     );
+    if (change != null && mounted) _setCover(change.path);
   }
 
   @override
@@ -149,16 +144,15 @@ class ShopFieldsState extends ConsumerState<ShopFields> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const FormSection(1, 'Identitas toko', first: true),
           ShopCoverHeader(
             coverPath: _coverPath,
             logoPath: _logoPath,
             initials: _name.text.trim().isEmpty ? null : initialsOf(_name.text),
             onPickCover: _pickCover,
-            onRemoveCover: _removeCover,
             onPickLogo: _pickLogo,
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 26),
+          const FormSection(1, 'Identitas toko', first: true),
           LabeledField(
             label: 'Nama toko',
             child: TextFormField(
@@ -179,7 +173,7 @@ class ShopFieldsState extends ConsumerState<ShopFields> {
           const FormSection(2, 'Kontak dan lokasi'),
           LabeledField(
             label: 'Nomor WhatsApp toko',
-            helper: 'Pemain menghubungi nomor ini untuk bertanya stok.',
+            helper: 'Pemain bertanya stok ke nomor ini.',
             child: TextFormField(
               controller: _whatsapp,
               keyboardType: TextInputType.phone,
@@ -237,16 +231,6 @@ class ShopFieldsState extends ConsumerState<ShopFields> {
             ),
           ),
           const FormSection(3, 'Jam buka dan deskripsi'),
-          Text(
-            'Jam buka',
-            style: YbText.body(size: 14, weight: FontWeight.w600),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Pemain melihat toko sedang buka atau tutup dari jam ini.',
-            style: YbText.body(size: 13, color: YbColors.muted),
-          ),
-          const SizedBox(height: 10),
           FormField<OpeningHours>(
             initialValue: _hours,
             autovalidateMode: AutovalidateMode.onUserInteractionIfError,
@@ -271,7 +255,7 @@ class ShopFieldsState extends ConsumerState<ShopFields> {
               maxLength: 200,
               textCapitalization: TextCapitalization.sentences,
               decoration: const InputDecoration(
-                hintText: 'Misal: Jual raket, sepatu, senar, dan grip. Bisa pasang senar di tempat.',
+                hintText: 'Misal: raket, sepatu, dan pasang senar',
               ),
             ),
           ),
@@ -346,17 +330,15 @@ class _RegisterShopPageState extends ConsumerState<RegisterShopPage> {
             body: Builder(
               builder: (context) => ListView(
                 padding: EdgeInsets.fromLTRB(
-                  16,
+                  20,
                   8,
-                  16,
+                  20,
                   ybScrollBottom(context, 20),
                 ),
                 children: [
                   const YbFormHeader(
                     title: 'Daftarkan toko',
-                    subtitle:
-                        'Isi data toko, lalu tambahkan produkmu. Tim YukBadmin '
-                        'menghubungimu lewat WhatsApp untuk membicarakan paket.',
+                    subtitle: 'Tim kami menghubungimu lewat WhatsApp.',
                   ),
                   const SizedBox(height: 20),
                   ShopFields(
@@ -368,6 +350,7 @@ class _RegisterShopPageState extends ConsumerState<RegisterShopPage> {
               ),
             ),
             bar: BottomActionBar(
+              form: true,
               children: [
                 Expanded(
                   child: Column(
@@ -394,8 +377,8 @@ class _RegisterShopPageState extends ConsumerState<RegisterShopPage> {
   }
 }
 
-/// Sampul dan logo toko yang bisa diubah (T1, T2). Tanpa foto, sampul
-/// memakai warna kuning dan logo memakai inisial toko.
+/// Sampul dan logo toko yang bisa diubah (T1, T2). Tanpa foto, sampulnya
+/// gambar raket dan logonya inisial toko.
 class ShopCoverHeader extends StatelessWidget {
   const ShopCoverHeader({
     super.key,
@@ -403,7 +386,6 @@ class ShopCoverHeader extends StatelessWidget {
     required this.logoPath,
     required this.initials,
     required this.onPickCover,
-    required this.onRemoveCover,
     required this.onPickLogo,
   });
 
@@ -413,98 +395,83 @@ class ShopCoverHeader extends StatelessWidget {
   /// Inisial nama toko; null kalau nama belum diisi (logo memakai ikon toko).
   final String? initials;
   final VoidCallback onPickCover;
-  final VoidCallback onRemoveCover;
   final VoidCallback onPickLogo;
+
+  static const _logo = 56.0;
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 150,
+      height: 140,
       child: Stack(
         children: [
           Positioned.fill(
-            bottom: 30,
-            // Tepi tegas seperti kartu stiker. Tanpa foto, sampul berisi
-            // gambar garis raket supaya jelas ini tempat menaruh foto.
-            child: Container(
-              foregroundDecoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(YbRadius.md),
-                border: Border.all(color: YbDepth.popEdge, width: 1.5),
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(YbRadius.md),
-                child: ZoomablePhoto(
-                  paths: [coverPath],
-                  label: 'Lihat sampul',
-                  place: const PhotoPlace(corner: YbRadius.md),
-                  child: YbPhoto(
-                    path: coverPath,
-                    fallback: ColoredBox(
-                      color: YbColors.accentSoft,
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          YbNetPattern(
-                            color: YbColors.ink.withValues(alpha: 0.06),
-                          ),
-                          Align(
-                            alignment: const Alignment(0.05, 0.7),
-                            child: SizedBox(
-                              width: 96,
-                              height: 52,
-                              child: YbRacketArt(
-                                color: YbColors.ink.withValues(alpha: 0.22),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: ZoomablePhoto(
+                paths: [coverPath],
+                label: 'Lihat sampul',
+                place: const PhotoPlace(corner: 14),
+                child: YbPhoto(
+                  path: coverPath,
+                  fallback: const ProductArt(category: GearCategory.raket),
                 ),
               ),
             ),
           ),
           Positioned(
-            right: 10,
-            top: 10,
-            child: CoverButtons(
-              hasCover: coverPath != null,
-              onChange: onPickCover,
-              onRemove: onRemoveCover,
+            right: 12,
+            top: 12,
+            child: OutlinedButton.icon(
+              // Di atas foto warnanya tetap, juga di mode gelap.
+              style: OutlinedButton.styleFrom(
+                backgroundColor: YbPalette.light.pendingSoft,
+                foregroundColor: YbColors.onAccent,
+                minimumSize: const Size(0, 44),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+              ),
+              onPressed: onPickCover,
+              icon: const Icon(Icons.photo_camera_outlined, size: 18),
+              label: Text('Sampul', style: _sampul),
             ),
           ),
           Positioned(
             left: 14,
-            bottom: 0,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: YbColors.surface,
-                shape: BoxShape.circle,
-                border: Border.all(color: YbDepth.popEdge, width: 1.5),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(3),
-                child: PhotoCircle(
-                  path: logoPath,
-                  size: 64,
-                  tooltip: 'Ubah logo toko',
-                  fallback: initials == null
-                      ? Container(
-                          width: 64,
-                          height: 64,
-                          decoration: BoxDecoration(
-                            color: YbColors.accent,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(
-                            Icons.storefront_outlined,
-                            color: YbColors.onAccent,
-                            size: 28,
-                          ),
-                        )
-                      : YbAvatar(initials!, size: 64, accent: true),
+            bottom: 12,
+            child: Semantics(
+              button: true,
+              label: logoPath == null ? 'Tambah logo toko' : 'Ubah logo toko',
+              excludeSemantics: true,
+              onTap: onPickLogo,
+              child: Material(
+                color: YbColors.accent,
+                borderRadius: BorderRadius.circular(13),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
                   onTap: onPickLogo,
+                  child: SizedBox.square(
+                    dimension: _logo,
+                    child: YbPhoto(
+                      path: logoPath,
+                      thumb: true,
+                      fallback: Center(
+                        child: initials == null
+                            ? const Icon(
+                                Icons.storefront_outlined,
+                                color: YbColors.onAccent,
+                                size: 26,
+                              )
+                            : Text(
+                                initials!,
+                                textScaler: TextScaler.noScaling,
+                                style: YbText.score(
+                                  size: 24,
+                                  color: YbColors.onAccent,
+                                ),
+                              ),
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -513,4 +480,7 @@ class ShopCoverHeader extends StatelessWidget {
       ),
     );
   }
+
+  static TextStyle get _sampul =>
+      YbText.body(size: 14, weight: FontWeight.w700, color: YbColors.onAccent);
 }
