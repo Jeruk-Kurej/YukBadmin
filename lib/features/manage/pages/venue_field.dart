@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../app/platform.dart' show ybMinTap;
 import '../../../app/theme.dart';
 import '../../location/data/place_name.dart';
 import 'location_field.dart';
@@ -128,63 +129,74 @@ class _VenueFieldState extends State<VenueField> {
           ),
           const SizedBox(height: 10),
         ],
-        Container(
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 4),
-          decoration: BoxDecoration(
+        // Bentuknya sama dengan kolom isian. Ditekan untuk mencari tempat lain.
+        Semantics(
+          button: true,
+          hint: 'Ganti lokasi',
+          child: Material(
             color: YbColors.surface,
-            borderRadius: BorderRadius.circular(YbRadius.md),
-            border: Border.fromBorderSide(YbDepth.hairline),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(Icons.place_outlined, color: YbColors.primary),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (!_naming)
-                          Text(
-                            widget.name.text,
-                            style: YbText.body(
-                              size: 16,
-                              weight: FontWeight.w700,
-                            ),
-                          ),
-                        if (address.isNotEmpty)
-                          Text(
-                            address,
-                            style: YbText.body(size: 14, color: YbColors.muted),
-                          ),
-                      ],
-                    ),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(YbRadius.md),
+              side: BorderSide(color: YbColors.control),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => setState(() => _searching = true),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 50),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
                   ),
-                ],
-              ),
-              Wrap(
-                children: [
-                  if (!_naming)
-                    TextButton(
-                      onPressed: () => setState(() => _naming = true),
-                      child: const Text('Ubah nama'),
-                    ),
-                  TextButton(
-                    onPressed: () => setState(() => _searching = true),
-                    // PB lama bisa belum punya titik di peta.
-                    child: Text(
-                      place?.hasPoint ?? false
-                          ? 'Ganti lokasi'
-                          : 'Cari di peta',
-                    ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.place_outlined,
+                        size: 20,
+                        color: YbColors.muted,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          [
+                            if (!_naming) widget.name.text,
+                            if (address.isNotEmpty) address,
+                          ].join(', '),
+                          style: YbText.body(size: 15),
+                        ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
-            ],
+            ),
           ),
         ),
+        if (!_naming || !(place?.hasPoint ?? false))
+          Wrap(
+            spacing: 20,
+            children: [
+              for (final (show, label, act) in [
+                (!_naming, 'Ubah nama', () => _naming = true),
+                (
+                  true,
+                  // PB lama bisa belum punya titik di peta.
+                  place?.hasPoint ?? false ? 'Ganti lokasi' : 'Cari di peta',
+                  () => _searching = true,
+                ),
+              ])
+                if (show)
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      minimumSize: Size(44, ybMinTap),
+                    ),
+                    onPressed: () => setState(act),
+                    child: Text(label),
+                  ),
+            ],
+          ),
         if (place?.hasPoint ?? false)
           LocationField(
             value: place,

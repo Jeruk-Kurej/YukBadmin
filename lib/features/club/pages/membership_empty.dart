@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/widgets/offline.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../state/club_providers.dart';
 
@@ -21,12 +22,8 @@ class MembershipEmpty extends ConsumerWidget {
           padding: EdgeInsets.all(24),
           child: Center(child: YbLoading()),
         ),
-        MembershipLoad.failed => YbEmptyState(
-          icon: Icons.cloud_off_outlined,
-          title: 'PB-ku gagal dimuat',
-          message: 'Periksa koneksimu, lalu coba lagi.',
-          actionLabel: 'Coba lagi',
-          onAction: () => ref.read(membershipProvider.notifier).reload(),
+        MembershipLoad.failed => YbOffline(
+          onRetry: () => ref.read(membershipProvider.notifier).reload(),
         ),
       };
 }

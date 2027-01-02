@@ -12,10 +12,9 @@ import '../data/dues_note.dart';
 import '../data/manage_models.dart';
 import '../state/manage_providers.dart';
 import 'manage_controls.dart';
-import 'manage_shell.dart' show sessionHeadline;
 import 'manage_widgets.dart';
 import 'note_input.dart';
-import 'sessions_page.dart' show MissingSession;
+import 'session_page.dart' show MissingSession;
 
 /// Catat iuran satu sesi dari foto buku catatan atau daftar di grup. Nama
 /// dicocokkan dengan member, lalu pengurus memeriksa sebelum menyimpan.
@@ -90,6 +89,9 @@ class _DuesNotePageState extends ConsumerState<DuesNotePage> {
     return twice ? 'Orang ini sudah ada di baris lain' : null;
   }
 
+  int get _reviewCount =>
+      [for (var i = 0; i < _entries!.length; i++) ?_problem(i)].length;
+
   Future<void> _edit(int index) async {
     final result = await showModalBottomSheet<DuesNoteEntry>(
       context: context,
@@ -159,7 +161,35 @@ class _DuesNotePageState extends ConsumerState<DuesNotePage> {
           header: YbNightHeader(
             title: entries == null ? 'Catat dari foto' : 'Periksa hasil',
             onBack: entries == null ? null : _back,
-            bottom: Text(sessionHeadline(event, ref.watch(nowProvider)())),
+            flush: true,
+            bottom: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('${event.title}, ${formatFullDate(event.start)}'),
+                if (entries == null)
+                  NoteSourceTabs(
+                    selected: _source,
+                    onChanged: (v) => setState(() => _source = v),
+                  )
+                else if (_reviewCount > 0 || _onlyReview)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: YbNightSegmented<bool>(
+                      options: [
+                        (false, 'Semua ${entries.length}'),
+                        (true, 'Perlu dicek $_reviewCount'),
+                      ],
+                      selected: _onlyReview,
+                      onChanged: (v) => setState(() {
+                        _onlyReview = v;
+                        _page = 0;
+                      }),
+                    ),
+                  )
+                else
+                  const SizedBox(height: 14),
+              ],
+            ),
           ),
           body: SafeArea(
             bottom: false,
@@ -171,11 +201,11 @@ class _DuesNotePageState extends ConsumerState<DuesNotePage> {
                     onTextChanged: () => setState(() {}),
                     onRows: _match,
                     label: 'Catatan iuran',
-                    hint: 'Tempel daftar yang sudah bayar dari grup WhatsApp di sini',
+                    hint: 'Tempel daftar yang sudah bayar',
                     example: _example,
                     tips: const [
                       'Satu nama per baris',
-                      'Tulis "lunas" atau "belum", dan nominalnya kalau ada',
+                      'Tulis "lunas" atau "belum"',
                       '"TF" atau "tunai" ikut terbaca',
                     ],
                     photoTitle: 'Foto catatan iuran',
@@ -204,7 +234,7 @@ class _DuesNotePageState extends ConsumerState<DuesNotePage> {
       // Builder: jarak bawah dibaca di bawah YbGlassBottomLayout.
       body: Builder(
         builder: (context) => ListView(
-          padding: EdgeInsets.fromLTRB(16, 24, 16, ybScrollBottom(context, 20)),
+          padding: EdgeInsets.fromLTRB(20, 24, 20, ybScrollBottom(context, 20)),
           children: [
             if (asksMethod) ...[
               const FieldLabel('Kalau cara bayarnya tidak tertulis'),
@@ -218,27 +248,6 @@ class _DuesNotePageState extends ConsumerState<DuesNotePage> {
                 onChanged: (v) => setState(() => _method = v),
               ),
               const SizedBox(height: 20),
-            ],
-            if (reviewCount > 0 || _onlyReview) ...[
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final (only, label) in [
-                    (false, 'Semua ${entries.length}'),
-                    (true, 'Perlu dicek $reviewCount'),
-                  ])
-                    YbChoiceChip(
-                      label: label,
-                      selected: _onlyReview == only,
-                      onTap: () => setState(() {
-                        _onlyReview = only;
-                        _page = 0;
-                      }),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 12),
             ],
             if (shown.isEmpty)
               Padding(
@@ -500,9 +509,9 @@ class _EntrySheetState extends ConsumerState<_EntrySheet> {
     return SafeArea(
       child: SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(
-          16,
+          20,
           0,
-          16,
+          20,
           12 + MediaQuery.viewInsetsOf(context).bottom,
         ),
         child: Column(
@@ -628,7 +637,7 @@ class _MemberPickerState extends ConsumerState<_MemberPicker> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
                 child: MemberSearchField(
                   controller: _search,
                   onChanged: (_) => setState(() {}),

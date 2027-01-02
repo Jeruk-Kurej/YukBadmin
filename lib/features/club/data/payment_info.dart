@@ -19,6 +19,15 @@ class PaymentWay {
   /// kalau tulisannya tidak dikenali.
   final String? number;
   final String? holder;
+
+  /// Bank dan pemiliknya tanpa nomor, misalnya "BCA a.n. Hendra".
+  String get account {
+    final bank = title.replaceFirst(
+      RegExp(r'^transfer\s+', caseSensitive: false),
+      '',
+    );
+    return holder == null ? bank : '$bank a.n. $holder';
+  }
 }
 
 final _account = RegExp(
@@ -36,15 +45,20 @@ String _capital(String s) => s[0].toUpperCase() + s.substring(1);
 /// saat sesi.") jadi beberapa cara bayar. Kalau ada bagian yang tidak dikenali,
 /// tulisannya ditampilkan utuh supaya tidak ada yang hilang.
 List<PaymentWay> paymentWays(String? info) {
-  final text = info?.trim() ?? '';
-  if (text.isEmpty) return const [];
+  final raw = info?.trim() ?? '';
+  if (raw.isEmpty) return const [];
+  // Nama pemilik yang ditulis di baris berikutnya tetap milik rekening itu.
+  final text = raw.replaceAllMapped(
+    RegExp(r'\s*\n\s*(a\.?\s?n\.?\s|atas nama\s)', caseSensitive: false),
+    (m) => ' ${m[1]}',
+  );
   final whole = [PaymentWay(title: 'Cara transfer', detail: text, copy: text)];
   final ways = <PaymentWay>[];
   final parts = text.split(
     RegExp(r'\s*[,;\n]\s*(?:atau\s+)?|\s+atau\s+', caseSensitive: false),
   );
-  for (final raw in parts) {
-    final part = raw.trim().replaceFirst(RegExp(r'\.$'), '');
+  for (final piece in parts) {
+    final part = piece.trim().replaceFirst(RegExp(r'\.$'), '');
     if (part.isEmpty) continue;
     if (_account.firstMatch(part) case final m?) {
       final name = m[3];

@@ -3,11 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
-import '../../../core/widgets/comic.dart' show YbStamp;
+import '../../../core/widgets/date_chip.dart';
 import '../../../core/widgets/discard_guard.dart';
-import '../../../core/widgets/fit_text.dart' show ybStacked, ybWithText;
-import '../../../core/widgets/photo.dart';
-import '../../../core/widgets/ticket.dart';
+import '../../../core/widgets/fit_text.dart'
+    show YbFitLabel, YbFitText, ybCompact, ybStacked;
 import '../../../core/widgets/yb_widgets.dart';
 import '../../manage/data/manage_models.dart';
 import '../../manage/pages/manage_widgets.dart';
@@ -18,15 +17,16 @@ import '../data/club_models.dart';
 import '../data/payment_info.dart';
 import 'bill_slip.dart';
 import 'pay_first_sheet.dart';
-import 'session_ticket.dart' show TicketDateStub, TicketEmptyStub;
+import 'session_goers.dart';
+import 'session_reply.dart' show confirmCancelSession;
 
-/// Isi halaman PB untuk member (P19–P28 di Final Design v4): iuran yang belum
-/// dibayar, sesi berikutnya dengan konfirmasi ikut, riwayat, dan aturan iuran.
-/// Dipakai di PB-ku dan di pratinjau "Lihat sebagai member" milik pengurus,
-/// jadi tidak membaca provider sendiri. Member hanya menjawab ikut, mengirim
-/// bukti transfer, dan mengajukan pengembalian.
+/// Isi halaman PB untuk member: iuran yang belum dibayar, bukti yang menunggu
+/// dicek, latihan berikutnya dengan tombol ikut, sesi lain, riwayat, dan
+/// aturan iuran. Pita iuran dan latihan berikutnya selebar layar, jadi taruh
+/// tanpa jarak di kiri kanan.
 ///
-/// Tiket hanya untuk sesi; urusan uang memakai nota ([BillSlip]).
+/// Member hanya menjawab ikut, mengirim bukti transfer, dan mengajukan
+/// pengembalian.
 class ClubMemberView extends ConsumerStatefulWidget {
   const ClubMemberView({
     super.key,
@@ -41,7 +41,6 @@ class ClubMemberView extends ConsumerStatefulWidget {
     required this.onJoinPaid,
     this.fee,
     this.system = const DuesSystem(),
-    this.showContact = true,
     this.paymentInfo,
   });
 
@@ -65,9 +64,6 @@ class ClubMemberView extends ConsumerStatefulWidget {
 
   /// Ikut sekaligus mengirim bukti, untuk PB yang meminta bayar dulu.
   final Future<JoinPaid> Function(String eventId, String path) onJoinPaid;
-
-  /// Di pratinjau pengurus, tombol hubungi pengurus disembunyikan.
-  final bool showContact;
 
   @override
   ConsumerState<ClubMemberView> createState() => _ClubMemberViewState();
@@ -119,92 +115,27 @@ class _ClubMemberViewState extends ConsumerState<ClubMemberView> {
       fee: _fee,
       now: widget.now,
       paymentInfo: widget.paymentInfo,
-      showContact: widget.showContact,
       onSend: (path) => widget.onJoinPaid(e.id, path),
       onWait: () => _answer(e, Rsvp.ikut),
     );
   }
 
-  void _toggle(SessionEvent e, bool on) {
-    if (on) {
-      _join(e);
-    } else if (e.rsvps[_me] == Rsvp.ikut) {
-      _cancel(e);
-    } else {
-      _answer(e, Rsvp.tidak);
-    }
-  }
-
-  Future<bool> _sendProof(List<String> eventIds, String path) async {
+  Future<bool> _sendProof(List<String> eventIds, String path) {
     _billFirst ??= true;
-    final sent = await widget.onProof(eventIds, path);
-    if (!sent && mounted) {
-      _say('Buktimu belum terkirim. Periksa koneksi, lalu coba lagi.');
-    }
-    return sent;
+    return widget.onProof(eventIds, path);
   }
 
   Future<void> _ask() => askManager(context, _pb);
 
   Future<void> _cancel(SessionEvent e) async {
-    final due = e.dues[_me];
-    final cancelHours = widget.system.cancelHours;
-    final hoursLeft = e.start.difference(widget.now).inMinutes / 60;
-    final late = hoursLeft < cancelHours;
-    // Uang yang baru masuk sebagian juga dikembalikan.
-    final paid = (due?.moneyIn ?? 0) > 0;
-    final checking = due?.awaitingCheck ?? false;
-    final ok = await showModalBottomSheet<bool>(
-      context: context,
-      useRootNavigator: true,
-      showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                late
-                    ? 'Sesi mulai dalam ${hoursLeft.ceil()} jam'
-                    : 'Batal ikut sesi ${formatFullDate(e.start)}?',
-                style: YbText.display(size: 22),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                checking
-                    ? 'Bukti transfermu tetap dicek pengurus. Kalau disetujui, uangnya mengikuti aturan pembatalan.'
-                    : !paid
-                    ? 'Kamu belum bayar, jadi tagihannya ikut dihapus.'
-                    : late
-                    ? 'Uang tidak otomatis dikembalikan. Kamu bisa mengajukan ke pengurus.'
-                    : 'Kamu sudah bayar, jadi uangmu dikembalikan pengurus.',
-                style: YbText.body(color: YbColors.muted),
-              ),
-              const SizedBox(height: 20),
-              FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: YbColors.error,
-                  foregroundColor: YbColors.onError,
-                ),
-                onPressed: () => Navigator.of(context).pop(true),
-                child: Text(late && paid ? 'Tetap batal ikut' : 'Batal ikut'),
-              ),
-              const SizedBox(height: 8),
-              OutlinedButton(
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(52),
-                ),
-                onPressed: () => Navigator.of(context).pop(false),
-                child: const Text('Tetap ikut'),
-              ),
-            ],
-          ),
-        ),
-      ),
+    final ok = await confirmCancelSession(
+      context,
+      event: e,
+      memberId: _me,
+      system: widget.system,
+      now: widget.now,
     );
-    if (ok == true && mounted) await _answer(e, Rsvp.tidak);
+    if (ok && mounted) await _answer(e, Rsvp.tidak);
   }
 
   Future<void> _requestRefund(SessionEvent e) async {
@@ -231,27 +162,20 @@ class _ClubMemberViewState extends ConsumerState<ClubMemberView> {
   Widget build(BuildContext context) {
     final dues = memberDues(widget.events, _me);
     final ways = paymentWays(widget.paymentInfo ?? _pb.paymentInfo);
-    final billFirst = _billFirst ?? dues.unpaid.isNotEmpty;
-    final settled = dues.unpaid.isEmpty && dues.open.isEmpty;
+    final waiting = [
+      for (final d in dues.open)
+        if (d.$2.refund == null) d,
+    ];
+    final refunds = [
+      for (final d in dues.open)
+        if (d.$2.refund != null) d,
+    ];
+    final billed = dues.unpaid.isNotEmpty || waiting.isNotEmpty;
+    final billFirst = _billFirst ?? billed;
     // Tanpa cara transfer, nota sudah punya tombol bertanya sendiri.
     final asksInBill = dues.unpaid.isNotEmpty && ways.isEmpty;
-    // Tidak ada yang perlu dibayar: iuran terakhir tampil dengan cap lunas,
-    // jadi tidak diulang di Riwayat.
-    final lastPaid = settled
-        ? dues.done
-              .where((d) => d.$2.paid && d.$2.refund == null && !d.$2.free)
-              .firstOrNull
-        : null;
-    final history = [
-      for (final d in dues.done)
-        if (d != lastPaid) d,
-    ];
 
     final money = [
-      if (!billFirst || dues.unpaid.isEmpty) ...[
-        const YbSectionTitle('Iuran'),
-        const SizedBox(height: 12),
-      ],
       if (dues.unpaid.isNotEmpty)
         BillSlip(
           dues: dues.unpaid,
@@ -260,217 +184,345 @@ class _ClubMemberViewState extends ConsumerState<ClubMemberView> {
           fee: _fee,
           ways: ways,
           now: widget.now,
-          pickProof: () async =>
-              (await changePhoto(context, ref, title: 'Bukti transfer'))?.path,
           onSend: _sendProof,
-          onSent: () {
-            if (mounted) showProofSent(context, _pb.name);
-          },
           managerName: _managerShort,
-          onAsk: widget.showContact ? _ask : null,
+          onAsk: _ask,
         ),
-      if (dues.open.isNotEmpty) ...[
-        if (dues.unpaid.isNotEmpty) const SizedBox(height: 16),
-        YbGroup(
-          children: [
-            for (final (e, due) in dues.open)
-              _OpenDue(
-                event: e,
-                due: due,
-                system: widget.system,
-                manager: _managerShort,
-                onRequestRefund: () => _requestRefund(e),
-              ),
-          ],
+      for (final group in proofGroups(waiting))
+        ProofSlip(
+          key: ValueKey(group.first.$1.id),
+          dues: group,
+          ways: ways,
+          now: widget.now,
+          onSend: _sendProof,
         ),
-      ],
-      if (lastPaid case (final e, final due))
-        _PaidSlip(event: e, due: due)
-      else if (settled)
-        Text('Belum ada tagihan', style: YbText.body(color: YbColors.muted)),
     ];
+    final upcoming =
+        widget.events.where((e) => e.end.isAfter(widget.now)).toList()
+          ..sort((a, b) => a.start.compareTo(b.start));
+    final history = dues.done.take(_historyRows);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (billFirst) ...[...money, const SizedBox(height: 32)],
-        ..._schedule(pop: dues.unpaid.isEmpty),
-        if (!billFirst) ...[const SizedBox(height: 32), ...money],
-        if (history.isNotEmpty) ...[
-          const SizedBox(height: 32),
-          YbSectionTitle(
-            'Riwayat',
-            action: widget.showContact && history.length > _historyRows
-                ? 'Lihat semua'
-                : null,
-            onAction: () => context.push('/riwayat'),
-          ),
-          const SizedBox(height: 12),
-          YbGroup(
+        if (billFirst && money.isNotEmpty) ...[
+          ...money,
+          const SizedBox(height: 14),
+        ],
+        _NextBand(
+          event: upcoming.firstOrNull,
+          pb: _pb,
+          now: widget.now,
+          child: upcoming.isEmpty ? null : _nextAnswer(upcoming.first),
+        ),
+        if (!billFirst) ...money,
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (final (e, due) in history.take(_historyRows))
-                YbListRow(
-                  title: formatFullDate(e.start),
-                  subtitle: '${e.title} · ${formatRupiah(due.moneyIn)}',
-                  trailing: switch (due.refund?.status) {
-                    null => const YbStatusText(
-                      'Lunas',
-                      tone: YbTagTone.success,
-                    ),
-                    RefundStatus.selesai => const YbStatusText(
-                      'Dikembalikan',
-                      tone: YbTagTone.neutral,
-                    ),
-                    _ => const YbStatusText(
-                      'Tidak dikembalikan',
-                      tone: YbTagTone.neutral,
-                    ),
-                  },
+              if (upcoming.length > 1) ..._others(upcoming.skip(1).toList()),
+              if (refunds.isNotEmpty) ...[
+                const _Heading('Uang kembali'),
+                YbGroup(
+                  children: [
+                    for (final (e, due) in refunds)
+                      _RefundRow(
+                        event: e,
+                        due: due,
+                        system: widget.system,
+                        manager: _managerShort,
+                        onRequestRefund: () => _requestRefund(e),
+                      ),
+                  ],
                 ),
+              ],
+              if (history.isNotEmpty) ...[
+                _Heading(
+                  'Riwayat',
+                  action: 'Lihat semua',
+                  onAction: () => context.push('/riwayat'),
+                ),
+                YbGroup(
+                  dividerInset: 0,
+                  children: [
+                    for (final (e, due) in history)
+                      _PastDue(event: e, due: due),
+                  ],
+                ),
+              ],
+              _Heading(
+                'Aturan iuran',
+                side: widget.type == MemberType.tetap
+                    ? 'Kamu member tetap'
+                    : 'Kamu member insidental',
+              ),
+              _Rules(
+                pb: _pb,
+                system: widget.system,
+                fee: _fee,
+                ways: ways,
+                // Rekeningnya tidak diulang kalau sudah tertulis di nota.
+                showAccounts: dues.unpaid.isEmpty,
+              ),
+              if (!asksInBill) ...[
+                const SizedBox(height: 20),
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(50),
+                  ),
+                  onPressed: _ask,
+                  icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
+                  label: Text('Tanya $_managerShort'),
+                ),
+              ],
             ],
           ),
-        ],
-        const SizedBox(height: 32),
-        const YbSectionTitle('Aturan iuran'),
-        const SizedBox(height: 4),
-        YbFacts(_rules(ways, billed: dues.unpaid.isNotEmpty)),
-        const SizedBox(height: 12),
-        Text(
-          'Pembayaran di luar app. Jadwal, nominal, dan status iuran diatur pengurus PB.',
-          style: YbText.body(size: 13, color: YbColors.muted),
         ),
-        if (widget.showContact && !asksInBill) ...[
-          const SizedBox(height: 20),
-          OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size.fromHeight(52),
+      ],
+    );
+  }
+
+  static const _historyRows = 3;
+
+  /// Sesi selain yang berikutnya, sebelum dilipat.
+  static const _laterRows = 3;
+
+  Rsvp? _mine(SessionEvent e) => _sending[e.id] ?? e.rsvps[_me];
+
+  /// Tombol jawaban [e]. [sheet]: ada di lembar daftar yang ikut, yang ditutup
+  /// dulu sebelum menjawab.
+  Widget _buttons(
+    SessionEvent e, {
+    BuildContext? sheet,
+    bool joinOnly = false,
+  }) {
+    void then(VoidCallback act) {
+      if (sheet != null) Navigator.of(sheet).pop();
+      act();
+    }
+
+    return SessionAnswerButtons(
+      event: e,
+      memberId: _me,
+      mine: e.rsvps[_me],
+      onNight: sheet == null,
+      joinOnly: joinOnly,
+      sending: _sending.containsKey(e.id),
+      onJoin: () => then(() => _join(e)),
+      onDecline: () => then(() => _answer(e, Rsvp.tidak)),
+      onCancel: () => then(() => _cancel(e)),
+    );
+  }
+
+  /// Siapa yang ikut latihan berikutnya, dan jawabanku.
+  Widget _nextAnswer(SessionEvent e) {
+    final mine = _mine(e);
+    final started = !e.start.isAfter(widget.now);
+    final note = started ? null : _answerNote(e, _me, mine, _payFirst(e));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SessionGoers(
+          event: e,
+          mine: mine,
+          showSeats: false,
+          footer: started
+              ? null
+              : (sheet) => _buttons(e, sheet: sheet, joinOnly: true),
+        ),
+        const SizedBox(height: 14),
+        if (started)
+          Text(switch (mine) {
+            Rsvp.ikut => 'Sesi sudah dimulai. Kamu ikut.',
+            null => 'Sesi sudah dimulai. Kamu belum menjawab.',
+            _ => 'Sesi sudah dimulai. Kamu tidak ikut.',
+          }, style: YbText.body(size: 14, color: YbColors.onNight))
+        else
+          _buttons(e),
+        if (note != null) ...[
+          const SizedBox(height: 10),
+          Text(
+            note.text,
+            style: YbText.body(
+              size: 13,
+              weight: note.todo ? FontWeight.w600 : FontWeight.w400,
+              color: note.todo ? YbColors.accent : YbBrand.nightMuted,
             ),
-            onPressed: _ask,
-            icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
-            label: Text('Tanya $_managerShort'),
           ),
         ],
       ],
     );
   }
 
-  static const _historyRows = 6;
-
-  /// Sesi selain yang berikutnya, sebelum dilipat.
-  static const _laterRows = 3;
-
-  /// [pop]: tiketnya jadi sorotan halaman. Kalau ada nota, notanya yang
-  /// menonjol.
-  List<Widget> _schedule({required bool pop}) {
-    final now = widget.now;
-    final upcoming = widget.events.where((e) => e.end.isAfter(now)).toList()
-      ..sort((a, b) => a.start.compareTo(b.start));
-    if (upcoming.isEmpty) return [_NoSession(pop: pop)];
-
-    final later = upcoming.skip(1).toList();
+  List<Widget> _others(List<SessionEvent> later) {
     // Satu sesi yang tersisa tidak perlu dilipat.
     final folds = !_allSessions && later.length > _laterRows + 1;
-    final shown = folds ? later.take(_laterRows) : later;
-    final started = !upcoming.first.start.isAfter(now);
+    final shown = folds ? later.take(_laterRows).toList() : later;
+    final month = formatMonth(shown.first.start);
+    final oneMonth = shown.every((e) => formatMonth(e.start) == month);
     return [
-      YbSectionTitle(started ? 'Sedang berlangsung' : 'Sesi berikutnya'),
-      const SizedBox(height: 12),
-      _NextSession(
-        event: upcoming.first,
-        memberId: _me,
-        mine: _mine(upcoming.first),
-        payFirst: _payFirst(upcoming.first),
-        now: now,
-        pop: pop,
-        onToggle: (on) => _toggle(upcoming.first, on),
-        onDecline: () => _answer(upcoming.first, Rsvp.tidak),
-      ),
-      if (later.isNotEmpty) ...[
-        const SizedBox(height: 16),
-        YbGroup(
-          children: [
-            for (final e in shown)
-              _LaterSession(
+      _Heading('Sesi lain', side: oneMonth ? month : null),
+      YbGroup(
+        dividerInset: 0,
+        highlight: shown.any((e) => _mine(e) == null),
+        children: [
+          for (final e in shown)
+            _LaterSession(
+              event: e,
+              memberId: _me,
+              mine: _mine(e),
+              payFirst: _payFirst(e),
+              sending: _sending.containsKey(e.id),
+              fullDate: !oneMonth,
+              onJoin: () => _join(e),
+              onOpen: () => showGoersSheet(
+                context,
                 event: e,
-                memberId: _me,
                 mine: _mine(e),
-                payFirst: _payFirst(e),
-                onToggle: (on) => _toggle(e, on),
-                onDecline: () => _answer(e, Rsvp.tidak),
+                choices: true,
+                footer: (sheet) => _buttons(e, sheet: sheet),
               ),
-            if (folds)
-              InkWell(
-                onTap: () => setState(() => _allSessions = true),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 52),
-                  child: Center(
-                    child: Text(
-                      'Lihat ${later.length - _laterRows} sesi lagi',
-                      style: YbText.body(
-                        weight: FontWeight.w600,
-                        color: YbColors.primary,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ],
-    ];
-  }
-
-  Rsvp? _mine(SessionEvent e) => _sending[e.id] ?? e.rsvps[_me];
-
-  /// Aturan iuran PB ini. Rekeningnya tidak diulang kalau sudah tertulis di
-  /// nota ([billed]).
-  List<YbFact> _rules(List<PaymentWay> ways, {required bool billed}) {
-    final sys = widget.system;
-    YbFact fact(String label, String value, [Widget? action]) =>
-        (label: label, value: value, action: action);
-    return [
-      fact(
-        'Kamu',
-        widget.type == MemberType.tetap ? 'Member tetap' : 'Member insidental',
-      ),
-      fact(
-        'Iuran',
-        [
-          if (sys.timing == DuesTiming.perOrang)
-            '${formatRupiah(sys.matchPrice)} per match, '
-                '${formatRupiah(sys.shuttlePrice)} per shuttlecock'
-          else
-            '${formatRupiah(_fee)} per sesi',
-          ..._pb.feeNotes,
-        ].join('\n'),
-      ),
-      if (sys.asksPaymentFirst)
-        fact('Cara ikut', 'Kirim bukti bayar dulu, baru tercatat ikut'),
-      if (sys.timing == DuesTiming.setelahTetap)
-        fact('Dibayar', 'Setelah main, kalau kamu hadir'),
-      fact('Batas bayar', sys.deadlineRule),
-      if (sys.timing == DuesTiming.sebelum)
-        fact(
-          'Batal ikut',
-          'Uang kembali kalau batal paling lambat ${sys.cancelHours} jam sebelum sesi',
-        ),
-      if (!billed)
-        if (ways.isEmpty)
-          fact('Transfer', 'Belum ditulis pengurus')
-        else
-          for (final way in ways)
-            fact(
-              way.title,
-              way.number == null || way.holder == null
-                  ? way.detail
-                  : '${way.number}\na.n. ${way.holder}',
-              way.copy == null ? null : CopyButton(way.copy!),
             ),
+          if (folds)
+            TextButton(
+              style: TextButton.styleFrom(
+                minimumSize: const Size.fromHeight(52),
+              ),
+              onPressed: () => setState(() => _allSessions = true),
+              child: Text('Lihat ${later.length - _laterRows} sesi lagi'),
+            ),
+        ],
+      ),
     ];
   }
 }
 
-/// Keterangan di bawah sakelar ikut. `todo`: ada yang perlu dikerjakan member.
+/// Jadwal dan iuran satu member, dilihat pengurusnya ("Lihat sebagai member").
+/// Susunannya sama dengan [ClubMemberView], tanpa satu pun tombol jawab, bayar,
+/// atau kirim bukti.
+class ClubMemberPreview extends StatelessWidget {
+  const ClubMemberPreview({
+    super.key,
+    required this.pb,
+    required this.memberId,
+    required this.events,
+    required this.now,
+    required this.system,
+  });
+
+  final Pb pb;
+  final String memberId;
+  final List<SessionEvent> events;
+  final DateTime now;
+  final DuesSystem system;
+
+  @override
+  Widget build(BuildContext context) {
+    final dues = memberDues(events, memberId);
+    final ways = paymentWays(pb.paymentInfo);
+    final waiting = [
+      for (final d in dues.open)
+        if (d.$2.refund == null) d,
+    ];
+    final upcoming = events.where((e) => e.end.isAfter(now)).toList()
+      ..sort((a, b) => a.start.compareTo(b.start));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (dues.unpaid.isNotEmpty)
+          BillGlance(dues: dues.unpaid, system: system, ways: ways, now: now),
+        for (final (e, due) in waiting)
+          MoneyBand(
+            color: YbPalette.light.primarySoft,
+            ink: YbColors.onAccent,
+            icon: Icons.schedule_rounded,
+            titleColor: YbPalette.light.primary,
+            title: 'Menunggu dicek',
+            amount: due.remaining,
+            note: '${e.title}, ${formatFullDate(e.start)}',
+          ),
+        if (dues.unpaid.isNotEmpty || waiting.isNotEmpty)
+          const SizedBox(height: 14),
+        _NextBand(
+          event: upcoming.firstOrNull,
+          pb: pb,
+          now: now,
+          child: upcoming.isEmpty
+              ? null
+              : SessionGoers(
+                  event: upcoming.first,
+                  mine: null,
+                  showSeats: false,
+                ),
+        ),
+        if (upcoming.isNotEmpty && upcoming.first.rsvps[memberId] != Rsvp.ikut)
+          _line(upcoming.first),
+        for (final e in upcoming.skip(1)) _line(e),
+      ],
+    );
+  }
+
+  Widget _line(SessionEvent e) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 20),
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: YbColors.line)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 42,
+              child: ExcludeSemantics(
+                child: Text(
+                  '${e.start.day}',
+                  textScaler: TextScaler.noScaling,
+                  style: YbText.score(size: 25),
+                ),
+              ),
+            ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  YbFitText(
+                    '${e.title}, ${e.timeRange}',
+                    style: YbText.body(weight: FontWeight.w600),
+                    minSize: 11,
+                    maxLines: 4,
+                  ),
+                  YbFitText(
+                    formatFullDate(e.start),
+                    style: YbText.label(),
+                    minSize: 11,
+                    maxLines: 4,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            switch (e.rsvps[memberId]) {
+              Rsvp.ikut => const _Done('Ikut'),
+              Rsvp.tunggu => Text(
+                'Antrean ke-${e.waitPosition(memberId) ?? 1}',
+                style: YbText.label(),
+              ),
+              Rsvp.tidak => Text('Tidak ikut', style: YbText.label()),
+              null => Text('Belum dijawab', style: YbText.label()),
+            },
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// "Januari 2027"
+String formatMonth(DateTime d) => '${monthNames[d.month - 1]} ${d.year}';
+
+/// Keterangan di bawah jawaban. `todo`: ada yang perlu dikerjakan member.
 /// [payFirst]: yang harus dibayar sebelum bisa ikut.
 ({String text, bool todo})? _answerNote(
   SessionEvent e,
@@ -481,21 +533,18 @@ class _ClubMemberViewState extends ConsumerState<ClubMemberView> {
   final due = e.dues[memberId];
   return switch (mine) {
     Rsvp.tunggu => (
-      text:
-          'Daftar tunggu ke-${e.waitPosition(memberId) ?? 1}. Kamu otomatis '
-          'ikut kalau ada yang batal.',
+      text: 'Kamu otomatis ikut kalau ada yang batal.',
       todo: false,
     ),
-    null || Rsvp.tidak when e.isFull => (
-      text: 'Kuota penuh. Kalau dinyalakan, kamu masuk daftar tunggu.',
+    null when e.isFull => (
+      text: 'Kuota penuh. Kamu otomatis ikut kalau ada yang batal.',
       todo: false,
     ),
     null when payFirst > 0 => (
       text: 'Bayar ${formatRupiah(payFirst)} dulu untuk ikut',
       todo: false,
     ),
-    null => (text: 'Belum dijawab', todo: false),
-    Rsvp.tidak => (text: 'Kamu tidak ikut', todo: false),
+    null || Rsvp.tidak => null,
     Rsvp.ikut when due == null || !due.billable =>
       e.enrolled.containsKey(memberId)
           ? (text: 'Kamu diikutkan pengurus', todo: false)
@@ -514,143 +563,370 @@ class _ClubMemberViewState extends ConsumerState<ClubMemberView> {
   };
 }
 
-/// Jawaban "tidak" untuk sesi yang belum dijawab. Sakelar yang mati belum
-/// berarti tidak ikut, jadi perlu tombolnya sendiri.
-class _DeclineButton extends StatelessWidget {
-  const _DeclineButton({required this.onPressed, this.onNight = false});
+/// Judul bagian di halaman PB-ku, dengan keterangan atau tautan di kanannya.
+class _Heading extends StatelessWidget {
+  const _Heading(this.title, {this.side, this.action, this.onAction});
 
-  final VoidCallback onPressed;
-  final bool onNight;
+  final String title;
+  final String? side;
+  final String? action;
+  final VoidCallback? onAction;
 
   @override
-  Widget build(BuildContext context) => Align(
-    alignment: Alignment.centerLeft,
-    child: TextButton(
-      style: TextButton.styleFrom(
-        foregroundColor: onNight ? YbColors.accent : YbColors.primary,
-        padding: const EdgeInsets.fromLTRB(0, 10, 4, 10),
-        minimumSize: const Size(44, 44),
-        alignment: Alignment.centerLeft,
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 20, bottom: 6),
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 44),
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 12,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(title, style: YbText.display(size: 20)),
+          ),
+          if (side case final side?)
+            Text(side, style: YbText.body(size: 13, color: YbColors.muted)),
+          if (action case final action?)
+            TextButton(
+              style: TextButton.styleFrom(
+                padding: EdgeInsets.zero,
+                minimumSize: const Size(44, 44),
+              ),
+              onPressed: onAction,
+              child: Text(action),
+            ),
+        ],
       ),
-      onPressed: onPressed,
-      child: const Text('Tidak bisa ikut'),
     ),
   );
 }
 
-/// Tiket sesi berikutnya, sama dengan tiket yang ditekan di Beranda dan PB-ku,
-/// ditambah sakelar ikut.
-class _NextSession extends StatelessWidget {
-  const _NextSession({
+/// Latihan berikutnya di atas biru malam, selebar layar. Tanpa jadwal, pitanya
+/// menyebut kapan jadwalnya muncul.
+class _NextBand extends StatelessWidget {
+  const _NextBand({
+    required this.event,
+    required this.pb,
+    required this.now,
+    required this.child,
+  });
+
+  final SessionEvent? event;
+  final Pb pb;
+  final DateTime now;
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) {
+    final soft = YbText.body(color: YbBrand.nightMuted);
+    final e = event;
+    return Material(
+      color: YbColors.night,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: e == null
+              ? [
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      'Jadwal belum keluar',
+                      style: YbText.display(size: 20, color: YbColors.onNight),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Sesi baru muncul di sini setelah pengurus membuatnya.',
+                    style: soft,
+                  ),
+                ]
+              : [
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      _title(e),
+                      style: YbText.body(
+                        weight: FontWeight.w600,
+                        color: YbColors.accent,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    [
+                      formatFullDate(e.start),
+                      if (e.venue != pb.venue) e.venue,
+                    ].join(', '),
+                    style: soft,
+                  ),
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.end,
+                    spacing: 12,
+                    children: [
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          e.timeRange,
+                          softWrap: false,
+                          style: YbText.score(
+                            size: 36,
+                            color: YbColors.onNight,
+                          ),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 5),
+                        child: Text.rich(
+                          TextSpan(
+                            text: '${e.goingCount}',
+                            style: YbText.body(
+                              weight: FontWeight.w600,
+                              color: YbColors.onNight,
+                            ),
+                            children: [
+                              TextSpan(
+                                text: switch (e.quota) {
+                                  final quota? => ' dari $quota pemain',
+                                  null => ' pemain',
+                                },
+                                style: soft,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  child!,
+                ],
+        ),
+      ),
+    );
+  }
+
+  /// "Latihan berikutnya", atau nama sesinya kalau pengurus menulis sendiri.
+  String _title(SessionEvent e) => !e.start.isAfter(now)
+      ? '${e.title}, sedang berlangsung'
+      : e.title == 'Latihan rutin'
+      ? 'Latihan berikutnya'
+      : '${e.title} berikutnya';
+}
+
+/// Satu sesi setelah yang berikutnya: tanggalnya di kiri, tombol ikut di
+/// kanan. Barisnya ditekan untuk melihat siapa yang ikut, menolak, atau
+/// mengubah jawaban.
+class _LaterSession extends StatelessWidget {
+  const _LaterSession({
     required this.event,
     required this.memberId,
     required this.mine,
     required this.payFirst,
-    required this.now,
-    required this.pop,
-    required this.onToggle,
-    required this.onDecline,
+    required this.sending,
+    required this.fullDate,
+    required this.onJoin,
+    required this.onOpen,
   });
 
   final SessionEvent event;
   final String memberId;
   final Rsvp? mine;
   final int payFirst;
-  final DateTime now;
-  final bool pop;
-  final ValueChanged<bool> onToggle;
-  final VoidCallback onDecline;
+  final bool sending;
+
+  /// Sesinya tidak sebulan, jadi bulannya ditulis di tiap baris.
+  final bool fullDate;
+  final VoidCallback onJoin;
+  final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) {
-    final soft = YbColors.onNight.withValues(alpha: 0.78);
-    final started = !event.start.isAfter(now);
-    final going = event.goingCount;
-    final quota = event.quota;
-    final count = quota == null ? '$going' : '$going/$quota';
-    final people = switch (mine) {
-      Rsvp.ikut => '$count pemain ikut, termasuk kamu',
-      _ when event.isFull => 'Kuota penuh ($count pemain ikut)',
-      _ when going == 0 => 'Belum ada yang ikut',
-      _ => '$count pemain ikut',
-    };
+    final small = YbText.body(size: 13, color: YbColors.muted);
     final note = _answerNote(event, memberId, mine, payFirst);
+    final Widget end = switch (mine) {
+      _ when sending => const SizedBox(
+        width: 64,
+        height: 40,
+        child: Center(child: YbLoading(radius: 10)),
+      ),
+      null => Semantics(
+        label:
+            '${event.isFull ? 'Antre' : 'Ikut'} ${event.title}, '
+            '${formatFullDate(event.start)}',
+        excludeSemantics: true,
+        child: FilledButton(
+          style: YbButtons.blue.merge(YbButtons.small),
+          onPressed: onJoin,
+          child: Text(event.isFull ? 'Antre' : 'Ikut'),
+        ),
+      ),
+      Rsvp.ikut => const _Done('Kamu ikut'),
+      Rsvp.tunggu => Text(
+        'Antrean ke-${event.waitPosition(memberId) ?? 1}',
+        style: YbText.body(size: 13, weight: FontWeight.w600),
+      ),
+      Rsvp.tidak => Text('Tidak ikut', style: small),
+    };
+    return _SessionLine(
+      date: event.start,
+      night: true,
+      title: event.title,
+      subtitle: fullDate
+          ? '${formatLongDate(event.start)}, ${event.timeRange}'
+          : event.timeRange,
+      note: note == null
+          ? null
+          : Text(
+              note.text,
+              style: note.todo
+                  ? YbText.body(
+                      size: 13,
+                      weight: FontWeight.w600,
+                      color: YbColors.warning,
+                    )
+                  : small,
+            ),
+      hint: 'Lihat siapa yang ikut',
+      onTap: onOpen,
+      end: end,
+    );
+  }
+}
 
-    return YbTicket(
-      stubWidth: 84,
-      stub: TicketDateStub(date: event.start, large: true),
-      pop: pop,
-      body: Padding(
-        padding: EdgeInsets.fromLTRB(18, 16, 14, started ? 18 : 6),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+/// Iuran yang sudah selesai di Riwayat.
+class _PastDue extends StatelessWidget {
+  const _PastDue({required this.event, required this.due});
+
+  final SessionEvent event;
+  final Due due;
+
+  @override
+  Widget build(BuildContext context) {
+    final (label, tone) = switch (due.refund?.status) {
+      null => ('Lunas', YbTagTone.success),
+      RefundStatus.selesai => ('Dikembalikan', YbTagTone.neutral),
+      _ => ('Tidak dikembalikan', YbTagTone.neutral),
+    };
+    final amount = formatRupiahShort(due.moneyIn);
+    return _SessionLine(
+      date: event.start,
+      title: event.title,
+      subtitle: formatLongDate(event.start),
+      end: Flex(
+        // Di layar sempit ujungnya ada di bawah nama, jadi cukup sebaris.
+        direction: ybCompact(context) ? Axis.horizontal : Axis.vertical,
+        mainAxisSize: MainAxisSize.min,
+        spacing: ybCompact(context) ? 10 : 0,
+        crossAxisAlignment: ybCompact(context)
+            ? CrossAxisAlignment.center
+            : CrossAxisAlignment.end,
+        children: [
+          Text(
+            amount.replaceFirst('Rp', ''),
+            semanticsLabel: amount,
+            style: YbText.score(size: 21),
+          ),
+          if (tone == YbTagTone.success)
+            _Done(label)
+          else
+            YbStatusText(label, tone: tone),
+        ],
+      ),
+    );
+  }
+}
+
+/// Status beres: centang dan tulisan hijau.
+class _Done extends StatelessWidget {
+  const _Done(this.label);
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Icon(Icons.check_rounded, size: 16, color: YbColors.success),
+      const SizedBox(width: 4),
+      Text(
+        label,
+        style: YbText.body(
+          size: 13,
+          weight: FontWeight.w600,
+          color: YbColors.success,
+        ),
+      ),
+    ],
+  );
+}
+
+/// Susunan baris sesi: kotak tanggal, namanya, dan isi di ujung kanan. Di
+/// layar kecil berhuruf besar, ujungnya turun ke bawah nama.
+class _SessionLine extends StatelessWidget {
+  const _SessionLine({
+    required this.date,
+    required this.title,
+    required this.subtitle,
+    required this.end,
+    this.night = false,
+    this.note,
+    this.hint,
+    this.onTap,
+  });
+
+  final DateTime date;
+  final bool night;
+  final String title;
+  final String subtitle;
+  final Widget? note;
+  final Widget end;
+  final String? hint;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final below = ybCompact(context);
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(
           children: [
-            Text(
-              event.title,
-              style: YbText.body(
-                size: 16,
-                weight: FontWeight.w600,
-                color: YbColors.onNight,
-              ),
-            ),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text(
-                event.timeRange,
-                style: YbText.score(size: 36, color: YbColors.onNight),
-                softWrap: false,
-              ),
-            ),
-            Text(
-              '${event.venue}, ${event.courts}\u00A0lapangan',
-              style: YbText.body(size: 14, color: soft),
-            ),
-            Text(people, style: YbText.body(size: 14, color: soft)),
-            const SizedBox(height: 12),
-            Container(
-              height: 1.5,
-              color: YbColors.onNight.withValues(alpha: 0.24),
-            ),
-            if (started)
-              Padding(
-                padding: const EdgeInsets.only(top: 12),
-                child: Text(switch (mine) {
-                  Rsvp.ikut => 'Sesi sudah dimulai. Kamu ikut.',
-                  null => 'Sesi sudah dimulai. Kamu belum menjawab.',
-                  _ => 'Sesi sudah dimulai. Kamu tidak ikut.',
-                }, style: YbText.body(size: 14, color: YbColors.onNight)),
-              )
-            else ...[
-              // Sakelar: menyala berarti ikut. Mematikannya berarti batal ikut.
-              YbSwitchTile(
-                onNight: true,
-                contentPadding: EdgeInsets.only(
-                  top: 8,
-                  bottom: mine == null ? 0 : 8,
-                ),
-                title: Text(
-                  'Ikut sesi ini',
-                  style: YbText.body(
-                    weight: FontWeight.w600,
-                    color: YbColors.onNight,
+            YbDateChip(date, night: night),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Semantics(
+                    button: onTap != null,
+                    hint: hint,
+                    child: Text(title, style: YbText.display(size: 16)),
                   ),
-                ),
-                subtitle: note == null
-                    ? null
-                    : Text(
-                        note.text,
-                        style: YbText.body(
-                          size: 14,
-                          weight: note.todo ? FontWeight.w600 : FontWeight.w400,
-                          color: note.todo ? YbColors.accent : soft,
-                        ),
-                      ),
-                value: mine == Rsvp.ikut || mine == Rsvp.tunggu,
-                onChanged: onToggle,
+                  Text(
+                    subtitle,
+                    style: YbText.body(size: 13, color: YbColors.muted),
+                  ),
+                  ?note,
+                  if (below) ...[
+                    const SizedBox(height: 8),
+                    FittedBox(fit: BoxFit.scaleDown, child: end),
+                  ],
+                ],
               ),
-              if (mine == null)
-                _DeclineButton(onPressed: onDecline, onNight: true),
+            ),
+            if (!below) ...[
+              const SizedBox(width: 12),
+              // Paling lebar separuh baris, supaya nama sesinya tetap muat.
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: MediaQuery.sizeOf(context).width * 0.36,
+                ),
+                child: FittedBox(fit: BoxFit.scaleDown, child: end),
+              ),
             ],
           ],
         ),
@@ -659,174 +935,166 @@ class _NextSession extends StatelessWidget {
   }
 }
 
-/// Belum ada jadwal: tiket dengan potongan tanggal yang masih kosong, sama
-/// seperti di PB-ku.
-class _NoSession extends StatelessWidget {
-  const _NoSession({required this.pop});
+/// Aturan iuran PB ini dalam kotak-kotak pendek: nominal, batas bayar, dan apa
+/// yang terjadi kalau batal.
+class _Rules extends StatelessWidget {
+  const _Rules({
+    required this.pb,
+    required this.system,
+    required this.fee,
+    required this.ways,
+    required this.showAccounts,
+  });
 
-  final bool pop;
+  final Pb pb;
+  final DuesSystem system;
+  final int fee;
+  final List<PaymentWay> ways;
+  final bool showAccounts;
 
   @override
-  Widget build(BuildContext context) => YbTicket(
-    stubWidth: 84,
-    pop: pop,
-    dashColor: YbColors.accent.withValues(alpha: 0.6),
-    stub: const TicketEmptyStub(),
-    body: Padding(
-      padding: const EdgeInsets.fromLTRB(18, 20, 16, 20),
+  Widget build(BuildContext context) {
+    final perPerson = system.timing == DuesTiming.perOrang;
+    final notes = pb.feeNotes;
+    final covers = notes.where((n) => n.startsWith('Termasuk')).firstOrNull;
+    final rest = notes.where((n) => n != covers);
+    final cash = ways.any((w) => w.cash);
+    final transfer = ways.any((w) => !w.cash);
+    final facts = [
+      _Fact(
+        icon: Icons.payments_outlined,
+        label: 'Iuran',
+        value: formatRupiah(perPerson ? system.matchPrice : fee),
+        note: [
+          [
+            if (perPerson)
+              'Per match, ${formatRupiah(system.shuttlePrice)} per shuttlecock'
+            else
+              'Per sesi',
+            if (covers != null)
+              covers
+                  .replaceFirst('Termasuk', 'termasuk')
+                  .replaceFirst(RegExp(r'\.$'), ''),
+          ].join(', '),
+          ...rest,
+        ].join('. '),
+      ),
+      _Fact(
+        icon: Icons.calendar_month_outlined,
+        label: 'Batas bayar',
+        value: system.afterPlay ? system.deadlineRule : 'Sebelum main',
+        note: switch ((transfer, cash)) {
+          (true, true) => 'Transfer atau tunai',
+          (true, false) => 'Lewat transfer',
+          (false, true) => 'Tunai',
+          _ => 'Cara bayarnya tanya pengurus',
+        },
+      ),
+    ];
+    Widget wide(IconData icon, String title, String note) => YbCard(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+      child: Row(
+        children: [
+          Icon(icon, size: 22, color: YbColors.primary),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: YbText.display(size: 16)),
+                Text(note, style: YbText.body(size: 13, color: YbColors.muted)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 12,
+      children: [
+        if (ybStacked(context))
+          ...facts
+        else
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 12,
+              children: [for (final fact in facts) Expanded(child: fact)],
+            ),
+          ),
+        if (system.asksPaymentFirst)
+          wide(
+            Icons.receipt_long_outlined,
+            'Bayar dulu, baru ikut',
+            'Kamu tercatat ikut setelah buktinya terkirim',
+          ),
+        if (system.timing == DuesTiming.setelahTetap)
+          wide(
+            Icons.how_to_reg_outlined,
+            'Bayar setelah main',
+            'Hanya kalau kamu hadir',
+          ),
+        if (!system.afterPlay)
+          wide(
+            Icons.undo_rounded,
+            'Batal? Uang kembali',
+            'Paling lambat ${system.cancelHours} jam sebelum sesi',
+          ),
+        if (showAccounts)
+          for (final way in ways)
+            if (!way.cash)
+              YbCard(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
+                child: PayAccount(way),
+              ),
+      ],
+    );
+  }
+}
+
+class _Fact extends StatelessWidget {
+  const _Fact({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.note,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+  final String note;
+
+  @override
+  Widget build(BuildContext context) => YbCard(
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+    child: MergeSemantics(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Semantics(
-            header: true,
-            child: Text(
-              'Jadwal belum keluar',
-              style: YbText.display(size: 19, color: YbColors.onNight),
-            ),
-          ),
+          Icon(icon, size: 22, color: YbColors.primary),
+          const SizedBox(height: 7),
+          Text(label, style: YbText.body(size: 13, color: YbColors.muted)),
+          // Nominal tidak pernah patah; kalimat boleh turun baris.
+          if (value.contains(' '))
+            Text(value, style: YbText.display(size: 17))
+          else
+            YbFitLabel(value, style: YbText.display(size: 17)),
           const SizedBox(height: 4),
-          Text(
-            'Sesi baru muncul di sini setelah pengurus membuatnya.',
-            style: YbText.body(
-              size: 14,
-              color: YbColors.onNight.withValues(alpha: 0.78),
-            ),
-          ),
+          Text(note, style: YbText.body(size: 13, color: YbColors.muted)),
         ],
       ),
     ),
   );
 }
 
-/// Satu sesi setelah yang berikutnya: tanggal di kiri, sakelar ikut di kanan.
-class _LaterSession extends StatelessWidget {
-  const _LaterSession({
-    required this.event,
-    required this.memberId,
-    required this.mine,
-    required this.payFirst,
-    required this.onToggle,
-    required this.onDecline,
-  });
-
-  final SessionEvent event;
-  final String memberId;
-  final Rsvp? mine;
-  final int payFirst;
-  final ValueChanged<bool> onToggle;
-  final VoidCallback onDecline;
-
-  @override
-  Widget build(BuildContext context) {
-    final start = event.start;
-    final small = YbText.body(size: 14, color: YbColors.muted);
-    final label = YbText.body(
-      size: 11,
-      weight: FontWeight.w800,
-      color: YbColors.muted,
-      height: 1.2,
-    ).copyWith(letterSpacing: 1);
-    final on = mine == Rsvp.ikut || mine == Rsvp.tunggu;
-    final note = _answerNote(event, memberId, mine, payFirst);
-    // Huruf HP sangat besar: sakelarnya turun ke bawah keterangan sesi.
-    final stacked = ybStacked(context);
-    final join = MergeSemantics(
-      child: Semantics(
-        label: 'Ikut ${event.title}, ${formatFullDate(start)}',
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () => onToggle(!on),
-          child: Flex(
-            direction: stacked ? Axis.horizontal : Axis.vertical,
-            mainAxisSize: MainAxisSize.min,
-            spacing: stacked ? 8 : 0,
-            children: [
-              YbSwitch(value: on, onChanged: onToggle),
-              ExcludeSemantics(
-                child: Text(
-                  'Ikut',
-                  style: YbText.body(
-                    size: 13,
-                    weight: FontWeight.w600,
-                    color: on ? YbColors.ink : YbColors.muted,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-
-    return Padding(
-      padding: EdgeInsets.fromLTRB(16, 14, 8, mine == null ? 4 : 14),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Semantics(
-            label: formatFullDate(start),
-            excludeSemantics: true,
-            // Lebarnya sama untuk semua tanggal, supaya tulisan di kanannya
-            // sejajar antarbaris.
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minWidth: ybWithText(context, 32)),
-              child: Column(
-                children: [
-                  Text(dayShort[start.weekday]!.toUpperCase(), style: label),
-                  Text('${start.day}', style: YbText.score(size: 28)),
-                  Text(
-                    monthNames[start.month - 1].substring(0, 3).toUpperCase(),
-                    style: label,
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  event.title,
-                  style: YbText.body(size: 16, weight: FontWeight.w600),
-                ),
-                Text(
-                  '${event.timeRange}, ${event.venue}, '
-                  '${event.courts}\u00A0lapangan',
-                  style: small,
-                ),
-                if (note != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Text(
-                      note.text,
-                      style: note.todo
-                          ? YbText.body(
-                              size: 14,
-                              weight: FontWeight.w700,
-                              color: YbColors.warning,
-                            )
-                          : small,
-                    ),
-                  ),
-                if (stacked) join,
-                if (mine == null) _DeclineButton(onPressed: onDecline),
-              ],
-            ),
-          ),
-          if (!stacked) ...[const SizedBox(width: 8), join],
-        ],
-      ),
-    );
-  }
-}
-
-/// Iuran yang masih diurus pengurus: bukti yang menunggu dicek, atau uang yang
-/// sedang dikembalikan.
-class _OpenDue extends StatelessWidget {
-  const _OpenDue({
+/// Uang yang sedang dikembalikan pengurus, atau yang belum tentu kembali.
+class _RefundRow extends StatelessWidget {
+  const _RefundRow({
     required this.event,
     required this.due,
     required this.system,
@@ -856,19 +1124,10 @@ class _OpenDue extends StatelessWidget {
         YbTagTone.pending,
         'Alasan: ${refund!.reason?.toLowerCase() ?? '-'}. $manager akan memutuskan dan bisa menghubungimu.',
       ),
-      RefundStatus.tidakKembali => (
+      _ => (
         'Tidak dikembalikan',
         YbTagTone.neutral,
         'Kamu batal kurang dari ${system.cancelHours} jam sebelum sesi. Ada alasan mendesak? Ajukan ke pengurus.',
-      ),
-      _ => (
-        'Menunggu dicek',
-        YbTagTone.pending,
-        due.cancelledAt != null
-            ? 'Kamu batal ikut. Kalau buktinya disetujui, uangnya mengikuti aturan pembatalan.'
-            : due.received > 0
-            ? '${formatRupiah(due.received)} sudah masuk. Statusnya jadi lunas setelah $manager mengecek bukti tambahanmu.'
-            : 'Statusnya jadi lunas setelah $manager mengecek buktimu.',
       ),
     };
     return Padding(
@@ -876,10 +1135,7 @@ class _OpenDue extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          AmountLine(
-            event.title,
-            amount: refund == null ? due.remaining : due.moneyIn,
-          ),
+          AmountLine(event.title, amount: due.moneyIn),
           Text(
             '${formatFullDate(event.start)}, ${event.timeRange}',
             style: YbText.body(size: 14, color: YbColors.muted),
@@ -901,42 +1157,6 @@ class _OpenDue extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Iuran terakhir yang sudah lunas, dengan cap seperti di kuitansi.
-class _PaidSlip extends StatelessWidget {
-  const _PaidSlip({required this.event, required this.due});
-
-  final SessionEvent event;
-  final Due due;
-
-  @override
-  Widget build(BuildContext context) => YbCard(
-    child: Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  formatRupiah(due.amount),
-                  style: YbText.score(size: 34),
-                ),
-              ),
-              Text(
-                '${event.title}, ${formatFullDate(event.start)}',
-                style: YbText.body(size: 14, color: YbColors.muted),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(width: 16),
-        const YbStamp('Lunas'),
-      ],
-    ),
-  );
 }
 
 /// P28b: alasan mengajukan pengembalian setelah batal mendadak.
@@ -989,9 +1209,9 @@ class _RefundSheetState extends State<_RefundSheet> {
     return SafeArea(
       child: Padding(
         padding: EdgeInsets.fromLTRB(
-          16,
+          20,
           24,
-          16,
+          20,
           16 + MediaQuery.viewInsetsOf(context).bottom,
         ),
         child: SingleChildScrollView(

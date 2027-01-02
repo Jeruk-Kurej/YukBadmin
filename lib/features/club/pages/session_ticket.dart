@@ -59,7 +59,7 @@ class SessionTicket extends ConsumerWidget {
     final due = event.dues[memberId];
     final going = event.goingCount;
     final screen = MediaQuery.sizeOf(context).width;
-    final w = width == null ? screen - 32 : width!.clamp(0, screen - 56);
+    final w = width == null ? screen - 40 : width!.clamp(0, screen - 56);
     final stub = large ? 92.0 : 72.0;
 
     // Belum menjawab: tanpa tombol. Seluruh tiket bisa ditekan untuk

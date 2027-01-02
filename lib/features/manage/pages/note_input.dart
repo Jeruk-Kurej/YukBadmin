@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../app/theme.dart';
 import '../../../core/widgets/fit_text.dart';
 import '../../../core/widgets/photo.dart' show PhotoSource, photoPickerProvider;
+import '../../../core/widgets/yb_brand.dart' show YbNightSegmented;
 import '../../../core/widgets/yb_widgets.dart';
 import '../../pb_plus/pb_plus_models.dart' show PbPlusStatus;
 import '../../pb_plus/pb_plus_providers.dart' show pbPlusStatusProvider;
@@ -63,6 +64,12 @@ class _NoteInputState extends ConsumerState<NoteInput> {
   bool get _hasNotes =>
       widget.controller.text.trim().isNotEmpty &&
       widget.controller.text != widget.example;
+
+  @override
+  void didUpdateWidget(NoteInput old) {
+    super.didUpdateWidget(old);
+    if (old.source != widget.source) _photoError = null;
+  }
 
   bool get _photoReady => ref.watch(photoNoteReaderProvider) != null;
 
@@ -147,7 +154,6 @@ class _NoteInputState extends ConsumerState<NoteInput> {
     ],
     plan.plus
         ? YbEmptyState(
-            look: YbCardLook.edged,
             icon: Icons.photo_camera_outlined,
             title: 'Sudah ${plan.config.notesPlus} foto bulan ini',
             message: 'Jatahnya terisi lagi bulan depan. Tempel teksnya dulu.',
@@ -155,7 +161,6 @@ class _NoteInputState extends ConsumerState<NoteInput> {
             onAction: () => widget.onSource(NoteSource.chat),
           )
         : YbEmptyState(
-            look: YbCardLook.edged,
             icon: Icons.photo_camera_outlined,
             title: 'Foto percobaanmu sudah habis',
             message:
@@ -170,36 +175,14 @@ class _NoteInputState extends ConsumerState<NoteInput> {
       FieldError(_photoError!),
       const SizedBox(height: 8),
     ],
-    Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: YbColors.surface,
-        borderRadius: BorderRadius.circular(YbRadius.lg),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(widget.photoTitle, style: YbText.body(weight: FontWeight.w600)),
-          const SizedBox(height: 6),
-          for (final tip in const [
-            'Buku absen, tulisan tangan, poster, atau tangkapan layar',
-            'Foto tegak lurus, terang, dan satu halaman saja',
-            'Hasilnya kamu periksa dulu sebelum disimpan',
-          ])
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(Icons.check_rounded, size: 18, color: YbColors.success),
-                  const SizedBox(width: 8),
-                  Expanded(child: Text(tip, style: YbText.body(size: 14))),
-                ],
-              ),
-            ),
-        ],
-      ),
-    ),
+    YbSectionTitle(widget.photoTitle),
+    const SizedBox(height: 6),
+    for (final tip in const [
+      'Buku absen, tulisan tangan, poster, atau tangkapan layar',
+      'Foto tegak lurus, terang, dan satu halaman saja',
+      'Hasilnya kamu periksa dulu sebelum disimpan',
+    ])
+      _Tip(tip),
     const SizedBox(height: 12),
     if (_plan case final plan? when !plan.plus) ...[
       _Note(
@@ -240,40 +223,12 @@ class _NoteInputState extends ConsumerState<NoteInput> {
       // Builder: jarak bawah dibaca di bawah YbGlassBottomLayout.
       body: Builder(
         builder: (context) => ListView(
-          padding: EdgeInsets.fromLTRB(16, 8, 16, ybScrollBottom(context, 20)),
+          padding: EdgeInsets.fromLTRB(20, 18, 20, ybScrollBottom(context, 20)),
           children: [
-            YbSegmented<NoteSource>(
-              options: [
-                (
-                  NoteSource.chat,
-                  'Chat atau teks',
-                  Icons.chat_bubble_outline_rounded,
-                ),
-                (
-                  NoteSource.foto,
-                  _photoReady ? 'Foto' : 'Foto (segera)',
-                  Icons.photo_camera_outlined,
-                ),
-              ],
-              selected: widget.source,
-              onChanged: (v) {
-                setState(() => _photoError = null);
-                widget.onSource(v);
-              },
-            ),
-            if (!_photoReady) ...[
-              const SizedBox(height: 8),
-              _Note(
-                icon: Icons.info_outline_rounded,
-                text: 'Baca foto segera hadir. Tempel teks dulu.',
-              ),
-            ],
-            const SizedBox(height: 16),
             if (widget.source == NoteSource.foto && _photoReady)
               ...(_noPhotosLeft ? _photosGone(_plan!) : _photoStep())
             else if (widget.source == NoteSource.foto)
               YbEmptyState(
-                look: YbCardLook.edged,
                 icon: Icons.auto_awesome_outlined,
                 title: 'Baca foto catatan belum tersedia',
                 message: 'Fitur ini butuh layanan AI yang belum tersambung. Untuk sekarang, ketik atau tempel isinya lewat "Chat atau teks".',
@@ -320,45 +275,14 @@ class _NoteInputState extends ConsumerState<NoteInput> {
                 ),
               ),
               const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: YbColors.surface,
-                  borderRadius: BorderRadius.circular(YbRadius.lg),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Supaya terbaca jelas',
-                      style: YbText.body(weight: FontWeight.w600),
-                    ),
-                    const SizedBox(height: 6),
-                    for (final tip in widget.tips)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Icon(
-                              Icons.check_rounded,
-                              size: 18,
-                              color: YbColors.success,
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(tip, style: YbText.body(size: 14)),
-                            ),
-                          ],
-                        ),
-                      ),
-                  ],
-                ),
-              ),
+              const SizedBox(height: 4),
+              const YbSectionTitle('Supaya terbaca jelas'),
+              const SizedBox(height: 6),
+              for (final tip in widget.tips) _Tip(tip),
               const SizedBox(height: 12),
               _Note(
                 icon: Icons.lock_outline_rounded,
-                text: 'Dibaca di HP ini saja, tidak dikirim ke mana pun.',
+                text: 'Hanya dibaca di HP ini.',
               ),
             ],
           ],
@@ -404,19 +328,11 @@ class _NoteInputState extends ConsumerState<NoteInput> {
           ? BottomActionBar(
               children: [
                 Expanded(
-                  child: FilledButton.icon(
+                  child: FilledButton(
                     onPressed: _reading ? null : _read,
-                    icon: _reading
-                        ? SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: YbLoading(
-                              color: YbColors.onPrimary,
-                              radius: 9,
-                            ),
-                          )
-                        : const Icon(Icons.auto_awesome_outlined, size: 20),
-                    label: Text(_reading ? 'Membaca catatan' : 'Baca catatan'),
+                    child: _reading
+                        ? const YbLoading(radius: 10)
+                        : const Text('Baca catatan'),
                   ),
                 ),
               ],
@@ -424,6 +340,54 @@ class _NoteInputState extends ConsumerState<NoteInput> {
           : null,
     );
   }
+}
+
+/// Chat atau foto, di tepi bawah kepala halaman yang memakai [NoteInput].
+class NoteSourceTabs extends ConsumerWidget {
+  const NoteSourceTabs({
+    super.key,
+    required this.selected,
+    required this.onChanged,
+  });
+
+  final NoteSource selected;
+  final ValueChanged<NoteSource> onChanged;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Align(
+    alignment: Alignment.centerLeft,
+    child: YbNightSegmented<NoteSource>(
+      options: [
+        (NoteSource.chat, 'Chat atau teks'),
+        (
+          NoteSource.foto,
+          ref.watch(photoNoteReaderProvider) == null ? 'Foto (segera)' : 'Foto',
+        ),
+      ],
+      selected: selected,
+      onChanged: onChanged,
+    ),
+  );
+}
+
+/// Satu saran bercentang.
+class _Tip extends StatelessWidget {
+  const _Tip(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 4),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(Icons.check_rounded, size: 19, color: YbColors.success),
+        const SizedBox(width: 10),
+        Expanded(child: Text(text, style: YbText.body())),
+      ],
+    ),
+  );
 }
 
 /// Keterangan kecil berikon di bawah kontrol.

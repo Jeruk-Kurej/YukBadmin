@@ -2,18 +2,21 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../app/platform.dart' show ybMinTap;
 import '../../../app/theme.dart';
+import '../../../core/widgets/court_scene.dart' show YbCourtEmpty;
 import '../../../core/widgets/delete_button.dart';
 import '../../../core/widgets/fit_text.dart'
     show YbFitText, ybStacked, ybWithText;
+import '../../../core/widgets/money.dart' show YbBigMoney;
 import '../../../core/widgets/motion.dart';
 import '../../../core/widgets/yb_brand.dart';
 import '../../../core/widgets/yb_widgets.dart';
-import '../../pb/data/pb_models.dart' show dayNames;
 import '../data/manage_models.dart';
 import '../state/manage_providers.dart';
+import 'manage_art.dart';
 import 'manage_widgets.dart';
-import 'sessions_page.dart' show MissingSession;
+import 'session_page.dart' show MissingSession;
 
 /// K23 Catat pemakaian (per orang) dan K23b Catat per match, untuk PB yang
 /// iurannya dihitung per orang setelah main.
@@ -27,37 +30,32 @@ class UsagePage extends ConsumerWidget {
     final state = ref.watch(manageProvider);
     final event = state.eventById(eventId);
     final sys = state.duesSystem;
-    if (event == null) {
-      return Scaffold(
-        body: YbNightLayout(
-          header: const YbNightHeader(title: 'Catat pemakaian'),
-          body: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                children: [
-                  YbEmptyState(
-                    look: YbCardLook.edged,
-                    icon: Icons.event_busy_outlined,
-                    title: 'Sesi tidak ditemukan',
-                    message: 'Sesi ini mungkin sudah dihapus.',
-                    actionLabel: 'Kembali',
-                    onAction: () => context.pop(),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
-    }
+    if (event == null) return const MissingSession();
 
     final players = [for (final id in event.attendees) ?state.memberById(id)]
       ..sort((a, b) => a.name.compareTo(b.name));
     final total = players.fold(0, (sum, m) => sum + event.billFor(m.id, sys));
     final perMatch = sys.usageMode == UsageMode.perMatch;
-    final date =
-        '${dayNames[event.start.weekday]}, ${event.start.day} ${monthNames[event.start.month - 1].substring(0, 3)}';
+    if (players.isEmpty) {
+      final now = ref.watch(nowProvider)();
+      return Scaffold(
+        body: YbNightLayout(
+          header: YbNightHeader(
+            title: 'Catat pemakaian',
+            bottom: Text(formatFullDate(event.start)),
+          ),
+          body: YbCourtEmpty(
+            title: 'Kehadiran belum dicatat',
+            message:
+                'Catat siapa yang hadir dulu, lalu pemakaiannya bisa diisi.',
+            art: const ManageArtwork(ManageArt.score),
+            actionLabel: attendanceAction(event, now),
+            onAction: () => context.push(attendancePath(event, now)),
+          ),
+        ),
+      );
+    }
+    final coach = event.coachFee ?? 0;
     final sum = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -66,11 +64,16 @@ class UsagePage extends ConsumerWidget {
           'Total ${players.length} pemain',
           style: YbText.body(size: 13, color: YbColors.muted),
         ),
-        Text(formatRupiah(total), style: YbText.display(size: 22)),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(formatRupiah(total), style: YbText.score(size: 32)),
+        ),
       ],
     );
     final bills = FilledButton(
-      style: FilledButton.styleFrom(minimumSize: const Size(150, 52)),
+      style: const ButtonStyle(
+        minimumSize: WidgetStatePropertyAll(Size(164, 52)),
+      ),
       // Belum ada yang diisi, jadi belum ada tagihannya.
       onPressed: total == 0
           ? null
@@ -79,54 +82,38 @@ class UsagePage extends ConsumerWidget {
     );
 
     return Scaffold(
-      // Bar bawah kaca: isi lewat di baliknya.
-      extendBody: true,
       body: YbNightLayout(
         header: YbNightHeader(
           title: perMatch ? 'Catat per match' : 'Catat pemakaian',
           bottom: Text(
-            perMatch
-                ? '$date · Pilih 4 pemain dan jumlah shuttlecock.'
-                : '$date\nMatch ${formatRupiah(sys.matchPrice)} · Shuttlecock\u00A0${formatRupiah(sys.shuttlePrice)}',
+            [
+              formatFullDate(event.start),
+              if (coach > 0) 'sudah dengan pelatih ${formatRupiah(coach)}',
+            ].join(', '),
           ),
         ),
-        body: SafeArea(
-          bottom: false,
-          // Builder: jarak bawah dibaca di dalam Scaffold (sudah termasuk bar).
-          child: Builder(
+        body: YbGlassBottomLayout(
+          // Builder: jarak bawah dibaca di bawah YbGlassBottomLayout.
+          body: Builder(
             builder: (context) => ListView(
-              padding: EdgeInsets.fromLTRB(16, 8, 16, ybScrollBottom(context)),
+              padding: EdgeInsets.only(bottom: ybScrollBottom(context, 20)),
               children: [
-                if (players.isEmpty)
-                  YbEmptyState(
-                    look: YbCardLook.edged,
-                    icon: Icons.how_to_reg_outlined,
-                    title: 'Kehadiran belum dicatat',
-                    message: 'Catat siapa yang hadir dulu, lalu pemakaiannya bisa diisi.',
-                    actionLabel: attendanceAction(
-                      event,
-                      ref.watch(nowProvider)(),
-                    ),
-                    onAction: () => context.push('/sesi/$eventId/kehadiran'),
+                if (perMatch)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+                    child: _MatchList(event: event, players: players),
                   )
-                else if (perMatch)
-                  _MatchList(event: event, players: players)
                 else ...[
-                  Text(
-                    [
-                      '${players.length} hadir',
-                      if (event.coachFee case final coach? when coach > 0)
-                        'sudah dengan pelatih ${formatRupiah(coach)}',
-                    ].join(' · '),
-                    style: YbText.body(size: 14, color: YbColors.muted),
+                  _UsageHead(
+                    present: players.length,
+                    matchPrice: sys.matchPrice,
+                    shuttlePrice: sys.shuttlePrice,
                   ),
-                  const SizedBox(height: 8),
                   _Paged(
                     items: players,
-                    builder: (shown) => YbGroup(
-                      look: YbCardLook.edged,
+                    builder: (shown) => Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        const _UsageHead(),
                         for (final m in shown)
                           _UsageRow(
                             key: ValueKey(m.id),
@@ -144,24 +131,22 @@ class UsagePage extends ConsumerWidget {
               ],
             ),
           ),
+          bar: BottomActionBar(
+            children: ybStacked(context)
+                ? [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: 10,
+                        children: [sum, bills],
+                      ),
+                    ),
+                  ]
+                : [Expanded(child: sum), const SizedBox(width: 12), bills],
+          ),
         ),
       ),
-      bottomNavigationBar: players.isEmpty
-          ? null
-          : BottomActionBar(
-              children: ybStacked(context)
-                  ? [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          mainAxisSize: MainAxisSize.min,
-                          spacing: 10,
-                          children: [sum, bills],
-                        ),
-                      ),
-                    ]
-                  : [Expanded(child: sum), const SizedBox(width: 12), bills],
-            ),
     );
   }
 }
@@ -234,47 +219,50 @@ class _UsageRow extends StatelessWidget {
         _UsageColumns.fits(context, box.maxWidth) ? _inColumns() : _stacked(),
   );
 
-  Widget _bill() => Text(
-    formatRupiah(bill),
-    style: YbText.body(
-      size: 14,
-      weight: bill == 0 ? FontWeight.w400 : FontWeight.w600,
-      color: bill == 0 ? YbColors.muted : YbColors.ink,
-    ),
+  Widget _who() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      YbFitText(
+        member.name,
+        style: YbText.display(size: 17),
+        minSize: 15,
+        maxLines: 3,
+      ),
+      Text(
+        formatRupiah(bill),
+        style: YbText.body(size: 13, color: YbColors.muted),
+      ),
+    ],
   );
 
   /// Satu baris per pemain: nama dan jumlahnya di kiri, lalu dua penghitung di
   /// bawah kolomnya masing-masing.
-  Widget _inColumns() => Padding(
-    padding: _UsageColumns.pad,
-    child: Row(
+  Widget _inColumns() => _framed(
+    Row(
       children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                member.name,
-                style: YbText.body(size: 15, weight: FontWeight.w600),
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
-              ),
-              _bill(),
-            ],
-          ),
-        ),
-        for (final (label, value, set) in _counters)
+        Expanded(child: _who()),
+        for (final (label, value, set) in _counters) ...[
+          const SizedBox(width: _UsageColumns.gap),
           SizedBox(
             width: _UsageColumns.width,
-            child: _Stepper(
+            child: _FlipStepper(
               label: label,
               value: value,
+              lime: label == 'Match',
               onChanged: set,
-              showLabel: false,
             ),
           ),
+        ],
       ],
     ),
+  );
+
+  Widget _framed(Widget child) => Container(
+    padding: _UsageColumns.pad,
+    decoration: BoxDecoration(
+      border: Border(bottom: BorderSide(color: YbColors.line)),
+    ),
+    child: child,
   );
 
   List<(String, int, ValueChanged<int>)> get _counters => [
@@ -288,44 +276,220 @@ class _UsageRow extends StatelessWidget {
 
   /// Layar sempit atau huruf besar: tiap penghitung di barisnya sendiri,
   /// lengkap dengan namanya.
-  Widget _stacked() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+  Widget _stacked() => _framed(
+    Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _who(),
+        for (final (label, value, set) in _counters) ...[
+          const SizedBox(height: 8),
           Row(
             children: [
-              YbAvatar(
-                member.initials,
-                size: 36,
-                photoPath: member.photoPath,
-                zoomable: true,
-              ),
-              const SizedBox(width: 10),
-              // Jumlahnya di bawah nama, sama seperti tampilan berkolom.
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    YbFitText(
-                      member.name,
-                      style: YbText.body(size: 16, weight: FontWeight.w600),
-                      minSize: 16,
-                      maxLines: 3,
-                    ),
-                    _bill(),
-                  ],
+                child: YbFitText(
+                  label,
+                  style: YbText.body(size: 14, color: YbColors.muted),
+                  minSize: 12,
+                ),
+              ),
+              SizedBox(
+                width: _UsageColumns.width,
+                child: _FlipStepper(
+                  label: label,
+                  value: value,
+                  lime: label == 'Match',
+                  onChanged: set,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 10),
-          Column(
-            children: [
-              for (final (label, value, set) in _counters)
-                _Stepper(label: label, value: value, onChanged: set),
-            ],
+        ],
+      ],
+    ),
+  );
+}
+
+/// Ukuran kolom daftar pemakaian, dipakai kepala daftar dan tiap barisnya.
+abstract final class _UsageColumns {
+  /// Dua tombol dan angkanya.
+  static const width = 122.0;
+  static const gap = 4.0;
+
+  static const pad = EdgeInsets.fromLTRB(20, 12, 14, 12);
+
+  /// Cukup lebar untuk nama dan dua penghitung bersebelahan.
+  static bool fits(BuildContext context, double max) =>
+      max - (width + gap) * 2 - pad.horizontal >= ybWithText(context, 72);
+}
+
+/// Kepala kolom: yang hadir, lalu Match dan Shuttlecock dengan harganya.
+class _UsageHead extends StatelessWidget {
+  const _UsageHead({
+    required this.present,
+    required this.matchPrice,
+    required this.shuttlePrice,
+  });
+
+  final int present;
+  final int matchPrice;
+  final int shuttlePrice;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final fits = _UsageColumns.fits(context, box.maxWidth);
+      final count = Text(
+        '$present hadir',
+        style: YbText.body(size: 15, weight: FontWeight.w600),
+      );
+      Widget price(String label, int price, bool shuttle) => Column(
+        crossAxisAlignment: fits
+            ? CrossAxisAlignment.center
+            : CrossAxisAlignment.start,
+        children: [
+          UsageIcon(shuttle: shuttle),
+          const SizedBox(height: 4),
+          Text(
+            label,
+            softWrap: false,
+            style: YbText.body(size: 13, weight: FontWeight.w600),
+          ),
+          Text(
+            formatRupiah(price),
+            style: YbText.body(size: 13, color: YbColors.muted),
+          ),
+        ],
+      );
+      final prices = [
+        price('Match', matchPrice, false),
+        price('Shuttlecock', shuttlePrice, true),
+      ];
+      return Container(
+        padding: const EdgeInsets.fromLTRB(20, 16, 14, 12),
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: YbColors.line)),
+        ),
+        child: fits
+            ? Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(child: count),
+                  for (final p in prices) ...[
+                    const SizedBox(width: _UsageColumns.gap),
+                    SizedBox(width: _UsageColumns.width, child: p),
+                  ],
+                ],
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 10,
+                children: [
+                  count,
+                  Wrap(spacing: 28, runSpacing: 10, children: prices),
+                ],
+              ),
+      );
+    },
+  );
+}
+
+/// Angka di papan skor lipat dengan tombol kurang dan tambah.
+class _FlipStepper extends StatelessWidget {
+  const _FlipStepper({
+    required this.label,
+    required this.value,
+    required this.lime,
+    required this.onChanged,
+  });
+
+  final String label;
+  final int value;
+
+  /// Angkanya limau; selain itu putih.
+  final bool lime;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    // Bidang sentuhnya 48, menumpang sedikit di tepi angka. Ikonnya tetap di
+    // tengah sisa ruang di samping angka.
+    Widget button(
+      IconData icon,
+      String tip,
+      VoidCallback? onTap, {
+      required bool left,
+    }) => Positioned(
+      left: left ? 0 : null,
+      right: left ? null : 0,
+      top: 0,
+      bottom: 0,
+      width: ybMinTap,
+      child: IconButton(
+        tooltip: tip,
+        onPressed: onTap,
+        padding: EdgeInsets.only(left: left ? 0 : 8, right: left ? 8 : 0),
+        style: IconButton.styleFrom(
+          foregroundColor: YbColors.primary,
+          disabledForegroundColor: YbColors.control.withValues(alpha: 0.5),
+          minimumSize: Size(ybMinTap, 54),
+        ),
+        icon: Icon(icon, size: 22),
+      ),
+    );
+    return SizedBox(
+      height: 54,
+      child: Stack(
+        children: [
+          Center(
+            child: Semantics(
+              label: '$label $value',
+              excludeSemantics: true,
+              child: Container(
+                width: 42,
+                height: 54,
+                decoration: BoxDecoration(
+                  color: YbBrand.chipNight,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: YbRollingText(
+                          '$value',
+                          style: YbText.score(
+                            size: 38,
+                            color: lime ? YbColors.accent : YbColors.onNight,
+                          ),
+                        ),
+                      ),
+                    ),
+                    // Lipatan papan skornya.
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      top: 26,
+                      child: Container(height: 2, color: YbBrand.nightLine),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          button(
+            Icons.remove_rounded,
+            'Kurangi $label',
+            value > 0 ? () => onChanged(value - 1) : null,
+            left: true,
+          ),
+          button(
+            Icons.add_rounded,
+            'Tambah $label',
+            () => onChanged(value + 1),
+            left: false,
           ),
         ],
       ),
@@ -333,68 +497,18 @@ class _UsageRow extends StatelessWidget {
   }
 }
 
-/// Ukuran kolom daftar pemakaian, dipakai kepala daftar dan tiap barisnya.
-abstract final class _UsageColumns {
-  /// Dua tombol 48 dan angkanya.
-  static const width = 120.0;
-
-  static const pad = EdgeInsets.fromLTRB(14, 10, 4, 10);
-
-  /// Cukup lebar untuk nama dan dua penghitung bersebelahan.
-  static bool fits(BuildContext context, double max) =>
-      max - width * 2 - pad.horizontal >= ybWithText(context, 88);
-}
-
-/// Nama kolom daftar pemakaian, sekali saja di atas.
-class _UsageHead extends StatelessWidget {
-  const _UsageHead();
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, box) {
-      if (!_UsageColumns.fits(context, box.maxWidth)) {
-        return const SizedBox.shrink();
-      }
-      final style = YbText.body(size: 13, color: YbColors.muted);
-      return ExcludeSemantics(
-        child: Padding(
-          padding: _UsageColumns.pad,
-          child: Row(
-            children: [
-              Expanded(child: Text('Pemain', style: style)),
-              for (final label in const ['Match', 'Shuttlecock'])
-                SizedBox(
-                  width: _UsageColumns.width,
-                  child: Text(
-                    label,
-                    textAlign: TextAlign.center,
-                    softWrap: false,
-                    style: style,
-                  ),
-                ),
-            ],
-          ),
-        ),
-      );
-    },
-  );
-}
-
 /// Penambah/pengurang angka kecil: "Match − 3 +". Namanya memakai sisa lebar
-/// supaya "Shuttlecock" tidak terpenggal di layar kecil. Tanpa [showLabel],
-/// namanya sudah ada di kepala kolom.
+/// supaya "Shuttlecock" tidak terpenggal di layar kecil.
 class _Stepper extends StatelessWidget {
   const _Stepper({
     required this.label,
     required this.value,
     required this.onChanged,
-    this.showLabel = true,
   });
 
   final String label;
   final int value;
   final ValueChanged<int> onChanged;
-  final bool showLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -411,23 +525,19 @@ class _Stepper extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        if (showLabel)
-          Expanded(
-            child: Text(
-              label,
-              style: YbText.body(size: 14, color: YbColors.muted),
-            ),
+        Expanded(
+          child: Text(
+            label,
+            style: YbText.body(size: 14, color: YbColors.muted),
           ),
+        ),
         btn(
           Icons.remove_rounded,
           'Kurangi $label',
           value > 0 ? () => onChanged(value - 1) : null,
         ),
         ConstrainedBox(
-          constraints: BoxConstraints(
-            minWidth: showLabel ? 32 : 24,
-            maxWidth: showLabel ? double.infinity : 24,
-          ),
+          constraints: BoxConstraints(minWidth: 32),
           child: FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(
@@ -578,9 +688,9 @@ class _MatchSheetState extends State<_MatchSheet> {
     return SafeArea(
       child: Padding(
         padding: EdgeInsets.fromLTRB(
-          16,
+          20,
           0,
-          16,
+          20,
           16 + MediaQuery.viewInsetsOf(context).bottom,
         ),
         child: ConstrainedBox(
@@ -705,113 +815,124 @@ class BillSummaryPage extends ConsumerWidget {
     ]..sort((a, b) => a.$1.name.compareTo(b.$1.name));
     final total = rows.fold(0, (s, r) => s + r.$3);
 
-    return Scaffold(
-      // Bar bawah kaca: isi lewat di baliknya.
-      extendBody: true,
-      body: YbNightLayout(
-        header: YbNightHeader(
-          title: 'Tagihan sesi',
-          bottom: Text('${rows.length} pemain · ${formatRupiah(total)}'),
-        ),
-        body: SafeArea(
-          bottom: false,
-          // Builder: jarak bawah dibaca di dalam Scaffold (sudah termasuk bar).
-          child: Builder(
-            builder: (context) => ListView(
-              padding: EdgeInsets.fromLTRB(16, 8, 16, ybScrollBottom(context)),
-              children: [
-                if (rows.isEmpty)
-                  YbEmptyState(
-                    look: YbCardLook.edged,
-                    icon: Icons.receipt_long_outlined,
-                    title: 'Belum ada pemakaian',
-                    message: 'Isi match dan shuttlecock tiap pemain dulu.',
-                    actionLabel: 'Kembali',
-                    onAction: () => context.pop(),
-                  )
-                else
-                  _Paged(
-                    items: rows,
-                    builder: (shown) => YbGroup(
-                      children: [
-                        for (final (m, u, bill) in shown)
-                          YbListRow(
-                            leading: YbAvatar(
-                              m.initials,
-                              size: 40,
-                              photoPath: m.photoPath,
-                            ),
-                            title: m.name,
-                            subtitle: [
-                              '${u.matches} match',
-                              '${u.shuttles} shuttlecock',
-                              if ((event.coachFee ?? 0) > 0) 'pelatih',
-                            ].join(' · '),
-                            trailing: Text(
-                              formatRupiah(bill),
-                              style: YbText.body(
-                                size: 16,
-                                weight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                if (event.billsSent) ...[
-                  const SizedBox(height: 12),
-                  const YbTag(
-                    'Tagihan sudah dikirim',
-                    tone: YbTagTone.success,
-                    icon: Icons.check_rounded,
-                  ),
-                ],
-              ],
-            ),
+    if (rows.isEmpty) {
+      return Scaffold(
+        body: YbNightLayout(
+          header: const YbNightHeader(title: 'Periksa tagihan'),
+          body: YbCourtEmpty(
+            title: 'Belum ada pemakaian',
+            message: 'Isi match dan shuttlecock tiap pemain dulu.',
+            art: const ManageArtwork(ManageArt.score),
+            children: [
+              const SizedBox(height: 16),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: YbColors.quiet,
+                  foregroundColor: YbColors.ink,
+                ),
+                onPressed: () => context.pop(),
+                child: const Text('Kembali'),
+              ),
+            ],
           ),
         ),
-      ),
-      bottomNavigationBar: rows.isEmpty
-          ? null
-          : BottomActionBar(
+      );
+    }
+
+    return Scaffold(
+      body: YbNightLayout(
+        header: YbNightHeader(
+          title: 'Periksa tagihan',
+          bottom: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('${rows.length} pemain, ${formatFullDate(event.start)}'),
+              YbBigMoney(total, size: 58, color: YbColors.onNight),
+              const SizedBox(height: 4),
+            ],
+          ),
+        ),
+        body: YbGlassBottomLayout(
+          // Builder: jarak bawah dibaca di bawah YbGlassBottomLayout.
+          body: Builder(
+            builder: (context) => ListView(
+              padding: EdgeInsets.fromLTRB(
+                20,
+                4,
+                20,
+                ybScrollBottom(context, 20),
+              ),
               children: [
-                Expanded(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
+                if (event.billsSent)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 12),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: YbTag(
+                        'Tagihan sudah dikirim',
+                        tone: YbTagTone.success,
+                        icon: Icons.check_rounded,
+                        pill: true,
+                      ),
+                    ),
+                  ),
+                _Paged(
+                  items: rows,
+                  builder: (shown) => YbFlatList(
                     children: [
-                      FilledButton(
-                        onPressed: () {
-                          ref.read(manageProvider.notifier).sendBills(eventId);
-                          ScaffoldMessenger.of(context)
-                            ..hideCurrentSnackBar()
-                            ..showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  'Tagihan dikirim ke ${rows.length} pemain',
-                                ),
-                              ),
-                            );
-                          context.go('/kelola/iuran');
-                        },
-                        child: Text(
-                          event.billsSent
-                              ? 'Kirim ulang tagihan'
-                              : 'Kirim tagihan ke ${rows.length} pemain',
+                      for (final (m, u, bill) in shown)
+                        YbListRow(
+                          flat: true,
+                          leading: YbAvatar(
+                            m.initials,
+                            size: 36,
+                            photoPath: m.photoPath,
+                          ),
+                          title: m.name,
+                          subtitle: [
+                            '${u.matches} match',
+                            '${u.shuttles} shuttlecock',
+                            if ((event.coachFee ?? 0) > 0) 'pelatih',
+                          ].join(', '),
+                          trailing: Text(
+                            formatRupiahShort(bill).replaceFirst('Rp', ''),
+                            semanticsLabel: formatRupiah(bill),
+                            style: YbText.score(size: 23),
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 8),
-                      OutlinedButton(
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size.fromHeight(48),
-                        ),
-                        onPressed: () => context.pop(),
-                        child: const Text('Ubah pemakaian'),
-                      ),
                     ],
                   ),
                 ),
               ],
             ),
+          ),
+          bar: BottomActionBar(
+            children: [
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: () {
+                    ref.read(manageProvider.notifier).sendBills(eventId);
+                    ScaffoldMessenger.of(context)
+                      ..hideCurrentSnackBar()
+                      ..showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            'Tagihan dikirim ke ${rows.length} pemain',
+                          ),
+                        ),
+                      );
+                    context.go('/kelola/iuran');
+                  },
+                  icon: const Icon(Icons.chat_bubble_outline_rounded, size: 19),
+                  label: Text(
+                    event.billsSent ? 'Kirim ulang tagihan' : 'Kirim tagihan',
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../../app/theme.dart';
 import '../../../core/widgets/delete_button.dart';
 import '../../../core/widgets/discard_guard.dart';
+import '../../../core/widgets/half_sheet.dart' show YbSheetTitle;
 import '../../../core/widgets/yb_brand.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../../pb/data/pb_models.dart';
@@ -70,18 +71,19 @@ class _ImportPageState extends ConsumerState<ImportPage> {
           builder: (context, setSheet) => SafeArea(
             child: SingleChildScrollView(
               padding: EdgeInsets.fromLTRB(
-                16,
+                20,
                 0,
-                16,
+                20,
                 12 + MediaQuery.viewInsetsOf(context).bottom,
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text('Perbaiki baris', style: YbText.display(size: 20)),
-                  const SizedBox(height: 6),
-                  Text('Catatan asli: ${row.source}', style: YbText.label()),
+                  YbSheetTitle(
+                    'Perbaiki baris',
+                    subtitle: 'Catatan asli: ${row.source}',
+                  ),
                   const SizedBox(height: 14),
                   LabeledField(
                     label: 'Nama member',
@@ -98,16 +100,13 @@ class _ImportPageState extends ConsumerState<ImportPage> {
                       ),
                     ),
                   ),
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      for (final t in MemberType.values)
-                        YbChoiceChip(
-                          label: t == MemberType.tetap ? 'Tetap' : 'Insidental',
-                          selected: type == t,
-                          onTap: () => setSheet(() => type = t),
-                        ),
+                  YbSegmented<MemberType>(
+                    options: const [
+                      (MemberType.tetap, 'Tetap', null),
+                      (MemberType.insidental, 'Insidental', null),
                     ],
+                    selected: type,
+                    onChanged: (t) => setSheet(() => type = t),
                   ),
                   const SizedBox(height: 16),
                   FilledButton(
@@ -191,10 +190,41 @@ class _ImportPageState extends ConsumerState<ImportPage> {
           header: YbNightHeader(
             title: _rows == null ? 'Impor catatan' : 'Periksa hasil',
             onBack: _rows == null ? null : _backToNotes,
-            bottom: Text(
-              _rows == null
-                  ? 'Pindahkan daftar member lama.'
-                  : '${_rows!.length} nama terbaca dari catatanmu.',
+            flush: true,
+            bottom: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  _rows == null
+                      ? 'Pindahkan daftar member lama.'
+                      : '${_rows!.length} nama terbaca dari catatanmu.',
+                ),
+                const SizedBox(height: 8),
+                if (_rows case final rows?)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: YbNightSegmented<bool>(
+                      options: [
+                        (false, 'Semua ${rows.length}'),
+                        (
+                          true,
+                          'Perlu dicek '
+                              '${rows.where((r) => r.needsReview).length}',
+                        ),
+                      ],
+                      selected: _onlyReview,
+                      onChanged: (v) => setState(() {
+                        _onlyReview = v;
+                        _page = 0;
+                      }),
+                    ),
+                  )
+                else
+                  NoteSourceTabs(
+                    selected: _source,
+                    onChanged: (v) => setState(() => _source = v),
+                  ),
+              ],
             ),
           ),
           body: SafeArea(
@@ -217,12 +247,12 @@ class _ImportPageState extends ConsumerState<ImportPage> {
       _onlyReview = false;
     }),
     label: 'Daftar member',
-    hint: 'Tempel daftar member dari grup WhatsApp atau Sheets di sini',
+    hint: 'Tempel dari WhatsApp atau Sheets',
     example: _example,
     tips: const [
       'Satu nama per baris',
       'Tulis "tetap" atau "insidental" kalau ada',
-      'Nominal dan "lunas" dilewati. Iuran dicatat di menu Iuran.',
+      'Iuran dicatat terpisah, di menu Iuran',
     ],
     photoTitle: 'Foto catatan member',
   );
@@ -242,21 +272,8 @@ class _ImportPageState extends ConsumerState<ImportPage> {
       // Builder: jarak bawah dibaca di bawah YbGlassBottomLayout.
       body: Builder(
         builder: (context) => ListView(
-          padding: EdgeInsets.fromLTRB(16, 8, 16, ybScrollBottom(context, 20)),
+          padding: EdgeInsets.fromLTRB(20, 16, 20, ybScrollBottom(context, 20)),
           children: [
-            const SizedBox(height: 16),
-            YbSegmented<bool>(
-              options: [
-                (false, 'Semua ${rows.length}', null),
-                (true, 'Perlu dicek $reviewCount', null),
-              ],
-              selected: _onlyReview,
-              onChanged: (v) => setState(() {
-                _onlyReview = v;
-                _page = 0;
-              }),
-            ),
-            const SizedBox(height: 16),
             if (shown.isEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 24),
@@ -268,7 +285,6 @@ class _ImportPageState extends ConsumerState<ImportPage> {
               )
             else ...[
               YbGroup(
-                look: YbCardLook.soft,
                 children: [
                   for (final (i, row) in ybPageSlice(shown, _page, _pageSize))
                     _ImportRowCard(

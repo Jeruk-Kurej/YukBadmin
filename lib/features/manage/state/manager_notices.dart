@@ -40,3 +40,25 @@ final managerWaitingProvider = Provider<int>(
   (ref) =>
       ref.watch(managerNoticesProvider).fold(0, (sum, n) => sum + n.waiting),
 );
+
+/// Angka merah di tab pengurus: permintaan gabung di tab Member; bukti
+/// transfer dan pembatalan yang perlu diurus di tab Iuran.
+final managerTabWaitingProvider = Provider<({int members, int dues})>((ref) {
+  var members = 0;
+  var dues = 0;
+  for (final n in ref.watch(managerNoticesProvider)) {
+    switch (n.kind) {
+      case ManagerNoticeKind.join:
+        members += n.waiting;
+      case ManagerNoticeKind.proof ||
+          ManagerNoticeKind.refund ||
+          ManagerNoticeKind.refundRequest:
+        dues += n.waiting;
+      case ManagerNoticeKind.unpaid ||
+          ManagerNoticeKind.plusEnding ||
+          ManagerNoticeKind.news:
+        break;
+    }
+  }
+  return (members: members, dues: dues);
+});

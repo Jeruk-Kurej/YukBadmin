@@ -27,7 +27,7 @@ String repeatLabel(RepeatRule rule, DateTime start) {
   return switch (rule) {
     RepeatRule.none => 'Tidak berulang',
     RepeatRule.daily => 'Setiap hari',
-    RepeatRule.weekly => 'Setiap minggu pada hari $day',
+    RepeatRule.weekly => 'Setiap 1 minggu, pada hari $day',
     RepeatRule.monthly =>
       'Setiap bulan pada $day ${ordinals[_nthOf(start) - 1]}',
     RepeatRule.yearly =>

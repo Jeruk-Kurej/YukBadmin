@@ -64,6 +64,7 @@ abstract final class CacheKeys {
   static const managedPbs = 'v1.managedPbs';
   static const guideSeen = 'v1.guideSeen';
   static const ownShop = 'v1.ownShop';
+  static const shopCustomers = 'v1.shopCustomers';
   static const themeMode = 'v1.themeMode';
   static const look = 'v1.look';
   static const membership = 'v1.membership';
@@ -93,6 +94,7 @@ abstract final class CacheKeys {
   static const moderations = 'v1.moderations';
   static const location = 'v1.location';
   static const recentLocations = 'v1.recentLocations';
+  static const adminSeen = 'v1.adminSeen';
 
   /// Yang disimpan per akun (lihat `accountCacheKey`). Semuanya dibuang saat
   /// akunnya dihapus.
@@ -117,6 +119,7 @@ abstract final class CacheKeys {
     pbPlusLimitSince,
     pbPlusHintsClosed,
     ownShop,
+    shopCustomers,
     trialReminderDismissed,
     pendingPayments,
     accountId,

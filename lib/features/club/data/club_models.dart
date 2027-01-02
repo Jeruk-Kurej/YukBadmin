@@ -122,6 +122,31 @@ memberDues(List<SessionEvent> events, String memberId) {
   return (unpaid: unpaid, open: open, done: done);
 }
 
+/// Iuran yang buktinya menunggu dicek, dikelompokkan per foto: satu transfer
+/// untuk beberapa sesi cukup tampil sekali. Yang sesinya sudah dibatalkan
+/// dipisah, karena uangnya mengikuti aturan pembatalan.
+List<List<SessionDue>> proofGroups(List<SessionDue> waiting) {
+  final groups = <(String, bool), List<SessionDue>>{};
+  for (final d in waiting) {
+    final due = d.$2;
+    groups
+        .putIfAbsent((
+          due.proof?.fileName ?? d.$1.id,
+          due.cancelledAt != null,
+        ), () => [])
+        .add(d);
+  }
+  return [...groups.values];
+}
+
+/// "Dikirim hari ini, 10.15" untuk bukti yang dikirim pada [at].
+String proofSentText(DateTime at, DateTime now) =>
+    'Dikirim ${switch (calendarDays(at, now)) {
+      0 => 'hari ini, ${SessionEvent.hmOf(at)}',
+      1 => 'kemarin, ${SessionEvent.hmOf(at)}',
+      _ => formatFullDate(at),
+    }}';
+
 Map<String, Object?> membershipToJson(Membership m) => {
   'pbId': m.pbId,
   'memberId': m.memberId,

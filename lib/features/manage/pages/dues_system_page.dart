@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
 import '../../../core/widgets/discard_guard.dart';
+import '../../../core/widgets/money.dart';
 import '../../../core/widgets/yb_brand.dart';
 import '../../../core/widgets/select_mark.dart';
 import '../../../core/widgets/yb_widgets.dart';
@@ -83,8 +84,9 @@ class _DuesSystemPageState extends ConsumerState<DuesSystemPage> {
       title: title,
       subtitle: subtitle,
       onTap: onTap,
-      trailing: Text(value, style: YbText.body(size: 16)),
-      chevron: true,
+      subtitleMaxLines: null,
+      trailing: Text(value, style: YbText.score(size: 22)),
+      chevron: false,
     );
 
     Widget switchRow(
@@ -93,10 +95,10 @@ class _DuesSystemPageState extends ConsumerState<DuesSystemPage> {
       bool value,
       ValueChanged<bool> onChanged,
     ) => YbSwitchTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
       value: value,
       onChanged: onChanged,
-      title: Text(title, style: YbText.body(size: 16, weight: FontWeight.w600)),
+      title: Text(title, style: YbText.body(size: 15, weight: FontWeight.w600)),
       subtitle: Text(
         subtitle,
         style: YbText.body(size: 13, color: YbColors.muted),
@@ -105,7 +107,22 @@ class _DuesSystemPageState extends ConsumerState<DuesSystemPage> {
 
     return Scaffold(
       body: YbNightLayout(
-        header: const YbNightHeader(title: 'Sistem iuran'),
+        header: YbNightHeader(
+          title: 'Sistem iuran',
+          bottom: sys.timing == DuesTiming.perOrang
+              ? null
+              : _Price(
+                  fee: _fee,
+                  onEdit: () async {
+                    final v = await _editNumber(
+                      title: 'Harga per sesi',
+                      value: _fee,
+                      min: 1000,
+                    );
+                    if (v != null) setState(() => _fee = v);
+                  },
+                ),
+        ),
         body: YbGlassBottomLayout(
           bar: BottomActionBar(
             children: [
@@ -120,12 +137,11 @@ class _DuesSystemPageState extends ConsumerState<DuesSystemPage> {
           // Builder: jarak bawah dibaca di bawah YbGlassBottomLayout.
           body: Builder(
             builder: (context) => ListView(
-              padding: EdgeInsets.fromLTRB(16, 8, 16, ybScrollBottom(context)),
+              padding: EdgeInsets.fromLTRB(20, 18, 20, ybScrollBottom(context)),
               children: [
                 YbSectionTitle('Cara bayar'),
                 const SizedBox(height: 10),
                 YbGroup(
-                  look: YbCardLook.soft,
                   children: [
                     for (final t in DuesTiming.values)
                       _RadioRow(
@@ -177,7 +193,6 @@ class _DuesSystemPageState extends ConsumerState<DuesSystemPage> {
                   YbSectionTitle('Daftar harga'),
                   const SizedBox(height: 10),
                   YbGroup(
-                    look: YbCardLook.soft,
                     children: [
                       valueRow(
                         'Match',
@@ -213,7 +228,6 @@ class _DuesSystemPageState extends ConsumerState<DuesSystemPage> {
                   YbSectionTitle('Lapangan (untuk kisaran harga)'),
                   const SizedBox(height: 10),
                   YbGroup(
-                    look: YbCardLook.soft,
                     children: [
                       valueRow(
                         'Sewa per lapangan',
@@ -279,29 +293,15 @@ class _DuesSystemPageState extends ConsumerState<DuesSystemPage> {
                     style: YbText.body(size: 13, color: YbColors.muted),
                   ),
                 ] else ...[
-                  YbSectionTitle('Harga'),
-                  const SizedBox(height: 10),
                   YbGroup(
-                    look: YbCardLook.soft,
                     children: [
-                      valueRow(
-                        'Harga per sesi',
-                        formatRupiah(_fee),
-                        onTap: () async {
-                          final v = await _editNumber(
-                            title: 'Harga per sesi',
-                            value: _fee,
-                            min: 1000,
-                          );
-                          if (v != null) setState(() => _fee = v);
-                        },
-                      ),
                       if (sys.timing == DuesTiming.sebelum)
                         valueRow(
                           'Batas pembatalan',
                           '${sys.cancelHours} jam',
                           subtitle:
-                              'Batal ≥${sys.cancelHours} jam: uang kembali.',
+                              'Batal lebih awal dari ${sys.cancelHours} jam, '
+                              'uang kembali.',
                           onTap: () async {
                             final v = await _editNumber(
                               title: 'Batas pembatalan',
@@ -321,7 +321,7 @@ class _DuesSystemPageState extends ConsumerState<DuesSystemPage> {
                       if (sys.timing == DuesTiming.sebelum)
                         switchRow(
                           'Harus bayar dulu',
-                          'Member mengirim bukti transfer dulu, baru tercatat ikut.',
+                          'Tercatat ikut setelah kirim bukti.',
                           sys.payFirst,
                           (v) =>
                               setState(() => _sys = sys.copyWith(payFirst: v)),
@@ -329,16 +329,16 @@ class _DuesSystemPageState extends ConsumerState<DuesSystemPage> {
                       else
                         switchRow(
                           'Kirim tagihan otomatis',
-                          'Setelah kehadiran sesi disimpan, ke semua yang hadir',
+                          'Ke semua yang hadir, setelah kehadiran disimpan.',
                           sys.autoBill,
                           (v) =>
                               setState(() => _sys = sys.copyWith(autoBill: v)),
                         ),
                     ],
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 14),
                   Text(
-                    'Mau mengingatkan yang belum bayar? Buka iuran sesinya, lalu tekan Ingatkan.',
+                    'Yang belum bayar diingatkan dari iuran sesinya.',
                     style: YbText.body(size: 13, color: YbColors.muted),
                   ),
                 ],
@@ -349,6 +349,48 @@ class _DuesSystemPageState extends ConsumerState<DuesSystemPage> {
       ),
     );
   }
+}
+
+/// Harga per sesi di kepala halaman, ditekan untuk mengubahnya.
+class _Price extends StatelessWidget {
+  const _Price({required this.fee, required this.onEdit});
+
+  final int fee;
+  final VoidCallback onEdit;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: 'Harga per sesi ${formatRupiah(fee)}',
+    hint: 'Ubah harga',
+    excludeSemantics: true,
+    onTap: onEdit,
+    child: InkWell(
+      onTap: onEdit,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Harga per sesi',
+            textAlign: TextAlign.start,
+            style: YbText.body(color: YbBrand.nightMuted),
+          ),
+          Row(
+            children: [
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: YbBigMoney(fee, size: 58, color: YbColors.onNight),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Icon(Icons.edit_outlined, size: 22, color: YbColors.onNight),
+            ],
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class _RadioRow extends StatelessWidget {

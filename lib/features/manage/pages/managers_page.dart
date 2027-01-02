@@ -1,13 +1,17 @@
 import 'dart:async' show unawaited;
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../app/platform.dart' show ybOverlay;
 import '../../../app/theme.dart';
 import '../../../core/widgets/delete_button.dart' show YbDeleteButton;
 import '../../../core/widgets/fit_text.dart';
+import '../../../core/widgets/court_scene.dart' show YbCourtEmpty;
+import '../../../core/widgets/half_sheet.dart' show YbSheetTitle;
+import '../../../core/widgets/photo.dart' show YbPhoto;
 import '../../../core/widgets/yb_brand.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../../account/state/account_deletion.dart' show accountDeletionProvider;
@@ -140,11 +144,6 @@ class ManagersPage extends ConsumerWidget {
             .firstOrNull
             ?.owner ??
         true;
-    final note = state.coManagers.isEmpty
-        ? 'Baru kamu sendiri. Ajak rekan supaya lebih ringan.'
-        : owner && state.coManagers.any((c) => c.pending && c.account != null)
-        ? 'Mereka tinggal menekan Terima di Beranda.'
-        : null;
     // Dijaga hidup supaya status paket sudah ada saat tombol Undang ditekan.
     ref.watch(pbPlusStatusProvider);
     String? photoOf(String? account) => account == null
@@ -154,79 +153,72 @@ class ManagersPage extends ConsumerWidget {
               .firstOrNull
               ?.photoPath;
 
-    /// Baris untuk akun ini sendiri.
-    Widget me(String role, String whatsapp) => _Person(
-      initials: user?.initials ?? '?',
-      photo: ref.watch(avatarProvider) ?? photoOf(myKey),
-      name: user?.name ?? pb.manager.name,
-      whatsapp: whatsapp,
-      you: true,
-      status: Text(
-        'Kamu · $role',
-        style: YbText.body(size: 14, weight: FontWeight.w600),
-      ),
-    );
+    final others = [
+      if (!owner)
+        _Person(
+          initials: initialsOf(pb.manager.name),
+          name: pb.manager.name,
+          whatsapp: pb.manager.whatsapp,
+          status: Text(
+            'Pemilik',
+            style: YbText.body(size: 13, weight: FontWeight.w600),
+          ),
+        ),
+      for (final c in state.coManagers)
+        if (owner || c.account != myKey)
+          _Person(
+            initials: c.initials,
+            photo: photoOf(c.account),
+            name: c.name,
+            whatsapp: c.whatsapp,
+            status: _status(c),
+            action: owner
+                ? YbDeleteButton(
+                    quiet: true,
+                    tooltip: _removal(c),
+                    onPressed: () => _remove(context, ref, c),
+                  )
+                : null,
+          ),
+    ];
 
     return Scaffold(
       // Bar bawah kaca: isi lewat di baliknya.
       extendBody: true,
       body: YbNightLayout(
-        header: const YbNightHeader(title: 'Pengurus PB'),
+        header: YbNightHeader(
+          title: 'Pengurus PB',
+          bottom: _Me(
+            initials: user?.initials ?? '?',
+            photo: ref.watch(avatarProvider) ?? photoOf(myKey),
+            name: user?.name ?? pb.manager.name,
+            role: owner ? 'Pemilik' : 'Pengurus',
+            note: state.coManagers.isEmpty ? 'Baru kamu sendiri.' : null,
+          ),
+        ),
         body: SafeArea(
           bottom: false,
           // Builder: jarak bawah dibaca di dalam Scaffold (sudah termasuk bar).
           child: Builder(
             builder: (context) => ListView(
-              padding: EdgeInsets.fromLTRB(16, 0, 16, ybScrollBottom(context)),
+              padding: EdgeInsets.fromLTRB(20, 22, 20, ybScrollBottom(context)),
               children: [
-                YbGroup(
-                  look: YbCardLook.edged,
-                  children: [
-                    if (owner)
-                      me('Pemilik', pb.manager.whatsapp)
-                    else
-                      _Person(
-                        initials: initialsOf(pb.manager.name),
-                        name: pb.manager.name,
-                        whatsapp: pb.manager.whatsapp,
-                        status: Text(
-                          'Pemilik',
-                          style: YbText.body(size: 14, weight: FontWeight.w600),
-                        ),
-                      ),
-                    for (final c in state.coManagers)
-                      if (!owner && c.account == myKey)
-                        me('Pengurus', c.whatsapp)
-                      else
-                        _Person(
-                          initials: c.initials,
-                          photo: photoOf(c.account),
-                          name: c.name,
-                          whatsapp: c.whatsapp,
-                          status: _status(c),
-                          action: owner
-                              ? YbDeleteButton(
-                                  quiet: true,
-                                  tooltip: _removal(c),
-                                  onPressed: () => _remove(context, ref, c),
-                                )
-                              : null,
-                        ),
-                  ],
-                ),
-                if (note != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 12),
-                    child: Text(
-                      note,
-                      style: YbText.body(size: 14, color: YbColors.muted),
-                    ),
+                if (others.isNotEmpty) ...[
+                  Text('Pengurus lain', style: YbText.display(size: 20)),
+                  const SizedBox(height: 4),
+                  YbFlatList(children: others),
+                  const SizedBox(height: 26),
+                ],
+                Semantics(
+                  header: true,
+                  child: Text(
+                    'Siapa bisa apa',
+                    style: YbText.display(size: 20),
                   ),
-                const SizedBox(height: 28),
-                const YbSectionTitle('Siapa bisa apa'),
-                const SizedBox(height: 10),
-                const _AccessTable(),
-                const SizedBox(height: 28),
+                ),
+                const SizedBox(height: 18),
+                const _AccessSteps(),
+                const SizedBox(height: 4),
                 if (!owner)
                   _Leave(pb)
                 else if (pb.deleteAt case final at?)
@@ -236,21 +228,8 @@ class ManagersPage extends ConsumerWidget {
                     onCancel: () =>
                         ref.read(moderationDeskProvider).cancelClosePb(pb.id),
                   )
-                else ...[
+                else
                   HandOverPb(pb),
-                  const SizedBox(height: 12),
-                  YbGroup(
-                    children: [
-                      YbListRow(
-                        icon: YbDeleteButton.icon,
-                        iconTone: YbTagTone.error,
-                        title: 'Hapus PB',
-                        subtitle: 'Bisa dibatalkan selama 7 hari.',
-                        onTap: () => context.push('/kelola/hapus-pb'),
-                      ),
-                    ],
-                  ),
-                ],
               ],
             ),
           ),
@@ -260,10 +239,9 @@ class ManagersPage extends ConsumerWidget {
           ? BottomActionBar(
               children: [
                 Expanded(
-                  child: FilledButton.icon(
+                  child: FilledButton(
                     onPressed: () => _openInvite(context, ref),
-                    icon: const Icon(Icons.person_add_alt_1_outlined, size: 20),
-                    label: const Text('Undang pengurus'),
+                    child: const Text('Undang pengurus'),
                   ),
                 ),
               ],
@@ -297,6 +275,88 @@ String _fullText(PbPlusStatus status) =>
     'PB Plus bisa punya sampai ${status.maxManagers} pengurus. '
     'Keluarkan satu dulu kalau mau mengundang yang lain.';
 
+/// Akun ini sendiri di kepala halaman, dengan perannya di PB ini.
+class _Me extends StatelessWidget {
+  const _Me({
+    required this.initials,
+    required this.photo,
+    required this.name,
+    required this.role,
+    required this.note,
+  });
+
+  final String initials;
+  final String? photo;
+  final String name;
+  final String role;
+  final String? note;
+
+  @override
+  Widget build(BuildContext context) {
+    final soft = YbText.body(size: 14, color: YbBrand.nightMuted);
+    final plain = Container(
+      alignment: Alignment.center,
+      color: YbColors.accent,
+      // Kotaknya tidak ikut membesar, jadi hurufnya juga tidak.
+      child: Text(
+        initials,
+        textScaler: TextScaler.noScaling,
+        style: YbText.score(size: 27, color: YbColors.onAccent),
+      ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            ExcludeSemantics(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(15),
+                child: SizedBox.square(
+                  dimension: 64,
+                  child: photo == null
+                      ? plain
+                      : YbPhoto(path: photo, fallback: plain, thumb: true),
+                ),
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  YbFitText(
+                    name,
+                    style: YbText.display(size: 22, color: YbColors.onNight),
+                    minSize: 18,
+                    maxLines: 2,
+                  ),
+                  Text.rich(
+                    TextSpan(
+                      text: role,
+                      style: YbText.body(
+                        size: 14,
+                        weight: FontWeight.w600,
+                        color: YbColors.accent,
+                      ),
+                      children: [TextSpan(text: ' · kamu', style: soft)],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        if (note case final note?) ...[
+          const SizedBox(height: 14),
+          Text(note, style: soft),
+        ],
+        const SizedBox(height: 4),
+      ],
+    );
+  }
+}
+
 /// Satu orang di daftar pengurus.
 class _Person extends StatelessWidget {
   const _Person({
@@ -305,7 +365,6 @@ class _Person extends StatelessWidget {
     required this.name,
     required this.whatsapp,
     required this.status,
-    this.you = false,
     this.action,
   });
 
@@ -314,28 +373,26 @@ class _Person extends StatelessWidget {
   final String name;
   final String whatsapp;
   final Widget status;
-  final bool you;
   final Widget? action;
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.fromLTRB(16, 12, action == null ? 16 : 4, 12),
+    padding: const EdgeInsets.symmetric(vertical: 10),
     child: Row(
       children: [
-        YbAvatar(initials, accent: you, photoPath: photo),
-        const SizedBox(width: 12),
+        YbAvatar(initials, size: 36, photoPath: photo),
+        const SizedBox(width: 14),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(name, style: YbText.body(size: 16, weight: FontWeight.w600)),
+              Text(name, style: YbText.body(size: 15, weight: FontWeight.w600)),
               Text(
                 whatsapp.isEmpty
                     ? 'Nomor WhatsApp belum diisi'
                     : displayWhatsapp(whatsapp),
                 style: YbText.label(),
               ),
-              const SizedBox(height: 4),
               status,
             ],
           ),
@@ -503,105 +560,104 @@ class _LeaveState extends ConsumerState<_Leave> {
   );
 }
 
-/// Hak tiap peran. Lajurnya makin ke kanan makin banyak centangnya, jadi
-/// bedanya terbaca tanpa kalimat panjang.
-class _AccessTable extends StatelessWidget {
-  const _AccessTable();
+/// Hak tiap peran, bertingkat: yang di atas punya semua hak di bawahnya.
+class _AccessSteps extends StatelessWidget {
+  const _AccessSteps();
 
-  static const _roles = ['Member', 'Pengurus', 'Pemilik'];
-
-  /// Isi baris: berapa peran pertama yang belum boleh.
-  static const _rows = [
-    ('Melihat jadwal dan iurannya sendiri', 0),
-    ('Mengubah profil PB, member, jadwal, kehadiran, dan iuran', 1),
-    ('Mengundang dan mengeluarkan pengurus', 2),
-    ('Menyerahkan dan menghapus PB', 2),
+  static const _roles = [
+    (
+      Icons.star_outline_rounded,
+      'Pemilik',
+      'Semua hak pengurus, ditambah:',
+      ['Undang dan keluarkan pengurus', 'Serahkan atau hapus PB'],
+    ),
+    (
+      Icons.group_outlined,
+      'Pengurus',
+      'Semua hak member, ditambah:',
+      ['Atur member dan jadwal', 'Catat kehadiran dan iuran', 'Ubah profil PB'],
+    ),
+    (
+      Icons.person_outline_rounded,
+      'Member',
+      'Hak dasar:',
+      ['Lihat jadwal dan iuran sendiri'],
+    ),
   ];
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, box) {
-      final column = math.max(57.0, box.maxWidth * 0.19);
-      final head = YbText.body(size: 13, weight: FontWeight.w600);
-      final headSize = ybFitSize(context, _roles, head, column - 2, min: 10);
-      Widget cell(Widget child) => SizedBox(
-        width: column,
-        child: Center(
-          child: FittedBox(fit: BoxFit.scaleDown, child: child),
-        ),
-      );
-      // Layar kecil: tulisannya di atas, centangnya di bawah kolomnya.
-      final stacked =
-          box.maxWidth - 20 - column * _roles.length < ybWithText(context, 96);
-      return YbCard(
-        look: YbCardLook.edged,
-        padding: EdgeInsets.zero,
-        child: Column(
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      for (final (i, (icon, role, intro, rights)) in _roles.indexed)
+        Stack(
           children: [
-            ExcludeSemantics(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
-                child: Row(
+            // Garis ke tingkat di bawahnya.
+            if (i < _roles.length - 1)
+              Positioned(
+                left: 24.5,
+                top: 58,
+                bottom: 6,
+                width: 3,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: YbColors.line,
+                    borderRadius: BorderRadius.circular(3),
+                  ),
+                ),
+              ),
+            Positioned(
+              left: 0,
+              top: 0,
+              child: Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  color: i == 0 ? YbColors.night : YbColors.primarySoft,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(
+                  icon,
+                  size: 25,
+                  color: i == 0 ? YbColors.accent : YbColors.primary,
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(left: 68, bottom: 22),
+              child: MergeSemantics(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Spacer(),
-                    for (final role in _roles)
-                      cell(
-                        Text(
-                          role,
-                          softWrap: false,
-                          textScaler: TextScaler.noScaling,
-                          style: head.copyWith(fontSize: headSize),
+                    Text(role, style: YbText.display(size: 19)),
+                    const SizedBox(height: 2),
+                    Text(intro, style: YbText.label()),
+                    const SizedBox(height: 8),
+                    for (final right in rights)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(
+                              Icons.check_rounded,
+                              size: 19,
+                              color: YbColors.success,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(right, style: YbText.body(size: 14)),
+                            ),
+                          ],
                         ),
                       ),
                   ],
                 ),
               ),
             ),
-            for (final (what, locked) in _rows) ...[
-              Divider(height: 1, color: YbColors.line),
-              Semantics(
-                label: '$what: ${_roles.skip(locked).join(', ')}',
-                excludeSemantics: true,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 12, 6, 12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (stacked) ...[
-                        Text(what, style: YbText.body(size: 14)),
-                        const SizedBox(height: 4),
-                      ],
-                      Row(
-                        children: [
-                          Expanded(
-                            child: stacked
-                                ? const SizedBox()
-                                : Text(what, style: YbText.body(size: 14)),
-                          ),
-                          for (var i = 0; i < _roles.length; i++)
-                            cell(
-                              i < locked
-                                  ? Text(
-                                      '–',
-                                      style: YbText.body(color: YbColors.muted),
-                                    )
-                                  : Icon(
-                                      Icons.check_rounded,
-                                      size: 22,
-                                      color: YbColors.success,
-                                    ),
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
           ],
         ),
-      );
-    },
+    ],
   );
 }
 
@@ -620,7 +676,6 @@ class _InviteSheetState extends ConsumerState<_InviteSheet> {
 
   /// Diambil sekali, supaya barisnya tidak bergeser selagi mengundang.
   late final List<Member> _people;
-  final _sent = <String>{};
   String? _sending;
   String? _error;
 
@@ -629,13 +684,13 @@ class _InviteSheetState extends ConsumerState<_InviteSheet> {
     super.initState();
     final state = ref.read(manageProvider);
     final me = ref.read(myUserKeyProvider);
-    final asked = {
+    final active = {
       for (final c in state.coManagers)
-        if (!c.declined) c.account,
+        if (c.active) c.account,
     };
     _people = [
       for (final m in state.members)
-        if (m.account != null && m.account != me && !asked.contains(m.account))
+        if (m.account != null && m.account != me && !active.contains(m.account))
           m,
     ]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
   }
@@ -652,7 +707,6 @@ class _InviteSheetState extends ConsumerState<_InviteSheet> {
     });
     try {
       await ref.read(managerNewsProvider.notifier).invite(member);
-      _sent.add(member.id);
     } on RequestFailure catch (error) {
       _error = error.message;
     } finally {
@@ -662,52 +716,57 @@ class _InviteSheetState extends ConsumerState<_InviteSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final helpers = ref.watch(manageProvider).coManagers;
     final declined = {
-      for (final c in ref.watch(manageProvider).coManagers)
+      for (final c in helpers)
         if (c.declined) c.account,
+    };
+    final waiting = {
+      for (final c in helpers)
+        if (c.pending) c.account,
     };
     final pageCount = ybPageCount(_people.length, _pageSize);
     return SafeArea(
       top: false,
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Undang pengurus', style: YbText.display(size: 20)),
+            YbSheetTitle(
+              'Undang pengurus',
+              subtitle: _people.isEmpty
+                  ? null
+                  : 'Undangannya muncul di Beranda mereka.',
+            ),
             if (_people.isEmpty) ...[
-              const SizedBox(height: 12),
+              const SizedBox(height: 4),
               const YbEmptyState(
-                look: YbCardLook.edged,
                 icon: Icons.person_search_outlined,
                 title: 'Belum ada member yang punya akun',
                 message: 'Minta rekanmu gabung PB ini lewat app dulu.',
               ),
             ] else ...[
-              const SizedBox(height: 4),
-              Text(
-                'Hanya member yang sudah punya akun.',
-                style: YbText.body(size: 14, color: YbColors.muted),
-              ),
               if (_error case final error?) FieldError(error),
-              const SizedBox(height: 12),
+              const SizedBox(height: 6),
               YbGroup(
-                look: YbCardLook.edged,
                 children: [
                   for (final m in ybPageSlice(_people, _page, _pageSize))
                     YbListRow(
                       key: ValueKey('undang-${m.name}'),
                       leading: YbAvatar(
                         m.initials,
-                        size: 40,
+                        size: 36,
                         photoPath: m.photoPath,
                       ),
                       title: m.name,
                       subtitle: declined.contains(m.account)
                           ? 'Menolak ajakan'
-                          : m.typeShort,
+                          : (m.whatsapp ?? '').isEmpty
+                          ? m.typeShort
+                          : displayWhatsapp(m.whatsapp!),
                       tag: _InviteButton(
-                        sent: _sent.contains(m.id),
+                        sent: waiting.contains(m.account),
                         sending: _sending == m.id,
                         onPressed: _sending == null ? () => _invite(m) : null,
                       ),
@@ -748,104 +807,92 @@ class _InviteButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Stack(
     // Di layar kecil tombolnya ada di bawah nama, jadi rata kiri dengannya.
-    alignment: ybCompact(context) ? Alignment.centerLeft : Alignment.center,
+    alignment: ybCompact(context)
+        ? Alignment.centerLeft
+        : Alignment.centerRight,
     children: [
       Visibility(
         visible: !sent && !sending,
         maintainSize: true,
         maintainAnimation: true,
         maintainState: true,
-        child: FilledButton(
-          style: FilledButton.styleFrom(
-            minimumSize: const Size(0, 44),
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-          ),
+        child: OutlinedButton(
+          style: YbButtons.small,
           onPressed: onPressed,
           child: const Text('Undang'),
         ),
       ),
-      if (sent)
-        const YbStatusText('Diundang', tone: YbTagTone.success)
-      else if (sending)
-        const YbLoading(radius: 10),
+      // Selalu ikut diukur, supaya lebarnya sama sebelum dan sesudah dikirim.
+      Visibility(
+        visible: sent,
+        maintainSize: true,
+        maintainAnimation: true,
+        maintainState: true,
+        child: Text('Menunggu jawaban', style: YbText.label()),
+      ),
+      if (sending)
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 24),
+          child: YbLoading(radius: 10),
+        ),
     ],
   );
 }
 
 /// K20 Lihat sebagai member: pilih member untuk dipratinjau.
-class MemberPreviewPickPage extends ConsumerStatefulWidget {
+class MemberPreviewPickPage extends ConsumerWidget {
   const MemberPreviewPickPage({super.key});
 
   @override
-  ConsumerState<MemberPreviewPickPage> createState() =>
-      _MemberPreviewPickPageState();
-}
-
-class _MemberPreviewPickPageState extends ConsumerState<MemberPreviewPickPage> {
-  static const _pageSize = 10;
-  int _page = 0;
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final members = [...ref.watch(manageProvider).members]
       ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
-    final pageCount = ybPageCount(members.length, _pageSize);
-    if (_page >= pageCount) _page = pageCount - 1;
 
     return Scaffold(
       body: YbNightLayout(
         header: const YbNightHeader(title: 'Lihat sebagai member'),
         body: SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-            children: [
-              Text(
-                'Pilih member untuk melihat jadwal dan iuran dari sisi mereka. Member tidak bisa mengubah data, hanya menjawab ikut dan mengirim bukti transfer.',
-                style: YbText.body(size: 14, color: YbColors.muted),
-              ),
-              const SizedBox(height: 14),
-              if (members.isEmpty)
-                YbEmptyState(
-                  look: YbCardLook.edged,
-                  icon: Icons.people_outline_rounded,
+          child: members.isEmpty
+              ? YbCourtEmpty(
                   title: 'Belum ada member',
-                  message: 'Tambah member dulu, lalu lihat halaman PB dari sisi mereka.',
+                  message: 'Tambah member dulu, lalu lihat PB dari sisinya.',
                   actionLabel: 'Tambah member',
                   onAction: () => context.push('/member/baru'),
-                ),
-              if (members.isNotEmpty)
-                YbGroup(
-                  look: YbCardLook.edged,
+                )
+              : ListView(
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
                   children: [
-                    for (final m in ybPageSlice(members, _page, _pageSize))
-                      YbListRow(
-                        leading: YbAvatar(m.initials, photoPath: m.photoPath),
+                    Text(
+                      'Hanya melihat jadwal dan iurannya.',
+                      style: YbText.body(color: YbColors.muted),
+                    ),
+                    const SizedBox(height: 8),
+                    YbPagedGroup(
+                      flat: true,
+                      items: members,
+                      itemBuilder: (m) => YbListRow(
+                        flat: true,
+                        leading: YbAvatar(
+                          m.initials,
+                          size: 36,
+                          photoPath: m.photoPath,
+                        ),
                         title: m.name,
                         subtitle: m.typeShort,
                         onTap: () =>
                             context.push('/kelola/lihat-member/${m.id}'),
                       ),
+                    ),
                   ],
                 ),
-              if (pageCount > 1) ...[
-                const SizedBox(height: 14),
-                Center(
-                  child: YbPager(
-                    page: _page,
-                    pageCount: pageCount,
-                    onChanged: (p) => setState(() => _page = p),
-                  ),
-                ),
-              ],
-            ],
-          ),
         ),
       ),
     );
   }
 }
 
-/// Pratinjau halaman PB dari sisi satu member (tampilan sama dengan P19).
+/// Halaman PB dari sisi satu member. Pengurus hanya melihat: menjawab dan
+/// membayar tetap urusan membernya sendiri.
 class MemberPreviewPage extends ConsumerWidget {
   const MemberPreviewPage({super.key, required this.memberId});
 
@@ -856,87 +903,91 @@ class MemberPreviewPage extends ConsumerWidget {
     final state = ref.watch(manageProvider);
     final pb = state.pb;
     final member = state.memberById(memberId);
-    final now = ref.watch(nowProvider)();
-    final notifier = ref.read(manageProvider.notifier);
-
-    return Scaffold(
-      body: YbNightLayout(
-        header: YbNightHeader(
-          title: member == null
-              ? 'Lihat sebagai member'
-              : 'Sebagai ${member.name.split(' ').first}',
+    if (pb == null || member == null) {
+      return Scaffold(
+        body: YbNightLayout(
+          header: const YbNightHeader(title: 'Lihat sebagai member'),
+          body: YbCourtEmpty(
+            title: 'Member ini sudah tidak ada',
+            message: 'Mungkin sudah dikeluarkan. Pilih member lain.',
+            actionLabel: 'Kembali',
+            onAction: () => context.pop(),
+          ),
         ),
-        body: SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-            children: [
-              if (pb == null || member == null)
-                YbEmptyState(
-                  look: YbCardLook.edged,
-                  icon: Icons.person_off_outlined,
-                  title: 'Member ini sudah tidak ada',
-                  message: 'Mungkin sudah dihapus. Pilih member lain.',
-                  actionLabel: 'Kembali',
-                  onAction: () => context.pop(),
-                )
-              else ...[
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: YbColors.primarySoft,
-                    borderRadius: BorderRadius.circular(YbRadius.md),
+      );
+    }
+    final first = member.name.split(' ').first;
+    return Scaffold(
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _LookingBand(first),
+          Expanded(
+            child: MediaQuery.removePadding(
+              context: context,
+              removeTop: true,
+              child: YbNightLayout(
+                header: YbNightHeader(
+                  title: 'Sebagai $first',
+                  trailing: YbNightTextButton(
+                    label: 'Info PB',
+                    onPressed: () => context.push('/pb/${pb.id}'),
                   ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                ),
+                body: Builder(
+                  builder: (context) => ListView(
+                    padding: EdgeInsets.only(bottom: ybScrollBottom(context)),
                     children: [
-                      Icon(
-                        Icons.visibility_outlined,
-                        size: 18,
-                        color: YbColors.primaryDark,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'Begini ${pb.name} terlihat oleh ${member.name}. Jawaban dan bukti yang kamu isi di sini dicatat atas nama ${member.name.split(' ').first}.',
-                          style: YbText.label(color: YbColors.primaryDark),
-                        ),
+                      ClubMemberPreview(
+                        pb: pb,
+                        memberId: member.id,
+                        events: state.events,
+                        now: ref.watch(nowProvider)(),
+                        system: state.duesSystem,
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 14),
-                Text(pb.name, style: YbText.display(size: 22)),
-                const SizedBox(height: 8),
-                ClubMemberView(
-                  pb: pb,
-                  memberId: member.id,
-                  type: member.type,
-                  events: state.events,
-                  now: now,
-                  showContact: false,
-                  onRsvp: (eventId, r) async {
-                    notifier.setRsvp(eventId, member.id, r);
-                    return true;
-                  },
-                  onProof: (eventIds, path) async {
-                    for (final id in eventIds) {
-                      notifier.submitProof(id, member.id, path);
-                    }
-                    return true;
-                  },
-                  onRefundRequest: (eventId, reason) async {
-                    notifier.requestRefund(eventId, member.id, reason);
-                    return true;
-                  },
-                  onJoinPaid: (eventId, path) async =>
-                      notifier.joinPaid(eventId, member.id, path),
-                  system: state.duesSystem,
-                ),
-              ],
-            ],
+              ),
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
+}
+
+/// Pita biru muda di paling atas layar selama melihat PB sebagai member.
+class _LookingBand extends StatelessWidget {
+  const _LookingBand(this.name);
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
+    value: ybOverlay(lightStatus: YbColors.isDark, lightNav: YbColors.isDark),
+    child: ColoredBox(
+      color: YbColors.primarySoft,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          MediaQuery.paddingOf(context).top + 8,
+          20,
+          12,
+        ),
+        child: Row(
+          children: [
+            Icon(Icons.visibility_outlined, size: 21, color: YbColors.primary),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Hanya melihat. $name sendiri yang menjawab dan membayar.',
+                style: YbText.body(size: 13),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }

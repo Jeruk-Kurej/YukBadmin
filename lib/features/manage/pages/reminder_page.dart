@@ -4,23 +4,26 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
-import '../../../core/widgets/fit_text.dart' show YbFitText;
+import '../../../core/widgets/court_scene.dart' show YbCourtEmpty;
+import '../../../core/widgets/fit_text.dart';
 import '../../../core/widgets/yb_brand.dart';
 import '../../../core/widgets/yb_widgets.dart';
 import '../../pb_plus/pb_plus_providers.dart' show managedPlusProvider;
 import '../../pb_plus/pb_plus_widgets.dart' show AutoReminderRow;
 import '../data/manage_models.dart';
 import '../state/manage_providers.dart';
+import 'manage_art.dart';
 import 'manage_widgets.dart';
 import 'reminder_sheet.dart';
-import 'sessions_page.dart' show MissingSession;
+import 'session_page.dart' show MissingSession;
 
 /// Isi pesan pengingat bawaan. {nama}, {nominal}, dan {batas} diganti per
 /// penerima.
 String reminderTemplate(String pbName, SessionEvent event) =>
-    'Halo {nama}, iuran $pbName untuk sesi ${formatFullDate(event.start)} '
-    'sebesar {nominal} belum kami terima. Batas bayarnya {batas}. '
-    'Mohon dibayar ya. Terima kasih.';
+    'Halo {nama}, iuran $pbName {nominal} belum masuk.\n\n'
+    'Sesi: ${formatFullDate(event.start)}\n'
+    'Batas bayar: {batas}\n\n'
+    'Terima kasih.';
 
 final _blank = RegExp(r'\{nama\}|\{nominal\}|\{batas\}');
 
@@ -90,9 +93,11 @@ class _ReminderPageState extends ConsumerState<ReminderPage>
       ref.read(manageProvider.notifier).remind(widget.eventId, member.id);
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'WhatsApp tidak bisa dibuka. Salin pesannya lalu kirim manual.',
+        SnackBar(
+          content: const Text('WhatsApp tidak bisa dibuka.'),
+          action: SnackBarAction(
+            label: 'Salin pesan',
+            onPressed: () => _copy(member, due, deadline),
           ),
         ),
       );
@@ -136,6 +141,24 @@ class _ReminderPageState extends ConsumerState<ReminderPage>
         .firstOrNull;
     PayDeadline deadline(Due due) => state.duesSystem.deadlineOf(event, due);
 
+    if (unpaid.isEmpty) {
+      return Scaffold(
+        body: YbNightLayout(
+          header: const YbNightHeader(title: 'Kirim pengingat'),
+          body: YbCourtEmpty(
+            title: plus
+                ? 'Tidak ada yang perlu lewat WhatsApp'
+                : 'Tidak ada yang perlu diingatkan',
+            message: plus ? 'Member yang punya akun diingatkan lewat app.' : 'Iurannya sudah lunas, dibatalkan, atau buktinya menunggu dicek.',
+            art: const ManageArtwork(ManageArt.calendar),
+            actionLabel: 'Kembali',
+            onAction: () => context.pop(),
+          ),
+        ),
+      );
+    }
+    final shown = next ?? unpaid.first;
+
     return Scaffold(
       body: YbNightLayout(
         header: const YbNightHeader(title: 'Kirim pengingat'),
@@ -143,111 +166,101 @@ class _ReminderPageState extends ConsumerState<ReminderPage>
         // bisa kembali ke awal daftarnya.
         body: Builder(
           builder: (context) => SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(16, 0, 16, ybScrollBottom(context)),
+            padding: EdgeInsets.only(bottom: ybScrollBottom(context)),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (unpaid.isEmpty)
-                  YbEmptyState(
-                    look: YbCardLook.edged,
-                    icon: Icons.check_circle_outline_rounded,
-                    title: plus
-                        ? 'Tidak ada yang perlu lewat WhatsApp'
-                        : 'Tidak ada yang perlu diingatkan',
-                    message: plus
-                        ? 'Member yang punya akun diingatkan lewat app. Yang tanpa akun dan belum bayar akan muncul di sini.'
-                        : 'Iuran sesi ini sudah lunas, dibatalkan, atau buktinya sedang menunggu dicek.',
-                    actionLabel: 'Kembali',
-                    onAction: () => context.pop(),
-                  )
-                else ...[
-                  _MessageHeading(
-                    title: _editing
-                        ? 'Isi pesan'
-                        : 'Pesan untuk ${(next ?? unpaid.first).$1.name.split(' ').first}',
-                    action: _editing ? 'Selesai' : 'Ubah pesan',
-                    onAction: () => setState(() => _editing = !_editing),
-                  ),
-                  const SizedBox(height: 4),
-                  if (_editing) ...[
-                    Semantics(
-                      label: 'Isi pesan',
-                      child: TextField(
-                        controller: _message,
-                        autofocus: true,
-                        minLines: 3,
-                        maxLines: 8,
-                        style: YbText.body(height: 1.5),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      '{nama}, {nominal}, dan {batas} diganti otomatis untuk tiap penerima.',
-                      style: YbText.body(size: 14, color: YbColors.muted),
-                    ),
-                  ] else ...[
-                    _MessageBubble(
-                      template: _message.text,
-                      member: (next ?? unpaid.first).$1,
-                      due: (next ?? unpaid.first).$2,
-                      deadline: deadline((next ?? unpaid.first).$2),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Nama, nominal, dan batas bayarnya menyesuaikan tiap orang.',
-                      style: YbText.body(size: 14, color: YbColors.muted),
-                    ),
-                  ],
-                  const SizedBox(height: 28),
-                  YbSectionTitle('${unpaid.length} penerima', key: _recipients),
-                  const SizedBox(height: 4),
-                  Text(
-                    plus
-                        ? 'Belum punya akun, jadi lewat WhatsApp. Yang punya '
-                              'akun diingatkan lewat app.'
-                        : 'Dikirim satu per satu lewat WhatsApp.',
-                    style: YbText.body(size: 14, color: YbColors.muted),
-                  ),
-                  const SizedBox(height: 12),
-                  YbGroup(
-                    look: YbCardLook.edged,
+                Container(
+                  color: YbBrand.chat,
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      for (final (member, due) in ybPageSlice(
-                        unpaid,
-                        _page,
-                        _pageSize,
-                      ))
-                        _RecipientRow(
-                          member: member,
-                          due: due,
-                          now: now,
-                          next: member.id == next?.$1.id,
-                          onSend: () => _send(member, due, deadline(due)),
-                          onCopy: () => _copy(member, due, deadline(due)),
+                      _Receiver(
+                        member: shown.$1,
+                        action: _editing ? 'Selesai' : 'Ubah pesan',
+                        onAction: () => setState(() => _editing = !_editing),
+                      ),
+                      const SizedBox(height: 10),
+                      if (_editing) ...[
+                        Semantics(
+                          label: 'Isi pesan',
+                          child: TextField(
+                            controller: _message,
+                            autofocus: true,
+                            minLines: 3,
+                            maxLines: 10,
+                            style: YbText.body(height: 1.5),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          '{nama}, {nominal}, dan {batas} diganti otomatis '
+                          'untuk tiap penerima.',
+                          style: YbText.body(size: 13, color: YbColors.muted),
+                        ),
+                      ] else
+                        _MessageBubble(
+                          template: _message.text,
+                          member: shown.$1,
+                          due: shown.$2,
+                          deadline: deadline(shown.$2),
                         ),
                     ],
                   ),
-                  if (unpaid.length > _pageSize) ...[
-                    const SizedBox(height: 14),
-                    Center(
-                      child: YbPager(
-                        page: _page,
-                        pageCount: ybPageCount(unpaid.length, _pageSize),
-                        onChanged: (p) {
-                          setState(() => _page = p);
-                          showListStart(_recipients);
-                        },
+                ),
+                Padding(
+                  key: _recipients,
+                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 6),
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      YbSectionTitle('${unpaid.length} penerima'),
+                      Text(
+                        plus
+                            ? 'Yang belum punya akun'
+                            : 'Dikirim satu per satu',
+                        style: YbText.body(size: 13, color: YbColors.muted),
                       ),
-                    ),
+                    ],
+                  ),
+                ),
+                YbFlatList(
+                  children: [
+                    for (final (member, due) in ybPageSlice(
+                      unpaid,
+                      _page,
+                      _pageSize,
+                    ))
+                      _RecipientRow(
+                        member: member,
+                        due: due,
+                        now: now,
+                        next: member.id == next?.$1.id,
+                        onSend: () => _send(member, due, deadline(due)),
+                      ),
                   ],
-                  if (!plus) ...[
-                    const SizedBox(height: 20),
-                    const YbGroup(
-                      look: YbCardLook.edged,
-                      children: [AutoReminderRow()],
+                ),
+                Divider(height: 1, color: YbColors.line),
+                if (unpaid.length > _pageSize) ...[
+                  const SizedBox(height: 14),
+                  Center(
+                    child: YbPager(
+                      page: _page,
+                      pageCount: ybPageCount(unpaid.length, _pageSize),
+                      onChanged: (p) {
+                        setState(() => _page = p);
+                        showListStart(_recipients);
+                      },
                     ),
-                  ],
+                  ),
                 ],
+                if (!plus)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 20),
+                    child: AutoReminderRow(flat: true),
+                  ),
               ],
             ),
           ),
@@ -257,31 +270,54 @@ class _ReminderPageState extends ConsumerState<ReminderPage>
   }
 }
 
-class _MessageHeading extends StatelessWidget {
-  const _MessageHeading({
-    required this.title,
+/// Penerima pesan yang sedang ditampilkan, dengan tombol mengubah pesannya.
+class _Receiver extends StatelessWidget {
+  const _Receiver({
+    required this.member,
     required this.action,
     required this.onAction,
   });
 
-  final String title;
+  final Member member;
   final String action;
   final VoidCallback onAction;
 
   @override
-  Widget build(BuildContext context) => OverflowBar(
-    alignment: MainAxisAlignment.spaceBetween,
-    children: [
-      YbSectionTitle(title),
-      TextButton(
-        style: TextButton.styleFrom(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-        ),
-        onPressed: onAction,
-        child: Text(action),
+  Widget build(BuildContext context) {
+    final button = TextButton(
+      style: TextButton.styleFrom(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
       ),
-    ],
-  );
+      onPressed: onAction,
+      child: Text(action),
+    );
+    final below = ybCompact(context);
+    return Row(
+      children: [
+        YbAvatar(member.initials, size: 40, photoPath: member.photoPath),
+        const SizedBox(width: 11),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              YbFitText(
+                member.name,
+                style: YbText.display(size: 16),
+                minSize: 14,
+                maxLines: 3,
+              ),
+              Text(switch (member.whatsapp) {
+                final number? => displayWhatsapp(number),
+                null => 'Belum ada nomor',
+              }, style: YbText.body(size: 13, color: YbColors.muted)),
+              if (below) button,
+            ],
+          ),
+        ),
+        if (!below) button,
+      ],
+    );
+  }
 }
 
 /// Balon chat berisi pesan persis seperti yang diterima [member]. Nama,
@@ -319,13 +355,12 @@ class _MessageBubble extends StatelessWidget {
         return '';
       },
     );
-    const round = Radius.circular(20);
+    const round = Radius.circular(16);
     return Container(
-      margin: const EdgeInsets.only(left: 28),
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+      margin: const EdgeInsets.only(left: 34),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
-        color: YbColors.accentSoft,
-        border: Border.all(color: YbDepth.popEdge, width: 1.5),
+        color: YbColors.surface,
         // Sudut lancip di kanan bawah: pesan ini dikirim dari sisi pengurus.
         borderRadius: const BorderRadius.only(
           topLeft: round,
@@ -342,8 +377,8 @@ class _MessageBubble extends StatelessWidget {
   }
 }
 
-/// Satu penerima: nama, nominal, dan nomornya di kiri, lalu salin dan kirim.
-/// Di layar sempit atau teks besar tombolnya turun ke bawah nama.
+/// Satu penerima: nama dan keadaannya di kiri, tombol kirim di kanan. Tombol
+/// orang berikutnya biru, yang lain abu.
 class _RecipientRow extends StatelessWidget {
   const _RecipientRow({
     required this.member,
@@ -351,123 +386,79 @@ class _RecipientRow extends StatelessWidget {
     required this.now,
     required this.next,
     required this.onSend,
-    required this.onCopy,
   });
 
   final Member member;
   final Due due;
   final DateTime now;
 
-  /// Orang berikutnya yang belum dikirimi: tombolnya terisi, yang lain garis.
+  /// Orang berikutnya yang belum dikirimi.
   final bool next;
 
   final VoidCallback onSend;
-  final VoidCallback onCopy;
-
-  static final _small = ButtonStyle(
-    minimumSize: WidgetStateProperty.all(const Size(0, 44)),
-    padding: WidgetStateProperty.all(
-      const EdgeInsets.symmetric(horizontal: 18),
-    ),
-  );
 
   @override
   Widget build(BuildContext context) {
-    final whatsapp = member.whatsapp;
+    final noNumber = member.whatsapp == null;
     final waiting = due.remindedRecently(now);
-    final actions = [
-      IconButton(
-        tooltip: 'Salin pesan untuk ${member.name}',
-        onPressed: onCopy,
-        icon: Icon(Icons.copy_rounded, size: 20, color: YbColors.primary),
-      ),
-      if (whatsapp == null)
-        OutlinedButton(
-          style: _small,
-          onPressed: () => context.push('/member/${member.id}'),
-          child: const Text('Isi nomor'),
-        )
-      else if (!waiting && next)
-        FilledButton(
-          style: _small,
-          onPressed: onSend,
-          child: const Text('Kirim'),
-        )
-      else if (!waiting)
-        OutlinedButton(
-          style: _small,
-          onPressed: onSend,
-          child: const Text('Kirim'),
-        ),
-    ];
-    final text = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        YbFitText(
-          member.name,
-          style: YbText.body(size: 16, weight: FontWeight.w600),
-          minSize: 16,
-          maxLines: 5,
-        ),
-        Text(formatRupiah(due.remaining), style: YbText.body(size: 14)),
-        Text(
-          whatsapp == null ? 'Belum ada nomor' : displayWhatsapp(whatsapp),
-          style: YbText.body(size: 14, color: YbColors.muted),
-        ),
-        if (waiting) ...[
-          const SizedBox(height: 4),
-          Row(
-            children: [
-              Icon(
-                Icons.check_rounded,
-                size: 18,
-                color: YbColors.success,
-                semanticLabel: 'Sudah diingatkan',
-              ),
-              const SizedBox(width: 4),
-              Expanded(
-                child: Text(
-                  'Bisa ${remindAgainLabel(due.remindAgainAt!, now)}',
-                  style: YbText.body(
-                    size: 14,
-                    weight: FontWeight.w600,
-                    color: YbColors.success,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ],
+    final quiet = FilledButton.styleFrom(
+      backgroundColor: YbColors.quiet,
+      foregroundColor: YbColors.ink,
     );
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
-      child: LayoutBuilder(
-        builder: (context, box) {
-          final roomy =
-              box.maxWidth / MediaQuery.textScalerOf(context).scale(1) > 290;
-          return Row(
-            children: [
-              YbAvatar(member.initials, size: 44, photoPath: member.photoPath),
-              const SizedBox(width: 12),
-              if (roomy) ...[
-                Expanded(child: text),
-                const SizedBox(width: 8),
-                ...actions,
-              ] else
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      text,
-                      const SizedBox(height: 8),
-                      Wrap(children: actions.reversed.toList()),
-                    ],
-                  ),
-                ),
-            ],
+    final Widget? button = noNumber
+        ? FilledButton(
+            style: quiet.merge(YbButtons.small),
+            onPressed: () => context.push('/member/${member.id}'),
+            child: Text(
+              'Isi nomor',
+              semanticsLabel: 'Isi nomor ${member.name}',
+            ),
+          )
+        : waiting
+        ? null
+        : FilledButton(
+            style: (next ? YbButtons.blue : quiet).merge(YbButtons.small),
+            onPressed: onSend,
+            child: Text('Kirim', semanticsLabel: 'Kirim ke ${member.name}'),
           );
-        },
+    final (status, color) = noNumber
+        ? ('Belum ada nomor', YbColors.muted)
+        : waiting
+        ? (
+            'Terkirim, bisa ${remindAgainLabel(due.remindAgainAt!, now)}',
+            YbColors.success,
+          )
+        : next
+        ? ('Berikutnya', YbColors.muted)
+        : ('Belum dikirim', YbColors.muted);
+    final below = ybNarrow(context);
+    return Padding(
+      key: ValueKey('penerima-${member.name}'),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+      child: Row(
+        children: [
+          YbAvatar(member.initials, size: 40, photoPath: member.photoPath),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                YbFitText(
+                  member.name,
+                  style: YbText.display(size: 16),
+                  minSize: 14,
+                  maxLines: 5,
+                ),
+                Text(status, style: YbText.body(size: 13, color: color)),
+                if (below && button != null) ...[
+                  const SizedBox(height: 8),
+                  button,
+                ],
+              ],
+            ),
+          ),
+          if (!below && button != null) ...[const SizedBox(width: 14), button],
+        ],
       ),
     );
   }
